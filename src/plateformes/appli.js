@@ -16,6 +16,7 @@ import { ouvrirVue3d } from '../plan/vue3d.js';
 import { webglDisponible } from '../vue3d/fenetre.js';
 import { ouvrirBibliothequeStructures } from './bibliotheque-structures.js';
 import { svgSchemaStructure, couleurMateriau } from '../topo/plateforme-structure.js';
+import { surfaceDecapee } from '../topo/decapage.js';
 import { creerOutilsConstruction } from '../plan/outils-construction.js';
 import { lignesPourAccroche } from '../topo/constructions.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
@@ -126,7 +127,7 @@ export function ouvrirPlateformes({
 
   // --- Annuler, enregistrer ---
 
-  const instantane = () => JSON.stringify({ p: projet().plateformes ?? [], c: projet().constructionsPlateformes ?? [], g: projet().groupesPlateformes ?? [], k: projet().coupesPlateformes ?? [], o: projet().ouvragesPlateformes ?? [], e: projet().etapesPlateformes ?? [] });
+  const instantane = () => JSON.stringify({ p: projet().plateformes ?? [], c: projet().constructionsPlateformes ?? [], g: projet().groupesPlateformes ?? [], k: projet().coupesPlateformes ?? [], o: projet().ouvragesPlateformes ?? [], e: projet().etapesPlateformes ?? [], d: projet().decapagesPlateformes ?? [] });
   function avantChangement() {
     if (lectureSeule()) {
       message('Projet ouvert en lecture seule ici : rien n\'est modifié.', 4000);
@@ -138,7 +139,8 @@ export function ouvrirPlateformes({
   }
   function annuler() {
     if (!pile.length) return message('Rien à annuler.', 2000);
-    const { p, c, g, k, o, e } = JSON.parse(pile.pop());
+    const { p, c, g, k, o, e, d } = JSON.parse(pile.pop());
+    projet().decapagesPlateformes = d ?? [];
     projet().ouvragesPlateformes = o ?? [];
     projet().etapesPlateformes = e ?? [];
     projet().plateformes = p;
@@ -152,12 +154,24 @@ export function ouvrirPlateformes({
   // Calculs gardés tant que les plateformes et les surfaces de référence ne changent pas.
   // 0.302.0 : calcul par ÉTAPE (plateforme seule ou groupe), dans l'ordre où elles se posent les unes sur les autres ;
   // une étape posée sur une autre prend ses triangles (talus compris) comme surface de référence.
-  let memo = { cle: '', resultats: new Map(), etapes: null };
+  let memo = { cle: '', resultats: new Map(), etapes: null, decapages: new Map() };
+  // 0.377.0 : décapages { id, nom, surfaceId (surface d'origine), epaisseur (m), zone ([[e, n]…] ou null = tout) } ;
+  // chacun donne une surface « décapée » du projet (type 'decapage', decapageId) qui sert de surface de référence.
+  const decapages = () => (projet().decapagesPlateformes ??= []);
+  const surfaceDuDecapage = (id) => projet().surfaces.find((x) => x.type === 'decapage' && x.decapageId === id)?.id ?? null;
   const surfaceDeUnite = (id) => projet().surfaces.find((x) => x.type === 'plateforme' && (x.groupeId === id || (!x.groupeId && x.plateformeId === id)))?.id ?? null;
   function calculerTout() {
-    const cle = instantane() + JSON.stringify(projet().surfaces.filter((x) => x.type !== 'plateforme').map((x) => [x.id, trianglesDeSurface(x.id)?.length ?? 0]));
+    const cle = instantane() + JSON.stringify(projet().surfaces.filter((x) => x.type !== 'plateforme' && x.type !== 'decapage').map((x) => [x.id, trianglesDeSurface(x.id)?.length ?? 0])) + JSON.stringify(projet().surfaces.filter((x) => x.type === 'decapage').map((x) => x.id));
     if (memo.cle === cle) return memo;
     const tous = liste();
+    // Décapages d'abord : leur surface décapée peut porter des plateformes.
+    const decap = new Map();
+    for (const d of decapages()) {
+      const src = trianglesDeSurface(d.surfaceId) ?? [];
+      const tri = src.length ? surfaceDecapee(src, d.epaisseur, d.zone) : [];
+      const v = tri.length ? volumeEntreSurfaces(src, tri) : null;
+      decap.set(d.id, { triangles: tri, volume: v ? v.remblai : null, surfaceId: surfaceDuDecapage(d.id), erreur: src.length ? null : 'surface d\'origine introuvable ou vide' });
+    }
     const r = new Map();
     for (const pf of tous) {
       // Altitudes automatiques (0.303.0) : calculées plus bas, quand la surface de dessous est connue.
@@ -168,6 +182,7 @@ export function ouvrirPlateformes({
     const { ordre, cycle } = ordreDesEtapes(unites, surfaceDeUnite);
     const parUnite = new Map(); // id → { triangles (avec talus), volume, erreur, refId, altitude }
     const trianglesDeSurf = new Map(); // surface d'une étape déjà calculée → ses triangles
+    for (const x of decap.values()) if (x.surfaceId && x.triangles.length) trianglesDeSurf.set(x.surfaceId, x.triangles);
     for (const u of ordre) {
       const refTri = !u.terrainId || cycle.includes(u.nom) ? [] : trianglesDeSurf.get(u.terrainId) ?? trianglesDeSurface(u.terrainId) ?? [];
       const altRef = refTri.length ? chercheurAltitude(refTri) : null;
@@ -227,7 +242,7 @@ export function ouvrirPlateformes({
       if (id && tri.length) trianglesDeSurf.set(id, tri);
       parUnite.set(u.id, { unite: u, triangles: tri, volume, erreur, altitude: tri.length ? chercheurAltitude(tri) : null });
     }
-    memo = { cle, resultats: r, etapes: { ordre, cycle, parUnite, totaux: null } };
+    memo = { cle, resultats: r, etapes: { ordre, cycle, parUnite, totaux: null }, decapages: decap };
     return memo;
   }
   const resultats = () => calculerTout().resultats;
@@ -316,6 +331,22 @@ export function ouvrirPlateformes({
    */
   function synchroniserSurfaces() {
     const pr = projet();
+    // 0.377.0 : surfaces décapées (une par décapage), refaites d'après les décapages.
+    const idsDecap = new Set(decapages().map((d) => d.id));
+    const partiesDecap = new Set(pr.surfaces.filter((x) => x.type === 'decapage' && !idsDecap.has(x.decapageId)).map((x) => x.id));
+    pr.surfaces = pr.surfaces.filter((x) => !partiesDecap.has(x.id));
+    for (const u of [...liste(), ...groupes()]) if (partiesDecap.has(u.terrainId)) u.terrainId = null;
+    for (const d of decapages()) {
+      const src = trianglesDeSurface(d.surfaceId) ?? [];
+      if (!src.length) continue;
+      const { points: pts, faces } = pointsEtFaces(surfaceDecapee(src, d.epaisseur, d.zone), 'DEC-');
+      let x = pr.surfaces.find((y) => y.type === 'decapage' && y.decapageId === d.id);
+      if (!x) {
+        x = { id: nouvelIdentifiant(), type: 'decapage', decapageId: d.id, nature: 'terrain' };
+        pr.surfaces.push(x);
+      }
+      Object.assign(x, { nom: avecPrefixe(d.nom, PREFIXE_SURFACE), nomFichier: d.nom, points: pts, faces });
+    }
     // Groupes vides retirés.
     pr.groupesPlateformes = groupes().filter((g) => liste().some((p) => p.groupeId === g.id));
     for (const p of liste()) if (p.groupeId && !pr.groupesPlateformes.some((g) => g.id === p.groupeId)) delete p.groupeId;
@@ -544,6 +575,7 @@ export function ouvrirPlateformes({
       rupture: s?.debut ? `Ligne de rupture depuis ${s.debut} : cliquez le 2e point.` : 'Ligne de rupture : cliquez un point existant de la plateforme choisie, puis un autre.',
       interieur: 'Cliquez dans la plateforme choisie : point intérieur (altitude dans la bulle ; vide = celle de la surface).',
       surprof: s?.points?.length ? `${s.points.length} point(s) du contour (dans la plateforme parente) ; 1er point ou Entrée pour finir.` : 'Sur-profondeur / sur-hauteur : cliquez son contour DANS la plateforme choisie (sa parente).',
+      decapage: s?.points?.length ? `${s.points.length} point(s) de la zone du décapage ; 1er point, double-clic ou Entrée pour finir.` : 'Décapage : cliquez le contour de la zone à décaper.',
       ouvrage: s?.points?.length ? `${s.points.length} point(s) ; Entrée = mur ouvert ; 1er point = contour fermé (bâtiment, radier, dalle).` : 'Ouvrage : cliquez la FACE EXTÉRIEURE du mur (ou le contour du radier / de la dalle), accroches sur les plans DXF.',
       coupe: s?.a ? 'Cliquez la fin de la coupe (accroches actives) ; Échap abandonne.' : 'Coupe : cliquez son début (accroches actives). Ses bouts se glissent ensuite avec « Choisir ».',
     }[etat.outil];
@@ -658,7 +690,8 @@ export function ouvrirPlateformes({
   /** Liste « posée sur » : surfaces du projet (terrains…) puis les autres étapes (pas elle-même). */
   function optionsReference(idUnite, choisi) {
     const autres = etapesCalculees().ordre.filter((u) => u.id !== idUnite).map((u) => ({ id: surfaceDeUnite(u.id), nom: `Étape : ${u.nom}` })).filter((x) => x.id);
-    return `<option value="">— rien (pas de talus) —</option>${surfaces().map((x) => `<option value="${echapper(x.id)}" ${x.id === choisi ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}${autres.length ? `<optgroup label="Autres étapes">${autres.map((x) => `<option value="${echapper(x.id)}" ${x.id === choisi ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}</optgroup>` : ''}`;
+    const decs = projet().surfaces.filter((x) => x.type === 'decapage' && !surfaces().some((y) => y.id === x.id));
+    return `<option value="">— rien (pas de talus) —</option>${[...surfaces(), ...decs].map((x) => `<option value="${echapper(x.id)}" ${x.id === choisi ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}${autres.length ? `<optgroup label="Autres étapes">${autres.map((x) => `<option value="${echapper(x.id)}" ${x.id === choisi ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}</optgroup>` : ''}`;
   }
 
   /** 0.374.0 : bibliothèque des structures (listes partagées Drive ; l'exemple de départ tant qu'elle est vide). */
@@ -687,7 +720,7 @@ export function ouvrirPlateformes({
         <div class="aide-calage">${dessous ? `posée sur ${echapper(dessous)}` : 'pas de surface dessous'}${e.cycle.includes(x.nom) ? ' · ⚠ boucle' : ''}</div>
         ${v ? `<div class="vols-etape"><span class="deblai">D ${m3(v.deblai)}</span><span class="remblai">R ${m3(v.remblai)}</span></div>` : res?.erreur ? `<div class="aide-calage alerte">⚠ ${echapper(res.erreur)}</div>` : ''}</div></li>`;
     };
-    const nomDessous = (id) => (id ? (e.ordre.find((y) => surfaceDeUnite(y.id) === id)?.nom ?? surfaces().find((y) => y.id === id)?.nom ?? '?') : null);
+    const nomDessous = (id) => (id ? (e.ordre.find((y) => surfaceDeUnite(y.id) === id)?.nom ?? projet().surfaces.find((y) => y.id === id)?.nom ?? '?') : null);
     // 0.377.0 (demande du 30.11) : UNE liste (les étapes et leurs plateformes, « posée sur », volumes), puis la fiche de la
     // plateforme choisie (onglets) ; « ← Étapes » revient à la liste. L'ancienne liste « Ordre de calcul » est retirée.
     if (!pf || etat.listeForcee) {
@@ -712,6 +745,14 @@ export function ouvrirPlateformes({
           <button type="button" class="bouton-lien" data-etape-action="retirer" data-id="${echapper(g.etape.id)}" aria-label="Retirer l'étape (les plateformes restent)">✕</button></div>`
         : tout.length > 1 ? '<div class="tete-etape-utilisateur"><b>Sans étape</b></div>' : ''}
       <div class="liste-plateformes liste-pf-etapes">${g.plateformes.map(lignePf).join('') || '<p class="aide-calage">Aucune plateforme dans cette étape.</p>'}</div></div>`).join('') || '<p class="aide-calage">Aucune : outil « Plateforme ».</p>'}
+      <h3>Décapages <button type="button" class="bouton-secondaire petit" data-action="decapage-ajouter" title="Enlever une épaisseur (terre végétale…) d'une surface, partout ou dans une zone">＋ Décapage</button></h3>
+      ${decapages().length ? `<div class="liste-plateformes liste-pf-etapes">${decapages().map((d) => {
+        const x = calculerTout().decapages.get(d.id);
+        return `<div class="ligne-pf-etape ligne-decapage"><i style="background:#92400e"></i><span class="nom-pf-etape">${echapper(d.nom)}</span>
+          <small class="dessous-pf-etape">${echapper(surfaces().find((y) => y.id === d.surfaceId)?.nom ?? '?')} · ${f2(d.epaisseur)} m · ${d.zone ? 'zone' : 'toute la surface'}</small>
+          <span class="vols-etape">${x?.volume != null ? `<span class="deblai">D ${m3(x.volume)}</span>` : `<span class="aide-calage alerte">⚠ ${echapper(x?.erreur ?? '')}</span>`}
+          <button type="button" class="bouton-lien" data-decapage-epaisseur="${echapper(d.id)}" title="Changer l'épaisseur">✎</button><button type="button" class="bouton-lien" data-decapage-retirer="${echapper(d.id)}" aria-label="Retirer le décapage">✕</button></span></div>`;
+      }).join('')}</div>` : ''}
       ${e.cycle.length ? `<p class="note-calage alerte">⚠ Boucle « posée sur » : ${e.cycle.map(echapper).join(', ')}</p>` : ''}
       ${e.ordre.length ? `<div class="totaux-etapes"><span>Somme des étapes</span><span class="deblai">D ${m3(tot.somme.deblai)}</span><span class="remblai">R ${m3(tot.somme.remblai)}</span>
         <span>Terrain → fin (d'un coup)</span>${tot.fin ? `<span class="deblai">D ${m3(tot.fin.deblai)}</span><span class="remblai">R ${m3(tot.fin.remblai)}</span>` : `<span class="aide-calage" style="grid-column:span 2">${tot.raison || '—'}</span>`}</div>` : ''}
@@ -1000,6 +1041,26 @@ export function ouvrirPlateformes({
     // Lignes de construction (tirets, leur couleur ; outils communs)
     constructions.dessiner(ctx, (e, n) => versEcran(e, n, vue));
     // Talus (sous les plateformes)
+    // 0.377.0 : zones des décapages (tirets bruns + nom)
+    for (const d of decapages()) {
+      if (!d.zone) continue;
+      const q = d.zone.map(([e, n]) => versEcran(e, n, vue));
+      ctx.save();
+      ctx.strokeStyle = '#92400e';
+      ctx.fillStyle = 'rgba(146, 64, 14, 0.08)';
+      ctx.setLineDash([7, 4]);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      q.forEach((x, i) => (i ? ctx.lineTo(x.x, x.y) : ctx.moveTo(x.x, x.y)));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      const c = q.reduce((a, x) => [a[0] + x.x / q.length, a[1] + x.y / q.length], [0, 0]);
+      ctx.textAlign = 'center';
+      texte(ctx, `${d.nom} −${f2(d.epaisseur)} m`, c[0], c[1], '#92400e', 11, true);
+      ctx.textAlign = 'start';
+    }
     // 0.303.0 : ouvrages (murs, radiers, dalles) : emprise grise, face extérieure en trait épais.
     for (const o of ouvrages()) {
       const { anneaux, faces } = empriseOuvrage(o);
@@ -1662,7 +1723,7 @@ export function ouvrirPlateformes({
       outilsPlan?.rafraichir();
       return majTout();
     }
-    if (['plateforme', 'surprof', 'ouvrage'].includes(etat.outil)) {
+    if (['plateforme', 'surprof', 'ouvrage', 'decapage'].includes(etat.outil)) {
       if (etat.outil === 'surprof' && !etat.saisie && !choisie()) return message('Choisissez d\'abord la plateforme parente (outil « Choisir »), puis dessinez la sur-profondeur dedans.', 4000);
       const s = etat.saisie ?? (etat.saisie = { points: [], parentId: etat.outil === 'surprof' ? choisie()?.id : null });
       const premier = s.points[0];
@@ -1779,7 +1840,7 @@ export function ouvrirPlateformes({
   async function demanderReglagesNouvelle() {
     const modele = nouvellePlateforme(liste(), 'apercu');
     const derniere = liste().at(-1);
-    const refs = [['', '— rien (pas de talus) —'], ...surfaces().map((x) => [x.id, x.nom]), ...etapesCalculees().ordre.map((u) => [surfaceDeUnite(u.id), `Étape : ${u.nom}`]).filter(([id]) => id)];
+    const refs = [['', '— rien (pas de talus) —'], ...surfaces().map((x) => [x.id, x.nom]), ...projet().surfaces.filter((x) => x.type === 'decapage' && !surfaces().some((y) => y.id === x.id)).map((x) => [x.id, x.nom]), ...etapesCalculees().ordre.map((u) => [surfaceDeUnite(u.id), `Étape : ${u.nom}`]).filter(([id]) => id)];
     const v = await demanderChamps({
       titre: 'Nouvelle plateforme',
       champs: [
@@ -1806,6 +1867,7 @@ export function ouvrirPlateformes({
   async function finirPlateforme() {
     const s = etat.saisie;
     if (etat.outil === 'ouvrage') return finirOuvrage();
+    if (etat.outil === 'decapage') return finirDecapage();
     if (!s?.points || s.points.length < 3) return message('Une plateforme a au moins 3 angles.', 3000);
     if (etat.outil === 'surprof') return finirSurprof();
     if (!avantChangement()) return;
@@ -1882,6 +1944,26 @@ export function ouvrirPlateformes({
   }
 
   /** 0.303.0 : mur (face extérieure + épaisseur vers le bâtiment), radier ou dalle (contour + épaisseur). */
+  /** 0.377.0 : zone du décapage dessinée : le décapage est créé. */
+  function finirDecapage() {
+    const s = etat.saisie;
+    const d = etat.decapageEnCours;
+    if (!d) {
+      etat.outil = 'choisir';
+      return majTout();
+    }
+    if (!s?.points || s.points.length < 3) return message('Une zone a au moins 3 points.', 3000);
+    if (!avantChangement()) return;
+    const m = (v) => Math.round(v * 1000) / 1000;
+    d.zone = s.points.map((p) => [m(p.est), m(p.nord)]);
+    decapages().push(d);
+    etat.decapageEnCours = null;
+    etat.saisie = null;
+    etat.outil = 'choisir';
+    message(`${d.nom} : zone décapée de ${f2(d.epaisseur)} m.`, 3000, { ok: true });
+    enregistrer();
+  }
+
   async function finirOuvrage() {
     const s = etat.saisie;
     if (!s?.points || s.points.length < 2) return message('Un ouvrage a au moins 2 points.', 3000);
@@ -2114,6 +2196,11 @@ export function ouvrirPlateformes({
   function idsSurfacesPlateformes() {
     const ids = new Set(projet().surfaces.filter((x) => x.type === 'plateforme' && !x.erreurPlateforme).map((x) => x.id));
     for (const u of [...liste(), ...groupes()]) if (u.terrainId) ids.add(u.terrainId);
+    for (const d of decapages()) {
+      ids.add(d.surfaceId);
+      const x = surfaceDuDecapage(d.id);
+      if (x) ids.add(x);
+    }
     return [...ids];
   }
   // 0.377.0 (demande du 30.11) : couches de la structure visibles sur les coupes : le dessus fini, puis le dessous de chaque
@@ -2244,6 +2331,47 @@ export function ouvrirPlateformes({
     const b = ev.target.closest('button');
     if (!b) return;
     const pf = choisie();
+    if (b.dataset.action === 'decapage-ajouter') {
+      if (!surfaces().length) return message('Aucune surface à décaper : importez un levé de terrain ou une surface Swisstopo.', 4000);
+      const v = await demanderChamps({
+        titre: 'Décapage',
+        champs: [
+          { cle: 'nom', titre: 'Nom', valeur: `Décapage ${decapages().length + 1}` },
+          { cle: 'surfaceId', titre: 'Surface à décaper', choix: surfaces().map((x) => [x.id, x.nom]), valeur: surfaces()[0].id },
+          { cle: 'epaisseur', titre: 'Épaisseur enlevée (m)', valeur: '0.30' },
+          { cle: 'zone', titre: 'Où', choix: [['tout', 'Toute la surface'], ['zone', 'Dans une zone (je la dessine)']], valeur: 'tout' },
+        ],
+      });
+      if (!v) return;
+      const ep = nombre(v.epaisseur);
+      if (!(ep > 0)) return message('Épaisseur illisible (en m, exemple : 0.30).', 3500);
+      const d = { id: nouvelIdentifiant(), nom: v.nom.trim() || `Décapage ${decapages().length + 1}`, surfaceId: v.surfaceId, epaisseur: ep, zone: null };
+      if (v.zone === 'zone') {
+        etat.decapageEnCours = d;
+        etat.outil = 'decapage';
+        etat.saisie = null;
+        return majTout();
+      }
+      if (!avantChangement()) return;
+      decapages().push(d);
+      message(`${d.nom} : toute la surface décapée de ${f2(ep)} m.`, 3000, { ok: true });
+      return enregistrer();
+    }
+    if (b.dataset.decapageRetirer) {
+      if (!avantChangement()) return;
+      projet().decapagesPlateformes = decapages().filter((d) => d.id !== b.dataset.decapageRetirer);
+      return enregistrer();
+    }
+    if (b.dataset.decapageEpaisseur) {
+      const d = decapages().find((x) => x.id === b.dataset.decapageEpaisseur);
+      const t = d ? await demanderTexte({ titre: `Épaisseur de ${d.nom} (m)`, valeur: f2(d.epaisseur) }) : null;
+      const ep = nombre(t);
+      if (t == null) return;
+      if (!(ep > 0)) return message('Épaisseur illisible (en m, exemple : 0.30).', 3500);
+      if (!avantChangement()) return;
+      d.epaisseur = ep;
+      return enregistrer();
+    }
     if (b.dataset.action === 'ajouter-couche-pf' && pf) {
       if (!avantChangement()) return;
       pf.structure = { id: null, nom: 'Tapée', couches: [...(pf.structure?.couches ?? []), { materiau: 'Grave 0/45', epaisseur: 0.3 }] };

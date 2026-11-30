@@ -15857,3 +15857,5 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .ruban-plateformes .groupe-construction .champ-construction { align-self: center; }
 .ruban-calage.ruban-plateformes { flex-wrap: wrap; overflow-x: visible; }
 .table-couches input[type='text']:not(.hv) { width: 100%; box-sizing: border-box; }
+.liste-pf-etapes .ligne-decapage { padding: 5px 8px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--surface); }
+.liste-pf-etapes .ligne-decapage .vols-etape { flex-direction: row; align-items: center; gap: 6px; }
