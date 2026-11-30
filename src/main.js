@@ -2101,6 +2101,8 @@ function ouvrirPlansChantier() {
     lectureSeule: () => lectureSeule(),
     quandRetour: () => navigation.ouvrirPage(),
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
+    // 0.370.0 : coupes de la fenêtre Coupe, à poser sur une feuille (cadre « coupe du projet »).
+    coupesProjet: () => projet.coupes.filter((c) => c.debut && c.fin).map((c) => fenetreCoupes?.pourPdf(c) ?? { ...c, profils: profilsDeCoupe(c) }),
   });
 }
 
@@ -8699,6 +8701,8 @@ function altitudeReferenceCoupe(est, nord) {
 
 fenetreCoupes = creerFenetreCoupes({
   obtenirProjet: () => projet,
+  obtenirCartouche: () => cartoucheActif(projet),
+  message: (texte) => afficherMessage(texte),
   obtenirSurfaces: () => surfacesAffichees().map((s) => ({ id: s.id, nom: s.nom, nature: s.nature })),
   obtenirProfil: (surfaceId, coupe) => profilSurface(trianglesDeSurface(surfaceId), coupe.debut, coupe.fin),
   obtenirPoints: () => pointsAffiches ?? [],
@@ -8828,9 +8832,10 @@ creerEcranExport(moduleExport.zone('plan'), {
       photos: affichees.flatMap((s) => (s.photos ?? []).map((photo) => ({ ...photo, surface: s.nom, legende: [photo.point, photo.legende].filter(Boolean).join(' · ') }))),
       cartouche: cartoucheActif(projet),
       // Coupes cochées « dans le PDF », avec les profils des surfaces traversées.
+      // 0.370.0 : avec tout ce que montre la fenêtre Coupe (points, maquettes, réseaux, cadastre, profondeur, mesures).
       coupes: projet.coupes
         .filter((coupe) => coupe.dansPdf && coupe.debut && coupe.fin)
-        .map((coupe) => ({ ...coupe, profils: profilsDeCoupe(coupe) })),
+        .map((coupe) => fenetreCoupes?.pourPdf(coupe) ?? { ...coupe, profils: profilsDeCoupe(coupe) }),
     };
   },
 });

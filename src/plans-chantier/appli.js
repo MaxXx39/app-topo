@@ -25,7 +25,7 @@ import { bulle } from '../aide/bulles.js';
 import { demanderChoix, demanderTexte, demanderCases } from '../outils/choix.js';
 import { accrocher, sourcesDesPlans, piedPerpendiculaire } from '../topo/accroche.js';
 import { deplacer, versTerrain, versEcran } from '../plan/vue.js';
-import { MAX_DETAILS, FONDS_DETAIL, COULEURS_BORD, ECHELLES_DETAIL, nouveauDetail, redimensionnerBoite, poigneesDeBoite, poigneeSousLePoint } from '../topo/details-feuille.js';
+import { MAX_DETAILS, FONDS_DETAIL, COULEURS_BORD, ECHELLES_DETAIL, nouveauDetail, redimensionnerBoite, poigneesDeBoite, poigneeSousLePoint, MAX_COUPES_FEUILLE, compterCadres, nouvelleCoupeFeuille } from '../topo/details-feuille.js';
 import {
   GENRES, nouveauPlanChantier, ajouterPhase, retirerPhase, ajouterObjet as ajouterObjetBrut, retirerObjet, objetsVisibles, objetSousLePoint, objetsSousLePoint,
   deplacerObjet, lignesPourAccroche, resumeObjet, copiePlan, aire, longueur, sommetSousLePoint, couleurObjet, styleLigne, baseEtiquette, etiquetteSousLePoint, decalEtiquette,
@@ -115,6 +115,7 @@ const ARRONDIS = [['peu', 'Peu arrondi'], ['carre', 'Carré'], ['normal', 'Très
 export function ouvrirPlansChantier({
   projet: projetDonne, modifie, plans: plansDonnes = () => [], points = () => [], listesPoints = null, surfaces = () => [], enregistrer: enregistrerFichier = null,
   auteur = () => '', lectureSeule = () => false, quandRetour = null, message = () => {},
+  coupesProjet = () => [], // 0.370.0 : coupes tracées de la fenêtre Coupe [{ ...coupe, profils, optionsDessin }] (cadres « coupe du projet »)
 }) {
   // Le projet est relu à chaque fois (projet() ou objet) : l'appli peut le remplacer (Drive, Annuler général).
   const leProjet = typeof projetDonne === 'function' ? projetDonne : () => projetDonne;
@@ -1597,8 +1598,9 @@ export function ouvrirPlansChantier({
         ${bouton('data-action="feuille-nord-haut"', '<path d="M12 4V16M8 8L12 4L16 8M6 20H18"/>', 'Nord en haut (rotation 0°)', 'Nord en haut', !r.rotation)}
       </div>
       <div class="groupe-ruban type-details" role="group" aria-label="Cadres de détail"><span class="titre-groupe">Détails</span>
-        ${bouton(`data-action="feuille-detail-nouveau" aria-pressed="${etat.feuilleMode === 'detail-nouveau'}"`, '<rect x="3" y="5" width="12" height="10" rx="1"/><rect x="11" y="11" width="10" height="8" rx="1" fill="#ffffff"/><path d="M17 3V7M15 5H19"/>', `Ajouter un cadre de détail (${MAX_DETAILS} au plus) : cliquez ensuite sur le plan, à l'endroit à montrer`, 'Détail', r.details.length >= MAX_DETAILS).replace('class="outil-ruban"', `class="outil-ruban${etat.feuilleMode === 'detail-nouveau' ? ' actif' : ''}"`)}
-        ${bouton(`data-action="feuille-detail-centre" aria-pressed="${etat.feuilleMode === 'detail-centre'}"`, '<circle cx="12" cy="12" r="3"/><path d="M12 3V7M12 17V21M3 12H7M17 12H21"/>', 'Changer l\'endroit montré par le cadre de détail choisi : cliquez sur le plan', 'Lieu', !etat.detailChoisi).replace('class="outil-ruban"', `class="outil-ruban${etat.feuilleMode === 'detail-centre' ? ' actif' : ''}"`)}
+        ${bouton(`data-action="feuille-detail-nouveau" aria-pressed="${etat.feuilleMode === 'detail-nouveau'}"`, '<rect x="3" y="5" width="12" height="10" rx="1"/><rect x="11" y="11" width="10" height="8" rx="1" fill="#ffffff"/><path d="M17 3V7M15 5H19"/>', `Ajouter un cadre de détail (${MAX_DETAILS} au plus) : cliquez ensuite sur le plan, à l'endroit à montrer`, 'Détail', compterCadres(r.details).details >= MAX_DETAILS).replace('class="outil-ruban"', `class="outil-ruban${etat.feuilleMode === 'detail-nouveau' ? ' actif' : ''}"`)}
+        ${bouton('data-action="feuille-coupe-projet"', '<path d="M3 17L8 11L12 14L17 7L21 10"/><path d="M3 20H21"/>', `Ajouter une coupe du projet (fenêtre Coupe du plan, ${MAX_COUPES_FEUILLE} au plus)`, 'Coupe', compterCadres(r.details).coupes >= MAX_COUPES_FEUILLE)}
+        ${bouton(`data-action="feuille-detail-centre" aria-pressed="${etat.feuilleMode === 'detail-centre'}"`, '<circle cx="12" cy="12" r="3"/><path d="M12 3V7M12 17V21M3 12H7M17 12H21"/>', 'Changer l\'endroit montré par le cadre de détail choisi : cliquez sur le plan', 'Lieu', !etat.detailChoisi || detailChoisi()?.sorte === 'coupe').replace('class="outil-ruban"', `class="outil-ruban${etat.feuilleMode === 'detail-centre' ? ' actif' : ''}"`)}
         ${bouton('data-action="feuille-detail-supprimer"', '<path d="M5 7H19M10 7V4H14V7M7 7L8 20H16L17 7"/>', 'Supprimer le cadre de détail choisi', 'Suppr. détail', !etat.detailChoisi)}
       </div>
       <div class="groupe-ruban type-gabarit" role="group" aria-label="Gabarit"><span class="titre-groupe">Gabarit</span><label class="champ-bande" title="Gabarit : une présentation modèle (de ce projet, ou de tous les projets par Drive), à créer sur ce plan"><span>Gabarit</span>
@@ -1648,6 +1650,7 @@ export function ouvrirPlansChantier({
     plan: plan(), plans: plansFeuille(), plansPar: (idPhase) => plansFeuille(idPhase), points: pointsMontres(), surfaces: plan()?.fond?.surfaces === false ? [] : surfaces(),
     bib: bib(), projet: leProjet(), auteur: auteur(), centre: centreDeDepart(plan(), plansFond()),
     plansTous: plansAvecCalques(plans(), plan()?.fond), // 0.333.0 : pour les cadres de détail (plans au choix)
+    coupesProjet, // 0.370.0 : cadres « coupe du projet »
   });
 
   /** Modifie la liste des cadres de détail de la feuille (copies complétées) : fn(liste). */
@@ -2068,6 +2071,18 @@ export function ouvrirPlansChantier({
     const d = r.details.find((x) => x.id === etat.detailChoisi);
     const liste = r.details.map((x) => `<button type="button" class="bouton-secondaire petit ${x.id === etat.detailChoisi ? 'actif' : ''}" data-detail-choisir="${echapper(x.id)}">${echapper(x.lettre)} · ${echapper(x.titre)}</button>`).join(' ');
     if (!d) return `<p class="aide-calage">Touchez un cadre sur la feuille (ou ici) pour le régler.</p><div class="actions-chantier">${liste}</div>`;
+    if (d.sorte === 'coupe') {
+      // 0.370.0 : cadre « coupe du projet » : la coupe (fenêtre Coupe du plan), le titre, le bord, le repère.
+      const tracees = coupesProjet();
+      return `<div class="actions-chantier">${liste}</div>
+      <label class="champ-calage"><span>Coupe</span><select data-detail="coupeId">${tracees.map((c) => `<option value="${echapper(c.id)}" ${c.id === d.coupeId ? 'selected' : ''}>Coupe ${echapper(c.nom)} – ${echapper(c.nom)}'</option>`).join('')}${tracees.some((c) => c.id === d.coupeId) ? '' : '<option value="" selected>(coupe supprimée)</option>'}</select></label>
+      <label class="champ-calage"><span>Titre</span><input type="text" maxlength="60" value="${echapper(d.titre)}" data-detail="titre"></label>
+      <label class="champ-calage"><span>Bord : épaisseur (mm)</span><input type="number" min="0.1" max="3" step="0.1" value="${d.bord.epaisseur}" data-detail="epaisseur"></label>
+      <label class="champ-calage"><span>Bord : couleur</span>${pastillesCouleur('data-detail', 'couleur', COULEURS_BORD, d.bord.couleur)}</label>
+      <label class="champ-calage"><span>Bord : trait</span><select data-detail="trait">${options([['continu', 'Continu'], ['tirets', 'Tirets']], d.bord.trait)}</select></label>
+      <label class="case-chantier"><input type="checkbox" data-detail="repere" ${d.repere ? 'checked' : ''}> Trait de la coupe sur le plan principal</label>
+      <p class="aide-calage">Le contenu (surfaces, points, hauteurs…) se règle dans la fenêtre Coupe du plan. Glisser le cadre = le déplacer ; ses poignées = changer sa taille.</p>`;
+    }
     return `<div class="actions-chantier">${liste}</div>
       <label class="champ-calage"><span>Titre</span><input type="text" maxlength="60" value="${echapper(d.titre)}" data-detail="titre"></label>
       <label class="champ-calage"><span>Échelle 1 :</span><input type="text" inputmode="numeric" list="echelles-detail" value="${d.echelle}" data-detail="echelle" size="6" autocomplete="off"></label>
@@ -2376,6 +2391,27 @@ export function ouvrirPlansChantier({
       message(etat.feuilleMode === 'vue' ? 'Glisser déplace maintenant la vue ; le plan reste en place.' : texte, 3500);
       return majBandeFeuille();
     }
+    if (b.dataset.action === 'feuille-coupe-projet') {
+      // 0.370.0 : cadre « coupe du projet » : choisir la coupe (fenêtre Coupe du plan), le cadre se place tout seul.
+      const tracees = coupesProjet();
+      if (tracees.length === 0) return message('Aucune coupe tracée : bouton « Coupe » du plan (à côté de « 3D »), puis revenez ici', 6000);
+      if (!avantChangement()) return;
+      (async () => {
+        const id = tracees.length === 1 ? tracees[0].id : await demanderChoix({
+          titre: 'Quelle coupe montrer sur la feuille ?',
+          boutons: [...tracees.map((c, i) => ({ cle: c.id, texte: `Coupe ${c.nom} – ${c.nom}'`, principal: i === 0 })), { cle: '', texte: 'Ne rien ajouter' }],
+        });
+        const coupe = tracees.find((c) => c.id === id);
+        if (!coupe) return;
+        const nouveau = nouvelleCoupeFeuille(reglagesFeuille(plan()).details, coupe);
+        if (!nouveau) return message(`${MAX_COUPES_FEUILLE} coupes au plus sur une feuille`, 4000);
+        modifierDetails((liste) => liste.push(nouveau));
+        etat.detailChoisi = nouveau.id; etat.popupFeuille = 'detail';
+        enregistrer();
+        majFeuille();
+      })();
+      return;
+    }
     if (b.dataset.action === 'feuille-detail-supprimer') {
       if (!etat.detailChoisi || !avantChangement()) return;
       modifierDetails((liste) => { const i = liste.findIndex((x) => x.id === etat.detailChoisi); if (i >= 0) liste.splice(i, 1); });
@@ -2546,7 +2582,11 @@ export function ouvrirPlansChantier({
         if (champ === 'echelle') { const n = Number(String(v).replace(/^\s*1\s*:\s*/, '').replace(',', '.')); if (Number.isFinite(n) && n >= 1 && n <= 10000) d.echelle = n; }
         else if (champ === 'epaisseur') { const n = Number(String(v).replace(',', '.')); if (Number.isFinite(n)) d.bord.epaisseur = Math.min(3, Math.max(0.1, n)); }
         else if (champ === 'couleur' || champ === 'trait') d.bord[champ] = v;
-        else if (champ === 'forme') { d.forme = v === 'rond' ? 'rond' : 'rectangle'; if (d.forme === 'rond') { const t = Math.min(d.fw * feuille.mise.cadre.l, d.fh * feuille.mise.cadre.h); d.fw = t / feuille.mise.cadre.l; d.fh = t / feuille.mise.cadre.h; } }
+        else if (champ === 'coupeId') {
+          d.coupeId = v || null;
+          const c = coupesProjet().find((x) => x.id === v);
+          if (c) { d.lettre = c.nom; d.titre = `Coupe ${c.nom} – ${c.nom}'`; }
+        } else if (champ === 'forme') { d.forme = v === 'rond' ? 'rond' : 'rectangle'; if (d.forme === 'rond') { const t = Math.min(d.fw * feuille.mise.cadre.l, d.fh * feuille.mise.cadre.h); d.fw = t / feuille.mise.cadre.l; d.fh = t / feuille.mise.cadre.h; } }
         else d[champ] = v;
       });
       enregistrer();

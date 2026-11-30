@@ -8,6 +8,8 @@ import { versEcran, versTerrain } from '../plan/vue.js';
 import { dessinerObjets, dessinerLigne, dessinerPrimitives, symboleDeLObjet } from './dessin.js';
 import { dessinerFondSwisstopo, attendreTuiles } from './tuiles.js';
 import { repereDuDetail } from '../topo/details-feuille.js';
+import { preparerDessinCoupe } from '../coupes/dessin.js';
+import { dessinerCoupeCanvas } from '../coupes/canvas.js';
 import { ganttPhases, datesDePhase, metresParMm, styleLigne, couleurObjet, opaciteZone, bordsDesTriangles, contourZoneMm } from '../topo/plan-chantier.js';
 import {
   miseEnPageFeuille, optionsMiseEnPage, cadreSituation, etendueDuCadre, echelleDeSituation, pagesDeLaFeuille, objetsDeLaPage, elementsLegende, vueDuCadre, barreDeLaFeuille, textesCartouche,
@@ -167,6 +169,11 @@ export function dessinerPage(ctx, donnees, prep, pxParMm, { avecTextes = true, l
   for (const det of prep.r.details) {
     const B = mise.boites[`det:${det.id}`];
     if (!B || !det.repere) continue;
+    if (det.sorte === 'coupe') { // 0.370.0 : repère d'une coupe du projet = son trait A – A' sur le plan
+      const cp = coupeDuProjet(donnees, det);
+      if (cp) dessinerRepereCoupe(ctx, cp, vue, s, mise.k, det.bord.couleur);
+      continue;
+    }
     const rep = repereDuDetail(det, B, prep.r.rotation);
     if (rep) dessinerRepereDetail(ctx, rep, vue, s, mise.k, det.bord.couleur);
   }
@@ -175,7 +182,8 @@ export function dessinerPage(ctx, donnees, prep, pxParMm, { avecTextes = true, l
   // --- Cadres de détail (par-dessus le plan, sous le cartouche).
   for (const det of prep.r.details) {
     const B = mise.boites[`det:${det.id}`];
-    if (B && det.centre) dessinerDetail(ctx, donnees, prep, s, det, B, texte, quandTuile);
+    if (B && det.sorte === 'coupe') dessinerCoupeDuProjet(ctx, donnees, prep, s, det, B, texte);
+    else if (B && det.centre) dessinerDetail(ctx, donnees, prep, s, det, B, texte, quandTuile);
   }
 
   // --- Cadre, nord, barre d'échelle.
@@ -320,6 +328,67 @@ function dessinerRepereDetail(ctx, rep, vue, s, k, couleur) {
   ctx.textBaseline = 'middle';
   ctx.fillText(rep.lettre, ancre.x, ancre.y + t * 0.04);
   ctx.restore();
+}
+
+/** Coupe du projet montrée par un cadre (0.370.0) : { ...coupe, profils, optionsDessin } (donnees.coupesProjet) ou null. */
+function coupeDuProjet(donnees, det) {
+  return (donnees.coupesProjet?.() ?? []).find((c) => c.id === det.coupeId) ?? null;
+}
+
+/** Trait de la coupe sur le plan principal (tirets), avec ses noms A et A' aux bouts. */
+function dessinerRepereCoupe(ctx, cp, vue, s, k, couleur) {
+  const a = versEcran(cp.debut.est, cp.debut.nord, vue);
+  const b = versEcran(cp.fin.est, cp.fin.nord, vue);
+  ctx.save();
+  ctx.strokeStyle = couleur;
+  ctx.lineWidth = Math.max(1, 0.45 * s);
+  ctx.setLineDash([3 * s, 1.4 * s]);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const [ux, uy] = [(b.x - a.x) / l, (b.y - a.y) / l];
+  const t = 6 * k * s;
+  ctx.font = `700 ${t.toFixed(1)}px Helvetica, Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = Math.max(1, 0.8 * s);
+  ctx.strokeStyle = '#ffffff';
+  ctx.fillStyle = couleur;
+  for (const [p, nom, sens] of [[a, cp.nom, -1], [b, `${cp.nom}'`, 1]]) {
+    const [x, y] = [p.x + sens * ux * t * 0.9, p.y + sens * uy * t * 0.9];
+    ctx.strokeText(nom, x, y);
+    ctx.fillText(nom, x, y);
+  }
+  ctx.restore();
+}
+
+/** Un cadre « coupe du projet » : fond blanc, la coupe ajustée à la boîte B (mm), bord et titre comme un détail. */
+function dessinerCoupeDuProjet(ctx, donnees, prep, s, det, B, texte) {
+  const { mise } = prep;
+  const mm = (v) => v * s;
+  const cp = coupeDuProjet(donnees, det);
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(mm(B.x), mm(B.y), mm(B.l), mm(B.h));
+  const haut = 7 * mise.k; // bande du titre
+  const dessin = cp ? preparerDessinCoupe(cp, cp.profils ?? [], B.l, Math.max(20, B.h - haut), cp.optionsDessin ?? {}) : null;
+  ctx.beginPath();
+  ctx.rect(mm(B.x), mm(B.y), mm(B.l), mm(B.h));
+  ctx.clip();
+  if (dessin) dessinerCoupeCanvas(ctx, dessin, { ox: B.x, oy: B.y + haut + Math.max(0, (B.h - haut - dessin.hauteurTotale) / 2), s, texte });
+  else texte(cp ? 'Rien à dessiner dans cette coupe' : 'Coupe introuvable (supprimée dans la fenêtre Coupe ?)', B.x + B.l / 2, B.y + B.h / 2, 7 * mise.k, { align: 'center', couleur: '#dc2626' });
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = det.bord.couleur;
+  ctx.lineWidth = Math.max(1, det.bord.epaisseur * s);
+  if (det.bord.trait === 'tirets') ctx.setLineDash([3 * s, 1.6 * s]);
+  ctx.strokeRect(mm(B.x), mm(B.y), mm(B.l), mm(B.h));
+  ctx.restore();
+  const titre = `${det.titre}${dessin ? ` · 1:${dessin.echelle}${dessin.echelle !== dessin.echelleHauteurs ? ` (hauteurs 1:${dessin.echelleHauteurs})` : ''}` : ''}`;
+  texte(titre, B.x + 2 * mise.k, B.y + 4.2 * mise.k, 6.5 * mise.k, { gras: true });
 }
 
 /** Un cadre de détail : un autre endroit du plan, à sa propre échelle, dans la boîte B (mm), avec titre et bord. */

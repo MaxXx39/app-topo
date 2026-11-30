@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.370.0 — Coupe : exports PDF / DXF / image, coupe sur une feuille de Plans de chantier (3e lot du 30.11)
+- **Exporter…** (panneau de la fenêtre Coupe, fenêtre Exporter commune) : **PDF** (toutes les coupes tracées, A4 paysage, 3 par feuille, cartouche ; `creerPdfCoupes` de export/pdf.js), **DXF** (toutes, l'une sous l'autre, X = distance, Y = altitude × exagération ; calques `COUPE_<nom>_…` ; `coupes/dxf-coupe.js`), **Image PNG** (la coupe choisie, 10 px / mm). Noms `affaire_coupes_date`.
+- **PDF du plan** (case « Dans le PDF du plan ») : la coupe y a maintenant tout ce que montre la fenêtre (points, maquettes, réseaux, cadastre, profondeur, mesures ; `pourPdf`) ; 3 coupes par feuille ; titre au-dessus des noms A / A' (il les recouvrait).
+- **Plans de chantier › Présentation › Détails › « Coupe »** : cadre « coupe du projet » (sorte `'coupe'` des cadres de détail, `coupeId`, **2 au plus**, ne compte pas parmi les 2 détails ; `nouvelleCoupeFeuille`, `compterCadres`) : placé, déplacé, redimensionné comme un détail ; contenu = la coupe de la fenêtre Coupe, à l'échelle normalisée qui tient dans le cadre (`coupes/canvas.js`) ; repère = trait A – A' en tirets sur le plan principal. Réglages : coupe, titre, bord, repère.
+- **Fenêtre Exporter** : une erreur de fabrication du fichier s'affiche (plus d'échec silencieux).
+
 ## 0.369.0 — Coupe : profondeur, maquettes IFC, bâtiments 3D, réseaux, cadastre, mesures (2e lot du 30.11)
 - **Éléments** cochables par coupe (`coupe.masques` : id de surface ou de maquette, `'reseaux'`, `'cadastre'`) : maquettes IFC et bâtiments swisstopo 3D coupés (`coupeVerticale`, `maquettesPourCoupe` de plan/coupe-ifc.js ; bâtiments en gris), réseaux (`tuyauxSurCoupe` : tuyau en ellipse posé sur le FE, tranchée en pointillé, terrain = surface de référence), limites du cadastre montré (`croisementsAvecLignes`, posées sur la surface de référence : règle du Z).
 - **Profondeur de vue** (« à tester ») : Aucune (départ), 1, 2, 5, 10 m, Libre (0 à 100 m) ; jusqu'à 10 lignes parallèles derrière la coupe, du côté du regard (`lignesDeProfondeur`) : surfaces et maquettes y sont coupées et dessinées estompées.

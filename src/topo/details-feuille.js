@@ -5,6 +5,9 @@
 // | 'carte' | 'aucun'), plans (null = comme la feuille, sinon liste d'ids de plans), repere (bool) }].
 
 export const MAX_DETAILS = 2;
+// 0.370.0 : un cadre peut aussi montrer une COUPE DU PROJET (fenêtre Coupe du plan) : sorte 'coupe', coupeId = id de la coupe
+// (projet.coupes) ; il se place, se déplace et se redimensionne comme un détail ; repère = le trait de la coupe sur le plan.
+export const MAX_COUPES_FEUILLE = 2;
 export const FONDS_DETAIL = [['blanc', 'Blanc'], ['photo', 'Photo aérienne pâlie'], ['carte', 'Carte nationale'], ['aucun', 'Transparent (plan principal derrière)']];
 export const COULEURS_BORD = [['#1b2b36', 'Noir'], ['#dc2626', 'Rouge'], ['#ea580c', 'Orange'], ['#2563eb', 'Bleu']];
 export const ECHELLES_DETAIL = [10, 20, 25, 50, 100, 200, 250, 500];
@@ -15,6 +18,8 @@ export function detailDe(d = {}, rang = 0) {
   const forme = d.forme === 'rond' ? 'rond' : 'rectangle';
   const borne = (v, mini, maxi, defaut) => Math.min(maxi, Math.max(mini, Number.isFinite(Number(v)) ? Number(v) : defaut));
   return {
+    sorte: d.sorte === 'coupe' ? 'coupe' : 'detail',
+    coupeId: d.sorte === 'coupe' ? d.coupeId ?? null : null,
     id: d.id ?? `det-${rang}`,
     lettre: d.lettre ?? LETTRES[rang] ?? String(rang + 1),
     titre: d.titre ?? `Détail ${d.lettre ?? LETTRES[rang] ?? rang + 1}`,
@@ -36,10 +41,27 @@ export function detailDe(d = {}, rang = 0) {
 }
 
 /** Les cadres de détail d'une feuille (2 au plus), complétés. */
-export const detailsDe = (feuille) => (Array.isArray(feuille?.details) ? feuille.details : []).slice(0, MAX_DETAILS).map((d, i) => detailDe(d, i));
+export function detailsDe(feuille) {
+  const tous = Array.isArray(feuille?.details) ? feuille.details : [];
+  // 2 détails au plus, et 2 coupes du projet au plus (0.370.0), dans l'ordre de la liste.
+  let [nDetails, nCoupes] = [0, 0];
+  return tous.filter((d) => (d?.sorte === 'coupe' ? ++nCoupes <= MAX_COUPES_FEUILLE : ++nDetails <= MAX_DETAILS)).map((d, i) => detailDe(d, i));
+}
+
+/** Nombre de cadres de chaque sorte : { details, coupes }. */
+export function compterCadres(details) {
+  return { details: details.filter((d) => d.sorte !== 'coupe').length, coupes: details.filter((d) => d.sorte === 'coupe').length };
+}
+
+/** Nouveau cadre « coupe du projet » (0.370.0) ; null s'il y en a déjà 2. coupe : { id, nom }. Bord de la couleur noire, pas de fond photo. */
+export function nouvelleCoupeFeuille(details, coupe) {
+  if (compterCadres(details).coupes >= MAX_COUPES_FEUILLE) return null;
+  return detailDe({ id: `cp-${Date.now().toString(36)}${details.length}`, sorte: 'coupe', coupeId: coupe.id, lettre: coupe.nom, titre: `Coupe ${coupe.nom} – ${coupe.nom}'`, fw: 0.5, fh: 0.28 }, details.length);
+}
 
 /** Nouveau cadre de détail centré sur un point du terrain ; lettre libre (A, puis B). Renvoie null s'il y en a déjà 2. */
-export function nouveauDetail(details, centre, echelleDuPlan = 200) {
+export function nouveauDetail(tous, centre, echelleDuPlan = 200) {
+  const details = tous.filter((d) => d.sorte !== 'coupe'); // 0.370.0 : les coupes du projet ne comptent pas
   if (details.length >= MAX_DETAILS) return null;
   const lettre = LETTRES.find((l) => !details.some((d) => d.lettre === l)) ?? String(details.length + 1);
   const rang = LETTRES.indexOf(lettre);

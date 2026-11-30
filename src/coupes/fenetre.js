@@ -19,6 +19,28 @@ import { nouvelleCoupe, DISTANCES_POINTS, DISTANCE_POINTS_DEPART, PROFONDEURS } 
 import { altitudeAUtiliser } from '../topo/altitude-reference.js';
 import { preparerDessinCoupe, coupeEnSvg, texteEchellesCoupe, couleurCoupe, EXAGERATIONS_COUPE } from './dessin.js';
 import { estDansAppliAndroid, estDansAppliWindows } from '../android/pont.js';
+import { ouvrirFenetreExport } from '../export/fenetre-export.js';
+import { enregistrer } from '../export/ecran.js';
+import { nomFichierExport } from '../outils/nom-fichier.js';
+import { genererDxfCoupes } from './dxf-coupe.js';
+
+// Styles du dessin écrits dans l'image PNG (les couleurs de style.css, sans variables).
+const STYLE_IMAGE = `
+  text { font: 3px sans-serif; fill: #5f6d77; }
+  text.extremite { font-size: 4px; font-weight: 700; fill: #1b2b36; }
+  .grille { stroke: #dde2e6; stroke-width: 0.15; }
+  .axe { fill: none; stroke: #1b2b36; stroke-width: 0.3; }
+  .profil { fill: none; stroke-width: 0.6; stroke-linejoin: round; }
+  .profil.arriere { opacity: 0.3; stroke-width: 0.4; }
+  .objet-coupe { stroke-width: 0.35; } polyline.objet-coupe { fill: none; } .objet-coupe.pale { opacity: 0.28; }
+  .tuyau-coupe { stroke-width: 0.35; }
+  .tranchee-coupe { fill: none; stroke: #92400e; stroke-width: 0.3; stroke-dasharray: 1 0.6; }
+  .limite-coupe { stroke: #65a30d; stroke-width: 0.5; }
+  .point-coupe { fill: #1b2b36; stroke: #ffffff; stroke-width: 0.25; } .point-coupe.pose { fill: #ffffff; stroke: #1b2b36; stroke-width: 0.35; }
+  text.nom-point-coupe { font-size: 2.4px; fill: #1b2b36; }
+  .mesure-coupe { stroke: #1b2b36; stroke-width: 0.3; stroke-dasharray: 1.2 0.6; }
+  .bout-mesure-coupe { fill: #f6ab07; stroke: #1b2b36; stroke-width: 0.2; }
+  text.texte-mesure-coupe { font-size: 2.6px; font-weight: 700; fill: #1b2b36; }`;
 
 // Taille du dessin d'une coupe (mm de la viewBox, mis à la largeur de la fenêtre).
 const DESSIN = { largeur: 170, hauteur: 70 };
@@ -57,10 +79,11 @@ function ecrirePosition(position) {
  * - commencerTrace(coupe), arreterTrace(), traceEnCours() : tracé sur le plan (2 touchers)
  * - lectureSeule() : vrai si le projet ne peut pas être modifié (main Drive chez un autre) ; dit pourquoi
  * - quandChange() : après chaque modification
+ * - obtenirCartouche() : cartouche de l'affaire (nom des fichiers, PDF) ; message(texte) : petit message à l'écran
  * Renvoie { ouvrir(idCoupe?), fermer(), rafraichir(), estOuverte(), reduire(), restaurer() }.
  */
 export function creerFenetreCoupes(options) {
-  const { obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, obtenirMaquettes = () => [], obtenirReseaux = () => [], obtenirLimites = () => [], commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange } = options;
+  const { obtenirCartouche, message, obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, obtenirMaquettes = () => [], obtenirReseaux = () => [], obtenirLimites = () => [], commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange } = options;
   let fenetre = null;
   let choisie = null; // id de la coupe réglée dans le panneau
   let reduite = false;
@@ -215,6 +238,7 @@ export function creerFenetreCoupes(options) {
       choisie = cible.dataset.id;
       return afficher();
     }
+    if (action === 'exporter') return exporter();
     if (action === 'annuler-trace') {
       arreterTrace();
       reduite = false;
@@ -291,7 +315,7 @@ export function creerFenetreCoupes(options) {
    * Dessin d'une coupe : surfaces cochées, points proches (posés sur la surface si leur Z n'est pas cru), maquettes IFC et
    * bâtiments coupés, tuyaux des réseaux, limites du cadastre (posées sur la surface), profondeur de vue (estompée), mesures.
    */
-  function dessinDe(coupe) {
+  function donneesDe(coupe) {
     if (!coupe.debut || !coupe.fin) return null;
     const masques = new Set(coupe.masques ?? []);
     const longueur = longueurCoupe(coupe.debut, coupe.fin) || 1;
@@ -328,9 +352,68 @@ export function creerFenetreCoupes(options) {
     // Limites du cadastre : à plat (Z 0) dans le plan, donc posées sur la surface de référence.
     const limites = masques.has('cadastre') ? [] : croisementsAvecLignes(obtenirLimites(), coupe.debut, coupe.fin)
       .map((d) => ({ distance: d, altitude: terrainEn(d) }));
-    const dessin = preparerDessinCoupe(coupe, profils, DESSIN.largeur, DESSIN.hauteur, { points, objets, tuyaux, limites, arrieres, mesures: coupe.mesures ?? [] });
+    return { profils, options: { points, objets, tuyaux, limites, arrieres, mesures: coupe.mesures ?? [] } };
+  }
+
+  /** Dessin d'une coupe à l'écran (gardé pour l'outil Mesurer). */
+  function dessinDe(coupe) {
+    const donnees = donneesDe(coupe);
+    const dessin = donnees ? preparerDessinCoupe(coupe, donnees.profils, DESSIN.largeur, DESSIN.hauteur, donnees.options) : null;
     dessins.set(coupe.id, dessin);
     return dessin;
+  }
+
+  /**
+   * Exporter (0.370.0) : PDF (toutes les coupes, A4, 3 par feuille), DXF (toutes, l'une sous l'autre) ou image PNG
+   * (la coupe choisie, telle qu'elle se voit). Nom « affaire_coupes_date ».
+   */
+  function exporter() {
+    const tracees = coupes().filter((c) => c.debut && c.fin);
+    if (tracees.length === 0) return message?.('Aucune coupe tracée à exporter');
+    const coupe = coupeChoisie();
+    const nomDe = (contenu, extension) => `${nomFichierExport(obtenirCartouche?.()?.affaire, contenu)}.${extension}`;
+    ouvrirFenetreExport({
+      titre: 'Coupes',
+      formats: [['pdf', 'PDF', 'toutes les coupes'], ['dxf', 'DXF', 'toutes les coupes'], ['png', 'Image', `la coupe ${coupe?.nom ?? ''}`]],
+      enregistrer,
+      message: message ?? (() => {}),
+      fabriquer: async (format) => {
+        if (format === 'dxf') {
+          const texte = genererDxfCoupes(tracees.map((c) => ({ coupe: c, ...donneesDe(c) })));
+          return { blob: new Blob([texte], { type: 'application/dxf' }), nom: nomDe('coupes', 'dxf') };
+        }
+        if (format === 'png') return { blob: await imagePng(coupe), nom: nomDe(`coupe_${coupe.nom}`, 'png') };
+        const { creerPdfCoupes } = await import('../export/pdf.js');
+        const doc = creerPdfCoupes({ coupes: tracees.map((c) => pourPdf(c)), cartouche: obtenirCartouche?.() ?? {} });
+        if (!doc) throw new Error('Rien à dessiner dans les coupes (aucune surface, aucun point ni objet traversé).');
+        return { blob: doc.output('blob'), nom: nomDe('coupes', 'pdf') };
+      },
+    });
+  }
+
+  /** Coupe prête pour le PDF : { ...coupe, profils, optionsDessin } (aussi pour le PDF du plan, case « Dans le PDF du plan »). */
+  function pourPdf(coupe) {
+    const donnees = donneesDe(coupe) ?? { profils: [], options: {} };
+    return { ...coupe, profils: donnees.profils, optionsDessin: donnees.options };
+  }
+
+  /** Image PNG de la coupe (dessin de l'écran, styles écrits dedans, fond blanc, 10 pixels par mm). */
+  async function imagePng(coupe) {
+    const donnees = donneesDe(coupe);
+    const dessin = donnees && preparerDessinCoupe(coupe, donnees.profils, DESSIN.largeur, DESSIN.hauteur, donnees.options);
+    if (!dessin) throw new Error(`La coupe ${coupe.nom} n'a rien à dessiner.`);
+    const svg = coupeEnSvg(dessin, DESSIN.largeur).replace('>', `><style>${STYLE_IMAGE}</style>`);
+    const [largeur, hauteur] = [DESSIN.largeur * 10, Math.ceil(dessin.hauteurTotale * 10)];
+    const image = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${largeur}" height="${hauteur}" `))}`;
+    await image.decode();
+    const toile = document.createElement('canvas');
+    [toile.width, toile.height] = [largeur, hauteur];
+    const contexte = toile.getContext('2d');
+    contexte.fillStyle = '#ffffff';
+    contexte.fillRect(0, 0, largeur, hauteur);
+    contexte.drawImage(image, 0, 0, largeur, hauteur);
+    return new Promise((resoudre) => toile.toBlob(resoudre, 'image/png'));
   }
 
   /**
@@ -446,6 +529,7 @@ export function creerFenetreCoupes(options) {
       <h4>Affichage</h4>
       <div class="ligne-coupe"><span>Hauteurs</span>${choix(EXAGERATIONS_COUPE, EXAGERATIONS_COUPE.includes(coupe.exageration) ? coupe.exageration : 1, 'exageration', (v) => `×${v}`)}</div>
       <label class="case"><input type="checkbox" data-champ="pdf" ${coupe.dansPdf ? 'checked' : ''} /> Dans le PDF du plan</label>
+      <div class="ligne-coupe"><button type="button" class="bouton" data-action="exporter">Exporter…</button></div>
       <div class="ligne-coupe"><button type="button" class="bouton-lien" data-action="supprimer" data-id="${id}">Supprimer la coupe ${nom}</button></div>`;
   }
 
@@ -497,5 +581,5 @@ export function creerFenetreCoupes(options) {
     if (vues) vues.scrollTop = defilement;
   }
 
-  return { ouvrir, fermer, reduire, restaurer, rafraichir, apresTrace, estOuverte: () => Boolean(fenetre?.open) };
+  return { ouvrir, fermer, reduire, restaurer, rafraichir, apresTrace, pourPdf, estOuverte: () => Boolean(fenetre?.open) };
 }

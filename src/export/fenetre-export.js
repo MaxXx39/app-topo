@@ -71,7 +71,15 @@ export function ouvrirFenetreExport({ titre, resume = null, formats = null, opti
       return;
     }
     const choix = Object.fromEntries(options.map((o) => [o.cle, o.formats.includes(format) && fenetre.querySelector(`[data-option-case="${o.cle}"]`).checked]));
-    const { blob, nom } = await fabriquer(format, choix);
+    // 0.370.0 : un fichier impossible à fabriquer le dit (jamais d'échec silencieux).
+    let fichier;
+    try {
+      fichier = await fabriquer(format, choix);
+    } catch (erreur) {
+      message(erreur?.message || 'Le fichier n\'a pas pu être fabriqué');
+      return;
+    }
+    const { blob, nom } = fichier;
     if (cle === 'apercu') {
       // L'aperçu se pose par-dessus ; « Exporter » ou « Fermer » ramène ici (Enregistrer, mail…).
       const { montrerApercuPdf } = await import('./apercu-pdf.js');

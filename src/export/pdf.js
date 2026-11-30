@@ -164,11 +164,11 @@ export async function creerPdf({ stocks, resultats, points, cartouche, echelleIm
     echelle ??= page.echelle;
     if (page.messageFond && !messages.includes(page.messageFond)) messages.push(page.messageFond);
   }
-  // Feuille des coupes (A4)
-  const coupesDessinables = coupes.filter((coupe) => coupe.profils.some((p) => p.lignes.length > 0));
-  if (coupesDessinables.length > 0) {
+  // Feuilles des coupes (A4) : 3 coupes par feuille au plus (0.370.0 : nombre libre de coupes).
+  const coupesDessinables = coupes.filter(coupeDessinable);
+  for (let debut = 0; debut < coupesDessinables.length; debut += COUPES_PAR_PAGE) {
     nouvelleFeuille('a4');
-    dessinerPageCoupes(doc, coupesDessinables, cartouche);
+    dessinerPageCoupes(doc, coupesDessinables.slice(debut, debut + COUPES_PAR_PAGE), cartouche);
   }
   // Photos qui ne tiennent pas dans la colonne : 4 par feuille, à la suite
   for (let debut = 0; debut < photosAPlacer.length; debut += PHOTOS_PAR_PAGE) {
@@ -984,6 +984,31 @@ function dessinerTraitsCoupes(doc, coupes, versPapier) {
   }
 }
 
+/** Coupes par feuille A4 (0.370.0). */
+export const COUPES_PAR_PAGE = 3;
+
+/** Vrai si la coupe a quelque chose à dessiner (surfaces, points, objets…). coupe : { profils, optionsDessin }. */
+function coupeDessinable(coupe) {
+  return Boolean(coupe.debut && coupe.fin && preparerDessinCoupe(coupe, coupe.profils ?? [], 100, 60, coupe.optionsDessin ?? {}));
+}
+
+/**
+ * PDF des coupes seules (0.370.0, Exporter de la fenêtre Coupe) : A4 paysage, 3 coupes par feuille, cartouche.
+ * coupes : [{ ...coupe, profils, optionsDessin }]. Renvoie le document jsPDF (null s'il n'y a rien à dessiner).
+ */
+export function creerPdfCoupes({ coupes, cartouche }) {
+  const dessinables = coupes.filter(coupeDessinable);
+  if (dessinables.length === 0) return null;
+  appliquerFormat('a4', 'paysage');
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  doc.setFont('helvetica', 'normal');
+  for (let debut = 0; debut < dessinables.length; debut += COUPES_PAR_PAGE) {
+    if (debut > 0) doc.addPage('a4', 'landscape');
+    dessinerPageCoupes(doc, dessinables.slice(debut, debut + COUPES_PAR_PAGE), cartouche);
+  }
+  return doc;
+}
+
 /**
  * Feuille « Coupes » : les coupes l'une sous l'autre dans le cadre de gauche ; à droite le titre,
  * les échelles de chaque coupe, la légende des surfaces et le cartouche.
@@ -993,7 +1018,7 @@ function dessinerPageCoupes(doc, coupes, cartouche) {
   const hauteurCoupe = CADRE_PLAN.hauteur / coupes.length;
   const dessins = coupes.map((coupe, i) => {
     const zone = { x: CADRE_PLAN.x + 3, y: CADRE_PLAN.y + i * hauteurCoupe + 4, largeur: CADRE_PLAN.largeur - 6, hauteur: hauteurCoupe - 8 };
-    const dessin = preparerDessinCoupe(coupe, coupe.profils, zone.largeur, zone.hauteur);
+    const dessin = preparerDessinCoupe(coupe, coupe.profils ?? [], zone.largeur, zone.hauteur, coupe.optionsDessin ?? {});
     if (i > 0) {
       trait(doc, COULEURS.gris, 0.2);
       doc.line(CADRE_PLAN.x, CADRE_PLAN.y + i * hauteurCoupe, CADRE_PLAN.x + CADRE_PLAN.largeur, CADRE_PLAN.y + i * hauteurCoupe);
@@ -1035,7 +1060,7 @@ function dessinerPageCoupes(doc, coupes, cartouche) {
   }
   doc.setFontSize(6);
   doc.setTextColor(...COULEURS.gris);
-  doc.text(doc.splitTextToSize('Altitudes et longueurs en m. Coupes tracées sur le plan (A – A\', B – B\').', COLONNE.largeur), x, y + 2);
+  doc.text(doc.splitTextToSize('Altitudes et longueurs en m. Coupes tracées sur le plan (A – A\', B – B\'…). Rond vide : point posé sur la surface.', COLONNE.largeur), x, y + 2);
   const texteEchelle = dessins.map(({ dessin }) => `1:${dessin.echelle}`).join(' / ');
   dessinerCartouche(doc, { ...cartouche, texteEchelle });
 }
@@ -1066,15 +1091,68 @@ function dessinerCoupePdf(doc, dessin, ox, oy) {
   doc.setTextColor(...COULEURS.texte);
   for (const { x, texte } of dessin.extremites) doc.text(texte, X(x), Y(cadre.y - 1.5), { align: 'center' });
   doc.setFontSize(7);
-  doc.text(`${dessin.titre}   ${texteEchellesCoupe(dessin)}`, X(cadre.x + cadre.largeur), Y(cadre.y - 1.5), { align: 'right' });
+  // 0.370.0 : titre au-dessus des noms A / A' (il les recouvrait quand la coupe prend toute la largeur).
+  doc.text(`${dessin.titre}   ${texteEchellesCoupe(dessin)}`, X(cadre.x + cadre.largeur), Y(cadre.y - 5.2), { align: 'right' });
   doc.setFont('helvetica', 'normal');
+  // 0.370.0 : profondeur de vue (couleur éclaircie), objets coupés, tranchées et tuyaux, limites du cadastre.
+  const ligneBrisee = (pts) => {
+    for (let i = 0; i + 1 < pts.length; i++) doc.line(X(pts[i].x), Y(pts[i].y), X(pts[i + 1].x), Y(pts[i + 1].y));
+  };
+  for (const { couleur, lignes } of dessin.arrieres ?? []) {
+    trait(doc, eclaircir(couleur, 0.7), 0.25);
+    for (const ligne of lignes) ligneBrisee(ligne);
+  }
+  for (const o of dessin.objets ?? []) {
+    const rvb = hexEnRvb(o.couleur ?? '#64748b');
+    trait(doc, o.pale ? eclaircir(rvb, 0.7) : rvb, 0.25);
+    if (o.ferme && o.points.length >= 3) {
+      doc.setFillColor(...eclaircir(rvb, o.pale ? 0.92 : 0.8));
+      polygonePlein(doc, o.points.map((p) => ({ x: X(p.x), y: Y(p.y) })), 'FD');
+    } else ligneBrisee(o.points);
+  }
+  for (const t of dessin.tuyaux ?? []) {
+    const rvb = hexEnRvb(t.couleur ?? '#64748b');
+    if (t.forme.length > 1) {
+      trait(doc, [146, 64, 14], 0.2);
+      doc.setLineDashPattern([0.8, 0.5], 0);
+      ligneBrisee(t.forme);
+      doc.setLineDashPattern([], 0);
+    }
+    trait(doc, rvb, 0.3);
+    doc.setFillColor(...eclaircir(rvb, 0.6));
+    doc.ellipse(X(t.cx), Y(t.cy), t.rx, t.ry, 'FD');
+  }
+  trait(doc, [101, 163, 13], 0.4);
+  for (const l of dessin.limites ?? []) doc.line(X(l.x), Y(l.y - 3), X(l.x), Y(l.y + 1));
   // Profils des surfaces
   for (const { couleur, lignes } of dessin.courbes) {
     trait(doc, couleur, 0.45);
-    for (const ligne of lignes) {
-      for (let i = 0; i + 1 < ligne.length; i++) doc.line(X(ligne[i].x), Y(ligne[i].y), X(ligne[i + 1].x), Y(ligne[i + 1].y));
-    }
+    for (const ligne of lignes) ligneBrisee(ligne);
   }
+  // Points proches (rond plein ; rond vide s'il est posé sur la surface) et leur nom.
+  doc.setFontSize(5);
+  doc.setTextColor(...COULEURS.texte);
+  for (const p of dessin.points ?? []) {
+    trait(doc, COULEURS.texte, 0.2);
+    doc.setFillColor(...(p.posee ? [255, 255, 255] : COULEURS.texte));
+    doc.circle(X(p.x), Y(p.y), 0.6, 'FD');
+    doc.text(String(p.nom ?? ''), X(p.x), Y(p.y - 1.3), { align: 'center' });
+  }
+  // Mesures : trait pointillé et texte au milieu.
+  for (const m of dessin.mesures ?? []) {
+    trait(doc, COULEURS.texte, 0.25);
+    doc.setLineDashPattern([1, 0.6], 0);
+    doc.line(X(m.x1), Y(m.y1), X(m.x2), Y(m.y2));
+    doc.setLineDashPattern([], 0);
+    doc.setFont('helvetica', 'bold');
+    doc.text(m.texte, X((m.x1 + m.x2) / 2), Y(Math.min(m.y1, m.y2) - 1.5), { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+  }
+}
+
+/** Couleur [R, V, B] mélangée avec du blanc (part = 0 : la couleur, 1 : blanc). */
+function eclaircir([r, v, b], part) {
+  return [r, v, b].map((c) => Math.round(c + (255 - c) * part));
 }
 
 /** Choisit la couleur et l'épaisseur (mm) des traits. */
