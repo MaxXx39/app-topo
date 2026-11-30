@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { prolongerPolyligne, ajusterPolyligne } from '../src/topo/modifier-plan.js';
+import { prolongerPolyligne, ajusterPolyligne, couperPolyligne } from '../src/topo/modifier-plan.js';
 
 describe('Prolonger', () => {
   it('prolonge le bout le plus proche jusqu\'à une droite', () => {
@@ -33,5 +33,22 @@ describe('Ajuster', () => {
   });
   it('rien si la droite ne traverse pas', () => {
     expect(ajusterPolyligne([[0, 0], [10, 0]], [8, 3], [[20, -5], [20, 5]])).toBeNull();
+  });
+});
+
+describe('Couper une ligne (0.374.0)', () => {
+  it('coupe au pied du clic et garde les 2 morceaux', () => {
+    const [a, b] = couperPolyligne([[0, 0], [10, 0], [10, 10]], [4, 1]);
+    expect(a).toEqual([[0, 0], [4, 0]]);
+    expect(b).toEqual([[4, 0], [10, 0], [10, 10]]);
+  });
+  it('coupe sur le 2e segment', () => {
+    const [a, b] = couperPolyligne([[0, 0], [10, 0], [10, 10]], [11, 6]);
+    expect(a).toEqual([[0, 0], [10, 0], [10, 6]]);
+    expect(b).toEqual([[10, 6], [10, 10]]);
+  });
+  it('un clic sur un bout ne coupe rien', () => {
+    expect(couperPolyligne([[0, 0], [10, 0]], [-3, 0])).toBeNull();
+    expect(couperPolyligne([[0, 0], [10, 0]], [12, 1])).toBeNull();
   });
 });

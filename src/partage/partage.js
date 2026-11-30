@@ -677,6 +677,10 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
       lireFichier: (id) => avecDrive((s) => s.lireFichierMateriel(id)),
       journaux: () => avecDrive((s) => s.lireJournaux()), // recap : journaux de toutes les tablettes (Planning › Réel / Comparer)
       supprimerFichier: (id) => avecDrive((s) => s.supprimerFichierMateriel(id)),
+      // 0.374.0 : une seule personne à la fois (verrou du dossier Matériel, comme la main d'un projet).
+      verrou: () => avecDrive((s) => s.lireVerrouMateriel()),
+      prendre: (options) => avecDrive((s) => s.prendreVerrouMateriel(options)),
+      rendre: () => avecDrive((s) => s.rendreVerrouMateriel()),
       retenirNoms: (parc) => retenirNomsMateriel(nomsPourTablettes(parc), parc.modifieLe),
     },
 

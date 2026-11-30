@@ -1,0 +1,570 @@
+// Fenêtre 3D (0.371.0, Intermédiaire, bouton « 3D » du plan ; refonte du 30.11, three.js) : vraie 3D du projet.
+//  - Éléments à cocher, chacun avec sa transparence : surfaces, maquettes IFC, bâtiments swisstopo 3D, points, plans DXF
+//    et cadastre (posés sur la surface : règle du Z), réseaux (tubes), coupes de la fenêtre Coupe (plans verticaux).
+//  - Fond (ciel, blanc, gris, noir), grille au sol, axes, exagération des hauteurs, couleurs selon l'altitude ou par élément.
+//  - Naviguer : glisser = tourner ; clic droit / 2 doigts = déplacer ; molette / pincer = zoomer ; ⌖ recentrer, ⤓ dessus.
+//  - Même allure que la fenêtre Coupe (outils/fenetre-flottante.js) : flottante sur PC, plein écran + tiroir sur tablette.
+// La partie three.js (moteur-3d.js) n'est chargée qu'à la 1re ouverture. Sans WebGL : message, et l'ancienne vue 3D.
+import { echapper } from '../outils/echapper.js';
+import { bulle } from '../aide/bulles.js';
+import { fenetreEnPleinEcran, installerFenetreFlottante } from '../outils/fenetre-flottante.js';
+import { cadreDesSommets, pointsPoses, lignesPosees, CHOIX_FONDS, EXAGERATIONS_3D } from './preparation.js';
+import { mosaiqueOrtho, zoneDesSommets } from './ortho.js';
+import { trianglesMaquette } from '../topo/ifc.js';
+import { couleurDuType } from '../topo/reseau.js';
+import { couleurCoupe } from '../coupes/dessin.js';
+import { ouvrirFenetreExport } from '../export/fenetre-export.js';
+import { enregistrer } from '../export/ecran.js';
+import { nomFichierExport } from '../outils/nom-fichier.js';
+import { demanderTexte } from '../outils/choix.js';
+import { genererDxf3d } from './dxf-3d.js';
+import { nouvelleVue3d, reglagesDeLaVue } from './vues.js';
+import { rangerParCategorie, parEtape, REPLIEE_AU_DELA } from './categories.js';
+import { trianglesHorsEmprise } from '../topo/emprise-3d.js';
+
+const CLE_POSITION = 'topo-fenetre-3d'; // place et taille de la fenêtre flottante (par appareil)
+const CLE_REGLAGES = 'topo-vue3d'; // fond, grille, axes, exagération, couleurs, éléments cachés, transparences (par appareil)
+const COULEUR_IFC = '#d6d3d1';
+const COULEUR_BATIMENTS = '#b8c0cc';
+const COULEUR_POINTS = '#1b2b36';
+const RVB_EN_HEX = (rvb) => `#${rvb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+
+/** Vrai si l'appareil sait dessiner en WebGL. */
+export function webglDisponible() {
+  try {
+    const toile = document.createElement('canvas');
+    return Boolean(toile.getContext('webgl2') || toile.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+function lireReglages() {
+  const defaut = { fond: 'ciel', grille: true, axes: true, exageration: 1, couleurs: 'altitude', cachees: [], opacites: {}, images: {} };
+  try {
+    return { ...defaut, ...JSON.parse(localStorage.getItem(CLE_REGLAGES) ?? '{}') };
+  } catch {
+    return defaut;
+  }
+}
+
+function ecrireReglages(reglages) {
+  try {
+    localStorage.setItem(CLE_REGLAGES, JSON.stringify(reglages));
+  } catch {
+    // rien : réglages de départ à la prochaine ouverture
+  }
+}
+
+/** Résumé de ce qui est montré (pour savoir s'il faut refaire la scène). */
+function signatureDe(d) {
+  return JSON.stringify([
+    (d.surfaces ?? []).map((s) => [s.id, s.triangles.length, s.etape ?? null]),
+    (d.maquettes ?? []).map((m) => [m.id, m.cache?.size ?? 0]),
+    (d.points ?? []).length,
+    (d.plans ?? []).map((p) => [p.id, p.lignes?.length ?? 0]),
+    (d.reseaux ?? []).map((r) => [r.id, r.sommets?.length ?? 0, r.diametre]),
+    (d.coupes ?? []).map((c) => [c.id, c.debut, c.fin, c.couleur]),
+  ]);
+}
+
+/**
+ * Crée la fenêtre 3D. Options :
+ * - obtenirDonnees() : { surfaces [{ id, nom, nature, triangles }], maquettes [{ id, nom, batiments, maquette, cache }],
+ *   points [{ nom, est, nord, altitude }], plans [{ id, nom, lignes [{ points, couleur }] }], reseaux (projet.canalisations),
+ *   coupes (coupes tracées de la fenêtre Coupe) }
+ * - altitudeReference(est, nord) : altitude de la surface de référence (m) ou null (règle du Z)
+ * - obtenirCartouche() : nom des fichiers ; message(texte)
+ * - obtenirProjet() : projet ouvert (projet.vues3d : vues enregistrées, partagées par Drive avec le projet, 0.373.0) ;
+ *   lectureSeule() : vrai si le projet ne peut pas être modifié (dit pourquoi) ; quandChange() : après une modification ;
+ *   auteur() : nom de l'appareil ou de l'utilisateur (noté dans la vue)
+ * Renvoie { ouvrir(), fermer(), rafraichir(), estOuverte() }.
+ */
+export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCartouche = () => ({}), message = () => {}, obtenirProjet = () => null, lectureSeule = () => false, quandChange = () => {}, auteur = () => '' }) {
+  let fenetre = null;
+  let moteur = null; // scène three.js (moteur-3d.js)
+  let elements = [];
+  let reglages = lireReglages();
+  let onglet = 'elements';
+  const categoriesOuvertes = new Map(); // `${onglet}:${catégorie}` → dépliée ?
+  let tiroirOuvert = false;
+  let panneauReplie = false;
+  let prevu = false;
+  let signature = '';
+
+  function creer() {
+    fenetre = document.createElement('dialog');
+    fenetre.className = `fenetre-coupe fenetre-vue3d ${fenetreEnPleinEcran() ? 'plein-ecran' : 'flottante'}`;
+    fenetre.setAttribute('aria-label', 'Vue 3D');
+    fenetre.innerHTML = `
+      <div class="barre-coupe">
+        <strong>▣ 3D</strong> ${bulle('fenetre3d')}
+        <span class="espace"></span>
+        <button type="button" class="bouton-secondaire bouton-tiroir-3d" data-action="tiroir" aria-expanded="false">⚙ Réglages</button>
+        ${fenetreEnPleinEcran() ? '' : '<button type="button" class="bouton-barre" data-action="autre-fenetre" title="Ouvrir la 3D dans une fenêtre à part (à glisser sur un 2e écran)" aria-label="Fenêtre à part">⧉</button>'}
+        <button type="button" class="bouton-barre" data-action="fermer" aria-label="Fermer la vue 3D" title="Fermer">✕</button>
+      </div>
+      <div class="corps-coupe">
+        <div class="zone-3d">
+          <canvas class="toile-vue3d" aria-label="Vue 3D du projet"></canvas>
+          <div class="boussole-3d" aria-hidden="true"><span>N</span></div>
+          <div class="outils-vue3d">
+            <button type="button" class="bouton-barre" data-action="recentrer" title="Recentrer (vue de départ)" aria-label="Recentrer">⌖</button>
+            <button type="button" class="bouton-barre" data-action="dessus" title="Vu de dessus" aria-label="Vu de dessus">⤓</button>
+            <button type="button" class="bouton-barre" data-action="zoom-plus" aria-label="Zoomer">＋</button>
+            <button type="button" class="bouton-barre" data-action="zoom-moins" aria-label="Dézoomer">−</button>
+            <button type="button" class="bouton-barre" data-action="image" title="Exporter (image, PDF, DXF 3D)" aria-label="Exporter">⇩</button>
+          </div>
+          <p class="vide-3d" hidden></p>
+        </div>
+        <button type="button" class="bouton-replier-panneau" data-action="replier" aria-expanded="true" title="Replier ou déplier les réglages">▸</button>
+        <aside class="panneau-coupe panneau-3d"></aside>
+      </div>`;
+    document.body.append(fenetre);
+    fenetre.addEventListener('cancel', (evenement) => {
+      evenement.preventDefault();
+      fermer();
+    });
+    fenetre.addEventListener('click', cliquer);
+    fenetre.addEventListener('change', changer);
+    fenetre.addEventListener('input', changer);
+    // 0.374.0 : catégories dépliées / repliées, gardées quand le panneau est refait.
+    fenetre.addEventListener('toggle', (evenement) => {
+      const cle = evenement.target.dataset?.categorie3d;
+      if (cle) categoriesOuvertes.set(cle, evenement.target.open);
+    }, true);
+    if (fenetre.classList.contains('flottante')) installerFenetreFlottante(fenetre, { cle: CLE_POSITION, selecteurBarre: '.barre-coupe' });
+  }
+
+  async function ouvrir() {
+    if (autreFenetre && !autreFenetre.closed) autreFenetre.focus();
+    if (!fenetre) creer();
+    if (!fenetre.open) fenetre.show(); // pas modale : le plan reste utilisable à côté (PC)
+    preparerElements();
+    afficherPanneau();
+    if (!moteur) {
+      const vide = fenetre.querySelector('.vide-3d');
+      vide.hidden = false;
+      vide.textContent = 'Chargement de la 3D…';
+      try {
+        const { creerScene3d } = await import('./moteur-3d.js');
+        moteur = creerScene3d(fenetre.querySelector('.toile-vue3d'), { quandVueChange: tournerBoussole });
+      } catch (erreur) {
+        vide.textContent = `La 3D n'a pas pu être chargée (${erreur?.message ?? 'erreur inconnue'}). Avec une connexion, réessaie une fois : elle sera ensuite gardée sur l'appareil.`;
+        return;
+      }
+      vide.hidden = true;
+    }
+    mettreDansLaScene();
+  }
+
+  function fermer() {
+    moteur?.detruire();
+    moteur = null;
+    fenetre?.remove();
+    fenetre = null;
+    if (autreFenetre && !autreFenetre.closed) autreFenetre.close();
+    autreFenetre = null;
+  }
+
+  /**
+   * 0.376.0 (demande du 30.11) : la 3D dans une fenêtre à part du navigateur (PC), à glisser sur un 2e écran. La même
+   * fenêtre 3D (réglages, vues, exports) y est déplacée ; le moteur est recréé dans la nouvelle fenêtre. Fermer cette
+   * fenêtre ferme la 3D.
+   */
+  let autreFenetre = null;
+  function sortirDansAutreFenetre() {
+    if (!fenetre) return;
+    const w = window.open('', 'topo-vue-3d', 'width=1200,height=800');
+    if (!w) return message('Le navigateur a bloqué la nouvelle fenêtre : autorisez les fenêtres pour ce site, puis réessayez.');
+    autreFenetre = w;
+    const doc = w.document;
+    doc.title = 'Topo — 3D';
+    doc.head.innerHTML = '<meta charset="utf-8">';
+    for (const el of document.querySelectorAll('link[rel="stylesheet"], style')) {
+      if (el.tagName === 'LINK') {
+        const l = doc.createElement('link');
+        l.rel = 'stylesheet';
+        l.href = el.href; // adresse complète (la nouvelle fenêtre n'a pas d'adresse de base)
+        doc.head.append(l);
+      } else doc.head.append(el.cloneNode(true));
+    }
+    doc.body.className = 'corps-autre-fenetre-3d';
+    doc.body.replaceChildren();
+    moteur?.detruire();
+    moteur = null;
+    if (fenetre.open) fenetre.close();
+    fenetre.classList.remove('flottante');
+    fenetre.classList.add('dans-autre-fenetre');
+    fenetre.removeAttribute('style');
+    fenetre.querySelector('[data-action="autre-fenetre"]')?.remove();
+    doc.body.append(doc.adoptNode(fenetre));
+    w.addEventListener('pagehide', () => {
+      if (autreFenetre === w) {
+        autreFenetre = null;
+        fermer();
+      }
+    });
+    ouvrir();
+  }
+
+  /** Le projet a changé : on refait la scène (une fois par image), si la fenêtre est ouverte. */
+  function rafraichir() {
+    if (!fenetre?.open || prevu) return;
+    prevu = true;
+    requestAnimationFrame(() => {
+      prevu = false;
+      if (!fenetre?.open) return;
+      // On ne refait la scène que si ce qui est montré a changé (pas à chaque petite modification du projet).
+      if (signatureDe(obtenirDonnees()) === signature) return;
+      preparerElements();
+      afficherPanneau();
+      mettreDansLaScene();
+    });
+  }
+
+  /** Éléments de la scène, depuis le projet (règle du Z pour les points et les lignes 2D). */
+  function preparerElements() {
+    const d = obtenirDonnees();
+    signature = signatureDe(d);
+    elements = [];
+    // 0.374.0 : une surface (terrain…) est retirée sous les plateformes montrées, sinon elle les cache (déblai).
+    const sousPlateformes = (d.surfaces ?? []).filter((s) => s.type === 'plateforme').flatMap((s) => s.triangles);
+    for (const s0 of d.surfaces ?? []) {
+      const s = s0.type === 'plateforme' || !sousPlateformes.length ? s0 : { ...s0, triangles: trianglesHorsEmprise(s0.triangles, sousPlateformes) };
+      if (s.triangles.length) elements.push({ id: `s:${s.id}`, nom: s.nom, sorte: 'surface', plateforme: s.type === 'plateforme', etape: s.etape ?? null, couleur: RVB_EN_HEX(couleurCoupe(s.nature)), triangles: s.triangles });
+    }
+    for (const m of d.maquettes ?? []) {
+      const triangles = trianglesMaquette(m.maquette, { cachees: m.cache }).map((x) => x.t);
+      if (triangles.length) elements.push({ id: `m:${m.id}`, nom: m.nom, sorte: 'maquette', batiments: Boolean(m.batiments), couleur: m.batiments ? COULEUR_BATIMENTS : COULEUR_IFC, triangles });
+    }
+    const points = pointsPoses(d.points ?? [], altitudeReference);
+    if (points.length) elements.push({ id: 'points', nom: `Points (${points.length})`, sorte: 'points', couleur: COULEUR_POINTS, points });
+    const reseaux = (d.reseaux ?? []).filter((r) => r.sommets?.length >= 2);
+    if (reseaux.length) {
+      elements.push({
+        id: 'reseaux', nom: 'Réseaux', sorte: 'reseaux', couleur: '#db2777',
+        tubes: reseaux.map((r) => ({ couleur: couleurDuType(r.type), rayon: (r.diametre ?? 0.2) / 2, points: r.sommets.map((p) => ({ est: p.est, nord: p.nord, altitude: p.fe + (r.diametre ?? 0.2) / 2 })) })),
+      });
+    }
+    const coupes = (d.coupes ?? []).filter((c) => c.debut && c.fin);
+    if (coupes.length) elements.push({ id: 'coupes', nom: `Coupes (${coupes.length})`, sorte: 'coupes', couleur: '#f97316', coupes: coupes.map((c) => ({ debut: c.debut, fin: c.fin, couleur: c.couleur ?? '#f97316' })) });
+    // Cadre : sans les plans 2D (un cadastre peut couvrir des kilomètres) ; avec eux s'il n'y a rien d'autre.
+    const sommets = elements.flatMap((e) => e.triangles?.flat() ?? e.points ?? e.tubes?.flatMap((t) => t.points) ?? []);
+    const plans = (d.plans ?? []).filter((p) => p.lignes?.length);
+    const cadre = cadreDesSommets(sommets.length ? sommets : plans.flatMap((p) => p.lignes.flatMap((l) => l.points)));
+    for (const p of plans) {
+      const lignes = lignesPosees(p.lignes, altitudeReference, { pas: Math.max(0.5, (cadre?.taille ?? 100) / 400), altitudeAPlat: cadre?.altMin ?? 0 });
+      if (lignes.length) elements.push({ id: `p:${p.id}`, nom: p.nom, sorte: 'lignes', couleur: '#1f2937', lignes });
+    }
+    elements.cadre = cadre;
+  }
+
+  function mettreDansLaScene() {
+    if (!moteur) return;
+    const vide = fenetre.querySelector('.vide-3d');
+    if (!elements.cadre || elements.length === 0) {
+      vide.hidden = false;
+      vide.textContent = 'Rien à montrer en 3D : aucune surface, maquette, point ni plan montré sur le plan.';
+      return;
+    }
+    vide.hidden = true;
+    moteur.mettre(elements, elements.cadre, { couleurs: reglages.couleurs });
+    appliquerReglages();
+    poserImages();
+  }
+
+  /**
+   * Photo aérienne swisstopo (0.372.0) sur les éléments où elle est choisie (reglages.images[id] = 'ortho') : surfaces, et
+   * toits des maquettes (bâtiments 3D, IFC). Les tuiles viennent d'internet (gardées en mémoire tant que l'appli est ouverte).
+   */
+  function poserImages() {
+    const fine = !fenetreEnPleinEcran(); // PC : 4096 pixels de côté au plus ; tablette : 2048 (mémoire)
+    for (const e of elements) {
+      if (!(e.sorte === 'surface' || e.sorte === 'maquette')) continue;
+      if (reglages.images?.[e.id] !== 'ortho') {
+        moteur?.habiller(e.id, null);
+        continue;
+      }
+      const zone = zoneDesSommets(e.triangles.flat());
+      const scene = moteur;
+      mosaiqueOrtho(zone, { maxPixels: fine ? 4096 : 2048, progres: (n, total) => n < total && message(`Photo aérienne : ${n} / ${total} tuiles…`) })
+        .then((image) => {
+          if (scene !== moteur) return; // la fenêtre a été fermée entre-temps
+          moteur.habiller(e.id, image);
+          if (image.manquantes) message(`Photo aérienne : ${image.manquantes} tuile(s) manquante(s) (gris)`);
+        })
+        .catch((erreur) => message(`Pas de photo aérienne sur « ${e.nom} » : ${erreur.message}`));
+    }
+  }
+
+  function appliquerReglages() {
+    ecrireReglages(reglages);
+    moteur?.regler({ ...reglages, cachees: new Set(reglages.cachees) });
+  }
+
+  /** Flèche du nord : tourne comme la caméra. */
+  function tournerBoussole() {
+    const boussole = fenetre?.querySelector('.boussole-3d');
+    if (boussole && moteur) boussole.style.transform = `rotate(${-moteur.cap()}deg)`;
+  }
+
+  function cliquer(evenement) {
+    const cible = evenement.target.closest('[data-action]');
+    if (!cible) return;
+    const action = cible.dataset.action;
+    if (action === 'fermer') return fermer();
+    if (action === 'autre-fenetre') return sortirDansAutreFenetre();
+    if (action === 'tiroir') {
+      tiroirOuvert = !tiroirOuvert;
+      return afficherPanneau();
+    }
+    if (action === 'replier') {
+      panneauReplie = !panneauReplie;
+      return afficherPanneau();
+    }
+    if (action === 'onglet') {
+      onglet = cible.dataset.onglet;
+      return afficherPanneau();
+    }
+    if (!moteur) return;
+    if (action === 'recentrer') moteur.recentrer();
+    else if (action === 'dessus') moteur.dessus();
+    else if (action === 'zoom-plus') moteur.zoomer(0.7);
+    else if (action === 'zoom-moins') moteur.zoomer(1 / 0.7);
+    else if (action === 'image') exporter();
+    else if (action === 'vue-enregistrer') enregistrerVue();
+    else if (action === 'vue-aller') allerALaVue(cible.dataset.id);
+    else if (action === 'vue-renommer') renommerVue(cible.dataset.id);
+    else if (action === 'vue-supprimer') supprimerVue(cible);
+  }
+
+  const vues = () => obtenirProjet()?.vues3d ?? [];
+
+  /** « ＋ Enregistrer cette vue » : caméra et tous les réglages, rangés dans le projet (pour tout le monde, par Drive). */
+  async function enregistrerVue() {
+    if (lectureSeule()) return;
+    const camera = moteur.lireCamera();
+    if (!camera) return;
+    const nom = await demanderTexte({ titre: 'Nom de la vue', valeur: `Vue ${vues().length + 1}` });
+    if (!nom?.trim()) return;
+    const projet = obtenirProjet();
+    projet.vues3d = [...(projet.vues3d ?? []), nouvelleVue3d({ nom: nom.trim(), camera, reglages, auteur: auteur() })];
+    quandChange();
+    message(`Vue « ${nom.trim()} » enregistrée dans le projet`);
+    afficherPanneau();
+  }
+
+  /** Remet la vue : réglages (éléments, transparences, fond, images…) puis caméra. */
+  function allerALaVue(id) {
+    const vue = vues().find((v) => v.id === id);
+    if (!vue || !moteur) return;
+    const couleursAvant = reglages.couleurs;
+    reglages = reglagesDeLaVue(vue, reglages);
+    ecrireReglages(reglages);
+    if (reglages.couleurs !== couleursAvant) mettreDansLaScene();
+    else {
+      appliquerReglages();
+      poserImages();
+    }
+    moteur.ecrireCamera(vue.camera);
+    afficherPanneau();
+  }
+
+  async function renommerVue(id) {
+    const vue = vues().find((v) => v.id === id);
+    if (!vue || lectureSeule()) return;
+    const nom = await demanderTexte({ titre: 'Nouveau nom de la vue', valeur: vue.nom });
+    if (!nom?.trim()) return;
+    vue.nom = nom.trim();
+    quandChange();
+    afficherPanneau();
+  }
+
+  /** Supprimer : un 2e toucher confirme (pas de confirm()). */
+  function supprimerVue(bouton) {
+    if (lectureSeule()) return;
+    if (bouton.dataset.confirmer !== 'oui') {
+      bouton.dataset.confirmer = 'oui';
+      bouton.textContent = 'Supprimer ? Toucher encore';
+      return;
+    }
+    const projet = obtenirProjet();
+    projet.vues3d = (projet.vues3d ?? []).filter((v) => v.id !== bouton.dataset.id);
+    quandChange();
+    afficherPanneau();
+  }
+
+  function changer(evenement) {
+    const c = evenement.target;
+    const champ = c.dataset.champ;
+    if (!champ) return;
+    if (champ === 'opacite') {
+      // Glissière « Trans. » : 0 % = opaque, 90 % = presque invisible.
+      reglages.opacites = { ...reglages.opacites, [c.dataset.id]: 1 - Number(c.value) / 100 };
+      const texte = fenetre.querySelector(`[data-vivant-opacite="${CSS.escape(c.dataset.id)}"]`);
+      if (texte) texte.textContent = `${c.value} %`;
+      return appliquerReglages();
+    }
+    if (champ === 'opacite-categorie') {
+      // 0.374.0 : transparence de toute une catégorie.
+      const ids = idsDeCategorie(c.dataset.cle);
+      const opacites = { ...reglages.opacites };
+      for (const id of ids) opacites[id] = 1 - Number(c.value) / 100;
+      reglages.opacites = opacites;
+      const texte = fenetre.querySelector(`[data-vivant-categorie="${CSS.escape(c.dataset.cle)}"]`);
+      if (texte) texte.textContent = `${c.value} %`;
+      appliquerReglages();
+      if (evenement.type === 'change') afficherPanneau();
+      return;
+    }
+    if (evenement.type === 'input') return; // le reste : seulement au « change »
+    if (champ === 'categorie') {
+      const cachees = new Set(reglages.cachees);
+      for (const id of idsDeCategorie(c.dataset.cle)) (c.checked ? cachees.delete(id) : cachees.add(id));
+      reglages.cachees = [...cachees];
+      appliquerReglages();
+      return afficherPanneau();
+    }
+    if (champ === 'image-categorie') {
+      if (!c.value) return;
+      const images = { ...reglages.images };
+      for (const id of idsDeCategorie(c.dataset.cle, true)) images[id] = c.value === 'aucune' ? '' : c.value;
+      reglages.images = images;
+      ecrireReglages(reglages);
+      poserImages();
+      return afficherPanneau();
+    }
+    if (champ === 'element') {
+      const cachees = new Set(reglages.cachees);
+      if (c.checked) cachees.delete(c.dataset.id);
+      else cachees.add(c.dataset.id);
+      reglages.cachees = [...cachees];
+      appliquerReglages();
+      return afficherPanneau(); // la case « tout » de la catégorie suit
+    } else if (champ === 'fond') reglages.fond = c.value;
+    else if (champ === 'grille' || champ === 'axes') reglages[champ] = c.checked;
+    else if (champ === 'exageration') reglages.exageration = Number(c.value);
+    else if (champ === 'image') {
+      reglages.images = { ...reglages.images, [c.dataset.id]: c.value };
+      ecrireReglages(reglages);
+      return poserImages();
+    } else if (champ === 'couleurs') {
+      reglages.couleurs = c.value;
+      ecrireReglages(reglages);
+      return mettreDansLaScene();
+    } else return;
+    appliquerReglages();
+  }
+
+  /** Ids des éléments d'une catégorie (habillables : seulement surfaces et maquettes, onglet Images). */
+  function idsDeCategorie(cle, habillables = false) {
+    const liste = habillables ? elements.filter((e) => e.sorte === 'surface' || e.sorte === 'maquette') : elements;
+    return rangerParCategorie(liste).find((c) => c.cle === cle)?.elements.map((e) => e.id) ?? [];
+  }
+
+  /**
+   * 0.374.0 : éléments rangés en catégories repliables (case « tout », nombre, réglage de toute la catégorie en tête),
+   * plateformes regroupées par étape. ligne(e) : html d'un élément ; tete(c) : html en tête de la catégorie.
+   */
+  function htmlCategories(liste, ligne, tete) {
+    const cachees = new Set(reglages.cachees);
+    return rangerParCategorie(liste).map((c) => {
+      const cle = `${onglet}:${c.cle}`;
+      const ouverte = categoriesOuvertes.get(cle) ?? c.elements.length <= REPLIEE_AU_DELA;
+      const montres = c.elements.filter((e) => !cachees.has(e.id)).length;
+      const caseTout = onglet === 'elements'
+        ? `<input type="checkbox" data-champ="categorie" data-cle="${c.cle}" ${montres === c.elements.length ? 'checked' : ''} ${montres > 0 && montres < c.elements.length ? 'data-partiel="oui"' : ''} aria-label="Tout montrer ou cacher : ${echapper(c.titre)}" />`
+        : '';
+      const groupes = c.cle === 'plateformes' ? parEtape(c.elements) : [{ etape: null, elements: c.elements }];
+      const corps = groupes.map((g) => `${g.etape ? `<p class="etape-3d">${echapper(g.etape)}</p>` : ''}${g.elements.map(ligne).join('')}`).join('');
+      return `<details class="categorie-3d" data-categorie-3d="${cle}" ${ouverte ? 'open' : ''}>
+          <summary class="titre-categorie-3d">${caseTout}<span>${echapper(c.titre)}</span><span class="nombre-categorie">${c.elements.length}</span></summary>
+          ${c.elements.length > 1 ? tete(c) : ''}${corps}
+        </details>`;
+    }).join('');
+  }
+
+  function afficherPanneau() {
+    if (!fenetre) return;
+    const pleinEcran = fenetre.classList.contains('plein-ecran');
+    const corps = fenetre.querySelector('.corps-coupe');
+    corps.classList.toggle('panneau-replie', panneauReplie && !pleinEcran);
+    corps.classList.toggle('tiroir-ouvert', pleinEcran && tiroirOuvert);
+    fenetre.querySelector('.bouton-tiroir-3d').hidden = !pleinEcran;
+    fenetre.querySelector('.bouton-tiroir-3d').setAttribute('aria-expanded', String(tiroirOuvert));
+    const replier = fenetre.querySelector('[data-action="replier"]');
+    replier.hidden = pleinEcran;
+    replier.innerHTML = panneauReplie ? '<span>◂</span><span class="mot-repli">Réglages</span>' : '▸';
+    const cachees = new Set(reglages.cachees);
+    const options = (liste, valeur) => liste.map(([v, t]) => `<option value="${v}" ${String(v) === String(valeur) ? 'selected' : ''}>${echapper(t)}</option>`).join('');
+    const ongletBouton = (cle, texte) => `<button type="button" class="onglet-coupe ${onglet === cle ? 'actif' : ''}" data-action="onglet" data-onglet="${cle}" aria-selected="${onglet === cle}" role="tab">${texte}</button>`;
+    const habillables = elements.filter((e) => e.sorte === 'surface' || e.sorte === 'maquette');
+    const contenu = onglet === 'vues'
+      ? `${vues().length === 0 ? '<p class="vide">Aucune vue enregistrée dans ce projet.</p>' : vues().map((v) => `
+        <div class="vue-enregistree">
+          <button type="button" class="bouton-secondaire" data-action="vue-aller" data-id="${echapper(v.id)}">▶ ${echapper(v.nom)}</button>
+          <button type="button" class="bouton-lien" data-action="vue-renommer" data-id="${echapper(v.id)}" aria-label="Renommer la vue">✎</button>
+          <button type="button" class="bouton-lien" data-action="vue-supprimer" data-id="${echapper(v.id)}" aria-label="Supprimer la vue">✕</button>
+        </div>`).join('')}
+        <div class="ligne-coupe"><button type="button" class="bouton" data-action="vue-enregistrer">＋ Enregistrer cette vue</button></div>`
+      : onglet === 'images'
+      ? (habillables.length === 0 ? '<p class="vide">Aucune surface ni maquette.</p>' : htmlCategories(habillables, (e) => `
+        <div class="ligne-coupe"><span>${echapper(e.nom)}${e.sorte === 'maquette' ? ' (toits)' : ''}</span>
+          <select data-champ="image" data-id="${echapper(e.id)}">${options([['', 'Aucune'], ['ortho', 'Photo aérienne swisstopo']], reglages.images?.[e.id] ?? '')}</select></div>`, (c) => `
+        <div class="ligne-coupe tete-categorie-3d"><span>Toute la catégorie</span>
+          <select data-champ="image-categorie" data-cle="${c.cle}"><option value="">…</option><option value="aucune">Aucune</option><option value="ortho">Photo aérienne swisstopo</option></select></div>`))
+      : onglet === 'elements'
+      ? (elements.length === 0 ? '<p class="vide">Rien à montrer.</p>' : htmlCategories(elements, (e) => {
+        const trans = Math.round((1 - (reglages.opacites[e.id] ?? 1)) * 100);
+        return `<div class="element-3d">
+          <label class="case"><input type="checkbox" data-champ="element" data-id="${echapper(e.id)}" ${cachees.has(e.id) ? '' : 'checked'} />
+            <span class="carre-legende" style="background: ${echapper(e.couleur)}"></span>${echapper(e.nom)}</label>
+          <label class="reglette-3d"><span>Trans.</span><input type="range" min="0" max="90" step="5" value="${trans}" data-champ="opacite" data-id="${echapper(e.id)}" aria-label="Transparence de ${echapper(e.nom)}" /><span data-vivant-opacite="${echapper(e.id)}">${trans} %</span></label>
+        </div>`;
+      }, (c) => {
+        // Transparence de toute la catégorie : celle du premier élément (les autres suivent quand on la change).
+        const trans = Math.round((1 - (reglages.opacites[c.elements[0].id] ?? 1)) * 100);
+        return `<label class="reglette-3d tete-categorie-3d"><span>Trans. de tout</span><input type="range" min="0" max="90" step="5" value="${trans}" data-champ="opacite-categorie" data-cle="${c.cle}" aria-label="Transparence de toute la catégorie ${echapper(c.titre)}" /><span data-vivant-categorie="${c.cle}">${trans} %</span></label>`;
+      }))
+      : `<div class="ligne-coupe"><span>Fond</span><select data-champ="fond">${options(CHOIX_FONDS, reglages.fond)}</select></div>
+        <label class="case"><input type="checkbox" data-champ="grille" ${reglages.grille ? 'checked' : ''} /> Grille au sol</label>
+        <label class="case"><input type="checkbox" data-champ="axes" ${reglages.axes ? 'checked' : ''} /> Axes (rouge Est, bleu Nord, vert haut)</label>
+        <div class="ligne-coupe"><span>Hauteurs</span><select data-champ="exageration">${options(EXAGERATIONS_3D.map((v) => [v, `×${v}`]), reglages.exageration)}</select></div>
+        <div class="ligne-coupe"><span>Couleurs des surfaces</span><select data-champ="couleurs">${options([['altitude', 'Selon l\'altitude'], ['element', 'Par élément']], reglages.couleurs)}</select></div>`;
+    fenetre.querySelector('.panneau-3d').innerHTML = `
+      <div class="onglets-coupes onglets-3d" role="tablist">${ongletBouton('elements', 'Éléments')}${ongletBouton('images', 'Images')}${ongletBouton('affichage', 'Affichage')}${ongletBouton('vues', 'Vues')}</div>
+      ${contenu}`;
+    for (const c of fenetre.querySelectorAll('[data-partiel="oui"]')) c.indeterminate = true;
+  }
+
+  /** Exporter (0.373.0) : image PNG ou PDF de ce que l'on voit, ou DXF 3D (MN95) des éléments montrés. */
+  function exporter() {
+    const nomDe = (contenu, extension) => `${nomFichierExport(obtenirCartouche()?.affaire, contenu)}.${extension}`;
+    ouvrirFenetreExport({
+      titre: 'Vue 3D',
+      formats: [['png', 'Image', 'ce que l\'on voit'], ['pdf', 'PDF', 'l\'image + cartouche (A4)'], ['dxf', 'DXF 3D', 'éléments montrés, en MN95']],
+      enregistrer,
+      message,
+      fabriquer: async (format) => {
+        if (format === 'dxf') {
+          const texte = genererDxf3d(elements, new Set(reglages.cachees));
+          return { blob: new Blob([texte], { type: 'application/dxf' }), nom: nomDe('vue_3d', 'dxf') };
+        }
+        const png = await moteur.imagePng();
+        if (format === 'png') return { blob: png, nom: nomDe('vue_3d', 'png') };
+        const image = await new Promise((resoudre) => {
+          const lecteur = new FileReader();
+          lecteur.onload = () => resoudre(lecteur.result);
+          lecteur.readAsDataURL(png);
+        });
+        const toile = fenetre.querySelector('.toile-vue3d');
+        const { creerPdfVue3d } = await import('../export/pdf.js');
+        const doc = creerPdfVue3d({ image, largeur: toile.width, hauteur: toile.height, cartouche: obtenirCartouche() ?? {}, titre: 'Vue 3D', note: reglages.exageration > 1 ? `Hauteurs ×${reglages.exageration}.` : '' });
+        return { blob: doc.output('blob'), nom: nomDe('vue_3d', 'pdf') };
+      },
+    });
+  }
+
+  return { ouvrir, fermer, rafraichir, estOuverte: () => Boolean(fenetre?.open) };
+}

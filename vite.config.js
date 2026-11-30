@@ -34,7 +34,8 @@ export default defineConfig(({ mode }) => ({
         // 0.129.0 : même chose pour la lecture des plans PDF (pdf.js, environ 1,8 Mo).
         // 0.367.0 : même chose pour la lecture des formes 3D des bâtiments swisstopo (draco3d, environ 55 Ko + 270 Ko).
         // 0.262.0 : même chose pour la lecture des maquettes IFC (web-ifc, environ 3,5 Mo + 1,6 Mo).
-        globIgnores: ['**/heic-to-*.js', '**/pdf.min-*.js', '**/pdf.worker.min-*', '**/web-ifc-api-*.js', '**/draco_decoder*'],
+        // 0.371.0 : même chose pour la vue 3D (three.js, environ 525 Ko : moteur-3d-*.js), à la 1re ouverture de la 3D.
+        globIgnores: ['**/heic-to-*.js', '**/pdf.min-*.js', '**/pdf.worker.min-*', '**/web-ifc-api-*.js', '**/draco_decoder*', '**/moteur-3d-*.js'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
@@ -51,6 +52,11 @@ export default defineConfig(({ mode }) => ({
             urlPattern: /\/assets\/web-ifc(-api)?-[^/]+\.(js|wasm)$/,
             handler: 'CacheFirst',
             options: { cacheName: 'lecture-ifc', expiration: { maxEntries: 4 } },
+          },
+          {
+            urlPattern: /\/assets\/moteur-3d-[^/]+\.js$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'lecture-3d', expiration: { maxEntries: 2 } },
           },
           {
             urlPattern: /\/assets\/draco_decoder(_nodejs)?-[^/]+\.(js|wasm)$/,

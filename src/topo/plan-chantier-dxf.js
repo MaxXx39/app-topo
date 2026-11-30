@@ -11,7 +11,8 @@ import {
 } from './plan-chantier.js';
 import { couleurAci } from './dxf-plan.js';
 import { grueDeLObjet, symboleDeLObjetPose } from './grue-mobile.js';
-import { chassisLibre, primitivesEtage, echelleDeLObjet } from './symboles.js';
+import { chassisLibre, primitivesEtage, echelleDeLObjet, coteChassis } from './symboles.js';
+import { fondationGenerique } from './grue-fiche.js';
 import { nomDeCalque, texteAscii } from '../export/dxf.js';
 
 const f3 = (v) => (Math.abs(v) < 0.0005 ? '0.000' : v.toFixed(3));
@@ -227,7 +228,11 @@ function blocDuPoseBrut(o, bib) {
     const ch = chassisLibre(bib, o.chassis);
     const orient = o.modele === 'mobile' ? `_${g.tonnes}T_T${Math.round(Number(o.tourelle) || 0)}${o.stabilisateurs === false ? '_SANS' : ''}${o.repliee ? '_REPLIEE' : ''}` : Number(o.rotationFleche) ? `_R${Math.round(o.rotationFleche)}` : '';
     const base = g.nomBloc ?? `GRUE_${o.modele === 'auto' ? 'AUTO' : o.modele === 'mobile' ? 'MOBILE' : 'TOUR'}_${g.fleche}M${ch ? `_${ch.cote.toFixed(2)}` : ''}${orient}`;
-    return { base, nom: nomDeBloc(base), primitives: [...(ch?.primitives ?? []), ...g.primitives], fleche: g.fleche };
+    const generique = o.modele === 'tour' || o.modele === 'auto' || !o.modele;
+    const fond = generique ? fondationGenerique(o, coteChassis(o.chassis) ?? (o.modele === 'auto' ? 4.2 : 4.5)) : []; // 0.374.0
+    const suffixe = fond.length ? (o.radier ? `_RADIER_${Number(o.radierL) || 5}X${Number(o.radierB) || 5}` : `_MASSIFS_${Number(o.massifL) || 2}`) : '';
+    const texteLibre = generique && String(o.texteFleche ?? '').trim() ? `_TX${[...String(o.texteFleche).trim()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}` : ''; // un bloc par texte
+    return { base: base + suffixe + texteLibre, nom: nomDeBloc(base + suffixe + texteLibre), primitives: [...fond, ...(ch?.primitives ?? []), ...g.primitives], fleche: g.fleche };
   }
   if (o.etage) {
     const et = primitivesEtage(bib, o.etage.pose ?? 0);

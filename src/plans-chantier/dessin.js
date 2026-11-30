@@ -12,7 +12,9 @@ import {
 } from '../topo/plan-chantier.js';
 import { textureMateriau } from './textures.js';
 import { grueDeLObjet, symboleDeLObjetPose } from '../topo/grue-mobile.js';
-import { nuance, primitivesEtage, chassisLibre, boiteSymbole, echelleDeLObjet } from '../topo/symboles.js';
+import { nuance, primitivesEtage, chassisLibre, boiteSymbole, echelleDeLObjet, coteChassis } from '../topo/symboles.js';
+import { fondationGenerique } from '../topo/grue-fiche.js';
+import { secteursInterdits, azimutDe } from '../topo/survol-grue.js';
 
 const ecranDe = (d) => ([e, n]) => versEcran(e, n, d.vue);
 
@@ -237,6 +239,62 @@ export function dessinerObjets(d, objets) {
     toile.width = 0;
   }
   for (const o of normaux) dessinerObjet(d, o);
+  dessinerSurvolsGrues(d, objets);
+}
+
+/**
+ * 0.376.0 : zones « Survol interdit (grue) » : « SURVOL INTERDIT » écrit dans la zone ; pour chaque grue dont la flèche
+ * passerait au-dessus (ou à moins de la marge), son rayon est repassé en rouge sur le secteur interdit et les limites
+ * du secteur autorisé sont tracées, avec leurs azimuts (degrés depuis le Nord).
+ */
+function dessinerSurvolsGrues(d, objets) {
+  const zones = objets.filter((o) => o.type === 'zone' && o.categorie === 'survol' && (o.points?.length ?? 0) >= 3 && !o.rendu);
+  if (!zones.length) return;
+  const { ctx, vue } = d;
+  const ecran = ([e, n]) => versEcran(e, n, vue);
+  ctx.save();
+  ctx.setLineDash([]);
+  for (const z of zones) {
+    const [ce, cn] = centreZone(z.points);
+    const q = ecran([ce, cn]);
+    plaque(ctx, `SURVOL INTERDIT${Number(z.marge) > 0 ? ` (marge ${Number(z.marge).toFixed(2)} m)` : ''}`, q.x, q.y, Math.max(9, 2.5 * d.mm), 800, '#b91c1c');
+  }
+  const donnees = zones.map((z) => ({ points: z.points, marge: Number(z.marge) || 0 }));
+  for (const o of objets) {
+    if (o.type !== 'grue' || o.rendu || !o.point) continue;
+    const g = grueDeLObjet(d.bib, o);
+    const R = Number(g?.fleche) || 0;
+    const secteurs = secteursInterdits(o.point, R, donnees);
+    if (!secteurs.length) continue;
+    const centre = ecran(o.point);
+    const surCercle = (a) => ecran([o.point[0] + R * Math.cos((a * Math.PI) / 180), o.point[1] + R * Math.sin((a * Math.PI) / 180)]);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = Math.max(3, 0.8 * d.mm);
+    ctx.lineCap = 'round';
+    for (const s of secteurs) {
+      ctx.beginPath();
+      for (let a = s.debut; a <= s.fin + 1e-9; a += 1) {
+        const p = surCercle(a);
+        if (a === s.debut) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    if (secteurs.length === 1 && secteurs[0].fin - secteurs[0].debut >= 360) continue; // tout est interdit : pas de limites
+    ctx.lineWidth = Math.max(1.5, 0.35 * d.mm);
+    ctx.setLineDash([6, 4]);
+    for (const s of secteurs) {
+      for (const a of [s.debut, s.fin]) {
+        const p = surCercle(a);
+        ctx.beginPath();
+        ctx.moveTo(centre.x, centre.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        plaque(ctx, `${azimutDe(a).toFixed(0)}°`, p.x, p.y, Math.max(8, 2 * d.mm), 700, '#b91c1c');
+      }
+    }
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
 }
 
 export function dessinerObjet(d, o) {
@@ -1173,6 +1231,11 @@ export function dessinerSymbolePose(d, o) {
     if (!g) return manquant(d, o, q);
     debut();
     const ch = chassisLibre(bib, o.chassis); // 0.290.0 : côté libre, coté
+    // 0.374.0 : massifs ou radier sous une grue générique (comme les grues d'après fiche)
+    if (o.modele === 'tour' || o.modele === 'auto' || !o.modele) {
+      const fond = fondationGenerique(o, coteChassis(o.chassis) ?? (o.modele === 'auto' ? 4.2 : 4.5));
+      if (fond.length) dessinerPrimitives(ctx, fond, e, d.mm, opts);
+    }
     if (ch) dessinerPrimitives(ctx, ch.primitives, e, d.mm, opts);
     if (o.rayon !== false && g.rayon?.length) dessinerRayon(ctx, g, e, d.mm, rot, opts.texteU, 'cercles');
     dessinerPrimitives(ctx, g.primitives, e, d.mm, { ...opts, ombreForte: true });

@@ -15,7 +15,7 @@ import { lectureAndroidDisponible, lireParAndroid } from './android/pont.js';
 import { lireDXF } from './topo/dxf-lecture.js';
 import { texteDuDxf, lirePlanDxf, estEnMn95 } from './topo/dxf-plan.js';
 import { bornesMaquette, couleurCalqueIfc } from './topo/ifc.js';
-import { estPlanIfc, lireChoixCoupeIfc, enregistrerChoixCoupeIfc, niveauxDesIfc, altitudeCoupeIfc, planIfcCoupe, arrondiRecepteur, objetsIfcSurCoupe, objetsIfcLeLong, signatureIfc, objetIfcEn } from './plan/coupe-ifc.js';
+import { estPlanIfc, lireChoixCoupeIfc, enregistrerChoixCoupeIfc, niveauxDesIfc, altitudeCoupeIfc, planIfcCoupe, arrondiRecepteur, objetsIfcSurCoupe, objetsIfcLeLong, signatureIfc, objetIfcEn, maquettesPourCoupe } from './plan/coupe-ifc.js';
 import { nuageDriveRouge } from './topo/etat-drive.js';
 import { dansAffaire, pastillesVisibles, affairesDe, aPlusieursAffaires, ajouterAffaire, modifierAffaire, retirerAffaire, affaireChoisie, definirAffaire, rangerNouveauxDansAffaire, definirPastilles, pastillesDe, fusionnerProjet, numeroDeLAffaire, cartoucheActif, elementsDesAffaires, retenirAffaire, lireAffaireRetenue, categoriesAffaires, enregistrerCategoriesAffaires, nettoyerCategories, PRINCIPALE } from './topo/affaires.js';
 import { lireSousDossiers, enregistrerSousDossiers, ajouterSousDossierProjet, changerCouleurSousDossierProjet, retirerSousDossierProjet, estDossierDuProjet, COULEURS_CHOIX, nettoyerSousDossiers, sousDossiersUtilises, typesVersSousDossiers, basculerSousDossier, sousDossierChoisi, definirSousDossier, texteSur, retenirChoix, lireChoix, dansSousDossier, SANS_SOUS_DOSSIER, elementsRangeables, idsHorsSousDossier, estMontre, estDansSousDossier, definirFiltreApplications, suffixeDossiers, sousDossiersEffectifs } from './topo/sous-dossiers.js';
@@ -38,7 +38,9 @@ import { FORMATS_POINTS, fichierPoints } from './export/points.js';
 import { creerEcranProjet, blocPartage, projetsReunis } from './projet/ecran.js';
 import { ouvrirCarteProjets } from './projet/carte.js';
 import { creerEcranImport } from './import/ecran.js';
-import { creerEcranCoupes, nouvelleCoupe } from './coupes/ecran.js';
+import { creerFenetreCoupes } from './coupes/fenetre.js';
+import { creerFenetre3d, webglDisponible } from './vue3d/fenetre.js';
+import { lignesDesPlans } from './topo/drapage.js';
 import { creerEcranMesures } from './mesures/ecran.js';
 import { creerEcranDessin } from './dessin/ecran.js';
 import { creerEcranTalusSurface } from './dessin/talus-surface.js';
@@ -76,7 +78,9 @@ import { ouvrirMateriel as ouvrirPageMateriel } from './materiel/appli.js';
 import { ouvrirCalage as ouvrirPageCalage } from './calage/appli.js';
 import { ouvrirComparateur as ouvrirPageComparateur } from './comparateur/appli.js';
 import { ouvrirPlansChantier as ouvrirPagePlansChantier } from './plans-chantier/appli.js';
+import { lireChoixPlansChantier, ecrireChoixPlanChantier, preparerPlansChantier, dessinerPlansChantierSurPlan, bibliothequeChargee } from './plan/plans-chantier-plan.js';
 import { ouvrirPlateformes as ouvrirPagePlateformes } from './plateformes/appli.js';
+import { ouvrirMetre as ouvrirPageMetre } from './metre/appli.js';
 import { bulle, installerAide } from './aide/bulles.js';
 import { creerEcranLeve, mettreAJourBandeaux, LONGUEURS_COUPE, EXAGERATIONS_COUPE, ACCROCHES } from './leve/ecran.js';
 import { creerEncartPlan } from './plan/encart.js';
@@ -180,7 +184,7 @@ import { sonValidation, sonRefus, sonPerteFix, sonRetourFix, vibrer, piloterBip 
 import { rythmeBip } from './topo/bip.js';
 import { ecartsControle, resultatControle, estControleReussi, controleNecessaire, lireTolerances, csvControles, ajouterPointsControle, delaiControleMs, lireDelaiControle, couleurImplantation, classeTolerance, TOLERANCES_PAR_DEFAUT } from './topo/controle.js';
 import { noterAffichage, appliquerAffichage } from './projet/affichage-appareil.js';
-import { listesDePoints, pointsDesListes, montrerListe, cacherListe, mesuresVisibles, couleursDesPoints, listeDesPoints, pointsDesImports, planDuCadastre, lierCadastres, listesCadastre, listesSurfacesImportees, COULEUR_CADASTRE, LISTE_CONTROLE, LISTE_MESURES } from './plan/listes-points.js';
+import { listesDePoints, pointsDesListes, montrerListe, cacherListe, mesuresVisibles, couleursDesPoints, listeDesPoints, pointsDesImports, planDuCadastre, couleurDuCadastre, lierCadastres, listesCadastre, listesSurfacesImportees, COULEUR_CADASTRE, LISTE_CONTROLE, LISTE_MESURES } from './plan/listes-points.js';
 import { calculerHelmert, planRecale, calageParAxes, echelleParDeuxPoints, recalerContenu } from './topo/recalage.js';
 import { nomSuivant, nomPrecedent } from './topo/noms.js';
 import { demanderCases, demanderChamps, demanderChoix, demanderTexte, demanderDossier } from './outils/choix.js';
@@ -210,6 +214,8 @@ let resultatsCalculs = new Map(); // id de calcul -> volume (résultat de calcul
 let resultatsMesures = new Map(); // id de mesure -> longueurs, aires (résultat de calculerMesure)
 let ongletContexte = 'projets'; // dernier onglet (hors plan) : décide de ce que montre le plan
 let calculMontre = null; // id du calcul colorié sur le plan (bouton « Voir sur le plan »)
+let fenetreCoupes = null; // 0.368.0 : fenêtre Coupe (créée plus bas, voir creerFenetreCoupes)
+let fenetre3d = null; // 0.371.0 : fenêtre 3D (three.js, créée plus bas, voir creerFenetre3d)
 let traceCoupe = null; // coupe en train d'être tracée sur le plan : { id, etape: 'debut' ou 'fin', debut }
 // Calculs › Dessin : dessin en cours avec l'outil « pilote » (voir dessin/ecran.js), ou null :
 // { dessinId, accroche (objet pris en touchant : 'point', 'sommet', 'milieu', 'ligne', 'centre', voir
@@ -414,7 +420,6 @@ document.querySelector('#app').innerHTML = `
       <section class="panneau" data-onglet="volumes">
         <h2>Volumes ${bulle('volumes')}</h2>
         <div id="volumes"></div>
-        <div id="coupes" class="carte-section seulement-intermediaire"></div>
       </section>
       <section class="panneau" data-onglet="mesures" hidden>
         <div id="mesures"></div>
@@ -1733,6 +1738,7 @@ function ouvrirAppli(cle, sous = null, depuisMenu = false) {
   else if (cle === 'comparer') ouvrirComparateur();
   else if (cle === 'plans-chantier') ouvrirPlansChantier();
   else if (cle === 'plateformes') ouvrirPlateformes();
+  else if (cle === 'metre') ouvrirMetre();
   else if (cle === 'recepteur') document.dispatchEvent(new CustomEvent('ouvrir-recepteur', { detail: { retourMenu: depuisMenu } }));
   if (sous && cle !== 'calculs') {
     // L'écran vient d'être dessiné : on touche sa sous-application (au besoin à l'image suivante).
@@ -2100,6 +2106,8 @@ function ouvrirPlansChantier() {
     lectureSeule: () => lectureSeule(),
     quandRetour: () => navigation.ouvrirPage(),
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
+    // 0.370.0 : coupes de la fenêtre Coupe, à poser sur une feuille (cadre « coupe du projet »).
+    coupesProjet: () => projet.coupes.filter((c) => c.debut && c.fin).map((c) => fenetreCoupes?.pourPdf(c) ?? { ...c, profils: profilsDeCoupe(c) }),
   });
 }
 
@@ -2123,6 +2131,25 @@ function ouvrirPlateformes() {
     lectureSeule: () => lectureSeule(),
     quandRetour: () => navigation.ouvrirPage(),
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
+  });
+}
+
+/** Métré (0.376.0, Intermédiaire) : page plein écran à part (metre/appli.js) ; postes rangés dans projet.postesMetre (par affaire). */
+function ouvrirMetre() {
+  fenetreReglages?.fermer?.();
+  navigation?.fermer();
+  ouvrirPageMetre({
+    projet: () => projet,
+    modifie: () => modifie(),
+    plans: () => plansDuProjet(),
+    points: () => pointsDuProjet(),
+    dansAffaire: (poste) => dansAffaire(projet, poste, 'metre'),
+    nouvelId: () => nouvelIdentifiant(),
+    lectureSeule: () => lectureSeule(),
+    quandRetour: () => navigation.ouvrirPage(),
+    message: (texte, duree, options) => afficherMessage(texte, duree, options),
+    enregistrer: (blob, nom) => enregistrerFichier(blob, nom),
+    nomFichier: (contenu) => nomFichierExport(cartoucheActif(projet)?.affaire ?? nomDeFichierProjet(projet), contenu),
   });
 }
 
@@ -4307,8 +4334,30 @@ creerEncartPlan(document.querySelector('.panneau-plan'), {
   zoomer: (facteur) => document.querySelector(`#plan [data-action="${facteur > 1 ? 'zoom-plus' : 'zoom-moins'}"]`)?.click(),
 });
 
+// 0.374.0 (demande du 30.11) : Implanter › Point garde le zoom : celui du premier cadrage, puis celui que l'on a mis
+// pendant le guidage (relu en le quittant). Changer de point ou passer le plan en encart ne dézoome plus.
+let echelleImplantation = null;
+let guidageDePointEnCours = false;
+new MutationObserver(() => {
+  const enGuidage = document.body.classList.contains('vue-implantation');
+  if (!enGuidage && guidageDePointEnCours && plan.echelleActuelle()) echelleImplantation = plan.echelleActuelle();
+  guidageDePointEnCours = enGuidage && terrain.implantation === 'point' && !enAutocontrole();
+}).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
 /** Cadre le plan sur ce qu'on implante (point ou ligne) et la position du récepteur. */
 function cadrerSurImplantation() {
+  if (terrain.implantation === 'point' && !enAutocontrole() && implanter.cible) {
+    if (echelleImplantation) {
+      plan.centrerAvecEchelle(implanter.cible, echelleImplantation);
+      return;
+    }
+    const position = etatRecepteur?.connecte && etatRecepteur.recu ? etatRecepteur.position : null;
+    const coins = [implanter.cible];
+    if (position && Math.hypot(position.est - coins[0].est, position.nord - coins[0].nord) < 300) coins.push(position);
+    plan.cadrerSur(coins, 10);
+    echelleImplantation = plan.echelleActuelle();
+    return;
+  }
   let coins = implanter.ligne && ['ligne', 'talus'].includes(terrain.implantation) ? [...implanter.ligne.sommets] : implanter.cible ? [implanter.cible] : [];
   if (enAutocontrole()) coins = autocontrole.cible ? [autocontrole.cible] : [];
   const position = etatRecepteur?.connecte && etatRecepteur.recu ? etatRecepteur.position : null;
@@ -6726,6 +6775,15 @@ function apercuRecalageAxes() {
  * Plans à dessiner sur le plan : rien avec le bouton « Seul » (Implanter : l'élément choisi seulement ;
  * Lever, 0.105.4 : le levé en cours seulement), sinon plansAffiches().
  */
+/** 0.374.0 : plans de chantier de l'affaire (Intermédiaire) : lignes du menu « Plan » et ce qui est dessiné. */
+function envoyerPlansChantierAuPlan() {
+  const plans = aAcces('intermediaire') ? (projet.plansChantier ?? []).filter((pc) => dansAffaire(projet, pc, 'planChantier')) : [];
+  const { menu, dessin } = preparerPlansChantier(plans, lireChoixPlansChantier(projet.id));
+  const seul = elementSeul();
+  const charge = bibliothequeChargee() ? 'b' : '';
+  plan.afficherPlansChantier({ menu, dessin: seul ? [] : dessin.map((d) => ({ ...d, signature: d.signature + charge })) });
+}
+
 function plansPourLePlan() {
   const seulEnLever = seulTravail && ongletContexte === 'terrain' && Boolean(ecranLeve) && terrain.mode === 'lever';
   return elementSeul() || seulEnLever ? [] : plansAffiches();
@@ -8353,6 +8411,17 @@ const plan = creerPlan(document.querySelector('#plan'), {
     coupe[bout] = position;
     modifie();
   },
+  quandGlisserCoupe: () => fenetreCoupes?.rafraichir(), // 0.368.0 : la fenêtre Coupe suit le doigt
+  // 0.371.0 : bouton « 3D » : nouvelle fenêtre (three.js) ; sans WebGL, l'ancienne vue 3D (plan.js).
+  quandOuvrir3d: () => {
+    if (!webglDisponible()) {
+      afficherMessage('Cet appareil ne sait pas dessiner la vraie 3D (WebGL) : vue 3D simple', 5000);
+      return false;
+    }
+    fenetre3d.ouvrir();
+    return true;
+  },
+  quandCreerCoupe: () => creerCoupeSurPlan(),
   // Un point touché va à la liste en cours : celle d'une mesure (onglet Calculs › Mesures) ou d'une surface.
   quandToucherPoint: (nom) => {
     if (ongletContexte === 'mesures') ecranMesures.toucherPoint(nom);
@@ -8383,6 +8452,12 @@ const plan = creerPlan(document.querySelector('#plan'), {
     if (!coche) plan.rafraichirImplantation();
   },
   quandReglerPlanDxf: (id, changements) => reglerPlanDxf(id, changements),
+  // 0.374.0 : plans de chantier sur le plan (case, phase), choix gardé par appareil.
+  quandReglerPlanChantier: (id, changements) => {
+    ecrireChoixPlanChantier(projet.id, id, changements);
+    envoyerPlansChantierAuPlan();
+  },
+  dessinerChantier: (ctx, vue, liste) => dessinerPlansChantierSurPlan(ctx, vue, liste, projet.symboles, envoyerPlansChantierAuPlan),
   // 0.262.0 : coupe en plan des maquettes IFC (choix de la tablette).
   lireCoupeIfc: () => ({ niveaux: niveauxDesIfc((projet.plansDxf ?? []).filter(estPlanIfc)), choix: lireChoixCoupeIfc(projet.id), altitude: altitudeIfcDeLaTablette().altitude }),
   quandChoisirCoupeIfc: (choix) => choisirCoupeIfc(choix),
@@ -8646,23 +8721,16 @@ function commencerTrace(coupe) {
   recalculer();
 }
 
-/** Abandonne le tracé en cours (la coupe garde sa position d'avant). */
-/** Bouton « Coupe » du plan : commence une nouvelle coupe (2 au plus), ou abandonne le tracé en cours. */
+/** Bouton « Coupe » du plan (0.368.0) : ouvre la fenêtre Coupe (ou abandonne le tracé en cours). */
 function creerCoupeSurPlan() {
   if (traceCoupe) {
     arreterTrace();
     return;
   }
-  if (refuserEnLectureSeule()) return;
-  const nouvelle = nouvelleCoupe(projet);
-  if (!nouvelle) {
-    afficherMessage('Il y a déjà 2 coupes (A et B) : glisse leurs bouts sur le plan, ou supprime-en une dans Calculs › Volumes', 5000);
-    return;
-  }
-  modifie();
-  commencerTrace(nouvelle);
+  fenetreCoupes.ouvrir();
 }
 
+/** Abandonne le tracé en cours (la coupe garde sa position d'avant). */
 function arreterTrace() {
   traceCoupe = null;
   afficherMessage('Tracé annulé');
@@ -8686,18 +8754,60 @@ function toucherPourCoupe(touche) {
   coupe.fin = position;
   traceCoupe = null;
   afficherMessage(`Coupe ${coupe.nom} – ${coupe.nom}' tracée`);
-  if (estTelephone()) afficherOnglet('volumes');
   modifie();
-  requestAnimationFrame(() => document.querySelector('#coupes .carte-coupe:last-of-type')?.scrollIntoView({ block: 'center' }));
+  fenetreCoupes.apresTrace(coupe.id); // 0.368.0 : la fenêtre Coupe revient sur cette coupe
 }
 
-const ecranCoupes = creerEcranCoupes(document.querySelector('#coupes'), {
+// 0.368.0 : fenêtre Coupe (bouton « Coupe » du plan), à la place de l'écran de Calculs › Volumes.
+/** Altitude de la surface de référence sous un point (m) : la 1re surface terrain montrée, sinon la 1re surface montrée. */
+function altitudeReferenceCoupe(est, nord) {
+  const surfaces = surfacesAffichees();
+  for (const s of [...surfaces.filter((x) => x.nature === 'terrain'), ...surfaces.filter((x) => x.nature !== 'terrain')]) {
+    const z = altitudeDeSurface(s.id)?.(est, nord);
+    if (Number.isFinite(z)) return z;
+  }
+  return null;
+}
+
+fenetreCoupes = creerFenetreCoupes({
   obtenirProjet: () => projet,
-  obtenirProfils: profilsDeCoupe,
+  obtenirCartouche: () => cartoucheActif(projet),
+  message: (texte) => afficherMessage(texte),
+  obtenirSurfaces: () => surfacesAffichees().map((s) => ({ id: s.id, nom: s.nom, nature: s.nature })),
+  obtenirProfil: (surfaceId, coupe) => profilSurface(trianglesDeSurface(surfaceId), coupe.debut, coupe.fin),
+  obtenirPoints: () => pointsAffiches ?? [],
+  altitudeReference: altitudeReferenceCoupe,
+  // 0.369.0 : maquettes IFC et bâtiments 3D montrés, réseaux, limites du cadastre montré.
+  obtenirMaquettes: () => maquettesPourCoupe(projet.plansDxf),
+  obtenirReseaux: () => projet.canalisations ?? [],
+  // 0.374.0 : même couleur que le cadastre sur le plan.
+  obtenirLimites: () => (projet.plansDxf ?? []).filter((p) => p.cadastre && p.visible !== false)
+    .flatMap((p) => lignesDesPlans([p]).map((l) => ({ ...l, couleur: couleurDuCadastre(p) }))),
   commencerTrace,
   arreterTrace,
   traceEnCours: () => traceCoupe,
+  lectureSeule: () => refuserEnLectureSeule(),
   quandChange: () => modifie(),
+});
+
+// 0.371.0 : fenêtre 3D (bouton « 3D » du plan) : ce qui est montré sur le plan, en vraie 3D.
+fenetre3d = creerFenetre3d({
+  obtenirDonnees: () => ({
+    surfaces: surfacesAffichees().filter((s) => estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
+    maquettes: maquettesPourCoupe(projet.plansDxf),
+    points: pointsAffiches ?? [],
+    plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({ id: p.id, nom: p.nom, lignes: lignesDesPlans([p]) })),
+    reseaux: projet.canalisations ?? [],
+    coupes: projet.coupes ?? [],
+  }),
+  altitudeReference: altitudeReferenceCoupe,
+  obtenirCartouche: () => cartoucheActif(projet),
+  message: (texte) => afficherMessage(texte),
+  // 0.373.0 : vues enregistrées, rangées dans le projet (partagées par Drive).
+  obtenirProjet: () => projet,
+  lectureSeule: () => refuserEnLectureSeule(),
+  quandChange: () => modifie(),
+  auteur: () => appareilDuJournal().utilisateur || appareilDuJournal().nom || '',
 });
 
 // --- Mesures (onglet Calculs › Mesures) : longueurs et aires, à part des surfaces et des volumes ---
@@ -8814,9 +8924,10 @@ creerEcranExport(moduleExport.zone('plan'), {
       photos: affichees.flatMap((s) => (s.photos ?? []).map((photo) => ({ ...photo, surface: s.nom, legende: [photo.point, photo.legende].filter(Boolean).join(' · ') }))),
       cartouche: cartoucheActif(projet),
       // Coupes cochées « dans le PDF », avec les profils des surfaces traversées.
+      // 0.370.0 : avec tout ce que montre la fenêtre Coupe (points, maquettes, réseaux, cadastre, profondeur, mesures).
       coupes: projet.coupes
         .filter((coupe) => coupe.dansPdf && coupe.debut && coupe.fin)
-        .map((coupe) => ({ ...coupe, profils: profilsDeCoupe(coupe) })),
+        .map((coupe) => fenetreCoupes?.pourPdf(coupe) ?? { ...coupe, profils: profilsDeCoupe(coupe) }),
     };
   },
 });
@@ -8878,7 +8989,8 @@ function recalculer({ recadrer = false } = {}) {
   // 0.126.0 (vitesse) : les écrans cachés (Projet, Volumes…) ne sont redessinés qu'en les ouvrant.
   const panneauProjet = document.querySelector('.panneau[data-onglet="projets"]');
   afficherSiVisible('volumes', document.querySelector('.panneau[data-onglet="volumes"]'), () => ecranVolumes.afficher());
-  afficherSiVisible('coupes', document.querySelector('.panneau[data-onglet="volumes"]'), () => ecranCoupes.afficher());
+  fenetreCoupes?.rafraichir(); // 0.368.0 : la fenêtre Coupe (si ouverte) suit les changements du projet
+  fenetre3d?.rafraichir(); // 0.371.0 : la fenêtre 3D aussi (refaite seulement si ce qu'elle montre a changé)
   ecranMesures.afficher();
   ecranDessin.afficher(donneesDessin());
   ecranTalusSurface.afficher(donneesTalusSurfaces());
@@ -8947,6 +9059,7 @@ function recalculer({ recadrer = false } = {}) {
   // Bouton « Seul » dans Lever (0.105.4) : tout est caché (plans DXF, autres levés, imports, mesures, coupes) sauf le fond et le levé en cours.
   const seulEnLever = seulTravail && ongletContexte === 'terrain' && Boolean(ecranLeve) && terrain.mode === 'lever';
   plan.afficherPlansDxf(plansPourLePlan());
+  envoyerPlansChantierAuPlan();
   // Ce qui est coché (calques, « Afficher ») vaut dans tous les onglets.
   const dessinDuPlan = {
     ...editeurSurfaces.obtenirDessin(),

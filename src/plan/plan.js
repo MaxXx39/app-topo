@@ -54,6 +54,8 @@ function cotesEnCache(triangles, equidistance) {
 import { lignesEtiquette, texteMorceau, placeEtiquetteMesure, valeurPrincipale, couleurDeMesure } from '../mesures/valeurs.js';
 import { nomsDeLaMesure } from '../topo/mesure.js';
 import { ajouterTous } from '../outils/bornes.js';
+import { sensDuRegard } from '../topo/coupe.js';
+import { TYPES_PLANS, typeDePlan, plansParType } from './types-plans.js';
 const SEUIL_NOMS_CACHES = 300; // 0.245.0 : au-delà de ce nombre de points visibles, noms et altitudes cachés (sauf points prioritaires)
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -123,6 +125,8 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
  * - quandToucherPosition({ est, nord }) : appelé pendant le tracé d'une coupe (dessin.traceCoupe) ;
  * - quandCreerCoupe() : bouton « Coupe » touché (0.122.0, Intermédiaire) ; quandDeplacerCoupe(id, 'debut' ou 'fin', { est, nord }) :
  *   une extrémité de coupe glissée au doigt ; peutDeplacerCoupe() : faux en lecture seule ;
+ *   quandGlisserCoupe(id) : pendant le glissement d'une coupe (0.368.0, la fenêtre Coupe suit en direct) ;
+ *   quandOuvrir3d() : bouton « 3D » (0.371.0) ; vrai si la nouvelle fenêtre 3D s'est ouverte (sinon : ancienne vue 3D) ;
  * - quandChangerZone(sommets) : zone Swisstopo changée (sommet ajouté ou glissé ; voir tracerZone) ;
  *   près d'un point levé, la position est celle de ce point
  * - quandToucherMesure(id) : appelé quand on touche une mesure (onglet Calculs › Mesures, hors modification)
@@ -137,7 +141,7 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
 // chaque geste sur le plan (poser, bouger, relâcher, molette) remet le délai de 5 s à zéro.
 const DELAI_RETOUR_SUIVI = 5000;
 
-export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, peutDeplacerCoupe, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire } = {}) {
+export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire } = {}) {
   // Réglage d'une liste : son choix, sinon celui de départ (en dessous d'Expert, les réglages d'Expert gardent leur valeur de départ).
   const reglageListe = (cle, id) => {
     const choix = id != null ? reglagesListe.get(id) : null;
@@ -164,6 +168,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     <div class="plan-cadre">
       <div class="plan-fond" aria-hidden="true"></div>
       <canvas class="plan-dxf-canvas" aria-hidden="true"></canvas>
+      <canvas class="plan-dxf-canvas plan-chantier-canvas" aria-hidden="true"></canvas>
       <canvas class="plan-dxf-canvas plan-points-canvas" aria-hidden="true"></canvas>
       <svg class="plan" role="img" aria-label="Plan des points"></svg>
       <div class="plan-attribution" hidden></div>
@@ -197,6 +202,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
           Seul
         </button>
         <button type="button" class="puce seulement-intermediaire" data-action="vue-3d" title="Vue 3D des levés et surfaces montrés">3D</button>
+        <button type="button" class="puce seulement-intermediaire" data-action="coupes" title="Coupes : profils le long de lignes tracées sur le plan">Coupe</button>
         ${bulle('plan')}
         </div>
         <div class="menu-plans-dxf" hidden></div>
@@ -276,7 +282,12 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   installerAppuiLong(boutonSurfaces, () => toutesLesListes(menuSurfaces, !listesDuMenuVisibles(menuSurfaces)));
   const cadre = conteneur.querySelector('.plan-cadre');
   const fond = conteneur.querySelector('.plan-fond');
-  const canvasDxf = conteneur.querySelector('.plan-dxf-canvas:not(.plan-points-canvas)');
+  const canvasDxf = conteneur.querySelector('.plan-dxf-canvas:not(.plan-points-canvas):not(.plan-chantier-canvas)');
+  // 0.374.0 : plans de chantier (une phase chacun), dessinés comme dans l'appli Plans de chantier.
+  const canvasChantier = conteneur.querySelector('.plan-chantier-canvas');
+  let plansChantierMenu = []; // [{ id, nom, visible, phase, phases: [{ id, nom }], pastilles }] (menu « Plan »)
+  let plansChantierDessin = []; // ce qui est dessiné : [{ id, pc, objets }] (voir afficherPlansChantier)
+  let signatureChantier = '';
   // 0.126.0 : points sur canvas quand beaucoup sont visibles (voir points-canvas.js).
   const canvasPoints = conteneur.querySelector('.plan-points-canvas');
   let pointsSurCanvas = false;
@@ -431,7 +442,12 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     legendeEcarts = null;
     dessinerFond();
     if (vue) dessinerPlansDxf();
-    else if (signatureDxf) {
+    if (vue) dessinerPlansChantier();
+    else if (signatureChantier) {
+      canvasChantier.getContext('2d').clearRect(0, 0, canvasChantier.width, canvasChantier.height);
+      signatureChantier = '';
+    }
+    if (!vue && signatureDxf) {
       canvasDxf.getContext('2d').clearRect(0, 0, canvasDxf.width, canvasDxf.height);
       signatureDxf = '';
     }
@@ -439,12 +455,15 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     if (vue && points.length === 0 && sommetsDesSurfacesImportees().length > 0) {
       dessinerStocks();
       dessinerPointsSurfaces();
+      dessinerCoupes();
       dessinerBarreEchelle();
       dessinerImplantation();
       dessinerPosition();
       return;
     }
     if (!vue || points.length === 0) {
+      // 0.374.0 : les coupes se voient aussi sans point (projet avec seulement des plans ou des plateformes).
+      if (vue) dessinerCoupes();
       if (vue && plansDxf.length > 0) dessinerBarreEchelle();
       dessinerImplantation();
       dessinerPosition();
@@ -1104,6 +1123,26 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     dessinerCanvasDxf(canvasDxf, visibles, vue, densite);
   }
 
+  /** 0.374.0 : plans de chantier sur leur canvas (seulement si la vue ou les plans ont changé). */
+  function dessinerPlansChantier() {
+    const densite = Math.min(window.devicePixelRatio || 1, 2);
+    const signature = [vue.echelle, vue.estCentre, vue.nordCentre, vue.largeur, vue.hauteur, vue.rotation ?? 0, densite, ...plansChantierDessin.map((p) => p.signature)].join('|');
+    if (signature === signatureChantier) return;
+    signatureChantier = signature;
+    const [largeur, hauteur] = [Math.round(vue.largeur * densite), Math.round(vue.hauteur * densite)];
+    if (canvasChantier.width !== largeur || canvasChantier.height !== hauteur) [canvasChantier.width, canvasChantier.height] = [largeur, hauteur];
+    const ctx = canvasChantier.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, largeur, hauteur);
+    if (plansChantierDessin.length === 0 || !dessinerChantier) return;
+    ctx.setTransform(densite, 0, 0, densite, 0, 0);
+    try {
+      dessinerChantier(ctx, vue, plansChantierDessin);
+    } catch (erreur) {
+      console.error('Plan de chantier non dessiné', erreur);
+    }
+  }
+
   /**
    * Centre le plan sur la position du récepteur (sans changer le zoom, sauf au premier affichage,
    * ou avec "zoomer" : environ 20 m visibles, bouton « Ma position »).
@@ -1588,15 +1627,32 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     for (const coupe of dessin.coupes ?? []) {
       const a = versEcran(coupe.debut.est, coupe.debut.nord, vue);
       const b = versEcran(coupe.fin.est, coupe.fin.nord, vue);
-      groupe.append(creerElement('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
-      // Les noms sont écrits un peu au-delà des bouts, dans le prolongement du trait.
+      // 0.368.0 : chaque coupe a sa couleur (la même dans la fenêtre Coupe), et une flèche au milieu = sens du regard.
+      const sous = creerElement('g', coupe.couleur ? { style: `--couleur-coupe: ${coupe.couleur}` } : {});
+      groupe.append(sous);
+      sous.append(creerElement('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
+      // 0.374.0 (demande du 30.11) : plus de flèche au milieu ; à chaque bout, à l'extérieur, un triangle plein
+      // tourné vers le sens du regard, puis le nom écrit dans le sens de la coupe.
+      const regard = sensDuRegard(coupe.debut, coupe.fin);
       const longueur = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const [ux, uy] = [(b.x - a.x) / longueur, (b.y - a.y) / longueur];
+      // Angle du texte (degrés) ramené entre −90° et 90° pour qu'il ne soit jamais à l'envers.
+      let angle = (Math.atan2(uy, ux) * 180) / Math.PI;
+      if (angle > 90) angle -= 180;
+      if (angle < -90) angle += 180;
       for (const [bout, texte, sens] of [[a, coupe.nom, -1], [b, `${coupe.nom}'`, 1]]) {
-        groupe.append(creerElement('circle', { cx: bout.x, cy: bout.y, r: 6, class: 'poignee-coupe' }));
-        const etiquette = creerElement('text', { x: bout.x + sens * ux * 14, y: bout.y + sens * uy * 14 + 5, 'text-anchor': 'middle' });
+        sous.append(creerElement('circle', { cx: bout.x, cy: bout.y, r: 6, class: 'poignee-coupe' }));
+        // Triangle : base de 20 px sur le prolongement du trait, à 8 px du bout, pointe à 16 px (à l'écran, y = −nord).
+        const [cx, cy] = [bout.x + sens * ux * 18, bout.y + sens * uy * 18];
+        if (regard) {
+          const [rx, ry] = [regard.est, -regard.nord];
+          const d = `M${cx - ux * 10} ${cy - uy * 10} L${cx + ux * 10} ${cy + uy * 10} L${cx + rx * 16} ${cy + ry * 16} Z`;
+          sous.append(creerElement('path', { class: 'sens-coupe', d }));
+        }
+        const [tx, ty] = [bout.x + sens * ux * 42, bout.y + sens * uy * 42];
+        const etiquette = creerElement('text', { x: tx, y: ty, 'text-anchor': 'middle', 'dominant-baseline': 'central', transform: `rotate(${angle.toFixed(1)} ${tx} ${ty})` });
         etiquette.textContent = texte;
-        groupe.append(etiquette);
+        sous.append(etiquette);
       }
     }
     if (dessin.traceCoupe?.debut) {
@@ -2071,6 +2127,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   appliquerTransparence(); // transparence de départ (60 %)
   // Vue 3D (0.99.0 ; Intermédiaire depuis 0.143.0) : les triangles des levés et surfaces montrés sur le plan.
   conteneur.querySelector('[data-action="vue-3d"]').addEventListener('click', () => {
+    // 0.371.0 : nouvelle fenêtre 3D (three.js, main.js) ; l'ancienne vue reste pour un appareil sans WebGL.
+    if (quandOuvrir3d?.()) return;
     // 0.126.0 : un élément par levé / surface (choix « Tout » ou un seul dans la fenêtre 3D).
     const elements = dessin.stocks
       .map((stock, index) => ({ nom: stock.nom, triangles: estVisible(stock) ? dessin.resultats[index]?.trianglesDessus ?? [] : [] }))
@@ -2084,6 +2142,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       altitudeCoupe: ifc.find((plan) => !plan.batiments && plan.altitudeCoupe != null)?.altitudeCoupe ?? null,
     });
   });
+  // 0.368.0 : bouton « Coupe » à côté de « 3D » : ouvre la fenêtre Coupe (main.js).
+  conteneur.querySelector('[data-action="coupes"]').addEventListener('click', () => quandCreerCoupe?.());
   // « Seul » : seulement ce sur quoi je travaille (main.js choisit quoi garder).
   const boutonSeul = conteneur.querySelector('[data-action="seul-travail"]');
   boutonSeul.addEventListener('click', () => {
@@ -2389,6 +2449,26 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
 
   /** Plans du menu « Plan » : plans DXF, PDF et cadastre importé (0.221.0 ; ses points restent dans « Points › Cadastre »). */
   const plansDuMenu = () => plansDxf;
+  // 0.374.0 : types dépliés dans le menu (tous dépliés au départ, comme avant le rangement).
+  const typesPlansOuverts = new Set(TYPES_PLANS.map(([t]) => t));
+  menuPlans.addEventListener('toggle', (evenement) => {
+    const d = evenement.target;
+    if (d.dataset?.plansOuverts) (d.open ? typesPlansOuverts.add(d.dataset.plansOuverts) : typesPlansOuverts.delete(d.dataset.plansOuverts));
+  }, true);
+  menuPlans.addEventListener('change', (evenement) => {
+    const champ = evenement.target;
+    if (champ.dataset.plansTous) {
+      const type = champ.dataset.plansTous;
+      if (type === 'chantier') for (const pc of plansChantierMenu) quandReglerPlanChantier?.(pc.id, { visible: champ.checked });
+      else for (const p of plansDuMenu().filter((x) => typeDePlan(x) === type)) quandReglerPlanDxf?.(p.id, { visible: champ.checked });
+      return;
+    }
+    const id = champ.dataset.planChantier;
+    if (!id) return;
+    if (champ.dataset.reglage === 'visible') quandReglerPlanChantier?.(id, { visible: champ.checked });
+    else if (champ.dataset.reglage === 'phase') quandReglerPlanChantier?.(id, { phase: champ.value });
+  });
+
 
   /** Liste des plans DXF du menu « Plans » (refaite quand les plans changent). */
   let signatureMenuPlans = null;
@@ -2396,13 +2476,13 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     // Plans du cadastre : rangés avec leurs points dans « Afficher › Cadastre » (0.116.4).
     const plansDxf = plansDuMenu();
     boutonPlans.classList.toggle('tout-cache', plansDxf.length > 0 && plansDxf.every((plan) => plan.visible === false)); // 0.221.0 : tout caché = bouton pâli
-    const signature = plansDxf.map((plan) => `${plan.id}:${plan.nom}:${(plan.sousDossiers ?? []).join('+')}:${(plan.pastilles ?? []).join('+')}:${plan.visible !== false}:${plan.couleur || ''}:${plan.transparence ?? 0}:${(plan.calques ?? []).map((c) => (c.visible ? 1 : 0)).join('')}`).join('|');
+    const signature = plansChantierMenu.map((pc) => `${pc.id}:${pc.nom}:${pc.visible}:${pc.phase}:${pc.phases.map((p) => p.nom).join('+')}`).join('|') + '§' + plansDxf.map((plan) => `${plan.id}:${plan.nom}:${(plan.sousDossiers ?? []).join('+')}:${(plan.pastilles ?? []).join('+')}:${plan.visible !== false}:${plan.couleur || ''}:${plan.transparence ?? 0}:${(plan.calques ?? []).map((c) => (c.visible ? 1 : 0)).join('')}`).join('|');
     const coupeIfc = plansDxf.some((plan) => plan.ifc) ? lireCoupeIfc?.() : null;
     const signatureComplete = `${signature}#${JSON.stringify(coupeIfc?.choix ?? null)}`;
     if (signatureComplete === signatureMenuPlans) return;
     signatureMenuPlans = signatureComplete;
     // Aucun plan : un petit cadre « Aucun DXF » (avant : un trait blanc vide).
-    if (plansDxf.length === 0) {
+    if (plansDxf.length === 0 && plansChantierMenu.length === 0) {
       menuPlans.innerHTML = `<p class="menu-vide">Aucun plan</p>`;
       boutonPlans.classList.remove('tout-cache');
       return;
@@ -2413,7 +2493,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         <button type="button" class="bouton-gel" data-gel-calques="isoler" title="Isoler : ne garder que le calque des éléments touchés">Isoler</button>
         <button type="button" class="bouton-gel" data-gel-calques="reafficher" title="Tout réafficher : tous les calques de tous les plans">↺ Tout réafficher</button>
       </div>`;
-    menuPlans.innerHTML = enteteCalques + plansDxf.map((plan) => `<div class="ligne-menu-plan">
+    // 0.374.0 : plans rangés par type (Importés, PDF, IFC, Cadastre, Bâtiments, Plans de chantier), chaque type repliable avec sa case « tout ».
+    const lignePlan = (plan) => `<div class="ligne-menu-plan">
         <label class="oeil-plan" title="Afficher / cacher"><input type="checkbox" data-plan="${plan.id}" data-reglage="visible" ${plan.visible !== false ? 'checked' : ''} />
           ${htmlNomDePlan(plan.nom)}${htmlDossiersCliquables(plan.id, plan.sousDossiers, plan.pastilles)}</label>
         ${paletteCouleur({ couleur: plan.couleur, options: COULEURS_PLANS, attributs: `data-champ-couleur="plan-couleur" data-id="${plan.id}"`, nom: `Couleur de ${plan.nom}` })}
@@ -2421,7 +2502,24 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
           <input type="range" min="0" max="100" step="5" value="${plan.transparence ?? 0}" data-plan="${plan.id}" data-reglage="transparence" /><span>${plan.transparence ?? 0} %</span></label>
         ${(plan.calques ?? []).length > 0 ? `<button type="button" class="fleche-calques-dxf" data-deplier-plan="${plan.id}" aria-expanded="${plansDeplies.has(plan.id)}" title="Calques" aria-label="Calques de ${echapper(plan.nom)}">${plansDeplies.has(plan.id) ? '▴' : '▾'}</button>` : ''}</div>
       </div>
-      ${plansDeplies.has(plan.id) ? `<div class="calques-dxf-menu">${plan.ifc && coupeIfc ? htmlCoupeIfc(coupeIfc) : ''}${plan.calques.map((c, numero) => `<label class="case"><input type="checkbox" data-plan="${plan.id}" data-calque-dxf="${numero}" ${c.visible !== false ? 'checked' : ''} /> ${echapper(c.nom)}</label>`).join('')}</div>` : ''}`).join('');
+      ${plansDeplies.has(plan.id) ? `<div class="calques-dxf-menu">${plan.ifc && coupeIfc ? htmlCoupeIfc(coupeIfc) : ''}${plan.calques.map((c, numero) => `<label class="case"><input type="checkbox" data-plan="${plan.id}" data-calque-dxf="${numero}" ${c.visible !== false ? 'checked' : ''} /> ${echapper(c.nom)}</label>`).join('')}</div>` : ''}`;
+    // Plan de chantier : case et phase (une à la fois) ; seuls les éléments dessinés dans Plans de chantier sont montrés.
+    const ligneChantier = (pc) => `<div class="ligne-menu-plan ligne-plan-chantier">
+        <label class="oeil-plan" title="Afficher / cacher"><input type="checkbox" data-plan-chantier="${pc.id}" data-reglage="visible" ${pc.visible ? 'checked' : ''} />
+          <span class="nom-plan-menu">${echapper(pc.nom)}</span></label>
+        ${pc.phases.length > 1 ? `<select data-plan-chantier="${pc.id}" data-reglage="phase" aria-label="Phase de ${echapper(pc.nom)}">${pc.phases.map((ph) => `<option value="${echapper(ph.id)}" ${ph.id === pc.phase ? 'selected' : ''}>${echapper(ph.nom)}</option>`).join('')}</select>` : ''}
+      </div>`;
+    const tous = [...plansDxf, ...plansChantierMenu.map((pc) => ({ ...pc, typeMenu: 'chantier' }))];
+    menuPlans.innerHTML = enteteCalques + plansParType(tous).map(({ type, titre, plans }) => {
+      const visibles = plans.filter((p) => (type === 'chantier' ? p.visible : p.visible !== false)).length;
+      const etat = visibles === 0 ? 'rien' : visibles === plans.length ? 'tout' : 'partiel';
+      return `<details class="categorie-affichage section-plans-${type} ${type === 'chantier' ? 'seulement-intermediaire' : ''}" data-plans-ouverts="${type}" ${typesPlansOuverts.has(type) ? 'open' : ''}>
+          <summary class="titre-partie-menu"><input type="checkbox" data-plans-tous="${type}" data-etat="${etat}" ${etat === 'tout' ? 'checked' : ''} aria-label="Tout afficher ou cacher : ${titre}" />
+            <span>${titre}</span><span class="nombre-categorie">${plans.length}</span></summary>
+          ${plans.map(type === 'chantier' ? ligneChantier : lignePlan).join('')}
+        </details>`;
+    }).join('');
+    for (const caseTout of menuPlans.querySelectorAll('[data-plans-tous]')) caseTout.indeterminate = caseTout.dataset.etat === 'partiel';
   }
 
   /**
@@ -2498,6 +2596,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     svg.style.transform = transformation;
     fond.style.transform = transformation;
     canvasDxf.style.transform = transformation;
+    canvasChantier.style.transform = transformation;
     canvasPoints.style.transform = transformation;
   }
 
@@ -2509,6 +2608,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     svg.style.transform = '';
     fond.style.transform = '';
     canvasDxf.style.transform = '';
+    canvasChantier.style.transform = '';
     canvasPoints.style.transform = '';
     dessiner();
   }
@@ -2529,6 +2629,17 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
           if (d <= meilleur) {
             meilleur = d;
             glisseCoupe = { coupe, bout, bouge: false };
+          }
+        }
+      }
+      // 0.368.0 : un doigt posé sur le trait (pas sur un bout) prend toute la coupe (elle glisse sans tourner).
+      if (!glisseCoupe) {
+        let meilleurTrait = RAYON_TOUCHER / 2;
+        for (const coupe of dessin.coupes ?? []) {
+          const d = distanceAuSegment(position, versEcran(coupe.debut.est, coupe.debut.nord, vue), versEcran(coupe.fin.est, coupe.fin.nord, vue));
+          if (d <= meilleurTrait) {
+            meilleurTrait = d;
+            glisseCoupe = { coupe, bout: 'tout', bouge: false, depart: versTerrain(position.x, position.y, vue), debut: { ...coupe.debut }, fin: { ...coupe.fin } };
           }
         }
       }
@@ -2569,12 +2680,21 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       pointeurs.set(evenement.pointerId, position);
       if (toucher && distance(toucher, position) > 6) toucher = null;
       if (!toucher) {
-        // Le bout s'accroche au point levé le plus proche, sinon il suit le doigt (arrondi au mm).
-        const proche = pointLePlusProche(position);
-        const terrain = proche ? { est: proche.est, nord: proche.nord } : versTerrain(position.x, position.y, vue);
-        glisseCoupe.coupe[glisseCoupe.bout] = { est: Math.round(terrain.est * 1000) / 1000, nord: Math.round(terrain.nord * 1000) / 1000 };
+        const auMm = (v) => Math.round(v * 1000) / 1000;
+        if (glisseCoupe.bout === 'tout') {
+          // Toute la coupe suit le doigt (même décalage pour le début et la fin, arrondi au mm).
+          const ici = versTerrain(position.x, position.y, vue);
+          const [de, dn] = [ici.est - glisseCoupe.depart.est, ici.nord - glisseCoupe.depart.nord];
+          for (const bout of ['debut', 'fin']) glisseCoupe.coupe[bout] = { est: auMm(glisseCoupe[bout].est + de), nord: auMm(glisseCoupe[bout].nord + dn) };
+        } else {
+          // Le bout s'accroche au point levé le plus proche, sinon il suit le doigt (arrondi au mm).
+          const proche = pointLePlusProche(position);
+          const terrain = proche ? { est: proche.est, nord: proche.nord } : versTerrain(position.x, position.y, vue);
+          glisseCoupe.coupe[glisseCoupe.bout] = { est: auMm(terrain.est), nord: auMm(terrain.nord) };
+        }
         glisseCoupe.bouge = true;
         rafraichirCoupes();
+        quandGlisserCoupe?.(glisseCoupe.coupe.id); // 0.368.0 : la fenêtre Coupe suit en direct
       }
       return;
     }
@@ -2623,7 +2743,10 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       const fini = glisseCoupe;
       glisseCoupe = null;
       toucher = null;
-      if (fini.bouge) quandDeplacerCoupe?.(fini.coupe.id, fini.bout, { ...fini.coupe[fini.bout] });
+      if (fini.bouge && fini.bout === 'tout') {
+        quandDeplacerCoupe?.(fini.coupe.id, 'debut', { ...fini.coupe.debut });
+        quandDeplacerCoupe?.(fini.coupe.id, 'fin', { ...fini.coupe.fin });
+      } else if (fini.bouge) quandDeplacerCoupe?.(fini.coupe.id, fini.bout, { ...fini.coupe[fini.bout] });
       if (pointeurs.size === 0) finirLeGeste();
       return;
     }
@@ -2985,6 +3108,36 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       changerSuivi('libre');
       const cadre = cadrerSurPoints(coins, largeur, hauteur, 40);
       vue = { ...cadre, rotation: 0, echelle: Math.min(cadre.echelle, Math.min(largeur, hauteur) / minimum) };
+      dessiner();
+    },
+    /**
+     * 0.374.0 : plans de chantier. menu : lignes du menu « Plan » (voir plansChantierMenu) ; dessin : [{ id, pc, objets,
+     * signature }] (pc = plan de chantier, objets = ceux de la phase choisie, signature = change quand il faut redessiner).
+     */
+    afficherPlansChantier({ menu = [], dessin = [] } = {}) {
+      plansChantierMenu = menu;
+      plansChantierDessin = dessin;
+      remplirMenuPlans();
+      dessinerPlansChantier();
+    },
+    /** 0.374.0 : zoom actuel du plan (pixels par mètre), ou null sans vue. */
+    echelleActuelle() {
+      return vue?.echelle ?? null;
+    },
+    /**
+     * 0.374.0 (Implanter › Point) : garde ce zoom (pixels par mètre) et centre le plan sur ce point { est, nord },
+     * ou sur la position si le plan la suit.
+     */
+    centrerAvecEchelle(point, echelle) {
+      const { largeur, hauteur } = taille();
+      if (largeur === 0 || hauteur === 0 || !point || !(echelle > 0)) return;
+      if (position && suivi !== 'libre') {
+        vue = vue ? { ...vue, echelle } : { echelle, estCentre: position.est, nordCentre: position.nord, largeur, hauteur };
+        centrerSurPosition();
+        return;
+      }
+      changerSuivi('libre');
+      vue = { ...(vue ?? { rotation: 0 }), largeur, hauteur, echelle, estCentre: point.est, nordCentre: point.nord };
       dessiner();
     },
     /** Cadre le plan sur ces plans DXF (bouton « voir »). */

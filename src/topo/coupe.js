@@ -109,3 +109,112 @@ export function decalerProfil(morceaux, delta) {
   if (!delta) return morceaux;
   return morceaux.map((m) => m.map((p) => ({ ...p, altitude: p.altitude + delta })));
 }
+
+/**
+ * Points proches d'une coupe (0.368.0, fenêtre Coupe) : ceux dont la projection tombe entre le début et la fin
+ * et qui sont à moins de "distanceMax" (m) de la ligne, en plan.
+ * - points : [{ nom, est, nord, altitude }] (m, MN95)
+ * Renvoie [{ nom, distance (m depuis le début), ecart (m, + à gauche de début → fin), altitude }], rangés par distance.
+ */
+export function pointsPresDeCoupe(points, debut, fin, distanceMax) {
+  const longueur = longueurCoupe(debut, fin);
+  if (longueur === 0 || !(distanceMax >= 0)) return [];
+  const ux = (fin.est - debut.est) / longueur;
+  const uy = (fin.nord - debut.nord) / longueur;
+  const proches = [];
+  for (const p of points ?? []) {
+    if (!Number.isFinite(p?.est) || !Number.isFinite(p?.nord)) continue;
+    const dx = p.est - debut.est;
+    const dy = p.nord - debut.nord;
+    const distance = dx * ux + dy * uy; // le long de la coupe
+    const ecart = -dx * uy + dy * ux; // perpendiculaire (+ à gauche)
+    if (distance < -PRECISION || distance > longueur + PRECISION || Math.abs(ecart) > distanceMax) continue;
+    proches.push({ nom: p.nom, distance: Math.min(longueur, Math.max(0, distance)), ecart, altitude: p.altitude });
+  }
+  return proches.sort((a, b) => a.distance - b.distance);
+}
+
+/**
+ * Nom de la coupe suivante (0.368.0, nombre libre) : A, B… Z, puis AA, AB… ; le premier nom libre.
+ * noms : noms déjà pris.
+ */
+export function nomCoupeSuivant(noms) {
+  const pris = new Set(noms ?? []);
+  const lettres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for (const l of lettres) if (!pris.has(l)) return l;
+  for (const a of lettres) for (const b of lettres) if (!pris.has(a + b)) return a + b;
+  let n = 1;
+  while (pris.has(`C${n}`)) n++;
+  return `C${n}`;
+}
+
+/**
+ * Sens du regard d'une coupe sur le plan (0.368.0) : on regarde la coupe avec le début (A) à gauche et la fin (A')
+ * à droite, donc vers la gauche de la ligne début → fin. Renvoie le vecteur unitaire { est, nord } (null si la coupe est nulle).
+ */
+export function sensDuRegard(debut, fin) {
+  const longueur = longueurCoupe(debut, fin);
+  if (longueur === 0) return null;
+  return { est: -(fin.nord - debut.nord) / longueur, nord: (fin.est - debut.est) / longueur };
+}
+
+/**
+ * Lignes 2D croisées par la coupe (0.369.0 : limites du cadastre) : distance (m depuis le début) de chaque croisement.
+ * - lignes : [{ points: [{ est, nord }] }] (voir lignesDesPlans)
+ * Renvoie les distances rangées, sans doublon (à 1 mm près).
+ */
+export function croisementsAvecLignes(lignes, debut, fin) {
+  const longueur = longueurCoupe(debut, fin);
+  if (longueur === 0) return [];
+  const [dx, dy] = [fin.est - debut.est, fin.nord - debut.nord];
+  const distances = [];
+  for (const ligne of lignes ?? []) {
+    const pts = ligne.points ?? [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a, b] = [pts[i], pts[i + 1]];
+      const [ex, ey] = [b.est - a.est, b.nord - a.nord];
+      const det = dx * ey - dy * ex;
+      if (Math.abs(det) < 1e-12) continue; // parallèles
+      const [ax, ay] = [a.est - debut.est, a.nord - debut.nord];
+      const t = (ax * ey - ay * ex) / det; // le long de la coupe
+      const u = (ax * dy - ay * dx) / det; // le long du segment
+      if (t < -PRECISION || t > 1 + PRECISION || u < -PRECISION || u > 1 + PRECISION) continue;
+      distances.push(Math.min(1, Math.max(0, t)) * longueur);
+    }
+  }
+  distances.sort((a, b) => a - b);
+  return distances.filter((d, i) => i === 0 || d - distances[i - 1] > 0.001);
+}
+
+/**
+ * Profondeur de vue (0.369.0, « à tester ») : lignes parallèles à la coupe, derrière elle (du côté du regard), jusqu'à
+ * "profondeur" m, tous les "pas" m au plus (10 lignes au plus). Renvoie [{ decalage (m), debut, fin }] (sans la coupe elle-même).
+ */
+export function lignesDeProfondeur(debut, fin, profondeur, pas = 1) {
+  const regard = sensDuRegard(debut, fin);
+  if (!regard || !(profondeur > 0)) return [];
+  const n = Math.min(10, Math.max(1, Math.ceil(profondeur / pas)));
+  const lignes = [];
+  for (let k = 1; k <= n; k++) {
+    const d = (profondeur * k) / n;
+    const decale = (p) => ({ est: p.est + regard.est * d, nord: p.nord + regard.nord * d });
+    lignes.push({ decalage: d, debut: decale(debut), fin: decale(fin) });
+  }
+  return lignes;
+}
+
+/**
+ * Mesure entre deux points d'une coupe (0.369.0, outil « Mesurer » de la fenêtre Coupe).
+ * a, b : { distance (m le long de la coupe), altitude (m) }.
+ * Renvoie { horizontale (m), denivele (m, b − a), oblique (m), pente (%, null si horizontale nulle) }.
+ */
+export function mesureDansCoupe(a, b) {
+  const horizontale = Math.abs(b.distance - a.distance);
+  const denivele = b.altitude - a.altitude;
+  return {
+    horizontale,
+    denivele,
+    oblique: Math.hypot(horizontale, denivele),
+    pente: horizontale > 1e-9 ? (denivele / horizontale) * 100 * Math.sign(b.distance - a.distance) : null,
+  };
+}

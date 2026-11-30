@@ -150,6 +150,16 @@ export const APPLIS = [
     icone: '<path d="M3 16l5-9 13 2-3 9z" /><path d="M3 16l3 4h12l3-4" />',
   },
   {
+    // 0.376.0 (demande du 30.11) : métré par postes (CAN), mesures tapées ou dessinées sur le plan.
+    cle: 'metre',
+    titre: 'Métré',
+    couleur: '#0e7490',
+    texte: '#ffffff',
+    site: true,
+    niveau: 'intermediaire',
+    icone: '<path d="M4 6h16M4 12h16M4 18h10" /><path d="M18 15l3 3-3 3" />',
+  },
+  {
     cle: 'calculs',
     titre: 'Calculs',
     couleur: '#db2777',

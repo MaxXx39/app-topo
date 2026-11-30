@@ -15,14 +15,14 @@ describe('applications proposées', () => {
     expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('base') }))).toEqual(['lever', 'implanter', 'controle', 'plan']);
   });
   it('APK en Expert : toutes', () => {
-    expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('expert') }))).toEqual(['lever', 'implanter', 'mesure', 'annotation', 'controle', 'guidage', 'reseaux', 'laser', 'calage', 'calculs', 'plan']);
+    expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('expert') }))).toEqual(['lever', 'implanter', 'mesure', 'annotation', 'controle', 'guidage', 'reseaux', 'laser', 'calage', 'metre', 'calculs', 'plan']);
   });
   it('site : pas d\'Implanter, de Guidage ni de Récepteur ; Contrôle dès Intermédiaire', () => {
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('base') }))).toEqual(['lever', 'plan']);
-    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('intermediaire') }))).toEqual(['lever', 'mesure', 'annotation', 'controle', 'calculs', 'plan']);
+    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('intermediaire') }))).toEqual(['lever', 'mesure', 'annotation', 'controle', 'metre', 'calculs', 'plan']);
   });
   it('Matériel (0.274.0) : site en Expert seulement, jamais dans l\'APK ni dans Topo.exe', () => {
-    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert') }))).toEqual(['lever', 'mesure', 'annotation', 'controle', 'reseaux', 'materiel', 'calage', 'comparer', 'plans-chantier', 'plateformes', 'calculs', 'plan']);
+    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert') }))).toEqual(['lever', 'mesure', 'annotation', 'controle', 'reseaux', 'materiel', 'calage', 'comparer', 'plans-chantier', 'plateformes', 'metre', 'calculs', 'plan']);
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert'), dansAppli: true }))).not.toContain('materiel');
   });
   it('Calage de plans : Expert seulement ; site, Topo Bureau, APK et Topo Tablette (0.285.0 : version simple sur place)', () => {
@@ -54,10 +54,10 @@ describe('application en cours', () => {
     expect(appliCourante('mesure-rapide', 'lever')).toBe('mesure');
     expect(appliCourante('annotation', 'lever')).toBe('annotation');
   });
-  it('plus d\'application Recollement ni Métré (0.212.0) : le Terrain reste le Levé', () => {
+  it('plus d\'application Recollement (0.212.0) ; le nouveau Métré (0.376.0) est une page à part : le Terrain reste le Levé', () => {
     expect(appliCourante('terrain', 'lever')).toBe('lever');
     expect(APPLIS.map((a) => a.cle)).not.toContain('recollement');
-    expect(APPLIS.map((a) => a.cle)).not.toContain('metre');
+    expect(APPLIS.find((a) => a.cle === 'metre')?.niveau).toBe('intermediaire');
   });
 });
 

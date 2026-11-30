@@ -85,3 +85,21 @@ export function ajusterPolyligne(points, t, droite = null) {
   const propres = gardes.filter((p, k) => k === 0 || distance(p, gardes[k - 1]) > 1e-6).map((p) => [...p]);
   return propres.length >= 2 ? propres : null;
 }
+
+/**
+ * Couper (0.374.0, demande du 30.11) : coupe la ligne au point le plus proche du clic t ; les 2 morceaux sont gardés.
+ * Renvoie [morceau du début, morceau de la fin] (chacun d'au moins 2 points), ou null si le clic est sur un bout (un
+ * morceau serait vide) ou si la ligne a moins de 2 points.
+ */
+export function couperPolyligne(points, t) {
+  if (!Array.isArray(points) || points.length < 2) return null;
+  let coupe = null; // { i (segment), point, d }
+  for (let i = 0; i < points.length - 1; i++) {
+    const c = pied(points[i], points[i + 1], t);
+    if (!coupe || c.d < coupe.d) coupe = { i, point: c.point, d: c.d };
+  }
+  const c = pt(coupe.point);
+  const debut = [...points.slice(0, coupe.i + 1), c].filter((p, k, l) => k === 0 || distance(p, l[k - 1]) > 1e-6).map((p) => [...p]);
+  const fin = [c, ...points.slice(coupe.i + 1)].filter((p, k, l) => k === 0 || distance(p, l[k - 1]) > 1e-6).map((p) => [...p]);
+  return debut.length >= 2 && fin.length >= 2 ? [debut, fin] : null;
+}

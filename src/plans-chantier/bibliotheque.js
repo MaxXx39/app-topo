@@ -32,8 +32,8 @@ export function entreesBibliotheque(bib) {
     const milieu = s[Math.floor(s.length / 2)];
     res.push({ cle: `grue:${modele}`, nom, categorie: 'Grues', largeur: null, hauteur: null, detail: `flèche ${s[0].fleche}–${s[s.length - 1].fleche} m`, pose: { type: 'grue', modele, fleche: milieu.fleche, chassis: modele === 'auto' ? '4.20' : '4.50', rayon: true }, symbole: milieu });
   };
-  grue('tour', 'Grue à tour');
-  grue('auto', 'Grue automontante');
+  grue('tour', 'Grue à tour (générique)'); // 0.374.0 : « générique » dans la liste des grues
+  grue('auto', 'Grue automontante (générique)');
   // 0.293.0 : grue mobile dynamique (4 tailles au choix dans le panneau, tourelle et flèche réglables).
   res.push({ cle: 'grue:mobile', nom: 'Grue mobile (camion grue)', categorie: 'Grues', largeur: null, hauteur: null, detail: '40 / 100 / 200 / 350 t, tourelle et flèche réglables', pose: { type: 'grue', modele: 'mobile', tonnes: 100, fleche: 25, tourelle: 0, stabilisateurs: true, rayon: false }, symbole: grueMobile({ tonnes: 100, fleche: 25, tourelle: 0 }) });
   // 0.311.0 : une entrée par modèle de grue d'après fiche technique (Liebherr, Condecta, ceux de l'utilisateur) : flèche, tour, HSC, charges.

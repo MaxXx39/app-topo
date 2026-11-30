@@ -603,7 +603,15 @@ function pageGerer(projet, vue, ouverts) {
       }));
     }
   } else if (vue === 'surfaces') {
-    for (const surface of projet.surfaces.filter((x) => estSurfaceFichier(x))) {
+    // 0.374.0 (demande du 30.11) : les surfaces des plateformes rangées par étape (ordre des étapes), après les autres.
+    const ordreEtapes = (projet.etapesPlateformes ?? []).map((e) => e.nom);
+    const rangEtape = (x) => (x.type !== 'plateforme' ? -1 : x.etape && ordreEtapes.includes(x.etape) ? ordreEtapes.indexOf(x.etape) : ordreEtapes.length);
+    const surfacesTriees = projet.surfaces.filter((x) => estSurfaceFichier(x)).map((x, i) => [x, i]).sort((a, b) => rangEtape(a[0]) - rangEtape(b[0]) || a[1] - b[1]).map(([x]) => x);
+    let titreAvant = null;
+    for (const surface of surfacesTriees) {
+      const titreEtape = surface.type === 'plateforme' ? `Plateformes · ${surface.etape && ordreEtapes.includes(surface.etape) ? surface.etape : 'sans étape'}` : null;
+      if (titreEtape && titreEtape !== titreAvant) lignes.push(`<p class="titre-partie-menu titre-etape-surfaces">${echapper(titreEtape)}</p>`);
+      titreAvant = titreEtape;
       lignes.push(ligneGerer({
         projet, genre: 'surface', element: surface,
         cle: `surfaces:${surface.id}`, titre: echapper(surface.nom), nature: origineSurface(surface) ?? '', couleur: '#7c3aed',

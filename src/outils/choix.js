@@ -103,6 +103,9 @@ export function demanderChamps({ titre, champs, note = null }) {
       ${champs.map((c) => (c.choix
         // Liste à choix (0.125.0, ex. le dossier d'un nouveau projet) : choix = [[valeur, texte], ...].
         ? `<label ${attributsSi(c)}>${echapper(c.titre)}<select data-champ="${echapper(c.cle)}">${c.choix.map(([v, t]) => `<option value="${echapper(v)}" ${v === (c.valeur ?? '') ? 'selected' : ''}>${echapper(t)}</option>`).join('')}</select></label>`
+        : c.type === 'color'
+        // 0.374.0 : champ couleur (ex. nouvelle plateforme)
+        ? `<label ${attributsSi(c)}>${echapper(c.titre)}<input type="color" data-champ="${echapper(c.cle)}" value="${echapper(c.valeur ?? '#6d28d9')}" /></label>`
         : `<label ${attributsSi(c)}>${echapper(c.titre)}<input type="text" data-champ="${echapper(c.cle)}" value="${echapper(c.valeur ?? '')}" placeholder="${echapper(c.exemple ?? '')}" /></label>`)).join('')}
       <div class="boutons-choix">
         <button type="button" class="bouton" data-cle="ok"><strong>OK</strong></button>

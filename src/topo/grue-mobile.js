@@ -2,7 +2,7 @@
 // tourelle tournée librement par rapport au porteur, longueur de flèche, stabilisateurs sortis ou non, 4 tailles.
 // Grues à tour / automontantes : la flèche s'oriente indépendamment du châssis (`rotationFleche`).
 import { AUTOGRUES, porteurGrueMobile, tourelleGrueMobile, pivotGrueMobile, camionGrue } from './symboles-vehicules.js';
-import { tournerPrims, deplacer } from './symboles-outils.js';
+import { tournerPrims, deplacer, texte } from './symboles-outils.js';
 import { versSymbole } from './symboles-retouches.js';
 import { grueLibre } from './symboles.js';
 import { bornesPrimitives } from './blocs-dxf.js';
@@ -81,8 +81,11 @@ export function grueDeLObjet(bib, o) {
   let g = grueLibre(bib, o.modele ?? 'tour', o.fleche ?? 40);
   const abaque = g ? lireAbaque(o.abaqueTexte) : [];
   if (g && abaque.length) g = { ...g, rayon: rayonAbaque(g, abaque) }; // abaque tapé : remplace les cercles tous les 5 m
+  // 0.374.0 : texte libre le long de la flèche (comme les grues d'après fiche).
+  const libre = String(o.texteFleche ?? '').trim();
+  if (g && libre) g = { ...g, primitives: [...g.primitives, texte(libre, g.fleche / 2, 2.2, 0.9, { k: '#1e293b' })] };
   if (!g || !Number(o.rotationFleche)) return g;
-  const cle = `${g.modele}|${g.fleche}|${o.rotationFleche}|${o.abaqueTexte ?? ''}`;
+  const cle = `${g.modele}|${g.fleche}|${o.rotationFleche}|${o.abaqueTexte ?? ''}|${libre}`;
   if (!memoire.has(cle)) {
     if (memoire.size > 60) memoire.clear();
     const primitives = tournerPrims(g.primitives, o.rotationFleche);

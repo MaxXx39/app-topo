@@ -1,6 +1,6 @@
 // Tests des coupes (profils le long d'une ligne).
 import { describe, it, expect } from 'vitest';
-import { profilSurface, longueurCoupe, cotesLongueur, cotesAltitude, decalerProfil } from '../src/topo/coupe.js';
+import { profilSurface, longueurCoupe, cotesLongueur, cotesAltitude, decalerProfil, pointsPresDeCoupe, nomCoupeSuivant, sensDuRegard, croisementsAvecLignes, lignesDeProfondeur, mesureDansCoupe } from '../src/topo/coupe.js';
 import { pt, pointsDeReference, volumeDeReference, STOCKS_REFERENCE } from './outils.js';
 
 // Carré de 10 m × 10 m en 2 triangles, en pente : altitude = 100 + Est local (1 m par m).
@@ -103,7 +103,18 @@ describe('preparerDessinCoupe', async () => {
   it('aucune surface traversée : rien à dessiner', () => {
     expect(preparerDessinCoupe(coupe, [{ nom: 'x', nature: 'stock', lignes: [] }], 171, 60)).toBeNull();
   });
+
+  it('0.368.0 : points proches dessinés, même sans surface ; hauteurs ×5', () => {
+    const points = [{ nom: 'P1', distance: 5, altitude: 103 }, { nom: 'P2', distance: 8, altitude: 108, posee: true }];
+    const dessin = preparerDessinCoupe({ ...coupe, exageration: 5 }, [], 171, 60, { points });
+    expect(dessin.points.map((p) => p.nom)).toEqual(['P1', 'P2']);
+    expect(dessin.points[1].posee).toBe(true);
+    expect(dessin.echelleHauteurs).toBe(dessin.echelle / 5);
+    const svg = coupeEnSvgTest(dessin);
+    expect(svg).toContain('P1');
+  });
 });
+import { coupeEnSvg as coupeEnSvgTest } from '../src/coupes/dessin.js';
 
 describe('grille des coupes en direct (0.90.1)', () => {
   it('pas de 1 m s\'il est lisible, sinon 2, 5, 10 m…', async () => {
@@ -133,3 +144,87 @@ describe('decalerProfil (0.152.0, delta Z de la surface)', () => {
     expect(decalerProfil(morceaux, 0)).toBe(morceaux);
   });
 });
+
+describe('pointsPresDeCoupe, nomCoupeSuivant, sensDuRegard (0.368.0)', () => {
+  it('garde les points à moins de la distance, rangés le long de la coupe', () => {
+    const points = [
+      { nom: 'P1', est: 5, nord: 0.8, altitude: 101 },
+      { nom: 'P2', est: 2, nord: -0.5, altitude: 100 },
+      { nom: 'loin', est: 5, nord: 3, altitude: 100 },
+      { nom: 'avant', est: -1, nord: 0, altitude: 100 },
+    ];
+    const proches = pointsPresDeCoupe(points, { est: 0, nord: 0 }, { est: 10, nord: 0 }, 1);
+    expect(proches.map((p) => p.nom)).toEqual(['P2', 'P1']);
+    expect(proches[1].distance).toBeCloseTo(5, 9);
+    expect(proches[1].ecart).toBeCloseTo(0.8, 9);
+    expect(proches[0].ecart).toBeCloseTo(-0.5, 9);
+  });
+  it('noms : A, B… Z puis AA', () => {
+    expect(nomCoupeSuivant([])).toBe('A');
+    expect(nomCoupeSuivant(['A', 'C'])).toBe('B');
+    expect(nomCoupeSuivant('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''))).toBe('AA');
+  });
+  it('regard vers la gauche de A → A\'', () => {
+    const s = sensDuRegard({ est: 0, nord: 0 }, { est: 10, nord: 0 });
+    expect(s.est).toBeCloseTo(0, 9);
+    expect(s.nord).toBeCloseTo(1, 9);
+    expect(sensDuRegard({ est: 1, nord: 1 }, { est: 1, nord: 1 })).toBeNull();
+  });
+});
+
+describe('limites, profondeur et mesures des coupes (0.369.0)', () => {
+  const debut = { est: 0, nord: 0 };
+  const fin = { est: 10, nord: 0 };
+  it('croisements avec des lignes : distances rangées sans doublon', () => {
+    const lignes = [
+      { points: [{ est: 3, nord: -1 }, { est: 3, nord: 1 }, { est: 7, nord: 1 }, { est: 7, nord: -1 }] },
+      { points: [{ est: 7, nord: 2 }, { est: 7, nord: -2 }] }, // même croisement à 7 m
+      { points: [{ est: 20, nord: -1 }, { est: 20, nord: 1 }] }, // hors de la coupe
+    ];
+    const d = croisementsAvecLignes(lignes, debut, fin);
+    expect(d).toHaveLength(2);
+    expect(d[0]).toBeCloseTo(3, 9);
+    expect(d[1]).toBeCloseTo(7, 9);
+  });
+  it('profondeur : lignes parallèles du côté du regard (au nord pour une coupe vers l\'est)', () => {
+    const lignes = lignesDeProfondeur(debut, fin, 5, 1);
+    expect(lignes).toHaveLength(5);
+    expect(lignes.at(-1).decalage).toBeCloseTo(5, 9);
+    expect(lignes.at(-1).debut.nord).toBeCloseTo(5, 9);
+    expect(lignesDeProfondeur(debut, fin, 50, 1)).toHaveLength(10);
+    expect(lignesDeProfondeur(debut, fin, 0)).toEqual([]);
+  });
+  it('mesure : horizontale, dénivelé, pente en %', () => {
+    const m = mesureDansCoupe({ distance: 2, altitude: 100 }, { distance: 12, altitude: 101 });
+    expect(m.horizontale).toBeCloseTo(10, 9);
+    expect(m.denivele).toBeCloseTo(1, 9);
+    expect(m.pente).toBeCloseTo(10, 9);
+    expect(m.oblique).toBeCloseTo(Math.hypot(10, 1), 9);
+    expect(mesureDansCoupe({ distance: 12, altitude: 101 }, { distance: 2, altitude: 100 }).pente).toBeCloseTo(10, 9);
+    expect(mesureDansCoupe({ distance: 5, altitude: 100 }, { distance: 5, altitude: 102 }).pente).toBeNull();
+  });
+});
+
+describe('dessin de coupe avec objets, tuyaux, limites et mesures (0.369.0)', () => {
+  it('tout tient dans la plage des altitudes et revient en distance / altitude', () => {
+    const coupe = { nom: 'C', debut: { est: 0, nord: 0 }, fin: { est: 20, nord: 0 }, exageration: 1 };
+    const dessin = preparerDessinCoupeTest(coupe, [], 171, 80, {
+      objets: [{ points: [{ x: 5, z: 400 }, { x: 8, z: 400 }, { x: 8, z: 406 }, { x: 5, z: 406 }], ferme: true, couleur: '#888888' }],
+      tuyaux: [{ x: 12, fe: 398, diametre: 0.3, etirement: 1, couleur: '#db2777', forme: null }],
+      limites: [{ distance: 15, altitude: 400 }],
+      mesures: [{ a: { distance: 5, altitude: 400 }, b: { distance: 15, altitude: 401 } }],
+    });
+    expect(dessin.objets).toHaveLength(1);
+    expect(dessin.tuyaux).toHaveLength(1);
+    expect(dessin.limites).toHaveLength(1);
+    expect(dessin.mesures[0].texte).toContain('10.0 %');
+    const x = dessin.objets[0].points[2].x;
+    const y = dessin.objets[0].points[2].y;
+    expect(dessin.versDistance(x)).toBeCloseTo(8, 6);
+    expect(dessin.versAltitude(y)).toBeCloseTo(406, 6);
+    const svg = coupeEnSvgTest(dessin);
+    expect(svg).toContain('ellipse');
+    expect(svg).toContain('limite-coupe');
+  });
+});
+import { preparerDessinCoupe as preparerDessinCoupeTest } from '../src/coupes/dessin.js';

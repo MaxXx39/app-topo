@@ -1,0 +1,30 @@
+import { describe, it, expect } from 'vitest';
+import { nouveauPoste, nouvelleMesure, quantiteMesure, totalPoste, ecartPoste, trierPostes, texteReferences, csvMetre, sorteDessinee } from '../src/topo/metre.js';
+
+describe('Métré', () => {
+  it('quantités des mesures', () => {
+    expect(quantiteMesure(nouvelleMesure('a', '2026-11-30', { quantite: 12.5 }))).toBe(12.5);
+    expect(quantiteMesure(nouvelleMesure('b', '', { sorte: 'longueur', points: [[0, 0], [3, 4], [3, 10]] }))).toBeCloseTo(11, 6);
+    expect(quantiteMesure(nouvelleMesure('c', '', { sorte: 'surface', points: [[0, 0], [10, 0], [10, 5], [0, 5]] }))).toBeCloseTo(50, 6);
+    expect(quantiteMesure(nouvelleMesure('d', '', { sorte: 'nombre', points: [[0, 0], [1, 1]] }))).toBe(2);
+    expect(quantiteMesure(nouvelleMesure('e', '', { sorte: 'surface', points: [[0, 0], [1, 1]] }))).toBeNull();
+  });
+  it('total, écart et références', () => {
+    const p = { ...nouveauPoste('p'), refs: ['211', '101', ''], prevu: 40, mesures: [nouvelleMesure('a', '', { quantite: 30 }), nouvelleMesure('b', '', { quantite: 15 })] };
+    expect(totalPoste(p)).toBe(45);
+    expect(ecartPoste(p)).toEqual({ valeur: 5, pourcent: 12.5 });
+    expect(texteReferences(p)).toBe('211 · 101');
+    expect(ecartPoste({ ...p, prevu: null })).toBeNull();
+  });
+  it('tri numérique des références', () => {
+    const t = trierPostes([{ refs: ['10'] }, { refs: ['2', '5'] }, { refs: ['2', '1'] }]);
+    expect(t.map((p) => p.refs.join('.'))).toEqual(['2.1', '2.5', '10']);
+  });
+  it('unités dessinées et CSV', () => {
+    expect(sorteDessinee('m2')).toBe('surface');
+    expect(sorteDessinee('m3')).toBeNull();
+    const csv = csvMetre([{ ...nouveauPoste('p'), refs: ['1', '', ''], designation: 'Fouille', unite: 'm3', prevu: 10, mesures: [] }]);
+    expect(csv.split('\r\n')).toHaveLength(2);
+    expect(csv).toContain('"Fouille";"m³";10.000;0.000');
+  });
+});

@@ -1,7 +1,7 @@
 {
   "name": "app-topo",
   "private": true,
-  "version": "0.367.0",
+  "version": "0.376.0",
   "description": "Calcul de volumes de stocks à partir de points GNSS (PWA personnelle)",
   "type": "module",
   "scripts": {
@@ -25,6 +25,7 @@
     "jspdf": "^4.2.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "6.4.299",
+    "three": "0.170.0",
     "web-ifc": "0.0.78"
   }
 }

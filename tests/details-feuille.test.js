@@ -53,3 +53,22 @@ describe('cadres de détail (0.333.0)', () => {
     expect(poigneeSousLePoint(b, [50, 25], 3)).toBeNull();
   });
 });
+
+describe('cadres « coupe du projet » (0.370.0)', async () => {
+  const { nouvelleCoupeFeuille, compterCadres, MAX_COUPES_FEUILLE } = await import('../src/topo/details-feuille.js');
+  it('2 coupes au plus, qui ne comptent pas parmi les détails', () => {
+    let liste = [nouveauDetail([], [0, 0]), nouveauDetail([], [5, 5])].filter(Boolean);
+    liste = [liste[0], { ...nouveauDetail([liste[0]], [5, 5]) }];
+    const c1 = nouvelleCoupeFeuille(liste, { id: 'c1', nom: 'A' });
+    expect(c1).toMatchObject({ sorte: 'coupe', coupeId: 'c1', lettre: 'A', titre: 'Coupe A – A\'' });
+    liste.push(c1);
+    liste.push(nouvelleCoupeFeuille(liste, { id: 'c2', nom: 'B' }));
+    expect(compterCadres(liste)).toEqual({ details: 2, coupes: MAX_COUPES_FEUILLE });
+    expect(nouvelleCoupeFeuille(liste, { id: 'c3', nom: 'C' })).toBeNull();
+    expect(detailsDe({ details: liste })).toHaveLength(4);
+    expect(nouveauDetail(liste, [1, 1])).toBeNull(); // déjà 2 détails
+  });
+  it('ancien détail : sorte « detail »', () => {
+    expect(detailDe({ id: 'x', centre: [1, 2] }).sorte).toBe('detail');
+  });
+});

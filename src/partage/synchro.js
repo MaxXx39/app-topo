@@ -178,6 +178,33 @@ export function creerSynchro(drive, appareil) {
       }
     },
 
+    /**
+     * Matériel (0.374.0, demande du 30.11) : une seule personne à la fois, comme un projet. Le verrou est sur le
+     * dossier « App Topo › Matériel » (mêmes propriétés que celui d'un projet, expire après 15 min sans signe de vie).
+     * Renvoie le verrou d'un AUTRE appareil encore actif, ou null (libre, ou déjà à cet appareil).
+     */
+    async lireVerrouMateriel() {
+      const verrou = verrouDe(await drive.decrire(await dossierMateriel()));
+      return verrou && verrou.appareilId !== appareil.id && verrouActif(verrou) ? verrou : null;
+    },
+
+    /** Matériel : prend le verrou (ou renouvelle le signe de vie). Renvoie le verrou d'un autre appareil s'il l'a pris entre-temps (sans forcer), sinon null. */
+    async prendreVerrouMateriel({ forcer = false } = {}) {
+      const dossier = await dossierMateriel();
+      const verrou = verrouDe(await drive.decrire(dossier));
+      if (!forcer && verrou && verrou.appareilId !== appareil.id && verrouActif(verrou)) return verrou;
+      const depuis = verrou?.appareilId === appareil.id && verrouActif(verrou) ? verrou.depuis : null;
+      await drive.modifier(dossier, { proprietes: { ...proprietesVerrou(), ...(depuis ? { verrouDepuis: depuis } : {}) } });
+      return null;
+    },
+
+    /** Matériel : rend le verrou (s'il est encore à cet appareil). */
+    async rendreVerrouMateriel() {
+      const dossier = await dossierMateriel();
+      if (verrouDe(await drive.decrire(dossier))?.appareilId !== appareil.id) return;
+      await drive.modifier(dossier, { proprietes: { verrouPar: null, verrouNom: null, verrouDepuis: null, verrouVu: null } });
+    },
+
     /** Matériel : envoie une photo ou un document (Blob) ; rien si déjà sur Drive (un fichier joint ne change jamais). */
     async ecrireFichierMateriel(id, nom, blob) {
       if (await fichierJoint(id)) return;

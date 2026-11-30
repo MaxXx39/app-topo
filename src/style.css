@@ -1888,13 +1888,22 @@ body.mode-dessin:is([data-onglet='surfaces'], [data-onglet='mesures']) .barre-ed
 
 /* Coupes sur le plan : trait bleu nuit, nom à chaque bout. */
 .plan .coupes line {
-  stroke: var(--sombre);
+  stroke: var(--couleur-coupe, var(--sombre));
   stroke-width: 2.5;
   stroke-dasharray: 10 4;
 }
 
 .plan .coupes circle {
-  fill: var(--sombre);
+  fill: var(--couleur-coupe, var(--sombre));
+}
+
+/* 0.374.0 : triangle plein à chaque bout, tourné vers le sens du regard (liseré blanc pour la photo). */
+.plan .coupes .sens-coupe {
+  fill: var(--couleur-coupe, var(--sombre));
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 .plan .coupes circle.debut-trace {
@@ -1904,9 +1913,9 @@ body.mode-dessin:is([data-onglet='surfaces'], [data-onglet='mesures']) .barre-ed
 }
 
 .plan .coupes text {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
-  fill: var(--sombre);
+  fill: var(--couleur-coupe, var(--sombre));
   paint-order: stroke;
   stroke: #ffffff;
   stroke-width: 3px;
@@ -15594,3 +15603,189 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 .places-titre { display: inline-flex; gap: 2px; }
 .places-titre button { min-width: 24px; min-height: 20px; padding: 0 4px; border: 1px solid var(--bordure); border-radius: 4px; background: var(--surface); cursor: pointer; font-size: 0.8rem; }
 .places-titre button.actif { background: #b45309; color: #ffffff; border-color: #b45309; }
+
+/* ==========================================================================
+   Fenêtre Coupe (0.368.0) : flottante sur PC (déplacée par sa barre, taille par le coin), plein écran sur tablette
+   Android et téléphone (réglages en tiroir). Réduite : une barre en bas de l'écran. Couleur de chaque coupe :
+   --couleur-coupe (la même que sur le plan).
+   ========================================================================== */
+.fenetre-coupe {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 8px 28px rgba(16, 24, 20, 0.28);
+  overflow: hidden;
+}
+.fenetre-coupe[open] { display: flex; flex-direction: column; }
+.fenetre-coupe.flottante { left: 24px; top: 90px; width: min(820px, calc(100vw - 48px)); height: min(560px, calc(100vh - 120px)); min-width: 360px; min-height: 240px; resize: both; }
+.fenetre-coupe.plein-ecran { inset: var(--hauteur-entete) 0 0 0; width: 100%; height: auto; max-width: none; max-height: none; border-radius: 0; border: 0; }
+.fenetre-coupe.reduite { resize: none; min-width: 0; min-height: 0; width: auto; height: auto; top: auto; left: 50%; right: auto; bottom: calc(var(--hauteur-onglets) + 10px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); border-radius: 999px; }
+.fenetre-coupe.plein-ecran.reduite { inset: auto auto calc(var(--hauteur-onglets) + 10px + env(safe-area-inset-bottom, 0px)) 50%; }
+.barre-coupe { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: var(--sombre); color: #ffffff; cursor: move; user-select: none; touch-action: none; }
+.fenetre-coupe.plein-ecran .barre-coupe { cursor: default; }
+.barre-coupe .espace { flex: 1; }
+.barre-coupe .rond-aide { flex: none; }
+.barre-coupe .bouton-barre, .barre-coupe .fermer-coupe { min-width: 40px; min-height: 36px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.14); color: #ffffff; font: inherit; font-weight: 800; cursor: pointer; }
+.barre-coupe .bouton-secondaire { min-height: 36px; }
+.barre-reduite { cursor: default; padding: 6px 8px; border-radius: 999px; }
+.barre-reduite .bouton-restaurer { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ambre); color: var(--sombre); font: inherit; font-weight: 800; cursor: pointer; }
+.barre-reduite .consigne-trace { font-weight: 600; }
+.onglets-coupes { display: flex; gap: 4px; padding: 6px 8px 0; overflow-x: auto; border-bottom: 1px solid var(--bordure); background: var(--fond); flex: none; }
+.onglet-coupe { flex: none; min-height: 38px; padding: 0 12px; border: 1px solid var(--bordure); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--surface); color: var(--texte); font: inherit; font-weight: 700; cursor: pointer; border-top: 3px solid var(--couleur-coupe, var(--bordure)); opacity: 0.75; }
+.onglet-coupe.actif { opacity: 1; box-shadow: 0 -2px 0 var(--couleur-coupe, var(--ambre)) inset; }
+.onglet-coupe.ajouter { border-top-color: var(--bordure); color: var(--gris); font-weight: 600; opacity: 1; }
+.corps-coupe { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 290px; }
+.corps-coupe.panneau-replie { grid-template-columns: minmax(0, 1fr) 0; }
+.corps-coupe.panneau-replie .panneau-coupe { display: none; }
+.vues-coupes { overflow: auto; padding: 8px 30px 8px 10px; min-width: 0; }
+.bloc-coupe { padding: 6px 8px; border: 1px solid var(--bordure); border-left: 4px solid var(--couleur-coupe, var(--bordure)); border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
+.bloc-coupe.actif { box-shadow: 0 0 0 2px var(--couleur-coupe, var(--ambre)); cursor: default; }
+.bloc-coupe h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: 0.95rem; }
+.nom-coupe { color: var(--couleur-coupe, var(--texte)); font-weight: 800; }
+.bloc-coupe .dessin-coupe { margin: 6px 0 2px; }
+.dessin-coupe .point-coupe { fill: var(--sombre); stroke: #ffffff; stroke-width: 0.25; }
+.dessin-coupe .point-coupe.pose { fill: #ffffff; stroke: var(--sombre); stroke-width: 0.35; }
+.dessin-coupe text.nom-point-coupe { font-size: 2.4px; fill: var(--sombre); }
+.legende-coupe .rond-legende { width: 8px; height: 8px; border-radius: 50%; background: var(--sombre); }
+.panneau-coupe { overflow: auto; padding: 8px 10px 14px; border-left: 1px solid var(--bordure); background: var(--fond); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.panneau-coupe h4 { margin: 8px 0 0; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gris); }
+.panneau-coupe h4:first-child { margin-top: 0; font-size: 0.95rem; text-transform: none; letter-spacing: 0; }
+.panneau-coupe .case { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.panneau-coupe .carre-legende { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.ligne-coupe { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ligne-coupe select { min-height: 34px; font: inherit; }
+.fenetre-coupe .bouton-replier-panneau { right: 290px; }
+.corps-coupe.panneau-replie .bouton-replier-panneau { right: 0; }
+/* Plein écran (tablette, téléphone) : réglages dans un tiroir qui monte du bas, par-dessus les coupes. */
+.fenetre-coupe.plein-ecran .corps-coupe { grid-template-columns: minmax(0, 1fr); }
+.fenetre-coupe.plein-ecran .vues-coupes { padding-right: 10px; padding-bottom: calc(var(--hauteur-onglets) + 16px); }
+.fenetre-coupe.plein-ecran .panneau-coupe { position: absolute; inset: auto 0 0 0; max-height: 70%; border-left: 0; border-top: 1px solid var(--bordure); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(16, 24, 20, 0.2); transform: translateY(105%); transition: transform 0.2s ease; padding-bottom: calc(var(--hauteur-onglets) + 16px + env(safe-area-inset-bottom, 0px)); }
+.fenetre-coupe.plein-ecran .tiroir-ouvert .panneau-coupe { transform: none; }
+@media (prefers-reduced-motion: reduce) { .fenetre-coupe.plein-ecran .panneau-coupe { transition: none; } }
+/* 0.369.0 : coupe : profondeur (estompée), objets coupés (IFC, bâtiments), réseaux, limites du cadastre, mesures. */
+.dessin-coupe .profil.arriere { opacity: 0.3; stroke-width: 0.4; }
+.dessin-coupe .objet-coupe { stroke-width: 0.35; stroke-linejoin: round; }
+.dessin-coupe .objet-coupe.pale { opacity: 0.28; }
+.dessin-coupe polyline.objet-coupe { fill: none; }
+.dessin-coupe .tuyau-coupe { stroke-width: 0.35; }
+.dessin-coupe .tranchee-coupe { fill: none; stroke: #92400e; stroke-width: 0.3; stroke-dasharray: 1 0.6; }
+.dessin-coupe .limite-coupe { stroke: #65a30d; stroke-width: 0.5; }
+.dessin-coupe .mesure-coupe { stroke: var(--sombre); stroke-width: 0.3; stroke-dasharray: 1.2 0.6; }
+.dessin-coupe .bout-mesure-coupe { fill: var(--ambre); stroke: var(--sombre); stroke-width: 0.2; }
+.dessin-coupe text.texte-mesure-coupe { font-size: 2.6px; font-weight: 700; fill: var(--sombre); paint-order: stroke; stroke: #ffffff; stroke-width: 0.6px; }
+.bloc-coupe.en-mesure svg.dessin-coupe { cursor: crosshair; outline: 2px dashed var(--ambre); outline-offset: 2px; }
+.consigne-mesure { display: flex; gap: 10px; align-items: center; margin: 4px 0 0; padding: 4px 8px; border-radius: 6px; background: var(--ambre-clair); color: var(--sombre); font-weight: 700; font-size: 0.85rem; }
+.panneau-coupe .champ-court { width: 70px; min-height: 34px; padding: 4px 6px; }
+.panneau-coupe .bouton-secondaire.actif { background: var(--ambre); color: var(--sombre); border-color: var(--ambre-fonce); }
+.mesure-liste { font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+/* ==========================================================================
+   Fenêtre 3D (0.371.0) : même allure que la fenêtre Coupe (classes .fenetre-coupe = fenêtre d'outil du plan), la vue
+   three.js prend la place, outils en colonne à droite de la vue, boussole en haut à gauche.
+   ========================================================================== */
+.fenetre-vue3d.flottante { width: min(980px, calc(100vw - 48px)); height: min(640px, calc(100vh - 120px)); }
+.fenetre-vue3d .corps-coupe { grid-template-columns: minmax(0, 1fr) 270px; }
+.fenetre-vue3d .bouton-replier-panneau { right: 270px; }
+.fenetre-vue3d .corps-coupe.panneau-replie { grid-template-columns: minmax(0, 1fr) 0; }
+.fenetre-vue3d.plein-ecran .corps-coupe { grid-template-columns: minmax(0, 1fr); }
+.zone-3d { position: relative; min-width: 0; min-height: 0; background: #1f2630; }
+.toile-vue3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.outils-vue3d { position: absolute; right: 30px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.fenetre-vue3d.plein-ecran .outils-vue3d { right: 10px; }
+.outils-vue3d .bouton-barre { min-width: 42px; min-height: 42px; border: 0; border-radius: 10px; background: rgba(27, 43, 54, 0.82); color: #ffffff; font: inherit; font-size: 1.1rem; font-weight: 800; cursor: pointer; }
+.boussole-3d { position: absolute; left: 10px; top: 10px; width: 40px; height: 40px; border-radius: 50%; background: rgba(27, 43, 54, 0.72); display: grid; place-items: center; pointer-events: none; }
+.boussole-3d::before { content: ""; position: absolute; top: 5px; left: 50%; transform: translateX(-50%); border: 7px solid transparent; border-bottom: 13px solid #ef4444; border-top: 0; }
+.boussole-3d span { margin-top: 18px; color: #ffffff; font-size: 0.7rem; font-weight: 800; }
+.vide-3d { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; color: #ffffff; text-align: center; font-weight: 600; }
+.onglets-3d { margin: -8px -10px 4px; }
+.element-3d { display: grid; gap: 2px; padding: 4px 0 6px; border-bottom: 1px solid var(--bordure); }
+.element-3d .case { min-height: 30px; }
+.reglette-3d { display: grid; grid-template-columns: auto minmax(0, 1fr) 3.2em; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--gris); }
+.reglette-3d input { width: 100%; }
+.fenetre-vue3d.plein-ecran .vide-3d { padding-bottom: calc(var(--hauteur-onglets) + 20px); }
+.vide-3d[hidden] { display: none; }
+/* 0.373.0 : vues enregistrées de la 3D. */
+.vue-enregistree { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.vue-enregistree .bouton-secondaire { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.onglets-3d .onglet-coupe { padding: 0 8px; font-size: 0.85rem; }
+
+/* 0.374.0 : menu « Plan » rangé par type (Importés, PDF, IFC, Cadastre, Bâtiments, Plans de chantier) : même allure que « Points ». */
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage { border: 1px solid #cbd5e1; border-radius: 10px; margin: 6px 0; overflow: hidden; background: #fff; }
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; background: #f1f5f9; font-weight: 800; cursor: pointer; }
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage > summary::-webkit-details-marker { display: none; }
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage > summary::after { content: "▾"; margin-left: auto; padding: 0 8px; color: #475569; }
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage[open] > summary::after { content: "▴"; }
+.menu-plans-dxf .categorie-affichage > .ligne-menu-plan { padding-left: 8px; padding-right: 8px; }
+.ligne-plan-chantier { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ligne-plan-chantier .oeil-plan { flex: 1 1 auto; min-width: 0; }
+.ligne-plan-chantier select { max-width: 55%; min-height: 34px; }
+
+/* 0.374.0 : fenêtre 3D : catégories repliables (case « tout », nombre), plateformes par étape. */
+.categorie-3d { flex: none; border: 1px solid var(--bordure); border-radius: 8px; margin: 6px 0; background: var(--fond-carte, #fff); overflow: hidden; }
+.categorie-3d > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px; background: var(--fond-doux, #f1f5f9); font-weight: 700; cursor: pointer; }
+.categorie-3d > summary::-webkit-details-marker { display: none; }
+.categorie-3d > summary::after { content: "▾"; margin-left: auto; color: #475569; }
+.categorie-3d[open] > summary::after { content: "▴"; }
+.categorie-3d > :not(summary) { margin-left: 8px; margin-right: 8px; }
+.categorie-3d .nombre-categorie { font-size: 0.8em; padding: 0 6px; border-radius: 9px; background: var(--sombre); color: #fff; }
+.tete-categorie-3d { padding: 4px 0; border-bottom: 1px dashed var(--bordure); }
+.etape-3d { margin: 6px 0 2px; font-size: 0.85em; font-weight: 700; color: var(--texte-doux, #475569); text-transform: uppercase; }
+
+/* 0.374.0 : Plateformes : étapes créées par l'utilisateur (titre, nombre, ▲ ▼ ✎ ✕) et leurs plateformes. */
+.etape-utilisateur { margin: 4px 0 8px; }
+.tete-etape-utilisateur { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--bordure); }
+.tete-etape-utilisateur b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tete-etape-utilisateur .nombre-categorie { font-size: 0.8em; padding: 0 6px; border-radius: 9px; background: var(--sombre); color: #fff; }
+.page-plateformes h3 .bouton-secondaire.petit { margin-left: 8px; vertical-align: middle; }
+/* 0.374.0 : pastilles posées sur le plan de Plateformes ; titres d'étape lisibles (boutons serrés). */
+.vue-plateformes { position: relative; }
+.vue-plateformes .pastilles-chantier { z-index: 3; }
+.tete-etape-utilisateur .bouton-lien { flex: none; min-width: 0; width: auto; padding: 2px 4px; min-height: 26px; }
+
+/* 0.376.0 : application Métré : tableau + plan à gauche, fiche à droite (l'un sous l'autre sur tablette / téléphone). */
+.page-metre { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 8px 12px 70px; border: none; background: var(--fond, #f1f5f9); box-sizing: border-box; display: flex; flex-direction: column; }
+.entete-metre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.entete-metre h2 { margin: 0 8px 0 0; }
+.recherche-metre { flex: 1 1 200px; min-width: 140px; max-width: 360px; min-height: 36px; }
+.travail-metre { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 10px; margin-top: 8px; }
+.gauche-metre { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.tableau-metre { flex: 0 1 45%; overflow: auto; background: var(--fond-carte, #fff); border: 1px solid var(--bordure); border-radius: 8px; }
+.table-metre, .mesures-metre { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+.table-metre th, .table-metre td, .mesures-metre th, .mesures-metre td { padding: 5px 6px; border-bottom: 1px solid var(--bordure); text-align: left; }
+.table-metre th { position: sticky; top: 0; background: var(--fond-doux, #f1f5f9); }
+.table-metre .nb, .mesures-metre .nb { text-align: right; white-space: nowrap; }
+.table-metre tbody tr { cursor: pointer; }
+.table-metre tr.choisi { background: #cffafe; }
+.ecart-ok { color: #15803d; } .ecart-plus { color: #b45309; } .ecart-moins { color: #1d4ed8; }
+.pastille-metre { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.plan-metre { position: relative; flex: 1 1 55%; min-height: 220px; border: 1px solid var(--bordure); border-radius: 8px; overflow: hidden; background: #fff; }
+.plan-metre canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dessus-metre { touch-action: none; cursor: crosshair; }
+.consigne-metre { position: absolute; left: 8px; right: 8px; top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.95); box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+.boutons-plan-metre { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 4px; }
+.fiche-metre { overflow: auto; min-height: 0; }
+.fiche-metre h3 { margin: 4px 0 8px; }
+.categorie-metre { border: 1px solid var(--bordure); border-radius: 8px; margin: 6px 0; overflow: hidden; }
+.categorie-metre > summary { padding: 8px 10px; background: var(--fond-doux, #f1f5f9); font-weight: 700; cursor: pointer; }
+.corps-categorie-metre { padding: 8px 10px; }
+.refs-metre { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+.refs-metre input { min-width: 0; }
+.mesures-metre input { width: 100%; min-width: 0; box-sizing: border-box; }
+.mesures-metre input[type="date"] { min-width: 120px; }
+.boutons-metre { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.fiche-metre textarea { width: 100%; box-sizing: border-box; }
+@media (max-width: 900px) {
+  .travail-metre { grid-template-columns: 1fr; grid-template-rows: auto auto; overflow: auto; }
+  .gauche-metre { min-height: 70vh; }
+}
+.fiche-metre > * { flex: none; }
+.consigne-metre[hidden] { display: none; }
+
+/* 0.376.0 : la 3D sortie dans une fenêtre à part (2e écran) : elle prend toute la fenêtre. */
+body.corps-autre-fenetre-3d { margin: 0; background: #0f172a; overflow: hidden; }
+dialog.dans-autre-fenetre { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; border: none; border-radius: 0; display: flex; flex-direction: column; }
+dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
