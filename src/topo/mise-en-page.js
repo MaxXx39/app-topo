@@ -3,6 +3,7 @@
 // texte au-dessus du cartouche, flèche du Nord, barre d'échelle, titre, indice, auteur. Mêmes réglages et mêmes dessins
 // que Plans de chantier (topo/feuille-chantier.js, plans-chantier/feuille.js), mais en vrais traits (export/crayon-pdf.js).
 // Calculs sans écran. Unités : mm de papier.
+import { texteDuPoint } from './chantier.js';
 import { reglagesElements, cartouchePersoDe, texteCartoucheDe, titrePageDe, listeLogos, hauteurTitrePage, hauteurTexteCartouche } from './feuille-chantier.js';
 
 /** Réglages complétés de la mise en page du projet (valeurs de départ pour ce qui manque). */
@@ -20,7 +21,39 @@ export function reglagesMiseEnPage(projet) {
     auteur: f.auteur ?? '',
     titre: f.titre ?? '',
     chantier: f.chantier ?? '',
+    etiquettes: etiquettesDe(f.etiquettes),
   };
+}
+
+// 0.377.0 (demande du 30.11) : étiquettes des points dans les PDF : les infos voulues, un style et une taille.
+export const CHAMPS_ETIQUETTE = [['nom', 'Nom'], ['altitude', 'Altitude'], ['libelle', 'Libellé / nature'], ['chantier', 'Ø, profondeur, FE / radier'], ['remarque', 'Remarque'], ['texte', 'Texte libre du point']];
+export const STYLES_ETIQUETTE = [['simple', 'Texte seul'], ['encadre', 'Encadré'], ['bulle', 'Encadré avec trait vers le point']];
+
+/** Réglage des étiquettes complété : { actif, champs, style, taille (pt, 4 à 12) }. Sans réglage : l'étiquette d'avant (nom). */
+export function etiquettesDe(e) {
+  const t = e && typeof e === 'object' ? e : {};
+  const taille = Number(t.taille);
+  return {
+    actif: Boolean(t.actif),
+    champs: Array.isArray(t.champs) ? CHAMPS_ETIQUETTE.map(([c]) => c).filter((c) => t.champs.includes(c)) : ['nom', 'texte'],
+    style: STYLES_ETIQUETTE.some(([c]) => c === t.style) ? t.style : 'encadre',
+    taille: Number.isFinite(taille) && taille > 0 ? Math.min(12, Math.max(4, taille)) : 6,
+  };
+}
+
+/** Lignes de texte de l'étiquette d'un point selon les champs cochés (les vides sont sautées). */
+export function lignesEtiquette(point, champs) {
+  const c = point.chantier ?? {};
+  const f3 = (v) => (Number.isFinite(v) ? (Math.abs(v) < 0.0005 ? 0 : v).toFixed(3) : '');
+  const morceaux = {
+    nom: point.nom ?? '',
+    altitude: f3(point.altitude),
+    libelle: [c.libelle, c.nature].filter(Boolean).join(' '),
+    chantier: point.chantier ? texteDuPoint(c, { filEau: c.filEau, radier: c.radier }) : '',
+    remarque: c.remarque ?? point.remarque ?? '',
+    texte: point.etiquette ?? '',
+  };
+  return champs.map((k) => String(morceaux[k] ?? '').trim()).filter(Boolean);
 }
 
 /** Taille des éléments d'une feuille (A3 = 1, A4 ≈ 0,71), comme Plans de chantier. */

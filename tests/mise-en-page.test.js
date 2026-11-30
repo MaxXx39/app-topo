@@ -45,3 +45,15 @@ describe('mise en page commune des PDF', () => {
     expect(persoPourChamps(null, sans).champs.echelle.visible).toBe(false);
   });
 });
+
+describe('étiquettes des points (0.377.0)', async () => {
+  const { etiquettesDe, lignesEtiquette } = await import('../src/topo/mise-en-page.js');
+  it('réglage complété et borné', () => {
+    expect(etiquettesDe({})).toMatchObject({ actif: false, style: 'encadre', taille: 6, champs: ['nom', 'texte'] });
+    expect(etiquettesDe({ taille: 40, champs: ['altitude', 'x', 'nom'] })).toMatchObject({ taille: 12, champs: ['nom', 'altitude'] });
+  });
+  it('lignes selon les champs, vides sautées', () => {
+    const p = { nom: 'P-CH-1', altitude: 402.15, etiquette: 'À contrôler', chantier: { libelle: 'CH', nature: 'EU', profondeur: 1.2, radier: 400.95 } };
+    expect(lignesEtiquette(p, ['nom', 'altitude', 'libelle', 'chantier', 'remarque', 'texte'])).toEqual(['P-CH-1', '402.150', 'CH EU', 'Prof. 1.20 · Radier 400.950', 'À contrôler']);
+  });
+});

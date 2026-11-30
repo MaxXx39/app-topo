@@ -179,12 +179,20 @@ export function modifierPoint(point, saisie, libelleDe = null) {
   const texte = String(saisie.altitude ?? '').trim().replace(',', '.');
   const levee = texte === '' ? null : Number(texte);
   if (texte !== '' && !Number.isFinite(levee)) return { erreur: 'altitude illisible (exemple : 412.350)' };
-  if (!point.chantier || !libelleDe) return { point: { ...point, altitude: levee } };
+  // Texte libre de l'étiquette (PDF, 0.377.0) : gardé pour tous les points ; vide = retiré.
+  const etiquette = String(saisie.etiquette ?? point.etiquette ?? '').trim().slice(0, 120);
+  const avecEtiquette = (p) => {
+    const r = { ...p };
+    if (etiquette) r.etiquette = etiquette;
+    else delete r.etiquette;
+    return r;
+  };
+  if (!point.chantier || !libelleDe) return { point: avecEtiquette({ ...point, altitude: levee }) };
   const libelle = libelleDe(saisie.libelle ?? point.chantier.libelle);
   const lu = lireAttributsChantier(libelle, { ...point.chantier, ...saisie, forme: point.chantier.forme === 'rect' ? 'rect' : saisie.forme ?? point.chantier.forme });
   if (lu.erreur) return { erreur: lu.erreur };
   const alt = altitudesDuPoint(levee, lu.attributs);
   const chantier = { ...lu.attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier };
   if (point.chantier.cadre) chantier.cadre = point.chantier.cadre;
-  return { point: { ...point, altitude: alt.altitude, chantier, modifieLe: new Date().toISOString() } };
+  return { point: avecEtiquette({ ...point, altitude: alt.altitude, chantier, modifieLe: new Date().toISOString() }) };
 }

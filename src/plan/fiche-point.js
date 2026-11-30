@@ -19,6 +19,7 @@ export function lignesFichePoint(point) {
   const qui = point.utilisateur ?? point.gnss?.utilisateur ?? null;
   if (qui) lignes.push(['Utilisateur', qui]);
   if (point.creePar && point.creePar !== point.gnss?.appareil) lignes.push(['Créé par', point.creePar]);
+  if (point.etiquette) lignes.push(['Étiquette', point.etiquette]);
   if (point.modifieLe) lignes.push(['Modifié le', new Date(point.modifieLe).toLocaleString('fr-CH')]);
   if (point.chantier) {
     const attributs = infosChantier(point);
@@ -58,7 +59,8 @@ export function htmlEditionPoint({ nom, liste, point, libelle = null, libelles =
   const champ = (titre, html) => `<tr><th>${echapper(titre)}</th><td>${html}</td></tr>`;
   const texte = (cle, valeur, mode = 'text') => `<input type="text" inputmode="${mode}" data-edition="${cle}" value="${echapper(valeur ?? '')}">`;
   const choix = (cle, options, valeur) => `<select data-edition="${cle}">${options.map(([v, t]) => `<option value="${echapper(v)}" ${String(v) === String(valeur ?? '') ? 'selected' : ''}>${echapper(t)}</option>`).join('')}</select>`;
-  const lignes = [champ(libelle ? 'Altitude levée (m)' : 'Altitude (m)', texte('altitude', (c.altitudeLevee ?? point.altitude)?.toFixed?.(3) ?? '', 'decimal'))];
+  const lignes = [champ(libelle ? 'Altitude levée (m)' : 'Altitude (m)', texte('altitude', (c.altitudeLevee ?? point.altitude)?.toFixed?.(3) ?? '', 'decimal')),
+    champ('Texte de l\'étiquette (PDF)', texte('etiquette', point.etiquette ?? ''))];
   if (libelle) {
     lignes.push(champ('Libellé', choix('libelle', libelles.map((l) => [l.abreviation, l.nom]), libelle.abreviation)));
     if (!libelle.libre) lignes.push(champ('Nature', choix('nature', natures.map((n) => [n, n]), c.nature)));

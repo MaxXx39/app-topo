@@ -1319,7 +1319,7 @@ function montrerFichePoint(point) {
     const libelles = lireLibellesChantier();
     const libelle = point.chantier ? libelleChantier(edition?.libelle ?? point.chantier.libelle, libelles) : null;
     const natures = libelle ? lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'] : [];
-    const vu = edition ? { ...point, altitude: point.altitude, chantier: { ...point.chantier, ...edition } } : point;
+    const vu = edition ? { ...point, etiquette: edition.etiquette ?? point.etiquette, chantier: { ...point.chantier, ...edition } } : point;
     boite.innerHTML = htmlEditionPoint({ nom: point.nom, liste: liste?.nom ?? '', point: vu, libelle, libelles, natures });
   };
   const lireEdition = () => Object.fromEntries([...boite.querySelectorAll('[data-edition]')].map((c) => [c.dataset.edition, c.value]));

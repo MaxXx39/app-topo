@@ -5,7 +5,7 @@
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { CHAMPS_CARTOUCHE, COULEUR_TEXTE_CARTOUCHE, COULEURS_DEFAUT_CARTOUCHE, STYLES_NORD, STYLES_BARRE, STYLES_TITRE, ELEMENTS_TITRE } from '../topo/feuille-chantier.js';
-import { reglagesMiseEnPage, champsDuCartouche } from '../topo/mise-en-page.js';
+import { reglagesMiseEnPage, champsDuCartouche, CHAMPS_ETIQUETTE, STYLES_ETIQUETTE } from '../topo/mise-en-page.js';
 import { dessinerApercuCartouche, chargerLogos, chargerImage, LOGOS_LIVRES } from '../plans-chantier/feuille.js';
 
 const NOMS_LOGOS = { perrin: 'Perrin', natalini: 'Natalini', ronchi: 'Ronchi' };
@@ -66,6 +66,10 @@ export function ouvrirMiseEnPage({ projet, modifie, message = () => {}, lectureS
         <div class="ligne-mp">${champ('Texte', couleur('titrePage.couleur', r.titrePage.couleur))}${champ('Fond / trait', couleur('titrePage.couleurFond', r.titrePage.couleurFond))}</div>
         ${champ('Texte libre', `<input type="text" data-mp="titrePage.texteLibre" value="${echapper(r.titrePage.texteLibre)}" maxlength="120">`)}
         <div class="ligne-mp ligne-cases-mp">${ELEMENTS_TITRE.filter(([c]) => c !== 'phase').map(([c, t]) => caseC(`titreElement:${c}`, r.titrePage.elements.includes(c), t)).join('')}</div>`)}
+      ${section('etiquettes', 'Étiquettes des points', `${caseC('etiquettes.actif', r.etiquettes.actif, 'Étiquettes réglées ici (sinon : nom et altitude selon l\'export)')}
+        <div class="ligne-mp ligne-cases-mp">${CHAMPS_ETIQUETTE.map(([c, t]) => caseC(`etiquetteChamp:${c}`, r.etiquettes.champs.includes(c), t)).join('')}</div>
+        <div class="ligne-mp">${champ('Style', liste('etiquettes.style', STYLES_ETIQUETTE, r.etiquettes.style))}${champ('Taille (pt)', nombre('etiquettes.taille', r.etiquettes.taille, 4, 12, 0.5))}</div>
+        <p class="aide-calage">Texte libre d'un point : dans sa fiche, « ✎ Modifier ».</p>`)}
       <div class="boutons-choix"><button type="button" class="bouton" data-action-mp="fermer">Fermer</button>
         <button type="button" class="bouton-lien" data-action-mp="defaut">Remettre les réglages de départ</button></div>`;
     const toile = fenetre.querySelector('[data-zone="apercu"]');
@@ -105,6 +109,15 @@ export function ouvrirMiseEnPage({ projet, modifie, message = () => {}, lectureS
       return changer((x) => {
         const logos = reglagesMiseEnPage(projet()).logos.filter((y) => y !== l);
         x.logos = (c.checked ? [l, ...logos] : logos).slice(0, 4);
+      });
+    }
+    if (cle.startsWith('etiquetteChamp:')) {
+      const e = cle.slice(15);
+      return changer((x) => {
+        const champs = new Set(reglagesMiseEnPage(projet()).etiquettes.champs);
+        if (c.checked) champs.add(e);
+        else champs.delete(e);
+        x.etiquettes = { ...(x.etiquettes ?? {}), champs: CHAMPS_ETIQUETTE.map(([k]) => k).filter((k) => champs.has(k)) };
       });
     }
     if (cle.startsWith('titreElement:')) {

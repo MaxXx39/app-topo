@@ -23,7 +23,7 @@ import logoPerrin from '../assets/logo-perrin.jpg?inline';
 import { contenuDuPlan, zoneDe } from './zone-plan.js';
 // 0.377.0 : mise en page commune des PDF (mêmes cartouche, Nord, barre d'échelle et titre que Plans de chantier, en vrais traits)
 import { miseCommune, nordCommun, barreCommune, cartoucheCommun, titreCommun } from './feuille-commune.js';
-import { tailleElements, cartoucheEnColonne, titreDansCadre, champsDuCartouche } from '../topo/mise-en-page.js';
+import { tailleElements, cartoucheEnColonne, titreDansCadre, champsDuCartouche, lignesEtiquette } from '../topo/mise-en-page.js';
 
 export { zoneDe };
 
@@ -605,6 +605,9 @@ export function dessinerPointsPdf(doc, pointsMontres, versPapier, echelle, choix
     doc.setFillColor(...(couleur ? hexEnRvb(couleur) : COULEURS.texte));
     doc.circle(x, y, 0.3, 'F');
   });
+  // 0.377.0 : étiquettes réglées dans la mise en page commune (infos choisies, style, taille)
+  const et = miseCommune()?.etiquettes;
+  if (et?.actif) return dessinerEtiquettesPdf(doc, pointsMontres, positions, et);
   const tailleNom = echelle <= 250 ? 6 : 5; // points (typographiques)
   const hauteurNom = tailleNom * 0.3528; // 1 point = 0.3528 mm
   doc.setFontSize(tailleNom);
@@ -634,6 +637,49 @@ export function dessinerPointsPdf(doc, pointsMontres, versPapier, echelle, choix
     });
     doc.setTextColor(...COULEURS.texte);
   }
+}
+
+/**
+ * 0.377.0 : étiquettes des points selon la mise en page commune : lignes choisies (topo/mise-en-page.js lignesEtiquette),
+ * style « simple » (texte), « encadre » (cadre blanc bordé) ou « bulle » (cadre posé plus loin + trait vers le point) ;
+ * placées sans chevauchement (placerEtiquettes, comme à l'écran).
+ */
+function dessinerEtiquettesPdf(doc, points, positions, et) {
+  const taille = et.taille;
+  const h = taille * 0.3528;
+  const interligne = h * 1.2;
+  const marge = et.style === 'simple' ? 0 : 0.8;
+  doc.setFontSize(taille);
+  const textes = points.map((p) => lignesEtiquette(p, et.champs));
+  const decal = et.style === 'bulle' ? 4 : 0.6;
+  const places = placerEtiquettes(positions.map(({ x, y }, i) => ({
+    x, y,
+    largeur: textes[i].length ? Math.max(...textes[i].map((t) => doc.getTextWidth(t))) + 2 * marge : 0,
+    hauteur: textes[i].length ? h + (textes[i].length - 1) * interligne + 2 * marge : 0,
+  })), decal);
+  places.forEach((place, i) => {
+    const lignes = textes[i];
+    if (!place || !lignes.length) return;
+    const l = Math.max(...lignes.map((t) => doc.getTextWidth(t))) + 2 * marge;
+    const haut = h + (lignes.length - 1) * interligne + 2 * marge;
+    const x0 = place.aGauche ? place.x - l : place.x;
+    const y0 = place.y - haut + marge + h * 0.25;
+    if (et.style === 'bulle') {
+      trait(doc, COULEURS.gris, 0.15);
+      doc.line(positions[i].x, positions[i].y, place.aGauche ? x0 + l : x0, y0 + haut / 2);
+    }
+    if (et.style !== 'simple') {
+      doc.setFillColor(255, 255, 255);
+      trait(doc, COULEURS.texte, 0.15);
+      doc.rect(x0, y0, l, haut, 'FD');
+    }
+    doc.setTextColor(...COULEURS.texte);
+    lignes.forEach((t, k) => {
+      doc.setFont('helvetica', k === 0 && et.champs[0] === 'nom' ? 'bold' : 'normal');
+      doc.text(t, x0 + marge, y0 + marge + h * 0.85 + k * interligne);
+    });
+  });
+  doc.setFont('helvetica', 'normal');
 }
 
 /**
