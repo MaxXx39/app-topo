@@ -15831,3 +15831,23 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .fenetre-mise-en-page textarea { width: 100%; box-sizing: border-box; }
 .bouton-mise-en-page { align-self: flex-end; }
 .ligne-mise-en-page { display: flex; justify-content: flex-end; margin: 4px 0; }
+/* 0.377.0 : Plateformes : une seule liste d'étapes, fiche de la plateforme en onglets, changements groupés */
+.panneau-plateformes .retour-etapes { display: block; margin: 0 0 4px; padding: 2px 0; text-align: left; font-weight: 600; }
+.titre-fiche-pf { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+.titre-fiche-pf i, .ligne-pf-etape i { flex: none; width: 12px; height: 12px; border-radius: 3px; }
+.onglets-fiche-pf { display: flex; gap: 2px; border-bottom: 1px solid var(--bordure); margin: 6px 0 8px; }
+.onglets-fiche-pf button { padding: 4px 10px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; background: none; color: var(--gris); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.onglets-fiche-pf button.actif { background: var(--surface); border-color: var(--bordure); color: #a21caf; margin-bottom: -1px; }
+.corps-fiche-pf { display: flex; flex-direction: column; gap: 6px; }
+.liste-pf-etapes { display: flex; flex-direction: column; gap: 3px; }
+.liste-pf-etapes .ligne-pf-etape { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 8px; width: 100%; text-align: left; }
+.liste-pf-etapes .ligne-pf-etape .dessous-pf-etape { grid-column: 2; color: var(--gris); }
+.liste-pf-etapes .ligne-pf-etape .vols-etape { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; font-size: 0.78rem; }
+.barre-groupe-pf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 2px 6px; font-size: 0.85rem; }
+.barre-groupe-pf span { display: inline-flex; align-items: center; gap: 4px; }
+.coche-groupe-pf { margin: 0 4px 0 0; vertical-align: middle; }
+.schema-structure { display: block; max-width: 360px; background: #fff; border: 1px solid var(--bordure); border-radius: 6px; }
+.fenetre-structures { width: min(560px, 96vw); }
+.fenetre-structures .liste-structures { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.fenetre-structures .liste-structures button.actif { outline: 2px solid #a21caf; }
+.fenetre-structures .schema-structure-cadre { margin: 8px 0; }

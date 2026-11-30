@@ -2134,10 +2134,37 @@ function ouvrirPlateformes() {
     lectureSeule: () => lectureSeule(),
     quandRetour: () => navigation.ouvrirPage(),
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
+    outilsPlan, // 0.377.0 : Coupe et 3D communes, ouvertes dans la page
   });
 }
 
-/** Métré (0.376.0, Intermédiaire) : page plein écran à part (metre/appli.js) ; postes rangés dans projet.postesMetre (par affaire). */
+// 0.377.0 : Coupe et 3D (fenêtres communes du plan) ouvertes depuis une page plein écran (Plateformes) : la fenêtre se met
+// dans la page (une page modale bloque ce qui est derrière), le tracé d'une coupe se fait sur le plan de la page, et les
+// surfaces montrées sont celles de la page. contexteOutils = { parent, commencerTrace, arreterTrace, traceEnCours, idsSurfaces }.
+let contexteOutils = null;
+const outilsPlan = {
+  entrer(contexte) {
+    contexteOutils = contexte;
+  },
+  sortir() {
+    if (fenetreCoupes?.estOuverte?.()) fenetreCoupes.fermer();
+    if (fenetre3d?.estOuverte?.()) fenetre3d.fermer();
+    contexteOutils = null;
+  },
+  ouvrirCoupe: (id) => fenetreCoupes.ouvrir(id),
+  ouvrir3d: () => fenetre3d.ouvrir(),
+  rafraichir: () => {
+    fenetreCoupes?.rafraichir?.();
+    fenetre3d?.rafraichir?.();
+  },
+};
+/** Surfaces des fenêtres Coupe et 3D : celles de la page (contexteOutils) ou celles montrées sur le plan. */
+function surfacesDesOutils() {
+  if (!contexteOutils?.idsSurfaces) return surfacesAffichees();
+  const ids = new Set(contexteOutils.idsSurfaces());
+  return projet.surfaces.filter((s) => ids.has(s.id));
+}
+
 // 0.377.0 : mise en page commune des PDF (cartouche, logos, Nord, barre d'échelle, titre) : réglage du projet ouvert,
 // lu par les PDF (export/feuille-commune.js) ; la fenêtre s'ouvre depuis tout bouton [data-ouvrir-mise-en-page].
 definirMiseEnPage(() => (projet ? reglagesMiseEnPage(projet) : null));
@@ -2147,6 +2174,7 @@ document.addEventListener('click', (evenement) => {
   ouvrirMiseEnPage({ projet: () => projet, modifie: () => modifie(), message: (t, d) => afficherMessage(t, d), lectureSeule: () => lectureSeule() });
 });
 
+/** Métré (0.376.0, Intermédiaire) : page plein écran à part (metre/appli.js) ; postes rangés dans projet.postesMetre (par affaire). */
 function ouvrirMetre() {
   fenetreReglages?.fermer?.();
   navigation?.fermer();
@@ -8823,7 +8851,8 @@ fenetreCoupes = creerFenetreCoupes({
   obtenirProjet: () => projet,
   obtenirCartouche: () => cartoucheActif(projet),
   message: (texte) => afficherMessage(texte),
-  obtenirSurfaces: () => surfacesAffichees().map((s) => ({ id: s.id, nom: s.nom, nature: s.nature })),
+  obtenirParent: () => contexteOutils?.parent ?? document.body,
+  obtenirSurfaces: () => surfacesDesOutils().map((s) => ({ id: s.id, nom: s.nom, nature: s.nature })),
   obtenirProfil: (surfaceId, coupe) => profilSurface(trianglesDeSurface(surfaceId), coupe.debut, coupe.fin),
   obtenirPoints: () => pointsAffiches ?? [],
   altitudeReference: altitudeReferenceCoupe,
@@ -8833,17 +8862,18 @@ fenetreCoupes = creerFenetreCoupes({
   // 0.374.0 : même couleur que le cadastre sur le plan.
   obtenirLimites: () => (projet.plansDxf ?? []).filter((p) => p.cadastre && p.visible !== false)
     .flatMap((p) => lignesDesPlans([p]).map((l) => ({ ...l, couleur: couleurDuCadastre(p) }))),
-  commencerTrace,
-  arreterTrace,
-  traceEnCours: () => traceCoupe,
+  commencerTrace: (coupe) => (contexteOutils ? contexteOutils.commencerTrace(coupe) : commencerTrace(coupe)),
+  arreterTrace: () => (contexteOutils ? contexteOutils.arreterTrace() : arreterTrace()),
+  traceEnCours: () => (contexteOutils ? contexteOutils.traceEnCours() : traceCoupe),
   lectureSeule: () => refuserEnLectureSeule(),
   quandChange: () => modifie(),
 });
 
 // 0.371.0 : fenêtre 3D (bouton « 3D » du plan) : ce qui est montré sur le plan, en vraie 3D.
 fenetre3d = creerFenetre3d({
+  obtenirParent: () => contexteOutils?.parent ?? document.body,
   obtenirDonnees: () => ({
-    surfaces: surfacesAffichees().filter((s) => estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
+    surfaces: surfacesDesOutils().filter((s) => contexteOutils || estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
     maquettes: maquettesPourCoupe(projet.plansDxf),
     points: pointsAffiches ?? [],
     plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({ id: p.id, nom: p.nom, lignes: lignesDesPlans([p]) })),

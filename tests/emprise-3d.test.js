@@ -11,8 +11,16 @@ for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
 
 describe('terrain retiré sous les plateformes (3D)', () => {
   it('sans plateforme : tout reste', () => expect(trianglesHorsEmprise(terrain, [])).toHaveLength(32));
-  it('une plateforme de 20 × 20 m retire les 8 triangles dessous', () => {
+  const aire = (liste) => liste.reduce((s, [a, b, c]) => s + Math.abs((b.est - a.est) * (c.nord - a.nord) - (c.est - a.est) * (b.nord - a.nord)) / 2, 0);
+  it('une plateforme de 20 × 20 m retire les 400 m² dessous', () => {
     const pf = [[p(10, 10), p(30, 10), p(30, 30)], [p(10, 10), p(30, 30), p(10, 30)]];
-    expect(trianglesHorsEmprise(terrain, pf)).toHaveLength(24);
+    expect(aire(trianglesHorsEmprise(terrain, pf))).toBeCloseTo(1200, 0);
+  });
+  it('0.377.0 : plateforme de travers : le bord suit la plateforme (plus de dents)', () => {
+    const pf = [[p(12, 8), p(31, 14), p(25, 33)], [p(12, 8), p(25, 33), p(6, 27)]];
+    const reste = trianglesHorsEmprise(terrain, pf);
+    expect(Math.abs(aire(reste) - (1600 - aire(pf)))).toBeLessThan(8); // à moins de 8 m² près (bords de 30 cm)
+    const loin = [[p(100, 100), p(110, 100), p(110, 110)]];
+    expect(trianglesHorsEmprise(loin, pf)).toEqual(loin); // loin : inchangé
   });
 });

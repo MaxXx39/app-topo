@@ -43,3 +43,19 @@ it('talus d\'une plateforme avec sur-largeur de 2 m : il commence 2 m plus loin'
   const avec = talusPlateforme(s, reg(bermeDeSurLargeur(2, { deblai: p, remblai: p })), null, () => 100, { pas: 1 });
   expect(bout(avec)).toBeCloseTo(bout(sans) - 2, 1);
 });
+
+describe('0.377.0 : schéma et couleurs des matériaux', async () => {
+  const m = await import('../src/topo/plateforme-structure.js');
+  it('couleur connue, choisie ou tirée du nom', () => {
+    expect(m.couleurMateriau({ materiau: 'Enrobé' })).toBe('#374151');
+    expect(m.couleurMateriau({ materiau: 'Enrobé', couleur: '#123456' })).toBe('#123456');
+    expect(m.couleurMateriau({ materiau: 'Truc' })).toBe(m.couleurMateriau({ materiau: 'Truc' }));
+  });
+  it('schéma SVG : une bande par couche, géotextile en trait', () => {
+    const svg = m.svgSchemaStructure(m.STRUCTURES_DEPART[0]);
+    expect((svg.match(/<rect/g) ?? []).length).toBe(3);
+    expect(svg).toContain('stroke-dasharray');
+    expect(svg).toContain('40 cm Grave 0/45');
+    expect(m.svgSchemaStructure({ couches: [] })).toBe('');
+  });
+});

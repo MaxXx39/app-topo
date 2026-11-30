@@ -62,7 +62,7 @@ const CLE_POSITION = 'topo-fenetre-coupe'; // position et taille de la fenêtre 
  * Renvoie { ouvrir(idCoupe?), fermer(), rafraichir(), estOuverte(), reduire(), restaurer() }.
  */
 export function creerFenetreCoupes(options) {
-  const { obtenirCartouche, message, obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, obtenirMaquettes = () => [], obtenirReseaux = () => [], obtenirLimites = () => [], commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange } = options;
+  const { obtenirCartouche, message, obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, obtenirMaquettes = () => [], obtenirReseaux = () => [], obtenirLimites = () => [], commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange, obtenirParent = () => document.body } = options;
   let fenetre = null;
   let choisie = null; // id de la coupe réglée dans le panneau
   let reduite = false;
@@ -95,6 +95,12 @@ export function creerFenetreCoupes(options) {
     if (!fenetre) creer();
     if (idCoupe) choisie = idCoupe;
     reduite = false;
+    // 0.377.0 : la fenêtre peut s'ouvrir dans une page plein écran (Plateformes) : une page modale bloque ce qui est derrière.
+    const parent = obtenirParent() ?? document.body;
+    if (fenetre.parentElement !== parent) {
+      if (fenetre.open) fenetre.close();
+      parent.append(fenetre);
+    }
     if (!fenetre.open) fenetre.show(); // pas modale : le plan reste utilisable (tracé, glisser les bouts)
     afficher();
     // Aucune coupe : on commence la première tout de suite.
