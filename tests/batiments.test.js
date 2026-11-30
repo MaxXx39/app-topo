@@ -162,11 +162,25 @@ describe('batiments : liste, maquette, DXF', () => {
     expect(b.nordMax - b.nordMin).toBeCloseTo(8, 3);
   });
 
+  it('toit réel : la maquette reprend la forme reçue (un toit en pointe est plus haut qu\'un cube bas)', () => {
+    // Forme : un prisme de 10 m + une pointe au-dessus (sommet unique à 413 m) : le cube plat monte à 413 aussi, mais le vrai toit garde ses faces
+    const f = formeDuL();
+    const s = Array.from(f.sommets);
+    s.push(2500002, 1117002, 413);
+    const n = s.length / 3 - 1;
+    const t = [...f.triangles, 6, 7, n]; // un triangle de toit vers la pointe
+    const { batiments } = batimentsDesFormes([{ ...f, sommets: Float64Array.from(s), triangles: t }]);
+    const cube = maquetteDesBatiments(batiments);
+    const reel = maquetteDesBatiments(batiments, { toitReel: true });
+    expect(reel.objets[0].v.length / 3).toBe(n + 1);
+    expect(cube.objets[0].v.length / 3).toBe(12);
+  });
+
   it('DXF 2D : se relit comme un plan, un contour fermé de 6 sommets et un texte de hauteur', () => {
     const { batiments } = batimentsDesFormes([formeDuL()]);
     const { plan, erreur } = lirePlanDxf(dxfDesEmprises(batiments), 'Bâtiments 1');
     expect(erreur).toBeUndefined();
-    expect(plan.contenu.textes.some((t) => /Bat-1 · H 10\.0 m/.test(t.t))).toBe(true);
+    expect(plan.contenu.textes.some((t) => /Bat-1 · bas 400\.0 · haut 410\.0 · H 10\.0 m/.test(t.t))).toBe(true);
     expect(plan.calques.map((c) => c.nom)).toContain('BATIMENTS');
   });
 
@@ -180,8 +194,8 @@ describe('batiments : liste, maquette, DXF', () => {
     expect(dxf).toContain('400.000');
   });
 
-  it('nomDesBatiments : « Bâtiments 1 », puis le numéro libre suivant', () => {
-    expect(nomDesBatiments([])).toBe('Bâtiments 1');
-    expect(nomDesBatiments(['Bâtiments 1', 'Cadastre 1'])).toBe('Bâtiments 2');
+  it('nomDesBatiments : « Bâtiment Swisstopo 1 », puis le numéro libre suivant', () => {
+    expect(nomDesBatiments([])).toBe('Bâtiment Swisstopo 1');
+    expect(nomDesBatiments(['Bâtiment Swisstopo 1', 'Cadastre 1'])).toBe('Bâtiment Swisstopo 2');
   });
 });

@@ -4036,7 +4036,7 @@ function exporterPlanRecale(id) {
   const nom = String(choisi.nom).replace(/\.dxf$/i, '');
   // Cubes des bâtiments swisstopo : DXF 3D (une face 3D par triangle, MN95, altitudes comprises).
   if (choisi.batiments && choisi.contenu?.maquette) {
-    telecharger(new Blob([octetsDxf(dxf3dDesBatiments(choisi.contenu.maquette))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), nom.replace(/\s*\(3D\)$/, '_3D'))}.dxf`);
+    telecharger(new Blob([octetsDxf(dxf3dDesBatiments(choisi.contenu.maquette))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), nom.replace(/\s*\(3D[^)]*\)$/, '_3D'))}.dxf`);
     return;
   }
   telecharger(new Blob([octetsDxf(genererDxfPlan(planRecale(choisi)))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), `${nom}${recale ? '_MN95' : ''}`)}.dxf`);

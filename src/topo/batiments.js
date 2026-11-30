@@ -226,7 +226,7 @@ export function batimentsDesFormes(formes, centre = null, rayon = null) {
       ignores++; // une dalle, un auvent à plat… : pas un bâtiment
       continue;
     }
-    liste.push({ jeu: f.jeu ?? '', uuid: f.uuid ?? '', type: f.type ?? '', anneau, bas, haut, hauteur: haut - bas, hauteurService: f.hauteurService ?? null, aire, methode });
+    liste.push({ jeu: f.jeu ?? '', uuid: f.uuid ?? '', type: f.type ?? '', sommets: f.sommets, triangles: f.triangles, anneau, bas, haut, hauteur: haut - bas, hauteurService: f.hauteurService ?? null, aire, methode });
   }
   // Là où swissBUILDINGS3D 3.0 et 2.0 couvrent toutes les deux la zone : on garde la 3.0 (plus récente), on retire de la 2.0
   // les bâtiments dont le centre tombe dans un bâtiment de la 3.0.
@@ -289,10 +289,13 @@ export function prismeDuBatiment({ anneau, bas, haut }) {
   return { sommets, triangles };
 }
 
-/** Maquette 3D des bâtiments (même forme qu'une maquette IFC, un objet par cube) : voir ifc.js rangerMaquette. */
-export function maquetteDesBatiments(batiments) {
+/**
+ * Maquette 3D des bâtiments (même forme qu'une maquette IFC, un objet par bâtiment) : voir ifc.js rangerMaquette.
+ * toitReel faux : un cube (prisme droit, toit plat au point le plus haut) ; vrai : la forme reçue de swisstopo (vrai toit).
+ */
+export function maquetteDesBatiments(batiments, { toitReel = false } = {}) {
   return rangerMaquette(
-    batiments.map((b) => ({ type: 'BATIMENT', nom: b.nom, ...prismeDuBatiment(b) })),
+    batiments.map((b) => ({ type: 'BATIMENT', nom: b.nom, ...(toitReel && b.sommets ? { sommets: b.sommets, triangles: b.triangles } : prismeDuBatiment(b)) })),
     [],
   );
 }
@@ -300,7 +303,7 @@ export function maquetteDesBatiments(batiments) {
 const mm = (v) => (Math.round(v * 1000) / 1000).toFixed(3);
 
 /**
- * DXF 2D des emprises (plan DXF du projet) : polylignes fermées, calque BATIMENTS, et un texte « Bat-1 · H 8.2 m »
+ * DXF 2D des emprises (plan DXF du projet) : polylignes fermées, calque BATIMENTS, et un texte « Bat-1 · bas 369.7 · haut 377.8 · H 8.1 m »
  * au centre de chaque bâtiment (calque BATIMENTS_HAUTEURS).
  */
 export function dxfDesEmprises(batiments) {
@@ -310,7 +313,7 @@ export function dxfDesEmprises(batiments) {
     for (const [e, n] of b.anneau) s.push('0', 'VERTEX', '8', NOM_CALQUE_BATIMENTS, '10', mm(e), '20', mm(n), '30', '0');
     s.push('0', 'SEQEND', '8', NOM_CALQUE_BATIMENTS);
     const [e, n] = pointDEtiquette(b.anneau);
-    s.push('0', 'TEXT', '8', NOM_CALQUE_HAUTEURS, '10', mm(e), '20', mm(n), '30', '0', '40', '1.5', '1', `${b.nom} · H ${b.hauteur.toFixed(1)} m`, '72', '1', '73', '2', '11', mm(e), '21', mm(n), '31', '0');
+    s.push('0', 'TEXT', '8', NOM_CALQUE_HAUTEURS, '10', mm(e), '20', mm(n), '30', '0', '40', '1.5', '1', `${b.nom} · bas ${b.bas.toFixed(1)} · haut ${b.haut.toFixed(1)} · H ${b.hauteur.toFixed(1)} m`, '72', '1', '73', '2', '11', mm(e), '21', mm(n), '31', '0');
   }
   s.push('0', 'ENDSEC', '0', 'EOF');
   return s.join('\n');
@@ -335,10 +338,10 @@ export function dxf3dDesBatiments(maquette) {
   return s.join('\n');
 }
 
-/** Nom du plan : « Bâtiments 1 », ou le numéro libre suivant. */
+/** Nom du plan : « Bâtiment Swisstopo 1 », ou le numéro libre suivant. */
 export function nomDesBatiments(nomsPris) {
   const pris = new Set(nomsPris.map((n) => String(n).toLowerCase()));
   let numero = 1;
-  while (pris.has(`bâtiments ${numero}`)) numero++;
-  return `Bâtiments ${numero}`;
+  while (pris.has(`bâtiment swisstopo ${numero}`)) numero++;
+  return `Bâtiment Swisstopo ${numero}`;
 }
