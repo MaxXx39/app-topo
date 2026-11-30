@@ -56,7 +56,12 @@ export const STYLES_LIGNE = [
   { cle: 'eu', nom: 'Eaux usées (EU)', couleur: '#8a9a3b', tirets: [], epaisseurMm: 0.5, texteDefaut: 'EU', texteTousM: 8, motif: { type: 'texte', texte: 'EU', pasMm: 34, tailleMm: 2.6 } },
   { cle: 'ec', nom: 'Eaux claires (EC)', couleur: '#1d4ed8', tirets: [], epaisseurMm: 0.5, texteDefaut: 'EC', texteTousM: 8, motif: { type: 'texte', texte: 'EC', pasMm: 34, tailleMm: 2.6 } },
   { cle: 'swisscom', nom: 'Swisscom', couleur: '#22c55e', tirets: [], epaisseurMm: 0.5, texteDefaut: 'SWISSCOM', texteTousM: 8, motif: { type: 'texte', texte: 'SWISSCOM', pasMm: 40, tailleMm: 2.6 } },
-  { cle: 'palplanches', nom: 'Palplanches', couleur: '#475569', tirets: [], epaisseurMm: 0.9 },
+  // 0.377.0 (demande du 30.11) : travaux spéciaux vus de dessus, à leurs vraies dimensions (dessins indicatifs, À VALIDER) :
+  // palplanches = profil en créneaux (largeur d'un profil 0,60 m, creux de 0,35 m) ; paroi berlinoise = poteaux en H
+  // (0,24 m) tous les 2,00 m avec le bois entre eux ; pieux sécants = pieux Ø 0,80 m tous les 0,60 m (primaires / secondaires).
+  { cle: 'palplanches', nom: 'Palplanches', couleur: '#475569', tirets: [], epaisseurMm: 0.4, motif: { type: 'palplanches', largeurM: 0.35, elementM: 0.6 } },
+  { cle: 'berlinoise', nom: 'Paroi berlinoise (poteaux H + bois)', couleur: '#334155', tirets: [], epaisseurMm: 0.3, motif: { type: 'berlinoise', largeurM: 0.24, elementM: 2 } },
+  { cle: 'pieux', nom: 'Pieux sécants', couleur: '#64748b', tirets: [], epaisseurMm: 0.3, motif: { type: 'pieux', largeurM: 0.8, elementM: 0.6 } },
   { cle: 'conduite', nom: 'Conduite provisoire', couleur: '#2563eb', tirets: [7, 2.5], epaisseurMm: 0.4 },
   { cle: 'signalisation', nom: 'Signalisation', couleur: '#f97316', tirets: [1.5, 1.5], epaisseurMm: 0.6 },
   // 0.292.0 : lignes « en bande » (largeur réelle en m, qui suit l'échelle du plan) et barrière Heras.

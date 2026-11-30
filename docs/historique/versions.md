@@ -12,6 +12,13 @@ Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md
 - **Couleurs des applis** (validées le 30.11) : Test laser noir `#262626`, Matériel vert `#15803d`, Calage indigo `#4338ca`, Comparer bleu ciel `#0369a1`, Plans de chantier orange `#ea580c`, Plateformes fuchsia `#a21caf` (tuiles, habillage des pages, styles propres à ces applis).
 - **Mise en page commune des PDF** : `topo/mise-en-page.js` (réglages `projet.miseEnPage`), `export/crayon-pdf.js` (contexte canvas qui écrit en vrais traits jsPDF : chemins, arcs en 48 morceaux, textes WinAnsi, images png/jpeg, opacité par GState), `export/feuille-commune.js` (Nord, barre, cartouche, titre, cartouche en pied de page), `export/fenetre-mise-en-page.js`. Plans de chantier : `dessinerBarreEchelle` sortie de `dessinerPage`, `dessinerNord` exportée (même dessin).
 - **Plateformes** : voir CLAUDE.md § Plateformes 0.377.0 (liste unique + fiche, étape et Z terrain à la création, changements groupés, « épouse la surface », Coupe / 3D communes dans la page, découpe fine du terrain en 3D, sur-largeur et barbules, bibliothèque des structures avec schéma).
+- **Plateformes (suite)** : couches de structure en tableau, couches sur les coupes, décapage (`topo/decapage.js`).
+- **Édition Lever** : lignes de construction + point de levé chantier ajouté à la main avec ses attributs.
+- **Points** : « ✎ Modifier » (Expert), utilisateur et étiquette dans la fiche.
+- **Utilisateurs** : Matériel › Utilisateurs, choix au démarrage, dossiers par personne.
+- **PDF** : étiquettes des points réglables (mise en page commune).
+- **Paquet cadastre / Swisstopo / photo** : bâtiments DXF, choix de la surface Swisstopo.
+- **Plans de chantier** : palplanches, paroi berlinoise, pieux sécants vus de dessus.
 - Correction : `plan.afficherPlansChantier` sans vue (plan pas encore affiché) faisait une erreur.
 
 ## 0.376.0 — Lot 3 des demandes du 30.11 (Métré, survol interdit des grues, 3D sur un 2e écran)

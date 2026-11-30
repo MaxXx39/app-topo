@@ -161,6 +161,7 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **Windows** (`Topo.exe`, jamais lancé sur un vrai Windows) : sert l'appli web à `https://topo.appli/app-topo/` (ne jamais changer l'adresse) et glisse `pont-windows.js` ; port COM, NTRIP, Drive par identifiant « bureau » (secrets `GOOGLE_BUREAU_ID` / `GOOGLE_BUREAU_SECRET` à créer par l'utilisateur), fichiers dans Documents › Topo › Envois, mise à jour par la release `windows-derniere-version`. Pas fait : appareil photo, touche volume −, vibreur, batterie.
 
 ## Plans de chantier : état (28.11, 0.353.0)
+- **0.377.0** : lignes de **travaux spéciaux** vues de dessus (`STYLES_LIGNE` + `dessinerBande`) : Palplanches (créneaux, profil 0,60 m, creux 0,35 m), Paroi berlinoise (H 0,24 m tous les 2,00 m + bois), Pieux sécants (Ø 0,80 m tous les 0,60 m) ; dimensions **à valider** ; le DXF garde la ligne seule.
 - **0.376.0** : zone **« Survol interdit (grue) »** (`topo/survol-grue.js`) : marge tapée (0 au départ), secteur interdit du rayon en rouge, limites avec azimut.
 - **0.375.0** : grues génériques = « (générique) », onglets, fondation massifs / radier cotés (`fondationGenerique`), texte sur la flèche.
 - **0.374.0** : outil **Couper** (Modifier, Intermédiaire, `couperPolyligne`) ; bloc **Arbre à protéger** (Sécurité, clôture à 4,5 m **à valider**).
