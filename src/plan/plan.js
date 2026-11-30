@@ -3151,7 +3151,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       plansChantierMenu = menu;
       plansChantierDessin = dessin;
       remplirMenuPlans();
-      dessinerPlansChantier();
+      if (vue) dessinerPlansChantier(); // 0.377.0 : pas de vue encore (plan pas affiché) = rien à dessiner (erreur avant)
     },
     /** 0.374.0 : zoom actuel du plan (pixels par mètre), ou null sans vue. */
     echelleActuelle() {

@@ -15145,7 +15145,7 @@ body.appli-windows.vue-implantation .cible-haut:not(.vert-clair):not(.jaune-oran
 
 /* 0.321.0 : cadre commun des applis plein écran (nom du projet en haut, bouton Applications en bas à gauche) */
 dialog.page-materiel[open], dialog.page-calage[open], dialog.page-comparateur[open],
-dialog.page-chantier[open], dialog.page-plateformes[open] { padding-bottom: 0; }
+dialog.page-chantier[open], dialog.page-plateformes[open], dialog.page-metre[open] { padding-bottom: 0; }
 .bandeau-projet-page {
   order: -2; flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
   min-height: 34px; padding: 4px 16px; background: #1b2b36; color: #ffffff;
@@ -15749,43 +15749,71 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 .tete-etape-utilisateur .bouton-lien { flex: none; min-width: 0; width: auto; padding: 2px 4px; min-height: 26px; }
 
 /* 0.376.0 : application Métré : tableau + plan à gauche, fiche à droite (l'un sous l'autre sur tablette / téléphone). */
-.page-metre { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 8px 12px 70px; border: none; background: var(--fond, #f1f5f9); box-sizing: border-box; display: flex; flex-direction: column; }
-.entete-metre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Métré (0.376.0 ; 0.377.0 : plein écran comme Plateformes, bouton Métré tout en bas, séparateurs à glisser, fiche serrée) */
+dialog.page-metre[open] {
+  position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
+  width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: none;
+  background: var(--fond, #f1f5f9); color: var(--encre); box-sizing: border-box;
+}
+.entete-metre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 10px; }
 .entete-metre h2 { margin: 0 8px 0 0; }
-.recherche-metre { flex: 1 1 200px; min-width: 140px; max-width: 360px; min-height: 36px; }
-.travail-metre { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 10px; margin-top: 8px; }
-.gauche-metre { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.tableau-metre { flex: 0 1 45%; overflow: auto; background: var(--fond-carte, #fff); border: 1px solid var(--bordure); border-radius: 8px; }
-.table-metre, .mesures-metre { width: 100%; border-collapse: collapse; font-size: 0.92em; }
-.table-metre th, .table-metre td, .mesures-metre th, .mesures-metre td { padding: 5px 6px; border-bottom: 1px solid var(--bordure); text-align: left; }
+.recherche-metre { flex: 1 1 200px; min-width: 140px; max-width: 360px; min-height: 32px; }
+.travail-metre { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 6px var(--largeur-fiche-metre, 360px); gap: 0; padding: 4px 8px; }
+.gauche-metre { display: grid; grid-template-rows: var(--part-tableau-metre, 40%) 6px minmax(0, 1fr); min-height: 0; min-width: 0; }
+.separateur-metre { background: transparent; touch-action: none; position: relative; }
+.separateur-metre::after { content: ''; position: absolute; border-radius: 3px; background: var(--bordure, #cbd5e1); }
+.separateur-metre:hover::after { background: #0e7490; }
+.separateur-v { cursor: col-resize; }
+.separateur-v::after { left: 2px; width: 2px; top: 30%; bottom: 30%; }
+.separateur-h { cursor: row-resize; }
+.separateur-h::after { top: 2px; height: 2px; left: 35%; right: 35%; }
+.tableau-metre { overflow: auto; min-height: 0; background: var(--fond-carte, #fff); border: 1px solid var(--bordure); border-radius: 8px; }
+.table-metre, .mesures-metre { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+.table-metre th, .table-metre td { padding: 3px 6px; border-bottom: 1px solid var(--bordure); text-align: left; }
+.mesures-metre th, .mesures-metre td { padding: 2px 3px; border-bottom: 1px solid var(--bordure); text-align: left; }
 .table-metre th { position: sticky; top: 0; background: var(--fond-doux, #f1f5f9); }
 .table-metre .nb, .mesures-metre .nb { text-align: right; white-space: nowrap; }
 .table-metre tbody tr { cursor: pointer; }
-.table-metre tr.choisi { background: #cffafe; }
-.ecart-ok { color: #15803d; } .ecart-plus { color: #b45309; } .ecart-moins { color: #1d4ed8; }
+.table-metre tr.choisi { background: #cffafe; font-weight: 700; }
 .pastille-metre { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
-.plan-metre { position: relative; flex: 1 1 55%; min-height: 220px; border: 1px solid var(--bordure); border-radius: 8px; overflow: hidden; background: #fff; }
+.plan-metre { position: relative; min-height: 160px; border: 1px solid var(--bordure); border-radius: 8px; overflow: hidden; background: #fff; }
 .plan-metre canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dessus-metre { touch-action: none; cursor: crosshair; }
-.consigne-metre { position: absolute; left: 8px; right: 8px; top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.95); box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+.plan-metre .plan-calques { top: 6px; left: 6px; pointer-events: none; }
+.plan-metre .plan-calques > * { pointer-events: auto; }
+.consigne-metre { position: absolute; left: 8px; right: 52px; bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; background: rgba(255,255,255,0.95); box-shadow: 0 2px 8px rgba(0,0,0,0.15); font-size: 0.85em; }
 .boutons-plan-metre { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 4px; }
-.fiche-metre { overflow: auto; min-height: 0; }
-.fiche-metre h3 { margin: 4px 0 8px; }
-.categorie-metre { border: 1px solid var(--bordure); border-radius: 8px; margin: 6px 0; overflow: hidden; }
-.categorie-metre > summary { padding: 8px 10px; background: var(--fond-doux, #f1f5f9); font-weight: 700; cursor: pointer; }
-.corps-categorie-metre { padding: 8px 10px; }
-.refs-metre { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+.fiche-metre { overflow-y: auto; min-height: 0; min-width: 0; padding: 6px 8px !important; font-size: 0.9em; }
+.fiche-metre h3 { margin: 0 0 4px; display: flex; align-items: center; gap: 6px; font-size: 1em; }
+.couleur-poste-metre { width: 28px; height: 24px; padding: 0; border: 1px solid var(--bordure); border-radius: 4px; flex: none; cursor: pointer; }
+.categorie-metre { border: 1px solid var(--bordure); border-radius: 6px; margin: 4px 0; overflow: hidden; }
+.categorie-metre > summary { margin: 0; padding: 4px 8px; background: var(--fond-doux, #f1f5f9); font-weight: 700; cursor: pointer; }
+.corps-categorie-metre { padding: 4px 8px; display: flex; flex-direction: column; gap: 3px; }
+.fiche-metre .champ-calage { margin: 0; gap: 1px; }
+.fiche-metre .champ-calage span { font-size: 0.85em; }
+.fiche-metre input, .fiche-metre select, .fiche-metre textarea { min-height: 26px; padding: 2px 6px; }
+.fiche-metre .resume-volume { margin: 2px 0; }
+.refs-metre { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .refs-metre input { min-width: 0; }
 .mesures-metre input { width: 100%; min-width: 0; box-sizing: border-box; }
-.mesures-metre input[type="date"] { min-width: 120px; }
-.boutons-metre { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.mesures-metre input[type="date"] { min-width: 112px; }
+.boutons-metre { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; align-items: center; }
 .fiche-metre textarea { width: 100%; box-sizing: border-box; }
 @media (max-width: 900px) {
   .travail-metre { grid-template-columns: 1fr; grid-template-rows: auto auto; overflow: auto; }
+  .separateur-v { display: none; }
   .gauche-metre { min-height: 70vh; }
 }
 .fiche-metre > * { flex: none; }
 .consigne-metre[hidden] { display: none; }
+/* Outils de construction communs (plan/outils-construction.js) dans la bande du bas */
+.groupe-construction { display: flex; align-items: center; gap: 2px; }
+.groupe-construction .outil-ruban { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 0.68rem; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--encre); cursor: pointer; }
+.groupe-construction .outil-ruban svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.groupe-construction .outil-ruban.actif { background: color-mix(in srgb, var(--couleur-appli, #0e7490) 14%, var(--surface)); border-color: var(--couleur-appli, #0e7490); color: var(--couleur-appli, #0e7490); }
+.champ-construction { display: inline-flex; align-items: center; gap: 2px; font-size: 0.75rem; }
+.champ-construction input[type="text"] { width: 42px; min-height: 28px; padding: 2px 4px; }
+.champ-construction input[type="color"] { width: 28px; height: 26px; padding: 0; border: 1px solid var(--bordure); border-radius: 4px; }
 
 /* 0.376.0 : la 3D sortie dans une fenêtre à part (2e écran) : elle prend toute la fenêtre. */
 body.corps-autre-fenetre-3d { margin: 0; background: #0f172a; overflow: hidden; }

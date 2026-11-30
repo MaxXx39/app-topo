@@ -15,9 +15,43 @@ export const texteUnite = (code) => UNITES_METRE.find(([c]) => c === code)?.[1] 
 /** Sorte de mesure qu'on dessine sur le plan pour cette unité (longueur, surface, nombre) ou null. */
 export const sorteDessinee = (unite) => UNITES_METRE.find(([c]) => c === unite)?.[2] ?? null;
 
+/** 0.377.0 : couleurs proposées aux nouveaux postes (la première qui n'est pas déjà prise), au lieu de toujours rouge. */
+export const COULEURS_POSTES = ['#dc2626', '#2563eb', '#16a34a', '#ea580c', '#7c3aed', '#0891b2', '#db2777', '#ca8a04', '#4f46e5', '#059669', '#b45309', '#475569'];
+
+/** Première couleur de COULEURS_POSTES qu'aucun poste n'a encore (sinon on recommence la liste). */
+export function couleurLibre(postes) {
+  const prises = new Set((postes ?? []).map((p) => String(p.couleur ?? '').toLowerCase()));
+  return COULEURS_POSTES.find((c) => !prises.has(c)) ?? COULEURS_POSTES[(postes?.length ?? 0) % COULEURS_POSTES.length];
+}
+
 /** Nouveau poste vide. */
-export function nouveauPoste(id) {
-  return { id, refs: ['', '', ''], designation: '', description: '', unite: 'm', prevu: null, mesures: [], note: '', valide: null, couleur: '#dc2626', epaisseur: 3 };
+export function nouveauPoste(id, couleur = COULEURS_POSTES[0]) {
+  return { id, refs: ['', '', ''], designation: '', description: '', unite: 'm', prevu: null, mesures: [], note: '', validations: [], couleur, epaisseur: 3 };
+}
+
+/**
+ * Validations du client (0.377.0, demande du 30.11) : une situation datée = une quantité validée ce jour-là, qui s'ajoute aux
+ * précédentes (ex. 100 ml le 01.01.2027 puis encore 100 ml le 01.02.2027 = 200 ml validés). [{ id, date (AAAA-MM-JJ), quantite, note }].
+ * Ancien poste (0.376.0 : valide = { oui, le }) : lu comme une seule validation de tout le métré à cette date.
+ */
+export function validationsPoste(poste) {
+  if (Array.isArray(poste?.validations)) return poste.validations;
+  if (poste?.valide?.oui) return [{ id: 'ancienne', date: poste.valide.le ?? '', quantite: totalPoste(poste), note: '' }];
+  return [];
+}
+
+/** Total validé (somme des situations). */
+export function totalValide(poste) {
+  return validationsPoste(poste).reduce((s, v) => s + (Number.isFinite(v.quantite) ? v.quantite : 0), 0);
+}
+
+/** Validations triées par date (les plus anciennes d'abord), avec le cumul : [{ ...v, cumul }]. */
+export function situationsCumulees(poste) {
+  let cumul = 0;
+  return [...validationsPoste(poste)].sort((a, b) => String(a.date).localeCompare(String(b.date))).map((v) => {
+    cumul += Number.isFinite(v.quantite) ? v.quantite : 0;
+    return { ...v, cumul };
+  });
 }
 
 /** Nouvelle mesure tapée (quantité) ou dessinée (points), datée (AAAA-MM-JJ). */
@@ -72,10 +106,11 @@ export function trierPostes(postes) {
 export function csvMetre(postes) {
   const c = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const n = (v) => (Number.isFinite(v) ? (Math.abs(v) < 0.0005 ? 0 : v).toFixed(3) : '');
-  const lignes = [['Réf. 1', 'Réf. 2', 'Réf. 3', 'Désignation', 'Unité', 'Prévu', 'Métré (total)', 'Date', 'Mesure', 'Quantité', 'Note', 'Validé client'].map(c).join(';')];
+  const lignes = [['Réf. 1', 'Réf. 2', 'Réf. 3', 'Désignation', 'Unité', 'Prévu', 'Métré (total)', 'Date', 'Mesure', 'Quantité', 'Note', 'Validé (total)', 'Validations'].map(c).join(';')];
   for (const p of trierPostes(postes)) {
     const tete = [...[0, 1, 2].map((i) => c(p.refs?.[i])), c(p.designation), c(texteUnite(p.unite)), n(p.prevu), n(totalPoste(p))];
-    const valide = p.valide?.oui ? c(`oui ${p.valide.le ?? ''}`.trim()) : c('');
+    const situations = situationsCumulees(p).map((v) => `${v.date}: ${n(v.quantite)}`).join(' / ');
+    const valide = `${n(totalValide(p))};${c(situations)}`;
     const mesures = p.mesures?.length ? p.mesures : [null];
     for (const m of mesures) lignes.push([...tete, c(m?.date), c(m ? (m.sorte === 'tapee' ? 'tapée' : `dessinée (${m.sorte})`) : ''), n(m ? quantiteMesure(m) : null), c(m?.note), valide].join(';'));
   }
