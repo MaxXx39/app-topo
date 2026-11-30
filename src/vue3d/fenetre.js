@@ -9,6 +9,7 @@ import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { fenetreEnPleinEcran, installerFenetreFlottante } from '../outils/fenetre-flottante.js';
 import { cadreDesSommets, pointsPoses, lignesPosees, CHOIX_FONDS, EXAGERATIONS_3D } from './preparation.js';
+import { mosaiqueOrtho, zoneDesSommets } from './ortho.js';
 import { trianglesMaquette } from '../topo/ifc.js';
 import { couleurDuType } from '../topo/reseau.js';
 import { couleurCoupe } from '../coupes/dessin.js';
@@ -34,7 +35,7 @@ export function webglDisponible() {
 }
 
 function lireReglages() {
-  const defaut = { fond: 'ciel', grille: true, axes: true, exageration: 1, couleurs: 'altitude', cachees: [], opacites: {} };
+  const defaut = { fond: 'ciel', grille: true, axes: true, exageration: 1, couleurs: 'altitude', cachees: [], opacites: {}, images: {} };
   try {
     return { ...defaut, ...JSON.parse(localStorage.getItem(CLE_REGLAGES) ?? '{}') };
   } catch {
@@ -208,6 +209,31 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
     vide.hidden = true;
     moteur.mettre(elements, elements.cadre, { couleurs: reglages.couleurs });
     appliquerReglages();
+    poserImages();
+  }
+
+  /**
+   * Photo aérienne swisstopo (0.372.0) sur les éléments où elle est choisie (reglages.images[id] = 'ortho') : surfaces, et
+   * toits des maquettes (bâtiments 3D, IFC). Les tuiles viennent d'internet (gardées en mémoire tant que l'appli est ouverte).
+   */
+  function poserImages() {
+    const fine = !fenetreEnPleinEcran(); // PC : 4096 pixels de côté au plus ; tablette : 2048 (mémoire)
+    for (const e of elements) {
+      if (!(e.sorte === 'surface' || e.sorte === 'maquette')) continue;
+      if (reglages.images?.[e.id] !== 'ortho') {
+        moteur?.habiller(e.id, null);
+        continue;
+      }
+      const zone = zoneDesSommets(e.triangles.flat());
+      const scene = moteur;
+      mosaiqueOrtho(zone, { maxPixels: fine ? 4096 : 2048, progres: (n, total) => n < total && message(`Photo aérienne : ${n} / ${total} tuiles…`) })
+        .then((image) => {
+          if (scene !== moteur) return; // la fenêtre a été fermée entre-temps
+          moteur.habiller(e.id, image);
+          if (image.manquantes) message(`Photo aérienne : ${image.manquantes} tuile(s) manquante(s) (gris)`);
+        })
+        .catch((erreur) => message(`Pas de photo aérienne sur « ${e.nom} » : ${erreur.message}`));
+    }
   }
 
   function appliquerReglages() {
@@ -266,7 +292,11 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
     } else if (champ === 'fond') reglages.fond = c.value;
     else if (champ === 'grille' || champ === 'axes') reglages[champ] = c.checked;
     else if (champ === 'exageration') reglages.exageration = Number(c.value);
-    else if (champ === 'couleurs') {
+    else if (champ === 'image') {
+      reglages.images = { ...reglages.images, [c.dataset.id]: c.value };
+      ecrireReglages(reglages);
+      return poserImages();
+    } else if (champ === 'couleurs') {
       reglages.couleurs = c.value;
       ecrireReglages(reglages);
       return mettreDansLaScene();
@@ -288,7 +318,12 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
     const cachees = new Set(reglages.cachees);
     const options = (liste, valeur) => liste.map(([v, t]) => `<option value="${v}" ${String(v) === String(valeur) ? 'selected' : ''}>${echapper(t)}</option>`).join('');
     const ongletBouton = (cle, texte) => `<button type="button" class="onglet-coupe ${onglet === cle ? 'actif' : ''}" data-action="onglet" data-onglet="${cle}" aria-selected="${onglet === cle}" role="tab">${texte}</button>`;
-    const contenu = onglet === 'elements'
+    const habillables = elements.filter((e) => e.sorte === 'surface' || e.sorte === 'maquette');
+    const contenu = onglet === 'images'
+      ? (habillables.length === 0 ? '<p class="vide">Aucune surface ni maquette.</p>' : habillables.map((e) => `
+        <div class="ligne-coupe"><span>${echapper(e.nom)}${e.sorte === 'maquette' ? ' (toits)' : ''}</span>
+          <select data-champ="image" data-id="${echapper(e.id)}">${options([['', 'Aucune'], ['ortho', 'Photo aérienne swisstopo']], reglages.images?.[e.id] ?? '')}</select></div>`).join(''))
+      : onglet === 'elements'
       ? (elements.length === 0 ? '<p class="vide">Rien à montrer.</p>' : elements.map((e) => {
         const trans = Math.round((1 - (reglages.opacites[e.id] ?? 1)) * 100);
         return `<div class="element-3d">
@@ -303,7 +338,7 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
         <div class="ligne-coupe"><span>Hauteurs</span><select data-champ="exageration">${options(EXAGERATIONS_3D.map((v) => [v, `×${v}`]), reglages.exageration)}</select></div>
         <div class="ligne-coupe"><span>Couleurs des surfaces</span><select data-champ="couleurs">${options([['altitude', 'Selon l\'altitude'], ['element', 'Par élément']], reglages.couleurs)}</select></div>`;
     fenetre.querySelector('.panneau-3d').innerHTML = `
-      <div class="onglets-coupes onglets-3d" role="tablist">${ongletBouton('elements', 'Éléments')}${ongletBouton('affichage', 'Affichage')}</div>
+      <div class="onglets-coupes onglets-3d" role="tablist">${ongletBouton('elements', 'Éléments')}${ongletBouton('images', 'Images')}${ongletBouton('affichage', 'Affichage')}</div>
       ${contenu}`;
   }
 

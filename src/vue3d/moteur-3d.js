@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { versScene, pasDeGrille } from './preparation.js';
+import { uvDe } from './ortho.js';
 import { couleurRVB } from '../plan/couleurs.js';
 
 const FONDS = {
@@ -82,13 +83,32 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
   const vider = (objet) => {
     objet.traverse((o) => {
       o.geometry?.dispose();
-      if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());
-      else o.material?.dispose();
+      for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) {
+        m.map?.dispose();
+        m.dispose();
+      }
     });
   };
 
-  /** Triangles [[p, q, r]] → maillage ; couleurs par sommet (altitude) ou couleur unie. */
-  function maillage(triangles, { couleur, plage, parAltitude }) {
+  /**
+   * Triangles [[p, q, r]] → maillage ; couleurs par sommet (altitude) ou couleur unie. toits (maquettes, 0.372.0) : les
+   * faces tournées vers le ciel d'abord (groupe 1 : peut recevoir la photo aérienne), les murs ensuite (groupe 0).
+   */
+  function maillage(trianglesDonnes, { couleur, plage, parAltitude, toits = false }) {
+    let triangles = trianglesDonnes;
+    let nToits = 0;
+    if (toits) {
+      const versLeCiel = (t) => {
+        const [a, b, c] = t;
+        const [ux, uy, uz] = [b.est - a.est, b.nord - a.nord, b.altitude - a.altitude];
+        const [vx, vy, vz] = [c.est - a.est, c.nord - a.nord, c.altitude - a.altitude];
+        const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+        return Math.abs(nz) / (Math.hypot(nx, ny, nz) || 1) > 0.3; // pente du toit < ~72°
+      };
+      const dessus = triangles.filter(versLeCiel);
+      nToits = dessus.length;
+      triangles = [...dessus, ...triangles.filter((t) => !versLeCiel(t))];
+    }
     const positions = new Float32Array(triangles.length * 9);
     const couleurs = parAltitude ? new Float32Array(triangles.length * 9) : null;
     let k = 0;
@@ -107,8 +127,46 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
     geometrie.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     if (couleurs) geometrie.setAttribute('color', new THREE.BufferAttribute(couleurs, 3));
     geometrie.computeVertexNormals();
-    const matiere = new THREE.MeshLambertMaterial({ color: couleurs ? 0xffffff : couleur, vertexColors: Boolean(couleurs), side: THREE.DoubleSide, flatShading: true, transparent: true });
-    return new THREE.Mesh(geometrie, matiere);
+    const matiere = () => new THREE.MeshLambertMaterial({ color: couleurs ? 0xffffff : couleur, vertexColors: Boolean(couleurs), side: THREE.DoubleSide, flatShading: true, transparent: true });
+    if (!toits) return new THREE.Mesh(geometrie, matiere());
+    geometrie.addGroup(0, nToits * 3, 1);
+    geometrie.addGroup(nToits * 3, (triangles.length - nToits) * 3, 0);
+    return new THREE.Mesh(geometrie, [matiere(), matiere()]);
+  }
+
+  /**
+   * Photo aérienne sur un élément (0.372.0) : image = { toile, emprise } (voir ortho.js) ou null pour l'enlever.
+   * Surfaces : toute la surface ; maquettes : les toits seulement (les murs restent gris).
+   */
+  function habiller(id, image) {
+    const objet = objets.get(id);
+    if (!objet?.isMesh) return;
+    const matieres = Array.isArray(objet.material) ? objet.material : [objet.material];
+    const cible = matieres.length > 1 ? matieres[1] : matieres[0];
+    cible.userData.base ??= { couleur: cible.color.getHex(), vertexColors: cible.vertexColors };
+    cible.map?.dispose();
+    cible.map = null;
+    if (image) {
+      const pos = objet.geometry.getAttribute('position');
+      const uv = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) {
+        const [u, v] = uvDe({ est: pos.getX(i) + cadre.centre.est, nord: -pos.getZ(i) + cadre.centre.nord }, image.emprise);
+        uv[2 * i] = u;
+        uv[2 * i + 1] = v;
+      }
+      objet.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      const texture = new THREE.CanvasTexture(image.toile);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = rendu.capabilities.getMaxAnisotropy();
+      cible.map = texture;
+      cible.color.setHex(0xffffff);
+      cible.vertexColors = false;
+    } else {
+      cible.color.setHex(cible.userData.base.couleur);
+      cible.vertexColors = cible.userData.base.vertexColors;
+    }
+    cible.needsUpdate = true;
+    dessiner();
   }
 
   /** Lignes [{ points, couleur }] → segments. */
@@ -191,7 +249,7 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
     for (const e of elements) {
       let objet = null;
       if (e.sorte === 'surface') objet = maillage(e.triangles, { couleur: e.couleur, plage, parAltitude: couleurs === 'altitude' });
-      else if (e.sorte === 'maquette') objet = maillage(e.triangles, { couleur: e.couleur, plage, parAltitude: false });
+      else if (e.sorte === 'maquette') objet = maillage(e.triangles, { couleur: e.couleur, plage, parAltitude: false, toits: true });
       else if (e.sorte === 'points') objet = nuage(e.points, e.couleur);
       else if (e.sorte === 'lignes') objet = traits(e.lignes, e.couleur);
       else if (e.sorte === 'reseaux') objet = tuyaux(e.tubes);
@@ -241,10 +299,11 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
       objet.visible = !cachees.has(id);
       const opacite = opacites[id] ?? 1;
       objet.traverse((o) => {
-        if (!o.material) return;
-        if (o.material.userData.opaciteDeBase === undefined) o.material.userData.opaciteDeBase = o.material.opacity;
-        o.material.opacity = o.material.userData.opaciteDeBase * opacite;
-        o.material.depthWrite = opacite > 0.98 && o.material.userData.opaciteDeBase === 1;
+        for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) {
+          if (m.userData.opaciteDeBase === undefined) m.userData.opaciteDeBase = m.opacity;
+          m.opacity = m.userData.opaciteDeBase * opacite;
+          m.depthWrite = opacite > 0.98 && m.userData.opaciteDeBase === 1;
+        }
       });
     }
     if (fond === 'ciel') scene.background = (ciel ??= textureCiel());
@@ -323,5 +382,5 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
     rendu.dispose();
   }
 
-  return { mettre, regler, recentrer, dessus, zoomer, cap, lireCamera, ecrireCamera, imagePng, detruire };
+  return { mettre, regler, habiller, recentrer, dessus, zoomer, cap, lireCamera, ecrireCamera, imagePng, detruire };
 }

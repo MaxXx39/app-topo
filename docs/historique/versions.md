@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.372.0 — 3D : photo aérienne swisstopo sur les surfaces et les toits (5e lot du 30.11)
+- Onglet **Images** de la fenêtre 3D : pour chaque surface et chaque maquette (bâtiments 3D, IFC) : « Aucune » ou « Photo aérienne swisstopo » (`reglages.images`, par appareil). Maquettes : seulement les **toits** (faces dont la pente est sous ~72°, groupe 1 du maillage) ; les murs restent gris.
+- `vue3d/ortho.js` : tuiles WMTS swissimage (MN95, comme le fond du plan) assemblées en une image (`mosaiqueOrtho`, 4096 px de côté au plus sur PC, 2048 sur tablette ; niveau `niveauPourMosaique`), (u, v) de chaque sommet = son Est / Nord dans l'image (`uvDe`) ; gardées en mémoire tant que l'appli est ouverte. Tuile manquante = gris (message) ; aucune tuile = message « pas de connexion ? ».
+- Vérifié ici : CORS ouvert sur wmts.geo.admin.ch ; photo alignée avec le fond du plan (essai Playwright).
+
 ## 0.371.0 — Nouvelle fenêtre 3D (three.js, 4e lot du 30.11, Intermédiaire)
 - **Bibliothèque ajoutée (accord du 30.11)** : `three` **0.170.0** (version fixe) ; tout ce qui l'utilise est dans `vue3d/moteur-3d.js`, chargé à la 1re ouverture (fichier `moteur-3d-*.js` ~525 Ko, 131 Ko compressé), gardé hors ligne (cache `lecture-3d`, `vite.config.js`).
 - **Fenêtre** (`vue3d/fenetre.js`, bouton « 3D » du plan) : même allure que la fenêtre Coupe (`outils/fenetre-flottante.js`, commun aux deux : flottante sur PC, place / taille `topo-fenetre-3d` ; plein écran + tiroir « ⚙ Réglages » sur tablette / téléphone). Onglets **Éléments** (case + glissière « Trans. » par élément) et **Affichage** (fond Ciel / Blanc / Gris clair / Gris foncé / Noir, grille au sol, axes, hauteurs ×1 à ×5, couleurs selon l'altitude ou par élément). Réglages gardés par appareil (`topo-vue3d`).
