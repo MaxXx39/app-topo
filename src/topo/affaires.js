@@ -45,7 +45,7 @@ export function enregistrerCategoriesAffaires(texteOuListe) {
 }
 
 /** Listes du projet dont les éléments se rangent par affaire : [clé du projet, genre]. */
-const GENRES = [['leves', 'leve'], ['surfaces', 'surface'], ['autres', 'autre'], ['plansDxf', 'plan'], ['dessins', 'dessin'], ['canalisations', 'reseau'], ['plansChantier', 'planChantier'], ['plateformes', 'plateforme']];
+const GENRES = [['leves', 'leve'], ['surfaces', 'surface'], ['autres', 'autre'], ['plansDxf', 'plan'], ['dessins', 'dessin'], ['canalisations', 'reseau'], ['plansChantier', 'planChantier'], ['plateformes', 'plateforme'], ['postesMetre', 'metre']];
 
 /** Tous les éléments qui se rangent par affaire : [{ genre, element }]. */
 export function elementsDesAffaires(projet) {

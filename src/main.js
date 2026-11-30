@@ -80,6 +80,7 @@ import { ouvrirComparateur as ouvrirPageComparateur } from './comparateur/appli.
 import { ouvrirPlansChantier as ouvrirPagePlansChantier } from './plans-chantier/appli.js';
 import { lireChoixPlansChantier, ecrireChoixPlanChantier, preparerPlansChantier, dessinerPlansChantierSurPlan, bibliothequeChargee } from './plan/plans-chantier-plan.js';
 import { ouvrirPlateformes as ouvrirPagePlateformes } from './plateformes/appli.js';
+import { ouvrirMetre as ouvrirPageMetre } from './metre/appli.js';
 import { bulle, installerAide } from './aide/bulles.js';
 import { creerEcranLeve, mettreAJourBandeaux, LONGUEURS_COUPE, EXAGERATIONS_COUPE, ACCROCHES } from './leve/ecran.js';
 import { creerEncartPlan } from './plan/encart.js';
@@ -1737,6 +1738,7 @@ function ouvrirAppli(cle, sous = null, depuisMenu = false) {
   else if (cle === 'comparer') ouvrirComparateur();
   else if (cle === 'plans-chantier') ouvrirPlansChantier();
   else if (cle === 'plateformes') ouvrirPlateformes();
+  else if (cle === 'metre') ouvrirMetre();
   else if (cle === 'recepteur') document.dispatchEvent(new CustomEvent('ouvrir-recepteur', { detail: { retourMenu: depuisMenu } }));
   if (sous && cle !== 'calculs') {
     // L'écran vient d'être dessiné : on touche sa sous-application (au besoin à l'image suivante).
@@ -2129,6 +2131,25 @@ function ouvrirPlateformes() {
     lectureSeule: () => lectureSeule(),
     quandRetour: () => navigation.ouvrirPage(),
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
+  });
+}
+
+/** Métré (0.376.0, Intermédiaire) : page plein écran à part (metre/appli.js) ; postes rangés dans projet.postesMetre (par affaire). */
+function ouvrirMetre() {
+  fenetreReglages?.fermer?.();
+  navigation?.fermer();
+  ouvrirPageMetre({
+    projet: () => projet,
+    modifie: () => modifie(),
+    plans: () => plansDuProjet(),
+    points: () => pointsDuProjet(),
+    dansAffaire: (poste) => dansAffaire(projet, poste, 'metre'),
+    nouvelId: () => nouvelIdentifiant(),
+    lectureSeule: () => lectureSeule(),
+    quandRetour: () => navigation.ouvrirPage(),
+    message: (texte, duree, options) => afficherMessage(texte, duree, options),
+    enregistrer: (blob, nom) => enregistrerFichier(blob, nom),
+    nomFichier: (contenu) => nomFichierExport(cartoucheActif(projet)?.affaire ?? nomDeFichierProjet(projet), contenu),
   });
 }
 
