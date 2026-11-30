@@ -1897,15 +1897,14 @@ body.mode-dessin:is([data-onglet='surfaces'], [data-onglet='mesures']) .barre-ed
   fill: var(--couleur-coupe, var(--sombre));
 }
 
-/* 0.368.0 : flèche du sens du regard, au milieu de la coupe. */
-.plan .coupes .regard-coupe {
-  fill: none;
-  stroke: var(--couleur-coupe, var(--sombre));
-  stroke-width: 3.5;
-  stroke-linecap: round;
+/* 0.374.0 : triangle plein à chaque bout, tourné vers le sens du regard (liseré blanc pour la photo). */
+.plan .coupes .sens-coupe {
+  fill: var(--couleur-coupe, var(--sombre));
+  stroke: #ffffff;
+  stroke-width: 1.5;
   stroke-linejoin: round;
+  paint-order: stroke;
 }
-.plan .coupes .regard-coupe-lisere { fill: none; stroke: #ffffff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 
 .plan .coupes circle.debut-trace {
   fill: var(--ambre);
@@ -1914,7 +1913,7 @@ body.mode-dessin:is([data-onglet='surfaces'], [data-onglet='mesures']) .barre-ed
 }
 
 .plan .coupes text {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   fill: var(--couleur-coupe, var(--sombre));
   paint-order: stroke;
@@ -15713,3 +15712,25 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 .vue-enregistree { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
 .vue-enregistree .bouton-secondaire { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .onglets-3d .onglet-coupe { padding: 0 8px; font-size: 0.85rem; }
+
+/* 0.374.0 : menu « Plan » rangé par type (Importés, PDF, IFC, Cadastre, Bâtiments, Plans de chantier) : même allure que « Points ». */
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage { border: 1px solid #cbd5e1; border-radius: 10px; margin: 6px 0; overflow: hidden; background: #fff; }
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; background: #f1f5f9; font-weight: 800; cursor: pointer; }
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage > summary::-webkit-details-marker { display: none; }
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage > summary::after { content: "▾"; margin-left: auto; padding: 0 8px; color: #475569; }
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage[open] > summary::after { content: "▴"; }
+.menu-plans-dxf .categorie-affichage > .ligne-menu-plan { padding-left: 8px; padding-right: 8px; }
+.ligne-plan-chantier { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ligne-plan-chantier .oeil-plan { flex: 1 1 auto; min-width: 0; }
+.ligne-plan-chantier select { max-width: 55%; min-height: 34px; }
+
+/* 0.374.0 : fenêtre 3D : catégories repliables (case « tout », nombre), plateformes par étape. */
+.categorie-3d { flex: none; border: 1px solid var(--bordure); border-radius: 8px; margin: 6px 0; background: var(--fond-carte, #fff); overflow: hidden; }
+.categorie-3d > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px; background: var(--fond-doux, #f1f5f9); font-weight: 700; cursor: pointer; }
+.categorie-3d > summary::-webkit-details-marker { display: none; }
+.categorie-3d > summary::after { content: "▾"; margin-left: auto; color: #475569; }
+.categorie-3d[open] > summary::after { content: "▴"; }
+.categorie-3d > :not(summary) { margin-left: 8px; margin-right: 8px; }
+.categorie-3d .nombre-categorie { font-size: 0.8em; padding: 0 6px; border-radius: 9px; background: var(--sombre); color: #fff; }
+.tete-categorie-3d { padding: 4px 0; border-bottom: 1px dashed var(--bordure); }
+.etape-3d { margin: 6px 0 2px; font-size: 0.85em; font-weight: 700; color: var(--texte-doux, #475569); text-transform: uppercase; }

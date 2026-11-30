@@ -68,7 +68,7 @@ export function dessinerCoupeCanvas(ctx, dessin, { ox = 0, oy = 0, s = 1, texte 
     ctx.stroke();
   }
   trait('#65a30d', 0.5);
-  for (const l of dessin.limites ?? []) { ctx.beginPath(); ctx.moveTo(X(l.x), Y(l.y - 3)); ctx.lineTo(X(l.x), Y(l.y + 1)); ctx.stroke(); }
+  for (const l of dessin.limites ?? []) { if (l.couleur) ctx.strokeStyle = l.couleur; ctx.beginPath(); ctx.moveTo(X(l.x), Y(l.y - 3)); ctx.lineTo(X(l.x), Y(l.y + 1)); ctx.stroke(); }
   // Profils des surfaces
   for (const { couleur, lignes } of dessin.courbes) {
     trait(couleur, 0.6);

@@ -2,6 +2,18 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.374.0 — Lot 1 des demandes du 30.11 (plan, coupe, 3D, implanter, plans de chantier)
+- **Coupes invisibles** : sans point dans le projet (seulement plans / plateformes), le plan s'arrêtait avant de dessiner les coupes (`dessinerCouches`) : corrigé.
+- **Coupe sur le plan** : flèche du milieu retirée ; à chaque bout, à l'extérieur, un triangle plein tourné vers le sens du regard (`.sens-coupe`) puis le nom écrit dans le sens de la coupe (jamais à l'envers).
+- **Coupe** : limites du cadastre de la couleur du cadastre sur le plan (`couleurDuCadastre`, légende comprise).
+- **Menu Plan rangé par type** (`plan/types-plans.js`) : Importés, PDF, IFC, Cadastre, Bâtiments, Plans de chantier ; catégories repliables, case « tout ».
+- **Plans de chantier sur le plan** (Intermédiaire, `plan/plans-chantier-plan.js`) : catégorie « Plans de chantier » du menu Plan, case + phase (une à la fois) ; seuls les éléments dessinés (pas les constructions) ; dessin du canvas `plan-chantier-canvas` avec `dessinerObjets` de l'appli ; choix gardé par appareil (`topo-plans-chantier-plan`), caché au départ.
+- **Bâtiments swisstopo** : étiquettes à l'écran = nom + hauteur, 11 px, rien sous 1,5 px/m, pas d'étiquette qui en chevauche une autre (`dessinerEtiquettesBatiments`) ; le DXF garde le texte entier.
+- **3D** : Éléments et Images rangés par catégorie (`vue3d/categories.js`), repliées au-delà de 6, case « tout », « Trans. de tout », image pour toute la catégorie ; plateformes par étape (`surface.etape`, rempli au lot 2).
+- **Implanter › Point** : le zoom est gardé (celui du 1er cadrage, puis celui laissé en quittant le guidage) en changeant de point et pour l'encart (`echelleImplantation`, `plan.centrerAvecEchelle`). **À essayer sur la tablette.**
+- **Plans de chantier** : outil **Couper** (Modifier, Intermédiaire, `couperPolyligne`) : la ligne, puis l'endroit ; 2 éléments. Bloc **Arbre à protéger** (Sécurité) : couronne 3 m, clôture à 4,5 m (rayon **à valider**).
+- Couleurs déjà choisies seulement dans la fenêtre de couleur : déjà fait en 0.366.0.
+
 ## 0.373.0 — 3D : vues enregistrées (partagées par Drive), exports PDF / DXF 3D (6e et dernier lot du 30.11)
 - Onglet **Vues** : « ＋ Enregistrer cette vue » (nom demandé, « Vue N » proposé) range dans le projet (`projet.vues3d`, `vue3d/vues.js`) la caméra (MN95) **et tous les réglages** (éléments cachés, transparences, images, fond, grille, axes, hauteurs, couleurs), avec la date et l'appareil ; donc partagée avec tous par Drive (décision du 30.11). ▶ remet la vue, ✎ renomme, ✕ supprime (2e toucher confirme). Lecture seule respectée.
 - **⇩ Exporter** : Image PNG, **PDF** (A4 paysage : l'image, « sans échelle », cartouche ; `creerPdfVue3d` de export/pdf.js), **DXF 3D** (`vue3d/dxf-3d.js` : MN95 vraies altitudes, 3DFACE des surfaces et maquettes, polylignes 3D des plans et réseaux, POINT + nom ; éléments cachés non exportés).

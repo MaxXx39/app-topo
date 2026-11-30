@@ -291,8 +291,9 @@ export function creerFenetreCoupes(options) {
     const tuyaux = reseaux.length === 0 ? [] : tuyauxSurCoupe(reseaux, coupe.debut, coupe.fin, terrainEn)
       .map((t) => ({ x: t.x, fe: t.fe, diametre: t.reseau.diametre, etirement: t.etirement, couleur: couleurDuType(t.reseau.type), forme: t.forme }));
     // Limites du cadastre : à plat (Z 0) dans le plan, donc posées sur la surface de référence.
-    const limites = masques.has('cadastre') ? [] : croisementsAvecLignes(obtenirLimites(), coupe.debut, coupe.fin)
-      .map((d) => ({ distance: d, altitude: terrainEn(d) }));
+    // 0.374.0 : chaque limite garde la couleur de son cadastre sur le plan.
+    const limites = masques.has('cadastre') ? [] : obtenirLimites().flatMap((ligne) => croisementsAvecLignes([ligne], coupe.debut, coupe.fin)
+      .map((d) => ({ distance: d, altitude: terrainEn(d), couleur: ligne.couleur })));
     return { profils, options: { points, objets, tuyaux, limites, arrieres, mesures: coupe.mesures ?? [] } };
   }
 
@@ -452,7 +453,7 @@ export function creerFenetreCoupes(options) {
         <label class="case"><input type="checkbox" data-champ="surface" data-id="${m.id}" ${masques.has(m.id) ? '' : 'checked'} />
           <span class="carre-legende" style="background: ${m.batiments ? '#64748b' : '#a16207'}"></span>${echapper(m.nom)}</label>`).join('')}
       ${obtenirReseaux().length > 0 ? `<label class="case"><input type="checkbox" data-champ="surface" data-id="reseaux" ${masques.has('reseaux') ? '' : 'checked'} /><span class="carre-legende" style="background: #db2777"></span>Réseaux</label>` : ''}
-      ${obtenirLimites().length > 0 ? `<label class="case"><input type="checkbox" data-champ="surface" data-id="cadastre" ${masques.has('cadastre') ? '' : 'checked'} /><span class="carre-legende" style="background: #65a30d"></span>Cadastre (limites)</label>` : ''}
+      ${obtenirLimites().length > 0 ? `<label class="case"><input type="checkbox" data-champ="surface" data-id="cadastre" ${masques.has('cadastre') ? '' : 'checked'} /><span class="carre-legende" style="background: ${obtenirLimites()[0]?.couleur ?? '#65a30d'}"></span>Cadastre (limites)</label>` : ''}
       <label class="case"><input type="checkbox" data-champ="points" ${coupe.points === false ? '' : 'checked'} /> Points levés</label>
       <div class="ligne-coupe"><span>Points à moins de</span>${choix(DISTANCES_POINTS, coupe.distancePoints ?? DISTANCE_POINTS_DEPART, 'distance-points', (v) => `${formaterNombre(v).replace(/\.?0+$/, '')} m`)}</div>
       <div class="ligne-coupe"><span>Profondeur</span>

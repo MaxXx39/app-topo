@@ -268,6 +268,7 @@ export function retoucherBibliotheque(symboles) {
     ['Citerne à gasoil sur bac', 'Installations', divers.citerneGasoil()], ['Armoire électrique de chantier', 'Installations', divers.armoireElectrique()],
     ['Mât d\'éclairage', 'Installations', divers.matEclairage()], ['Poste de lavage des roues', 'Installations', divers.lavageRoues()],
     ['Extincteur', 'Sécurité', divers.extincteur()],
+    ['Arbre à protéger', 'Sécurité', divers.arbreAProteger()], // 0.374.0
     // Base-vie
     ['Abri à vélos', 'Base-vie', divers.abriVelos()], ['Place de parking réservée', 'Base-vie', divers.parkingReserve()],
     // Stockage

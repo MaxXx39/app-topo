@@ -417,3 +417,36 @@ export function bobineCable() {
   return res;
 }
 void deplacer;
+
+/**
+ * Arbre à protéger (0.374.0, demande du 30.11) : vue de dessus, taille réelle de départ (à agrandir avec l'échelle du
+ * bloc) : couronne verte à lobes de 3 m de rayon, tronc, et clôture de protection orange (piquets + ruban) à 4,5 m du
+ * tronc. Rayon de la clôture = couronne + 1,5 m : choix de dessin, À VALIDER par l'utilisateur (pas une norme).
+ */
+export function arbreAProteger() {
+  const res = [];
+  const R = 3; // rayon de la couronne (m)
+  const RC = 4.5; // rayon de la clôture (m)
+  // Couronne : 9 lobes autour du centre, puis le cœur plus clair.
+  const lobes = [];
+  for (let i = 0; i < 72; i++) {
+    const a = (2 * Math.PI * i) / 72;
+    const r = R * (0.9 + 0.1 * Math.cos(9 * a));
+    lobes.push([r * Math.cos(a), r * Math.sin(a)]);
+  }
+  res.push(plein('#4d8f3a', 'peinture', lobes), trait(lobes, true, '#2f5e22'));
+  res.push(plein('#6fae4f', 'peinture', cercle(-0.4, 0.4, R * 0.55, 24)));
+  res.push(...piece('#6b4423', 'peinture', cercle(0, 0, 0.3, 14), '#3f2814'));
+  // Clôture : ruban en tirets et 12 piquets.
+  for (let i = 0; i < 24; i += 1) {
+    if (i % 2) continue;
+    const a0 = (2 * Math.PI * i) / 24;
+    const a1 = (2 * Math.PI * (i + 1)) / 24;
+    res.push(plein(PERRIN_ORANGE, 'peinture', epais([[RC * Math.cos(a0), RC * Math.sin(a0)], [RC * Math.cos((a0 + a1) / 2), RC * Math.sin((a0 + a1) / 2)], [RC * Math.cos(a1), RC * Math.sin(a1)]], 0.12)));
+  }
+  for (let i = 0; i < 12; i += 1) {
+    const a = (2 * Math.PI * i) / 12;
+    res.push(...piece('#d9480f', 'peinture', cercle(RC * Math.cos(a), RC * Math.sin(a), 0.12, 8), NOIR));
+  }
+  return res;
+}

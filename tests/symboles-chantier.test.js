@@ -120,7 +120,7 @@ describe('modernisation', () => {
 
 describe('bibliothèque livrée (Base_2023.dxf)', () => {
   it('59 symboles proposés, grues et châssis réglables', () => {
-    expect(BIB.filter((s) => !s.cache)).toHaveLength(119); // 0.320.3 : + raboteuses W100 / W50, benne à béton de grue, 4 ouvriers ; 0.320.2 : + Fourgon benne ; 0.306.0 : + Finisseur Super 800 ; 0.305.0 : 2 pompes fixes cachées (pompe réglable) ; 0.292.0 : 59 du DXF − 8 retirés + manuscop, benne recyclage, 4 bennes de tri, douches, toupie dépliée + 62 dessinés
+    expect(BIB.filter((s) => !s.cache)).toHaveLength(120); // 0.374.0 : + arbre à protéger ; 0.320.3 : + raboteuses W100 / W50, benne à béton de grue, 4 ouvriers ; 0.320.2 : + Fourgon benne ; 0.306.0 : + Finisseur Super 800 ; 0.305.0 : 2 pompes fixes cachées (pompe réglable) ; 0.292.0 : 59 du DXF − 8 retirés + manuscop, benne recyclage, 4 bennes de tri, douches, toupie dépliée + 62 dessinés
     expect(flechesDisponibles(BIB, 'tour')).toEqual([25, 30, 35, 40, 45, 50, 55, 60, 65, 70]);
     expect(flechesDisponibles(BIB, 'auto')).toEqual([20, 25, 30, 35, 40, 45, 50]);
     expect(chassisDisponibles(BIB)).toEqual(['3.80', '4.20', '4.50', '4.60', '6']);
@@ -461,10 +461,11 @@ describe('0.292.0 : texte unique, échelle d\'un bloc, tas de stock, nouvelles l
       ['Camion pompe à béton (plié)', 'Véhicules'], ['Camion pompe à béton (déplié)', 'Véhicules'], ['Camion toupie (goulotte dépliée)', 'Véhicules'],
       ['Nacelle articulée (repliée)', 'Engins'], ['Élévateur à ciseaux', 'Engins'], ['Compresseur', 'Engins'], ['Bétonnière', 'Engins'],
       ['Centrale à béton mobile', 'Installations'], ['Silo à ciment', 'Installations'], ['Poste de lavage des roues', 'Installations'], ['Mât d\'éclairage', 'Installations'],
-      ['Extincteur', 'Sécurité'], ['Abri à vélos', 'Base-vie'], ['Douches', 'Base-vie'], ['Benne Decantation', 'Base-vie'],
+      ['Extincteur', 'Sécurité'], ['Arbre à protéger', 'Sécurité'], ['Abri à vélos', 'Base-vie'], ['Douches', 'Base-vie'], ['Benne Decantation', 'Base-vie'],
       ['Banche avec lest', 'Stockage'], ['Palette de tuyaux PVC', 'Stockage'], ['Plaques de roulage', 'Stockage'], ['Regards préfabriqués', 'Stockage'],
     ];
     for (const [n, c] of attendus) expect(nom(n)?.categorie, n).toBe(c);
+    expect(nom('Arbre à protéger').largeur).toBeCloseTo(9.24, 1); // clôture à 4,5 m du tronc (+ piquets)
     for (const t of [40, 100, 200, 350]) for (const e of ['plié', 'déplié']) expect(nom(`Camion grue ${t} t (${e})`)?.categorie).toBe('Grues');
     // Le camion reste au point de base : la flèche déployée ne le décale pas.
     const plie = nom('Camion grue 100 t (plié)');

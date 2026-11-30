@@ -19,7 +19,7 @@ import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-p
 import { echapper } from '../outils/echapper.js';
 import { pastillesCouleur } from './pastilles-couleur.js';
 import { surveillerCouleurs } from './couleurs-recentes.js';
-import { prolongerPolyligne, ajusterPolyligne } from '../topo/modifier-plan.js';
+import { prolongerPolyligne, ajusterPolyligne, couperPolyligne } from '../topo/modifier-plan.js';
 import { titreProjet } from '../projet/projet.js';
 import { bulle } from '../aide/bulles.js';
 import { demanderChoix, demanderTexte, demanderCases } from '../outils/choix.js';
@@ -36,7 +36,7 @@ import { creerVueChantier } from './vue.js';
 import { listeGenres, apercuZone, apercuLigne } from './apercu.js';
 import { chargerBibliothequeBase, entreesBibliotheque, filtrerEntrees, CATEGORIES_SYMBOLES, symbolesDuDxf, ajouterSymbolesProjet } from './bibliotheque.js';
 import { dessinerVignette, symboleDeLObjet, CADRES_TEXTE, cadreDuTexte } from './dessin.js';
-import { geometrieCotation, lignesDuTexte, CATEGORIES_ZONE, STYLES_LIGNE } from '../topo/plan-chantier.js';
+import { geometrieCotation, lignesDuTexte, CATEGORIES_ZONE, STYLES_LIGNE, nouvelId } from '../topo/plan-chantier.js';
 import { SENS_DEVIATION, CLE_DEVIATION } from '../topo/panneau-deviation.js';
 import { CLE_PARKING } from '../topo/parking-dynamique.js';
 import { CLE_PORTAIL, GENRES_PORTAIL, PASSAGE_PORTAIL, reglagesPortail } from '../topo/portail-dynamique.js';
@@ -75,6 +75,7 @@ const OUTILS = [
   ['decaler', '<path d="M3 16L10 6L21 13"/><path d="M3 21L11 10L21 18" opacity=".55"/>', 'Décaler'],
   ['prolonger', '<path d="M3 17H13"/><path d="M13 17H17" stroke-dasharray="1.6 2"/><path d="M20 4V20"/><path d="M15 14L18 17L15 20"/>', 'Prolonger'],
   ['ajuster', '<path d="M3 17H20"/><path d="M13 4V20"/><path d="M16 14L20 20M20 14L16 20" opacity=".75"/>', 'Ajuster'],
+  ['couper', '<path d="M3 15H10M14 15H21"/><path d="M12 4V9M12 21V18" opacity=".6"/><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="8" r="2.5"/><path d="M9.8 9.8L14 15M14.2 9.8L10 15"/>', 'Couper'],
   ['cotation', '<path d="M4 18H20M4 14V21M20 14V21"/><path d="M4 18L7 16V20ZM20 18L17 16V20Z"/>', 'Cotation'],
   ['construction', '<path d="M3 20L21 4" stroke-dasharray="3 2.5"/><path d="M12 8V16M8 12H16"/>', 'Construction'],
   ['mesure', '<path d="M3 17L17 3L21 7L7 21Z"/><path d="M7 13L9 15M10 10L12 12M13 7L15 9"/>', 'Mesure'],
@@ -688,7 +689,7 @@ export function ouvrirPlansChantier({
     return `
       <div class="ruban-calage ruban-chantier ruban-une-ligne" role="toolbar" aria-label="Outils de dessin">
         ${groupe('Tracer', OUTILS.filter(([c]) => ['zone', 'rectangle', 'rond', 'ligne', 'fleche'].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-trace')}
-        ${groupe('Modifier', OUTILS.filter(([c]) => ['decaler', ...(aAcces('intermediaire') ? ['prolonger', 'ajuster'] : [])].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-modifier')}
+        ${groupe('Modifier', OUTILS.filter(([c]) => ['decaler', ...(aAcces('intermediaire') ? ['prolonger', 'ajuster', 'couper'] : [])].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-modifier')}
         ${groupe('Annoter', OUTILS.filter(([c]) => ['texte', 'cotation', 'mesure'].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-annoter')}
         ${groupe('Symboles', bt(`data-action="biblio" aria-pressed="${etat.biblio.ouvert}"`, '<rect x="3" y="7" width="12" height="9" rx="1"/><path d="M15 10H19L21 13V16H15"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>', 'Bibliothèque de symboles') + bt('data-action="modeles-grues"', '<path d="M3 21V4M3 4H12M3 4L1.5 7M7 4V7"/><circle cx="16.5" cy="15.5" r="2.6"/><path d="M16.5 10V11.6M16.5 19.4V21M11 15.5H12.6M20.4 15.5H22M12.6 11.6L13.7 12.7M19.3 18.3L20.4 19.4M12.6 19.4L13.7 18.3M19.3 12.7L20.4 11.6"/>', 'Grue : réglage des modèles de grues') + (aAcces('expert') ? bt(`data-action="volet-groupes" aria-pressed="${etat.voletGroupes}"`, '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M2 2H22V22H2Z" stroke-dasharray="3 2"/>', 'Groupes d\'éléments (liste, Ctrl+G = grouper)') : ''), 'type-symboles')}
         ${groupe('Construction', `${outil('construction', OUTILS.find(([c]) => c === 'construction')[1], 'Construction')}${bt('data-action="construction-visible"', '<path d="M2 12S6 5 12 5S22 12 22 12S18 19 12 19S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', 'Montrer / cacher les lignes de construction (jamais imprimées)')}`, 'type-construction')}
@@ -1139,6 +1140,36 @@ export function ouvrirPlansChantier({
     majTout();
   }
 
+  /**
+   * Couper (0.374.0, Intermédiaire) : 1) on clique la ligne ; 2) on clique où couper (accroches possibles) : la ligne
+   * devient 2 éléments (mêmes réglages, phase, groupe), les 2 morceaux sont gardés.
+   */
+  function toucherCouper(p, tolerance) {
+    const choisie = etat.saisie?.outil === 'couper' ? plan().objets.find((x) => x.id === etat.saisie.id) : null;
+    if (!choisie) {
+      const sous = objetSous(p, tolerance);
+      if (!sous) return message('Couper : cliquez une ligne dessinée.', 3000);
+      if (!modifiable(sous)) return message('Seules les lignes, flèches, pistes et lignes de construction (segments) se coupent.', 4000);
+      if (sous.verrou) return message('Cet élément est verrouillé.', 3000);
+      etat.saisie = { outil: 'couper', id: sous.id };
+      etat.multi = new Set([sous.id]);
+      majConsigne();
+      return vue?.redessinerDessus();
+    }
+    const morceaux = couperPolyligne(choisie.points, p);
+    if (!morceaux) return message('Rien à couper ici : cliquez un point sur la ligne, pas sur un bout.', 4000);
+    if (!avantChangement()) return;
+    const copie = { ...structuredClone(choisie), id: nouvelId('o'), points: morceaux[1] };
+    choisie.points = morceaux[0];
+    const rang = plan().objets.indexOf(choisie);
+    plan().objets.splice(rang + 1, 0, copie);
+    etat.saisie = null;
+    etat.multi.clear();
+    enregistrer();
+    message('Ligne coupée en 2.', 3000, { ok: true });
+    majTout();
+  }
+
   /** Mesure rapide (0.334.0) : chaque clic ajoute un point, le résultat se lit tout de suite ; rien n'est enregistré. L'angle repart de zéro au 4e clic. */
   function toucherMesure(p) {
     const s = etat.saisie?.outil === 'mesure' && etat.saisie.mode === etat.mesureMode ? etat.saisie : (etat.saisie = { outil: 'mesure', mode: etat.mesureMode, points: [] });
@@ -1307,6 +1338,7 @@ export function ouvrirPlansChantier({
     if (etat.orienter) return toucherOrientation(p, tolerance);
     if (etat.outil === 'decaler') return toucherDecalage(p, tolerance);
     if (OUTILS_MODIFIER.includes(etat.outil)) return toucherModifier(p, tolerance);
+    if (etat.outil === 'couper') return toucherCouper(p, tolerance);
     if (etat.outil === 'choisir') {
       const sous = etat.survol?.liste[etat.survol.i] ?? objetSous(p, tolerance); // 0.357.0 : l'objet montré par la bulle (Tab)
       cacherSurvol();
@@ -2951,6 +2983,7 @@ export function ouvrirPlansChantier({
       texte: etat.attenteRepere ? 'Cliquez le point visé par la ligne de repère.' : `Cliquez où écrire le texte${etat.texteRepere ? ' (puis le point visé par la ligne de repère)' : ''}.`,
       prolonger: etat.modifEtape === 'cible' ? 'Prolonger : cliquez jusqu\'où prolonger (une ligne du plan : le bout le plus proche du clic va jusqu\'à elle ; ou un point libre).' : `Prolonger : cliquez la ou les lignes à prolonger${etat.multi.size ? ` (${etat.multi.size} choisie${etat.multi.size > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
       ajuster: etat.modifEtape === 'cible' ? 'Ajuster : cliquez jusqu\'où couper (une ligne du plan qui traverse, ou un point sur la ligne) : le bout du côté du clic est enlevé.' : `Ajuster : cliquez la ou les lignes à couper${etat.multi.size ? ` (${etat.multi.size} choisie${etat.multi.size > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
+      couper: etat.saisie?.outil === 'couper' ? 'Couper : cliquez où couper la ligne (les accroches marchent) ; les 2 morceaux sont gardés.' : 'Couper : cliquez la ligne à couper.',
       decaler: etat.saisie?.source ? `Cliquez du côté où mettre la copie, à ${etat.distanceDecalage} m.` : (etat.decalerConstruction ? 'Cliquez le segment dont on veut une parallèle en ligne de construction (plan DXF, dessin ou autre construction).' : 'Cliquez la ligne à décaler (une ligne du plan DXF ou un élément dessiné).'),
       mesure: etat.mesureMode === 'angle' ? (n === 0 ? 'Mesure d\'angle : cliquez le point 1 (sur le 1er côté).' : n === 1 ? 'Cliquez le point 2 : le sommet de l\'angle.' : n === 2 ? 'Cliquez le point 3 (sur le 2e côté).' : 'Angle lu ; un clic recommence une mesure. Entrée = effacer.')
         : etat.mesureMode === 'surface' ? (n < 3 ? 'Mesure de surface : cliquez les sommets (3 au moins). Entrée = effacer.' : 'Cliquez le sommet suivant. Entrée = effacer.')

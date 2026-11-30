@@ -19,6 +19,7 @@ import { nomFichierExport } from '../outils/nom-fichier.js';
 import { demanderTexte } from '../outils/choix.js';
 import { genererDxf3d } from './dxf-3d.js';
 import { nouvelleVue3d, reglagesDeLaVue } from './vues.js';
+import { rangerParCategorie, parEtape, REPLIEE_AU_DELA } from './categories.js';
 
 const CLE_POSITION = 'topo-fenetre-3d'; // place et taille de la fenêtre flottante (par appareil)
 const CLE_REGLAGES = 'topo-vue3d'; // fond, grille, axes, exagération, couleurs, éléments cachés, transparences (par appareil)
@@ -57,7 +58,7 @@ function ecrireReglages(reglages) {
 /** Résumé de ce qui est montré (pour savoir s'il faut refaire la scène). */
 function signatureDe(d) {
   return JSON.stringify([
-    (d.surfaces ?? []).map((s) => [s.id, s.triangles.length]),
+    (d.surfaces ?? []).map((s) => [s.id, s.triangles.length, s.etape ?? null]),
     (d.maquettes ?? []).map((m) => [m.id, m.cache?.size ?? 0]),
     (d.points ?? []).length,
     (d.plans ?? []).map((p) => [p.id, p.lignes?.length ?? 0]),
@@ -84,6 +85,7 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
   let elements = [];
   let reglages = lireReglages();
   let onglet = 'elements';
+  const categoriesOuvertes = new Map(); // `${onglet}:${catégorie}` → dépliée ?
   let tiroirOuvert = false;
   let panneauReplie = false;
   let prevu = false;
@@ -124,6 +126,11 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
     fenetre.addEventListener('click', cliquer);
     fenetre.addEventListener('change', changer);
     fenetre.addEventListener('input', changer);
+    // 0.374.0 : catégories dépliées / repliées, gardées quand le panneau est refait.
+    fenetre.addEventListener('toggle', (evenement) => {
+      const cle = evenement.target.dataset?.categorie3d;
+      if (cle) categoriesOuvertes.set(cle, evenement.target.open);
+    }, true);
     if (fenetre.classList.contains('flottante')) installerFenetreFlottante(fenetre, { cle: CLE_POSITION, selecteurBarre: '.barre-coupe' });
   }
 
@@ -176,11 +183,11 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
     signature = signatureDe(d);
     elements = [];
     for (const s of d.surfaces ?? []) {
-      if (s.triangles.length) elements.push({ id: `s:${s.id}`, nom: s.nom, sorte: 'surface', couleur: RVB_EN_HEX(couleurCoupe(s.nature)), triangles: s.triangles });
+      if (s.triangles.length) elements.push({ id: `s:${s.id}`, nom: s.nom, sorte: 'surface', plateforme: s.type === 'plateforme', etape: s.etape ?? null, couleur: RVB_EN_HEX(couleurCoupe(s.nature)), triangles: s.triangles });
     }
     for (const m of d.maquettes ?? []) {
       const triangles = trianglesMaquette(m.maquette, { cachees: m.cache }).map((x) => x.t);
-      if (triangles.length) elements.push({ id: `m:${m.id}`, nom: m.nom, sorte: 'maquette', couleur: m.batiments ? COULEUR_BATIMENTS : COULEUR_IFC, triangles });
+      if (triangles.length) elements.push({ id: `m:${m.id}`, nom: m.nom, sorte: 'maquette', batiments: Boolean(m.batiments), couleur: m.batiments ? COULEUR_BATIMENTS : COULEUR_IFC, triangles });
     }
     const points = pointsPoses(d.points ?? [], altitudeReference);
     if (points.length) elements.push({ id: 'points', nom: `Points (${points.length})`, sorte: 'points', couleur: COULEUR_POINTS, points });
@@ -349,12 +356,42 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
       if (texte) texte.textContent = `${c.value} %`;
       return appliquerReglages();
     }
+    if (champ === 'opacite-categorie') {
+      // 0.374.0 : transparence de toute une catégorie.
+      const ids = idsDeCategorie(c.dataset.cle);
+      const opacites = { ...reglages.opacites };
+      for (const id of ids) opacites[id] = 1 - Number(c.value) / 100;
+      reglages.opacites = opacites;
+      const texte = fenetre.querySelector(`[data-vivant-categorie="${CSS.escape(c.dataset.cle)}"]`);
+      if (texte) texte.textContent = `${c.value} %`;
+      appliquerReglages();
+      if (evenement.type === 'change') afficherPanneau();
+      return;
+    }
     if (evenement.type === 'input') return; // le reste : seulement au « change »
+    if (champ === 'categorie') {
+      const cachees = new Set(reglages.cachees);
+      for (const id of idsDeCategorie(c.dataset.cle)) (c.checked ? cachees.delete(id) : cachees.add(id));
+      reglages.cachees = [...cachees];
+      appliquerReglages();
+      return afficherPanneau();
+    }
+    if (champ === 'image-categorie') {
+      if (!c.value) return;
+      const images = { ...reglages.images };
+      for (const id of idsDeCategorie(c.dataset.cle, true)) images[id] = c.value === 'aucune' ? '' : c.value;
+      reglages.images = images;
+      ecrireReglages(reglages);
+      poserImages();
+      return afficherPanneau();
+    }
     if (champ === 'element') {
       const cachees = new Set(reglages.cachees);
       if (c.checked) cachees.delete(c.dataset.id);
       else cachees.add(c.dataset.id);
       reglages.cachees = [...cachees];
+      appliquerReglages();
+      return afficherPanneau(); // la case « tout » de la catégorie suit
     } else if (champ === 'fond') reglages.fond = c.value;
     else if (champ === 'grille' || champ === 'axes') reglages[champ] = c.checked;
     else if (champ === 'exageration') reglages.exageration = Number(c.value);
@@ -368,6 +405,34 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
       return mettreDansLaScene();
     } else return;
     appliquerReglages();
+  }
+
+  /** Ids des éléments d'une catégorie (habillables : seulement surfaces et maquettes, onglet Images). */
+  function idsDeCategorie(cle, habillables = false) {
+    const liste = habillables ? elements.filter((e) => e.sorte === 'surface' || e.sorte === 'maquette') : elements;
+    return rangerParCategorie(liste).find((c) => c.cle === cle)?.elements.map((e) => e.id) ?? [];
+  }
+
+  /**
+   * 0.374.0 : éléments rangés en catégories repliables (case « tout », nombre, réglage de toute la catégorie en tête),
+   * plateformes regroupées par étape. ligne(e) : html d'un élément ; tete(c) : html en tête de la catégorie.
+   */
+  function htmlCategories(liste, ligne, tete) {
+    const cachees = new Set(reglages.cachees);
+    return rangerParCategorie(liste).map((c) => {
+      const cle = `${onglet}:${c.cle}`;
+      const ouverte = categoriesOuvertes.get(cle) ?? c.elements.length <= REPLIEE_AU_DELA;
+      const montres = c.elements.filter((e) => !cachees.has(e.id)).length;
+      const caseTout = onglet === 'elements'
+        ? `<input type="checkbox" data-champ="categorie" data-cle="${c.cle}" ${montres === c.elements.length ? 'checked' : ''} ${montres > 0 && montres < c.elements.length ? 'data-partiel="oui"' : ''} aria-label="Tout montrer ou cacher : ${echapper(c.titre)}" />`
+        : '';
+      const groupes = c.cle === 'plateformes' ? parEtape(c.elements) : [{ etape: null, elements: c.elements }];
+      const corps = groupes.map((g) => `${g.etape ? `<p class="etape-3d">${echapper(g.etape)}</p>` : ''}${g.elements.map(ligne).join('')}`).join('');
+      return `<details class="categorie-3d" data-categorie-3d="${cle}" ${ouverte ? 'open' : ''}>
+          <summary class="titre-categorie-3d">${caseTout}<span>${echapper(c.titre)}</span><span class="nombre-categorie">${c.elements.length}</span></summary>
+          ${c.elements.length > 1 ? tete(c) : ''}${corps}
+        </details>`;
+    }).join('');
   }
 
   function afficherPanneau() {
@@ -394,18 +459,24 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
         </div>`).join('')}
         <div class="ligne-coupe"><button type="button" class="bouton" data-action="vue-enregistrer">＋ Enregistrer cette vue</button></div>`
       : onglet === 'images'
-      ? (habillables.length === 0 ? '<p class="vide">Aucune surface ni maquette.</p>' : habillables.map((e) => `
+      ? (habillables.length === 0 ? '<p class="vide">Aucune surface ni maquette.</p>' : htmlCategories(habillables, (e) => `
         <div class="ligne-coupe"><span>${echapper(e.nom)}${e.sorte === 'maquette' ? ' (toits)' : ''}</span>
-          <select data-champ="image" data-id="${echapper(e.id)}">${options([['', 'Aucune'], ['ortho', 'Photo aérienne swisstopo']], reglages.images?.[e.id] ?? '')}</select></div>`).join(''))
+          <select data-champ="image" data-id="${echapper(e.id)}">${options([['', 'Aucune'], ['ortho', 'Photo aérienne swisstopo']], reglages.images?.[e.id] ?? '')}</select></div>`, (c) => `
+        <div class="ligne-coupe tete-categorie-3d"><span>Toute la catégorie</span>
+          <select data-champ="image-categorie" data-cle="${c.cle}"><option value="">…</option><option value="aucune">Aucune</option><option value="ortho">Photo aérienne swisstopo</option></select></div>`))
       : onglet === 'elements'
-      ? (elements.length === 0 ? '<p class="vide">Rien à montrer.</p>' : elements.map((e) => {
+      ? (elements.length === 0 ? '<p class="vide">Rien à montrer.</p>' : htmlCategories(elements, (e) => {
         const trans = Math.round((1 - (reglages.opacites[e.id] ?? 1)) * 100);
         return `<div class="element-3d">
           <label class="case"><input type="checkbox" data-champ="element" data-id="${echapper(e.id)}" ${cachees.has(e.id) ? '' : 'checked'} />
             <span class="carre-legende" style="background: ${echapper(e.couleur)}"></span>${echapper(e.nom)}</label>
           <label class="reglette-3d"><span>Trans.</span><input type="range" min="0" max="90" step="5" value="${trans}" data-champ="opacite" data-id="${echapper(e.id)}" aria-label="Transparence de ${echapper(e.nom)}" /><span data-vivant-opacite="${echapper(e.id)}">${trans} %</span></label>
         </div>`;
-      }).join(''))
+      }, (c) => {
+        // Transparence de toute la catégorie : celle du premier élément (les autres suivent quand on la change).
+        const trans = Math.round((1 - (reglages.opacites[c.elements[0].id] ?? 1)) * 100);
+        return `<label class="reglette-3d tete-categorie-3d"><span>Trans. de tout</span><input type="range" min="0" max="90" step="5" value="${trans}" data-champ="opacite-categorie" data-cle="${c.cle}" aria-label="Transparence de toute la catégorie ${echapper(c.titre)}" /><span data-vivant-categorie="${c.cle}">${trans} %</span></label>`;
+      }))
       : `<div class="ligne-coupe"><span>Fond</span><select data-champ="fond">${options(CHOIX_FONDS, reglages.fond)}</select></div>
         <label class="case"><input type="checkbox" data-champ="grille" ${reglages.grille ? 'checked' : ''} /> Grille au sol</label>
         <label class="case"><input type="checkbox" data-champ="axes" ${reglages.axes ? 'checked' : ''} /> Axes (rouge Est, bleu Nord, vert haut)</label>
@@ -414,6 +485,7 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
     fenetre.querySelector('.panneau-3d').innerHTML = `
       <div class="onglets-coupes onglets-3d" role="tablist">${ongletBouton('elements', 'Éléments')}${ongletBouton('images', 'Images')}${ongletBouton('affichage', 'Affichage')}${ongletBouton('vues', 'Vues')}</div>
       ${contenu}`;
+    for (const c of fenetre.querySelectorAll('[data-partiel="oui"]')) c.indeterminate = true;
   }
 
   /** Exporter (0.373.0) : image PNG ou PDF de ce que l'on voit, ou DXF 3D (MN95) des éléments montrés. */

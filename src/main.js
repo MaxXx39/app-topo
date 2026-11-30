@@ -78,6 +78,7 @@ import { ouvrirMateriel as ouvrirPageMateriel } from './materiel/appli.js';
 import { ouvrirCalage as ouvrirPageCalage } from './calage/appli.js';
 import { ouvrirComparateur as ouvrirPageComparateur } from './comparateur/appli.js';
 import { ouvrirPlansChantier as ouvrirPagePlansChantier } from './plans-chantier/appli.js';
+import { lireChoixPlansChantier, ecrireChoixPlanChantier, preparerPlansChantier, dessinerPlansChantierSurPlan, bibliothequeChargee } from './plan/plans-chantier-plan.js';
 import { ouvrirPlateformes as ouvrirPagePlateformes } from './plateformes/appli.js';
 import { bulle, installerAide } from './aide/bulles.js';
 import { creerEcranLeve, mettreAJourBandeaux, LONGUEURS_COUPE, EXAGERATIONS_COUPE, ACCROCHES } from './leve/ecran.js';
@@ -182,7 +183,7 @@ import { sonValidation, sonRefus, sonPerteFix, sonRetourFix, vibrer, piloterBip 
 import { rythmeBip } from './topo/bip.js';
 import { ecartsControle, resultatControle, estControleReussi, controleNecessaire, lireTolerances, csvControles, ajouterPointsControle, delaiControleMs, lireDelaiControle, couleurImplantation, classeTolerance, TOLERANCES_PAR_DEFAUT } from './topo/controle.js';
 import { noterAffichage, appliquerAffichage } from './projet/affichage-appareil.js';
-import { listesDePoints, pointsDesListes, montrerListe, cacherListe, mesuresVisibles, couleursDesPoints, listeDesPoints, pointsDesImports, planDuCadastre, lierCadastres, listesCadastre, listesSurfacesImportees, COULEUR_CADASTRE, LISTE_CONTROLE, LISTE_MESURES } from './plan/listes-points.js';
+import { listesDePoints, pointsDesListes, montrerListe, cacherListe, mesuresVisibles, couleursDesPoints, listeDesPoints, pointsDesImports, planDuCadastre, couleurDuCadastre, lierCadastres, listesCadastre, listesSurfacesImportees, COULEUR_CADASTRE, LISTE_CONTROLE, LISTE_MESURES } from './plan/listes-points.js';
 import { calculerHelmert, planRecale, calageParAxes, echelleParDeuxPoints, recalerContenu } from './topo/recalage.js';
 import { nomSuivant, nomPrecedent } from './topo/noms.js';
 import { demanderCases, demanderChamps, demanderChoix, demanderTexte, demanderDossier } from './outils/choix.js';
@@ -4312,8 +4313,30 @@ creerEncartPlan(document.querySelector('.panneau-plan'), {
   zoomer: (facteur) => document.querySelector(`#plan [data-action="${facteur > 1 ? 'zoom-plus' : 'zoom-moins'}"]`)?.click(),
 });
 
+// 0.374.0 (demande du 30.11) : Implanter › Point garde le zoom : celui du premier cadrage, puis celui que l'on a mis
+// pendant le guidage (relu en le quittant). Changer de point ou passer le plan en encart ne dézoome plus.
+let echelleImplantation = null;
+let guidageDePointEnCours = false;
+new MutationObserver(() => {
+  const enGuidage = document.body.classList.contains('vue-implantation');
+  if (!enGuidage && guidageDePointEnCours && plan.echelleActuelle()) echelleImplantation = plan.echelleActuelle();
+  guidageDePointEnCours = enGuidage && terrain.implantation === 'point' && !enAutocontrole();
+}).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
 /** Cadre le plan sur ce qu'on implante (point ou ligne) et la position du récepteur. */
 function cadrerSurImplantation() {
+  if (terrain.implantation === 'point' && !enAutocontrole() && implanter.cible) {
+    if (echelleImplantation) {
+      plan.centrerAvecEchelle(implanter.cible, echelleImplantation);
+      return;
+    }
+    const position = etatRecepteur?.connecte && etatRecepteur.recu ? etatRecepteur.position : null;
+    const coins = [implanter.cible];
+    if (position && Math.hypot(position.est - coins[0].est, position.nord - coins[0].nord) < 300) coins.push(position);
+    plan.cadrerSur(coins, 10);
+    echelleImplantation = plan.echelleActuelle();
+    return;
+  }
   let coins = implanter.ligne && ['ligne', 'talus'].includes(terrain.implantation) ? [...implanter.ligne.sommets] : implanter.cible ? [implanter.cible] : [];
   if (enAutocontrole()) coins = autocontrole.cible ? [autocontrole.cible] : [];
   const position = etatRecepteur?.connecte && etatRecepteur.recu ? etatRecepteur.position : null;
@@ -6731,6 +6754,15 @@ function apercuRecalageAxes() {
  * Plans à dessiner sur le plan : rien avec le bouton « Seul » (Implanter : l'élément choisi seulement ;
  * Lever, 0.105.4 : le levé en cours seulement), sinon plansAffiches().
  */
+/** 0.374.0 : plans de chantier de l'affaire (Intermédiaire) : lignes du menu « Plan » et ce qui est dessiné. */
+function envoyerPlansChantierAuPlan() {
+  const plans = aAcces('intermediaire') ? (projet.plansChantier ?? []).filter((pc) => dansAffaire(projet, pc, 'planChantier')) : [];
+  const { menu, dessin } = preparerPlansChantier(plans, lireChoixPlansChantier(projet.id));
+  const seul = elementSeul();
+  const charge = bibliothequeChargee() ? 'b' : '';
+  plan.afficherPlansChantier({ menu, dessin: seul ? [] : dessin.map((d) => ({ ...d, signature: d.signature + charge })) });
+}
+
 function plansPourLePlan() {
   const seulEnLever = seulTravail && ongletContexte === 'terrain' && Boolean(ecranLeve) && terrain.mode === 'lever';
   return elementSeul() || seulEnLever ? [] : plansAffiches();
@@ -8399,6 +8431,12 @@ const plan = creerPlan(document.querySelector('#plan'), {
     if (!coche) plan.rafraichirImplantation();
   },
   quandReglerPlanDxf: (id, changements) => reglerPlanDxf(id, changements),
+  // 0.374.0 : plans de chantier sur le plan (case, phase), choix gardé par appareil.
+  quandReglerPlanChantier: (id, changements) => {
+    ecrireChoixPlanChantier(projet.id, id, changements);
+    envoyerPlansChantierAuPlan();
+  },
+  dessinerChantier: (ctx, vue, liste) => dessinerPlansChantierSurPlan(ctx, vue, liste, projet.symboles, envoyerPlansChantierAuPlan),
   // 0.262.0 : coupe en plan des maquettes IFC (choix de la tablette).
   lireCoupeIfc: () => ({ niveaux: niveauxDesIfc((projet.plansDxf ?? []).filter(estPlanIfc)), choix: lireChoixCoupeIfc(projet.id), altitude: altitudeIfcDeLaTablette().altitude }),
   quandChoisirCoupeIfc: (choix) => choisirCoupeIfc(choix),
@@ -8721,7 +8759,9 @@ fenetreCoupes = creerFenetreCoupes({
   // 0.369.0 : maquettes IFC et bâtiments 3D montrés, réseaux, limites du cadastre montré.
   obtenirMaquettes: () => maquettesPourCoupe(projet.plansDxf),
   obtenirReseaux: () => projet.canalisations ?? [],
-  obtenirLimites: () => lignesDesPlans((projet.plansDxf ?? []).filter((p) => p.cadastre && p.visible !== false)),
+  // 0.374.0 : même couleur que le cadastre sur le plan.
+  obtenirLimites: () => (projet.plansDxf ?? []).filter((p) => p.cadastre && p.visible !== false)
+    .flatMap((p) => lignesDesPlans([p]).map((l) => ({ ...l, couleur: couleurDuCadastre(p) }))),
   commencerTrace,
   arreterTrace,
   traceEnCours: () => traceCoupe,
@@ -8732,7 +8772,7 @@ fenetreCoupes = creerFenetreCoupes({
 // 0.371.0 : fenêtre 3D (bouton « 3D » du plan) : ce qui est montré sur le plan, en vraie 3D.
 fenetre3d = creerFenetre3d({
   obtenirDonnees: () => ({
-    surfaces: surfacesAffichees().filter((s) => estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, triangles: trianglesDeSurface(s.id) })),
+    surfaces: surfacesAffichees().filter((s) => estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
     maquettes: maquettesPourCoupe(projet.plansDxf),
     points: pointsAffiches ?? [],
     plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({ id: p.id, nom: p.nom, lignes: lignesDesPlans([p]) })),
@@ -8998,6 +9038,7 @@ function recalculer({ recadrer = false } = {}) {
   // Bouton « Seul » dans Lever (0.105.4) : tout est caché (plans DXF, autres levés, imports, mesures, coupes) sauf le fond et le levé en cours.
   const seulEnLever = seulTravail && ongletContexte === 'terrain' && Boolean(ecranLeve) && terrain.mode === 'lever';
   plan.afficherPlansDxf(plansPourLePlan());
+  envoyerPlansChantierAuPlan();
   // Ce qui est coché (calques, « Afficher ») vaut dans tous les onglets.
   const dessinDuPlan = {
     ...editeurSurfaces.obtenirDessin(),

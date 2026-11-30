@@ -127,7 +127,7 @@ export function preparerDessinCoupe(coupe, profils, largeur, hauteur, { points =
         forme: (t.forme ?? []).map((p) => ({ x: versX(p.x), y: versY(p.z) })),
       };
     }),
-    limites: limitesVues.map((l) => ({ x: versX(l.distance), y: versY(l.altitude) })),
+    limites: limitesVues.map((l) => ({ x: versX(l.distance), y: versY(l.altitude), couleur: l.couleur ?? null })),
     mesures: mesures.map(({ a, b }) => {
       const m = mesureDansCoupe(a, b);
       const texte = `${formaterNombre(m.horizontale)} m · Δh ${formaterNombre(m.denivele)} m${m.pente == null ? '' : ` · ${m.pente.toFixed(1)} %`}`;
@@ -184,7 +184,7 @@ export function coupeEnSvg(dessin, largeur) {
     morceaux.push(`<ellipse cx="${t.cx.toFixed(2)}" cy="${t.cy.toFixed(2)}" rx="${t.rx.toFixed(2)}" ry="${t.ry.toFixed(2)}" class="tuyau-coupe" style="stroke:${t.couleur};fill:${t.couleur}55" />`);
   }
   for (const l of dessin.limites ?? []) {
-    morceaux.push(`<line x1="${l.x.toFixed(2)}" y1="${(l.y - 3).toFixed(2)}" x2="${l.x.toFixed(2)}" y2="${(l.y + 1).toFixed(2)}" class="limite-coupe" />`);
+    morceaux.push(`<line x1="${l.x.toFixed(2)}" y1="${(l.y - 3).toFixed(2)}" x2="${l.x.toFixed(2)}" y2="${(l.y + 1).toFixed(2)}" class="limite-coupe"${l.couleur ? ` style="stroke:${l.couleur}"` : ''} />`);
   }
   // Profils des surfaces
   for (const { couleur, lignes } of dessin.courbes) {
