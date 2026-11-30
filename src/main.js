@@ -34,6 +34,7 @@ import { creerEcranVolumes, texteBase } from './volumes/ecran.js';
 import { preparerPhoto } from './photos/photo.js';
 import { creerEcranExport, telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
 import { definirMiseEnPage } from './export/feuille-commune.js';
+import { demanderUtilisateur } from './navigation/choix-utilisateur.js';
 import { creerOutilsConstruction } from './plan/outils-construction.js';
 import { versEcran as versEcranVue } from './plan/vue.js';
 import { ouvrirMiseEnPage } from './export/fenetre-mise-en-page.js';
@@ -3272,7 +3273,7 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
           deltaLeve.z = '';
           deltaLeve.ouvert = false;
         }
-        const point = { est, nord, altitude, gnss: { ...gnss, prisLe: new Date().toISOString(), appareil: nomDeLAppareil() } };
+        const point = { est, nord, altitude, gnss: { ...gnss, prisLe: new Date().toISOString(), appareil: nomDeLAppareil() }, ...(appareilDuJournal().utilisateur ? { utilisateur: appareilDuJournal().utilisateur } : {}) }; // 0.377.0 : utilisateur
         // Levé chantier : attributs, altitude gardée (fil d'eau, radier) et cadre d'un ouvrage à 3 coins.
         if (chantier) {
           prendrePointChantier(leve, stock, nom, point, chantier.attributs);
@@ -7429,7 +7430,7 @@ async function validerAjout() {
     afficherMessage('Altitude manquante : tape-la dans « H » (seul le levé libre accepte un point sans altitude)', 5000);
     return;
   }
-  const point = { est: ajoutLevee.choix.est, nord: ajoutLevee.choix.nord, altitude, source: 'accroche', creeLe: new Date().toISOString(), creePar: nomDeLAppareil() };
+  const point = { est: ajoutLevee.choix.est, nord: ajoutLevee.choix.nord, altitude, source: 'accroche', creeLe: new Date().toISOString(), creePar: nomDeLAppareil(), ...(appareilDuJournal().utilisateur ? { utilisateur: appareilDuJournal().utilisateur } : {}) };
   // 0.377.0 (demande du 30.11) : Levé chantier : le point tapé à la main prend les attributs choisis (libellé, nature, Ø,
   // profondeur…), comme un point pris au GNSS (radier, 3 coins…).
   if (stock.nature === 'chantier') {
@@ -7606,7 +7607,7 @@ function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
       modifie();
       return;
     }
-    pointFinal = { est: mesures.centre.est, nord: mesures.centre.nord, altitude: mesures.tampon, gnss: point.gnss };
+    pointFinal = { est: mesures.centre.est, nord: mesures.centre.nord, altitude: mesures.tampon, gnss: point.gnss, ...(point.utilisateur ? { utilisateur: point.utilisateur } : {}) };
   }
   const alt = altitudesDuPoint(pointFinal.altitude, attributs);
   const role = rect ? 'isole' : leveDirect.role;
@@ -10322,6 +10323,10 @@ async function demarrer() {
     const id = stockage.dernierProjet();
     const lu = (id && (await stockage.lireProjet(id))) || (resumes[0] && (await stockage.lireProjet(resumes[0].id)));
     await ouvrir(lu ? completerProjet(lu) : nouveauProjetSansNom(), { changerOnglet: false });
+    // 0.377.0 : « Qui utilise Topo ? » (s'il y a des utilisateurs dans Matériel) : continuer comme le dernier, ou changer.
+    await new Promise((ok) => {
+      if (!demanderUtilisateur(() => ok())) ok();
+    });
     // Premier lancement (aucun projet sur l'appareil) : rien à demander.
     const choix = lu ? await demanderChoix({
       titre: 'Que veux-tu faire ?',

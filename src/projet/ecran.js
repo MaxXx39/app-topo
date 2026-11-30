@@ -15,6 +15,10 @@ import { titreSection } from '../outils/section.js';
 import { titreProjet } from './projet.js';
 import { verrouActif } from '../partage/synchro.js';
 import { lireDossiers, regrouperParDossier, dossierDuProjet, SANS_DOSSIER } from './dossiers.js';
+import { groupesVisibles, utilisateurNomme, nettoyerUtilisateurs } from '../topo/utilisateurs.js';
+import { lireListesPartagees } from '../reglages/listes-partagees.js';
+import { appareil as appareilCourant } from '../partage/memoire.js';
+import { aAcces as accesMode } from '../reglages/reglages.js';
 
 /**
  * Crée l'écran Projet dans "conteneur". Les actions sont faites par main.js via "actions" :
@@ -209,7 +213,9 @@ function pageProjets(projet, resumes, partage, menuOuvert, tri, ouverts) {
   const dossiers = lireDossiers();
   // 0.352.0 : un projet à plusieurs affaires = une entrée par affaire, chacune dans son propre dossier.
   const entrees = projets.flatMap((p) => ((p.local?.affaires ?? []).length > 0 ? p.local.affaires.map((a) => ({ ...p, affaireLigne: a, cleDossier: `${p.id}#${a.id}` })) : [p]));
-  const groupes = regrouperParDossier(entrees, dossiers);
+  // 0.377.0 : l'utilisateur choisi ne voit que ses dossiers (sauf en mode Expert, qui voit tout).
+  const utilisateur = utilisateurNomme(nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []), appareilCourant().utilisateur);
+  const groupes = groupesVisibles(regrouperParDossier(entrees, dossiers), utilisateur, accesMode('expert'));
   // Aucun dossier encore : la liste comme avant (pas de « Sans dossier » tout seul).
   const liste = dossiers.liste.length === 0
     ? projets.map((p) => ligneProjet(p, p.id === projet.id, menuOuvert, partage)).join('')

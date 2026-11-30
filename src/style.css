@@ -15872,3 +15872,9 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .fiche-point .entete-encadre-annotation [data-action="modifier-fiche"] { margin-left: auto; }
 .edition-point input, .edition-point select { width: 100%; min-width: 0; box-sizing: border-box; min-height: 30px; }
 .edition-point .ligne-outils { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+/* 0.377.0 : choix de l'utilisateur à l'ouverture ; onglet Utilisateurs de Matériel */
+.fenetre-utilisateur { width: min(420px, 94vw); }
+.fenetre-utilisateur .grand-choix-utilisateur { width: 100%; min-height: 56px; font-size: 1.05rem; margin: 6px 0 10px; }
+.fenetre-utilisateur .liste-utilisateurs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tableau-utilisateurs td .case { display: inline-flex; margin-right: 10px; }
+.tableau-utilisateurs input[type='text'] { min-width: 140px; }

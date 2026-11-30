@@ -28,8 +28,9 @@ import { creerXlsx } from '../recap/xlsx.js';
 import { reunirJournaux } from './comparaison.js';
 import { lireJournal } from '../recap/journal.js';
 import { appareil as appareilDuJournal } from '../partage/memoire.js';
+import { htmlUtilisateurs, gesteUtilisateurs } from './utilisateurs.js';
 
-const PAGES = [['planning', 'Planning'], ['parc', 'Parc'], ['chantiers', 'Chantiers'], ['categories', 'Catégories'], ['sauvegarde', 'Sauvegarde']];
+const PAGES = [['planning', 'Planning'], ['parc', 'Parc'], ['chantiers', 'Chantiers'], ['categories', 'Catégories'], ['utilisateurs', 'Utilisateurs'], ['sauvegarde', 'Sauvegarde']];
 const TAILLE_MAX_FICHIER = 5 * 1024 * 1024; // limite d'un envoi sur Drive
 const COTE_MAX_PHOTO = 1600; // photo réduite (px) avant d'être gardée
 const ATTENTE_ENVOI_MS = 1500;
@@ -354,7 +355,7 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
         <span data-zone="etat-drive"></span>
       </header>
       <main class="contenu-materiel">
-        ${enFiche ? htmlFiche() : { planning: () => planning.html(), parc: htmlParc, chantiers: htmlChantiers, categories: htmlCategories, sauvegarde: htmlSauvegarde }[partie]()}
+        ${enFiche ? htmlFiche() : { planning: () => planning.html(), parc: htmlParc, chantiers: htmlChantiers, categories: htmlCategories, utilisateurs: htmlUtilisateurs, sauvegarde: htmlSauvegarde }[partie]()}
       </main>`;
     dessinerEtat();
     if (partie === 'parc' && !fiche) dessinerTableau();
@@ -967,7 +968,10 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
     return undefined;
   }
 
+  // 0.377.0 : onglet Utilisateurs (listes partagées, pas le parc)
+  page.addEventListener('change', (evenement) => gesteUtilisateurs(evenement, dessiner, (t, d) => message?.(t, d)), true);
   page.addEventListener('click', (evenement) => {
+    if (gesteUtilisateurs(evenement, dessiner, (t, d) => message?.(t, d))) return;
     const onglet = evenement.target.closest('[data-partie]');
     if (onglet) {
       partie = onglet.dataset.partie;
