@@ -15868,3 +15868,7 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .barre-ajout .groupe-construction .outil-ruban { color: #e2e8f0; border-color: transparent; background: transparent; }
 .barre-ajout .groupe-construction .outil-ruban.actif { color: #fde68a; border-color: #fde68a; background: rgba(253, 230, 138, 0.12); }
 .barre-ajout .champ-construction { color: #e2e8f0; }
+/* 0.377.0 : modifier un point depuis sa fiche (Expert) */
+.fiche-point .entete-encadre-annotation [data-action="modifier-fiche"] { margin-left: auto; }
+.edition-point input, .edition-point select { width: 100%; min-width: 0; box-sizing: border-box; min-height: 30px; }
+.edition-point .ligne-outils { display: flex; gap: 8px; align-items: center; margin-top: 6px; }

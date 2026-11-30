@@ -101,7 +101,7 @@ import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './phot
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier } from './leve/libelles-chantier.js';
-import { lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND } from './topo/chantier.js';
+import { lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
 import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
@@ -180,7 +180,7 @@ import { messagePdf, messageMauvaisBouton } from './topo/messages-fichier.js';
 import { PREFIXE_IMPORT } from './topo/doublons.js';
 import { htmlAnnotation, htmlBandeauAnnotation, dateHeure, ICONES_SOURCE } from './annotation/ecran.js';
 import { htmlEncadreAnnotation } from './annotation/encadre.js';
-import { lignesFichePoint, htmlFichePoint } from './plan/fiche-point.js';
+import { lignesFichePoint, htmlFichePoint, htmlEditionPoint } from './plan/fiche-point.js';
 import { calqueSousLeDoigt, appliquerGelIsolement, reafficherTousLesCalques, lignesDuCalque } from './topo/calque-sous-doigt.js';
 import { ajouterAnnotation, trouverAnnotation, supprimerAnnotation, listesAnnotation, nettoyerRemarques, precisionSuffisante, estAnnotation, nomProposeAnnotation, dernierAnnotation, PRECISION_TABLETTE_DEPART } from './topo/annotation.js';
 import { applisDisponibles, appliCourante } from './navigation/applis.js';
@@ -1310,11 +1310,53 @@ function montrerFichePoint(point) {
   // 0.249.0 (Expert, demande du 16.11) : un point devient point de contrôle (copie : le point reste dans sa liste) depuis sa fiche, et l'inverse.
   const dejaControle = projet.pointsControle.find((p) => p.nom === point.nom && p.est === point.est && p.nord === point.nord);
   const controle = aAcces('expert') && !point.annotation ? (dejaControle ? 'retirer' : liste || point.nom ? 'ajouter' : null) : null;
-  boite.innerHTML = htmlFichePoint({ nom: point.nom, liste: liste?.nom ?? '', lignes: lignesFichePoint(point), controle });
+  // 0.377.0 (demande du 30.11, Expert) : « ✎ Modifier » un point d'une liste (altitude ; attributs du levé chantier).
+  const modifiable = aAcces('expert') && Boolean(liste) && !point.annotation;
+  boite.innerHTML = htmlFichePoint({ nom: point.nom, liste: liste?.nom ?? '', lignes: lignesFichePoint(point), controle, modifiable });
+  let edition = null; // saisie en cours (libellé changé = formulaire refait)
+  const montrerEdition = () => {
+    const libelles = lireLibellesChantier();
+    const libelle = point.chantier ? libelleChantier(edition?.libelle ?? point.chantier.libelle, libelles) : null;
+    const natures = libelle ? lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'] : [];
+    const vu = edition ? { ...point, altitude: point.altitude, chantier: { ...point.chantier, ...edition } } : point;
+    boite.innerHTML = htmlEditionPoint({ nom: point.nom, liste: liste?.nom ?? '', point: vu, libelle, libelles, natures });
+  };
+  const lireEdition = () => Object.fromEntries([...boite.querySelectorAll('[data-edition]')].map((c) => [c.dataset.edition, c.value]));
+  boite.addEventListener('change', (evenement) => {
+    if (evenement.target.dataset?.edition === 'libelle') {
+      edition = { ...lireEdition() };
+      montrerEdition();
+    }
+  });
   const zone = document.querySelector('.panneau-plan')?.getBoundingClientRect();
   boite.style.cssText = `position: fixed; z-index: 40; left: 8px; right: 8px; bottom: ${Math.max(8, window.innerHeight - (zone?.bottom ?? window.innerHeight) + 34)}px; display: flex; justify-content: center; pointer-events: none;`;
   boite.addEventListener('click', (evenement) => {
     if (evenement.target.closest('[data-action="fermer-fiche"]')) fermerFichePoint();
+    if (evenement.target.closest('[data-action="modifier-fiche"]')) {
+      if (refuserEnLectureSeule()) return;
+      edition = null;
+      montrerEdition();
+      return;
+    }
+    if (evenement.target.closest('[data-action="annuler-edition"]')) {
+      montrerFichePoint(point);
+      return;
+    }
+    if (evenement.target.closest('[data-action="enregistrer-edition"]')) {
+      if (refuserEnLectureSeule()) return;
+      const r = modifierPoint(point, lireEdition(), point.chantier ? (a) => libelleChantier(a) : null);
+      if (r.erreur) {
+        afficherMessage(`Modification refusée : ${r.erreur}`, 4000);
+        return;
+      }
+      const i = liste.points.indexOf(liste.points.find((p) => p.nom === point.nom && p.est === point.est && p.nord === point.nord));
+      if (i < 0) return;
+      liste.points[i] = r.point;
+      afficherMessage(`Point ${point.nom} modifié`, 2500, { ok: true });
+      modifie();
+      montrerFichePoint(r.point);
+      return;
+    }
     const bouton = evenement.target.closest('[data-action="controle-fiche"]');
     if (bouton) {
       if (refuserEnLectureSeule()) return;

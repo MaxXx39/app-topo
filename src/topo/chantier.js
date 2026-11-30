@@ -168,3 +168,23 @@ export function calqueChantier(libelleNom, nature) {
   const net = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toUpperCase();
   return ['CHANT', net(libelleNom), net(nature)].filter(Boolean).join('_');
 }
+
+/**
+ * Modifier un point après coup (0.377.0, demande du 30.11, Expert) : saisie = { altitude (altitude LEVÉE : tampon, dessus ou
+ * FE), libelle, nature, mode, diametre, gaine, nombre, profondeur, materiau, remarque } (textes). Pour un point du levé
+ * chantier, les attributs sont relus (mêmes règles qu'à la prise) et le fil d'eau / radier recalculés. Renvoie
+ * { point } (copie modifiée) ou { erreur }. libelleDe(abréviation) donne le libellé.
+ */
+export function modifierPoint(point, saisie, libelleDe = null) {
+  const texte = String(saisie.altitude ?? '').trim().replace(',', '.');
+  const levee = texte === '' ? null : Number(texte);
+  if (texte !== '' && !Number.isFinite(levee)) return { erreur: 'altitude illisible (exemple : 412.350)' };
+  if (!point.chantier || !libelleDe) return { point: { ...point, altitude: levee } };
+  const libelle = libelleDe(saisie.libelle ?? point.chantier.libelle);
+  const lu = lireAttributsChantier(libelle, { ...point.chantier, ...saisie, forme: point.chantier.forme === 'rect' ? 'rect' : saisie.forme ?? point.chantier.forme });
+  if (lu.erreur) return { erreur: lu.erreur };
+  const alt = altitudesDuPoint(levee, lu.attributs);
+  const chantier = { ...lu.attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier };
+  if (point.chantier.cadre) chantier.cadre = point.chantier.cadre;
+  return { point: { ...point, altitude: alt.altitude, chantier, modifieLe: new Date().toISOString() } };
+}

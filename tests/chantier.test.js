@@ -169,3 +169,23 @@ describe('libellé « Libre » (0.249.0)', () => {
     expect(r.attributs).toEqual({ libelle: 'LIB', nature: '', remarque: 'regard à vérifier' });
   });
 });
+
+describe('0.377.0 : modifier un point après coup', async () => {
+  const { modifierPoint, LIBELLES_CHANTIER_DEPART } = await import('../src/topo/chantier.js');
+  const libelleDe = (a) => LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === a);
+  const chambre = { nom: 'P-CH-1', est: 1, nord: 2, altitude: 433.1, chantier: { libelle: 'CH', nature: 'EU', mode: 'tampon', forme: 'ronde', altitudeLevee: 433.1, radier: null, filEau: null } };
+  it('profondeur ajoutée : radier recalculé, Z = tampon', () => {
+    const r = modifierPoint(chambre, { altitude: '433.100', profondeur: '2.4' }, libelleDe);
+    expect(r.point.chantier.radier).toBeCloseTo(430.7, 6);
+    expect(r.point.altitude).toBe(433.1);
+  });
+  it('tuyau : le Ø change le fil d\'eau', () => {
+    const tuyau = { nom: 'P-T-1', altitude: 450.185, chantier: { libelle: 'T', nature: 'EU', mode: 'dessus', diametre: 315, altitudeLevee: 450.5 } };
+    const r = modifierPoint(tuyau, { altitude: '450.5', diametre: '200' }, libelleDe);
+    expect(r.point.chantier.filEau).toBeCloseTo(450.3, 6);
+  });
+  it('altitude illisible refusée ; point simple : seule l\'altitude change', () => {
+    expect(modifierPoint(chambre, { altitude: 'abc' }, libelleDe).erreur).toMatch(/altitude/);
+    expect(modifierPoint({ nom: 'P1', altitude: 1 }, { altitude: '2' }).point.altitude).toBe(2);
+  });
+});
