@@ -229,11 +229,8 @@ export function dessinerPlansDxf(canvas, plans, vue, densite = 1) {
       ctx.strokeStyle = teinte;
       ctx.stroke();
     }
-    // 0.374.0 (demande du 30.11) : bâtiments swisstopo : étiquettes discrètes (voir dessinerEtiquettesBatiments).
-    if (plan.batiments) {
-      dessinerEtiquettesBatiments(ctx, preparation.textes, { tx, ty, e, cos, sin, densite, vue, opacite });
-      continue;
-    }
+    // 0.377.0 (demande du 30.11) : bâtiments swisstopo : pas de texte sur le plan, une bulle au survol (plan/plan.js).
+    if (plan.batiments) continue;
     // Textes : écrits droit, à leur angle, s'ils sont assez grands et à l'écran.
     for (const texte of preparation.textes) {
       const taille = texte.h * e;
@@ -256,44 +253,10 @@ export function dessinerPlansDxf(canvas, plans, vue, densite = 1) {
   ctx.globalAlpha = 1;
 }
 
-// Étiquettes des bâtiments swisstopo (0.374.0) : le texte du DXF (« Bat-1 · bas 369.7 · haut 377.8 · H 8.1 m », 1,5 m de
-// haut) se superposait partout. À l'écran : le nom et la hauteur seulement, sur 2 lignes, en petit (11 px) gris foncé
-// sur liseré blanc ; rien sous 1,5 pixel par mètre (vue trop éloignée) ; une étiquette qui en chevauche une autre
-// n'est pas écrite. Le DXF exporté garde le texte entier.
-const BATIMENT_ECHELLE_MINI = 1.5; // pixels par mètre
+// Lignes courtes d'une étiquette de bâtiment (nom + hauteur), gardé pour l'export et les tests.
 export function lignesEtiquetteBatiment(texte) {
   const morceaux = String(texte ?? '').split('·').map((m) => m.trim()).filter(Boolean);
   const hauteur = morceaux.find((m) => /^H\s/.test(m));
   return [morceaux[0] ?? '', hauteur ?? ''].filter(Boolean);
 }
 
-function dessinerEtiquettesBatiments(ctx, textes, { tx, ty, e, cos, sin, densite, vue, opacite }) {
-  if (e < BATIMENT_ECHELLE_MINI) return;
-  const prises = [];
-  const taille = 11;
-  ctx.setTransform(densite, 0, 0, densite, 0, 0);
-  ctx.font = `600 ${taille}px sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  ctx.globalAlpha = opacite * 0.9;
-  for (const texte of textes) {
-    const x = tx + (texte.x * cos - texte.y * sin) * e;
-    const y = ty - (texte.x * sin + texte.y * cos) * e;
-    if (x < -60 || x > vue.largeur + 60 || y < -30 || y > vue.hauteur + 30) continue;
-    const lignes = lignesEtiquetteBatiment(texte.t);
-    const largeur = Math.max(...lignes.map((l) => ctx.measureText(l).width)) + 4;
-    const haut = lignes.length * (taille + 1);
-    const boite = { x1: x - largeur / 2, x2: x + largeur / 2, y1: y - haut / 2, y2: y + haut / 2 };
-    if (prises.some((b) => b.x1 < boite.x2 && boite.x1 < b.x2 && b.y1 < boite.y2 && boite.y1 < b.y2)) continue;
-    prises.push(boite);
-    lignes.forEach((l, i) => {
-      const ly = y + (i - (lignes.length - 1) / 2) * (taille + 1);
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-      ctx.lineWidth = 3;
-      ctx.strokeText(l, x, ly);
-      ctx.fillStyle = '#374151';
-      ctx.fillText(l, x, ly);
-    });
-  }
-}
