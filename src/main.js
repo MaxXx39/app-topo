@@ -9,6 +9,8 @@ import { lirePoints } from './topo/import-points.js';
 import { lireLandXML, fusionnerSurfaces } from './topo/landxml.js';
 import { creerSurfaceSwisstopo } from './import/zone-swisstopo.js';
 import { creerCadastreAutour } from './import/zone-cadastre.js';
+import { creerBatimentsAutour } from './import/zone-batiments.js';
+import { dxf3dDesBatiments } from './topo/batiments.js';
 import { lectureAndroidDisponible, lireParAndroid } from './android/pont.js';
 import { lireDXF } from './topo/dxf-lecture.js';
 import { texteDuDxf, lirePlanDxf, estEnMn95 } from './topo/dxf-plan.js';
@@ -2631,11 +2633,20 @@ const ecranImport = creerEcranImport(document.querySelector('#importer'), docume
   commencerPointage: () => commencerPointage(),
   commencerSurfaceSwisstopo: () => {
     if (cadastreAutour.actif()) cadastreAutour.arreter();
+  if (batimentsAutour.actif()) batimentsAutour.arreter();
     surfaceSwisstopo.commencer();
   },
   commencerCadastre: () => {
     if (surfaceSwisstopo.actif()) surfaceSwisstopo.arreter();
+    if (batimentsAutour.actif()) batimentsAutour.arreter();
     cadastreAutour.commencer();
+  },
+  // 30.11 (Expert, site PC et Topo Bureau) : bâtiments swisstopo (swissBUILDINGS3D), voir import/zone-batiments.js.
+  batimentsDisponibles: () => !(estDansAppliAndroid() && !estDansAppliBureau() && !estDansAppliWindows()),
+  commencerBatiments: () => {
+    if (surfaceSwisstopo.actif()) surfaceSwisstopo.arreter();
+    if (cadastreAutour.actif()) cadastreAutour.arreter();
+    batimentsAutour.commencer();
   },
   montrerCalqueDxf: (id, numero, visible) => {
     const calque = projet.plansDxf.find((p) => p.id === id)?.calques[numero];
@@ -4023,6 +4034,11 @@ function exporterPlanRecale(id) {
   // 0.214.0 : tout plan importé s'exporte (avant : seulement les recalés et les dessins DAO) ; non recalé = tel qu'il a été importé.
   const recale = Boolean(choisi.recalage?.applique || choisi.dao);
   const nom = String(choisi.nom).replace(/\.dxf$/i, '');
+  // Cubes des bâtiments swisstopo : DXF 3D (une face 3D par triangle, MN95, altitudes comprises).
+  if (choisi.batiments && choisi.contenu?.maquette) {
+    telecharger(new Blob([octetsDxf(dxf3dDesBatiments(choisi.contenu.maquette))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), nom.replace(/\s*\(3D\)$/, '_3D'))}.dxf`);
+    return;
+  }
   telecharger(new Blob([octetsDxf(genererDxfPlan(planRecale(choisi)))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), `${nom}${recale ? '_MN95' : ''}`)}.dxf`);
 }
 
@@ -6227,6 +6243,7 @@ function commencerRecalage(id) {
   if (pointage.actif) arreterPointage();
   if (surfaceSwisstopo.actif()) surfaceSwisstopo.arreter();
   if (cadastreAutour.actif()) cadastreAutour.arreter();
+  if (batimentsAutour.actif()) batimentsAutour.arreter();
   recalage.planId = id;
   recalage.choix = null;
   recalage.candidat = null;
@@ -6964,6 +6981,32 @@ const cadastreAutour = creerCadastreAutour({
   },
 });
 
+// --- Bâtiments swisstopo autour d'un point (30.11, Expert, site PC et Topo Bureau) : voir import/zone-batiments.js ---
+const batimentsAutour = creerBatimentsAutour({
+  get plan() {
+    return plan;
+  },
+  get cadre() {
+    return document.querySelector('#plan .plan-cadre');
+  },
+  afficherMessage,
+  allerAuPlan: () => {
+    if (estTelephone()) afficherOnglet('plan');
+  },
+  avantDeCommencer: () => {
+    if (pointage.actif) arreterPointage();
+  },
+  nomsPris: () => [...projet.leves.map((l) => l.nom), ...projet.plansDxf.map((p) => p.nom)],
+  chercher: (adresse) => fetch(adresse),
+  ajouterBatiments: ({ planDxf, plan3d }) => {
+    const maintenant = new Date().toISOString();
+    // Les emprises en 2D (un plan DXF comme les autres : accroches, Afficher, export DXF) et les cubes en 3D (comme une maquette IFC).
+    projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: maintenant, ...planDxf, couleur: '#f97316', dejaCale: true, batiments: true });
+    projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: maintenant, ...plan3d, dejaCale: true, batiments: true });
+    modifie({ recadrer: true });
+  },
+});
+
 // --- Points ajoutés en touchant le plan DXF (Projet › Imports › Point › Pointer sur le plan DXF) ---
 // pointage : { actif, accroche ('sommet', 'milieu', 'ligne', 'centre'), choix (point touché, à
 // contrôler et valider : { est, nord, altitude }) }. Le plan ne bouge pas : une croix montre le
@@ -6976,6 +7019,7 @@ function commencerPointage() {
   if (ajoutLevee.actif) arreterAjout();
   if (surfaceSwisstopo.actif()) surfaceSwisstopo.arreter();
   if (cadastreAutour.actif()) cadastreAutour.arreter();
+  if (batimentsAutour.actif()) batimentsAutour.arreter();
   pointage.actif = true;
   pointage.choix = null;
   dessinerBarrePointage();
@@ -7093,6 +7137,7 @@ function commencerAjout() {
   if (pointage.actif) arreterPointage();
   if (surfaceSwisstopo.actif()) surfaceSwisstopo.arreter();
   if (cadastreAutour.actif()) cadastreAutour.arreter();
+  if (batimentsAutour.actif()) batimentsAutour.arreter();
   ajoutLevee.actif = true;
   ajoutLevee.choix = null;
   dessinerBarreAjout();
@@ -8346,7 +8391,7 @@ const plan = creerPlan(document.querySelector('#plan'), {
   // Couleur d'une liste (menu « Afficher » ; aussi dans Projet › Listes de points).
   quandColorerListe: (id, couleur) => colorerListe(id, couleur),
   quandToucherPhoto: (id) => montrerPhoto(id),
-  quandChangerZone: (sommets) => (cadastreAutour.actif() ? cadastreAutour.changerZone(sommets) : surfaceSwisstopo.changerZone(sommets)),
+  quandChangerZone: (sommets) => (cadastreAutour.actif() ? cadastreAutour.changerZone(sommets) : batimentsAutour.actif() ? batimentsAutour.changerZone(sommets) : surfaceSwisstopo.changerZone(sommets)),
   quandMontrerListe: (id, visible) => {
     if (typeof id === 'string' && id.startsWith('section:')) {
       // 0.192.0 : case d'une catégorie d'Afficher : toutes ses listes d'un coup.

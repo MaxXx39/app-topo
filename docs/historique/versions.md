@@ -1,6 +1,17 @@
 # Historique détaillé des versions (sorti de CLAUDE.md le 26.11)
 
-Lire seulement la section utile : `grep -n '^## 0.366.0 — Dernières couleurs seulement dans la fenêtre de choix (demande du 28.11)
+Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
+
+## 0.367.0 — Bâtiments swisstopo (demande du 30.11, Expert, site PC / Topo Bureau / Topo Tablette)
+- **Import en ligne › Bâtiments** (`import/zone-batiments.js`, comme le Cadastre : on touche le plan, rayon 5 à **300 m**, « Valider »). Pas dans l'APK Android (`batimentsDisponibles` = même règle que `importPlanCaleDisponible`).
+- **Source** : swissBUILDINGS3D (swisstopo) en **tuiles 3D**, `https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json` (CORS ouvert). Le jeu `sb2_0` (2.0, toute la Suisse) et `sb3_0` (3.0 bêta, 16 cantons) : où les deux couvrent la zone, on garde la 3.0. Les tuiles `.b3dm` (forme glTF **compressée Draco** + attributs : `Height`, `UUID`, `OBJEKTART`, `Latitude`, `Longitude`…) sont en ECEF / WGS84. Les fichiers par carré (`.dwg.zip`, `.gdb.zip`) font ~290 Mo : inutilisables dans le navigateur.
+- **Bibliothèque ajoutée (accord du 30.11)** : `draco3d` 1.5.9 (décodeur ~55 Ko + wasm ~270 Ko, chargés au 1er import seulement, cache `lecture-batiments` dans `vite.config.js`).
+- **Calculs** : `topo/tuiles3d.js` (ECEF ↔ WGS84, WGS84 → MN95 par les formules **approchées** de swisstopo ~1 m, parcours de l'index, lecture b3dm) ; `topo/batiments.js` (emprise : murs, sinon contour du toit, sinon enveloppe convexe ; cube = emprise × (point le plus bas → point le plus haut du toit) ; maquette ; DXF 2D et 3D). `import/batiments.js` : réseau + décodage Draco.
+- **Résultat** : deux plans (`batiments: true`) : « Bâtiments N » (plan DXF 2D orange, calque BATIMENTS + texte « Bat-n · H x.x m ») et « Bâtiments N (3D) » (maquette comme une IFC : vue 3D, coupes ; pas de coupe en plan, `planIfcCoupe`). Exporter du plan 3D = DXF 3DFACE (`dxf3dDesBatiments`). Formes de moins de 30 cm de haut ignorées.
+- **Vérifié** : hauteur calculée = `Height` de swisstopo (écart 0,00 m, tuile de Genève) ; contours alignés sur l'orthophoto (Pont du Mont-Blanc) ; réseau réel testé (Genève, Sion). Contours : murs ~15 %, toit ~75 %, enveloppe ~10 % (approximatifs).
+- **À valider avec l'utilisateur** : altitude des tuiles (supposée nationale LN02, bas des bâtiments ~368 m à Genève ; pas comparée à swissALTI3D) ; hauteur du cube = jusqu'au point le plus haut du toit (toit plat, pas de pente) ; précision horizontale ~1 m (formules approchées, pas pour implanter).
+
+## 0.366.0 — Dernières couleurs seulement dans la fenêtre de choix (demande du 28.11)
 - Les petites pastilles sous chaque sélecteur de couleur (0.363.0) sont **retirées de l'appli**. Un clic sur un sélecteur de couleur ouvre maintenant **notre fenêtre** (`plans-chantier/couleurs-recentes.js`) : « Dernières couleurs » (6 au plus, gardées sur l'appareil, `topo-couleurs-recentes`), « Palette » (16 couleurs) et « Autre couleur… » (le sélecteur du navigateur). Échap ou clic à côté ferme. Les pastilles de l'appli (cadres de détail, constructions) comptent aussi dans les dernières couleurs.
 - Le sélecteur natif du navigateur ne peut pas recevoir de rangée en plus : d'où la fenêtre à nous.
 

@@ -87,7 +87,8 @@ export function planIfcCoupe(plan, altitude, parametres = parametresDuPlan(plan)
   const maquette = maquetteEnPlace(plan.contenu.maquette, parametres);
   const enCache = coupes.get(plan);
   if (enCache && enCache.altitude === altitude && enCache.maquette === maquette) return enCache.plan;
-  const contenu = altitude == null ? VIDE : coupeHorizontale(maquette, altitude);
+  // Cubes des bâtiments swisstopo (plan.batiments) : pas de coupe en plan, leurs emprises sont déjà dans le plan DXF « Bâtiments N ».
+  const contenu = altitude == null || plan.batiments ? VIDE : coupeHorizontale(maquette, altitude);
   const coupe = Object.assign(Object.create(plan), {
     contenu: { ...contenu, maquette },
     origine: maquette.origine,

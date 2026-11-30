@@ -300,7 +300,7 @@ export function ouvrirVue3d(elementsOuTriangles, titre = 'Vue 3D', { lignesDxf =
   const elementsIfc = () => maquettes.map((m) => {
     const morceaux = trianglesMaquette(m.maquette, { cachees: m.cachees, haut: couper ? altitudeCoupe : null });
     // 0.268.0 (demande du 17.11) : l'IFC est tout gris (l'éclairage garde le relief) ; les couleurs par type restent sur le plan.
-    return { nom: `IFC « ${m.nom} »`, ifc: true, triangles: morceaux.map((x) => x.t), couleurs: morceaux.map(() => GRIS_IFC) };
+    return { nom: m.batiments ? m.nom : `IFC « ${m.nom} »`, ifc: true, triangles: morceaux.map((x) => x.t), couleurs: morceaux.map(() => GRIS_IFC) };
   }).filter((e) => e.triangles.length > 0 || couper);
   let elements = [...surfaces, ...elementsIfc()];
   // Hauteurs à l'échelle (×1) quand il y a une maquette IFC (sinon le bâtiment est étiré) ; ×2 pour un terrain seul.
@@ -327,7 +327,7 @@ export function ouvrirVue3d(elementsOuTriangles, titre = 'Vue 3D', { lignesDxf =
       </div>
       <label class="case"><input type="checkbox" data-champ="transparent" /> Transparent</label>
       ${lignesDxf.length > 0 ? '<label class="case"><input type="checkbox" data-champ="lignes-dxf" checked /> Lignes DXF</label>' : ''}
-      ${maquettes.length > 0 && altitudeCoupe != null ? `<label class="case"><input type="checkbox" data-champ="couper-ifc" /> Couper l'IFC à ${altitudeCoupe.toFixed(2)}</label>` : ''}
+      ${maquettes.some((m) => !m.batiments) && altitudeCoupe != null ? `<label class="case"><input type="checkbox" data-champ="couper-ifc" /> Couper l'IFC à ${altitudeCoupe.toFixed(2)}</label>` : ''}
       <span class="zoom-3d">
         <button type="button" class="bouton-secondaire" data-action="zoom-moins" aria-label="Dézoomer">−</button>
         <button type="button" class="bouton-secondaire" data-action="zoom-plus" aria-label="Zoomer">+</button>

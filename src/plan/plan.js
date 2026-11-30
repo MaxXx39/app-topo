@@ -2080,8 +2080,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     const ifc = plansDxf.filter((plan) => plan.ifc && plan.visible !== false && plan.contenu?.maquette);
     ouvrirVue3d(elements, 'Vue 3D', {
       lignesDxf: lignesDesPlans(plansDxf.filter((plan) => !plan.ifc && (!plan.cadastre || plan.visible !== false))),
-      maquettes: ifc.map((plan) => ({ nom: plan.nom, maquette: plan.contenu.maquette, cachees: new Set((plan.calques ?? []).filter((c) => c.visible === false).map((c) => c.nom)) })),
-      altitudeCoupe: ifc.find((plan) => plan.altitudeCoupe != null)?.altitudeCoupe ?? null,
+      maquettes: ifc.map((plan) => ({ nom: plan.nom, batiments: Boolean(plan.batiments), maquette: plan.contenu.maquette, cachees: new Set((plan.calques ?? []).filter((c) => c.visible === false).map((c) => c.nom)) })),
+      altitudeCoupe: ifc.find((plan) => !plan.batiments && plan.altitudeCoupe != null)?.altitudeCoupe ?? null,
     });
   });
   // « Seul » : seulement ce sur quoi je travaille (main.js choisit quoi garder).

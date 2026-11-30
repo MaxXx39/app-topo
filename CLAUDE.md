@@ -14,7 +14,7 @@
 
 ## Stack
 - JavaScript vanilla (modules ES), **Vite 8**, **vite-plugin-pwa**, **Vitest 5** ; plan en SVG (fond DXF en canvas).
-- Bibliothèques : `delaunator` + `@kninnug/constrainautor` (triangulation), `jspdf` (PDF), `pdf-lib` 1.17.1 (rapport du comparateur de PDF, accord du 22.11, chargé au 1er rapport), `heic-to` (photos HEIC), `pdfjs-dist` 6.4.299 (plans PDF, version legacy, accord du 05.11), `web-ifc` 0.0.78 (maquettes IFC, accord du 17.11 ; ~5 Mo chargés seulement au 1er import IFC, gardés hors ligne : cache `lecture-ifc`).
+- Bibliothèques : `delaunator` + `@kninnug/constrainautor` (triangulation), `jspdf` (PDF), `pdf-lib` 1.17.1 (rapport du comparateur de PDF, accord du 22.11, chargé au 1er rapport), `heic-to` (photos HEIC), `pdfjs-dist` 6.4.299 (plans PDF, version legacy, accord du 05.11), `web-ifc` 0.0.78 (maquettes IFC, accord du 17.11 ; ~5 Mo chargés seulement au 1er import IFC, gardés hors ligne : cache `lecture-ifc`), `draco3d` 1.5.9 (décompression des formes 3D des bâtiments swisstopo, accord du 30.11 ; ~330 Ko chargés au 1er import de bâtiments, cache `lecture-batiments`).
 - APK Android : Kotlin sans bibliothèque (sauf `play-services-auth`), WebView ; la même appli web sert l'APK.
 - Appli Windows : C# .NET Framework 4.8, WinForms, une seule bibliothèque `Microsoft.Web.WebView2` 1.0.2903.40 (accord du 14.11) ; la même appli web sert le `.exe`.
 - Hébergement : GitHub Pages (`publier.yml`) ; APK par `apk.yml` (release `apk-derniere-version`). Partage de projets : Google Drive (`drive.file`).
@@ -24,7 +24,7 @@
 src/main.js          point d'entrée, état, liaison des écrans (gros fichier : chercher avec grep)
 src/topo/            calculs de topo (volume, coupe, mesure, implantation, talus, accroche, recalage, contrôle,
                      dessin, lame, levé direct, DXF, PDF, noms de fichiers, zone Genève–Vaud…)
-src/import/          lecture CSV Emlid, TXT, LandXML, DXF, PDF, IFC (ifc.js, web-ifc) ; écran de l'onglet Projet (ecran.js, tableau-points.js)
+src/import/          lecture CSV Emlid, TXT, LandXML, DXF, PDF, IFC (ifc.js, web-ifc) ; bâtiments swisstopo (batiments.js réseau + Draco, zone-batiments.js barre sur le plan ; calculs topo/batiments.js, tuiles3d.js) ; écran de l'onglet Projet (ecran.js, tableau-points.js)
 src/plan/            plan SVG/canvas (vue, fonds swisstopo, DXF, listes de points, dessins, loupe « Manuel », coupe-ifc.js)
 src/surfaces/ volumes/ mesures/ coupes/ photos/ dessin/   Calculs (dessin/ : écran de l'ancien Dessin, caché depuis la 0.300.0 ; talus-surface.js = talus d'une surface, encore utilisé)
 src/plateformes/     application Plateformes (appli.js page ; calculs : topo/plateforme.js)
@@ -92,7 +92,7 @@ Levé du 20/05/2026 (affaire 10 203), tolérance **0,5 %** : Stock 1 = 1636.197 
 - Mode des nouveautés décidé le 16.11 : liste d'implantation avec coches = Intermédiaire ; noms cachés de loin = tous ; « Contrôler » un plan = Intermédiaire (état visible dès Base) ; avertissements d'import = Expert.
 - **Code de sécurité** (`outils/code.js`, simple barrière, ne jamais l'écrire dans les bulles) : passer en Expert, nom de l'appareil, réglages NTRIP, roue ⚙ de Contrôle, prendre la main, listes partagées. Import de points de contrôle : sans code. « Relancer NTRIP » : sans code.
 
-## Fonctionnalités (état à la 0.366.0)
+## Fonctionnalités (état à la 0.367.0)
 Le détail version par version est dans `git log` ; ici seulement ce qui est en vigueur. Les noms entre `…` sont des repères pour `grep`.
 
 ### Navigation et en-tête
@@ -129,7 +129,7 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 
 ### Projet, imports, exports
 - **Pages du projet** (`import/ecran.js`, `tableau-points.js`) : Liste de points (boutons de natures, listes, tableau, colonnes déplaçables, export CSV de la sélection, × pour supprimer un point), Plans (DXF et PDF avec **état « recalé / contrôlé »**, cadastre, dessins), Surfaces importées, Archives ; **« Gérer »** = toutes les lignes avec ⚙ (le ⚙ ou le ⋮ est caché quand il n'ouvrirait rien dans le mode). Carte des projets (`projet/carte.js`), « 🔒 Ouvert sur xxx ».
-- **Importer** (Expert) : tuiles pleines ; **Plan DXF (site, Topo Bureau, Topo Tablette) = « Importer un plan déjà calé » du Calage de plans** (0.309.0 ; tablette Android : ancien import DXF tel quel) ; points (avertissements : **hors zone Genève–Vaud** `topo/zone-ge-vd.js` Est 2 480 000–2 595 000 / Nord 1 105 000–1 210 000, **doublons** avec le projet `topo/doublons.js`, **altitude vide = 0.000**, mauvais bouton signalé `topo/messages-fichier.js`), plan DXF / PDF (nom, type, recalage ou « Non (déjà calé) », note MN95), surface LandXML / DXF 3D, Swisstopo, cadastre.
+- **Importer** (Expert) : tuiles pleines ; **Bâtiments (0.367.0, site PC / Topo Bureau / Topo Tablette, pas l'APK)** : swissBUILDINGS3D par tuiles 3D (`3d.geo.admin.ch`), rayon 300 m au plus, donne un plan 2D « Bâtiments N » et des cubes 3D « Bâtiments N (3D) » (emprise × hauteur totale), export DXF ; position ~1 m (formules approchées), altitude **à valider** ; **Plan DXF (site, Topo Bureau, Topo Tablette) = « Importer un plan déjà calé » du Calage de plans** (0.309.0 ; tablette Android : ancien import DXF tel quel) ; points (avertissements : **hors zone Genève–Vaud** `topo/zone-ge-vd.js` Est 2 480 000–2 595 000 / Nord 1 105 000–1 210 000, **doublons** avec le projet `topo/doublons.js`, **altitude vide = 0.000**, mauvais bouton signalé `topo/messages-fichier.js`), plan DXF / PDF (nom, type, recalage ou « Non (déjà calé) », note MN95), surface LandXML / DXF 3D, Swisstopo, cadastre.
 - **Affaires (projets liés, 0.344 → 0.351, `topo/affaires.js`)** : un projet = plusieurs affaires (même désignation) ; une affaire = numéro + catégorie (ACQ, BÂT, GC, NAT, T/R, Autres ; liste partagée Drive `categoriesAffaires`, modifiable Expert ; une seule affaire par catégorie). Éléments avec **pastilles** (`pastilles: ['GC']`, petit rond coloré ; sans pastille = visible partout). Dans une affaire, les éléments des autres affaires ne sont ni listés ni dessinés. Expert : pastille 📋 ▾ (Toutes / affaires / Gérer : ajouter, modifier, fusionner, retirer, catégories), toucher un rond = changer ses affaires. Base / Intermédiaire : une ligne par affaire dans « Ouvrir », affaire fixe. Chaque ligne d'affaire a son ⋮ et son dossier de projets (`idProjet#idAffaire`). Fusion : on demande si l'original est gardé ou supprimé. Numéro du cartouche / exports = affaire choisie (`cartoucheActif`).
 - **Recalage** : paires (Helmert) ou par axes (Expert) ; **contrôle d'un plan** (écart ≤ 2 mm vert, ≤ 15 mm orange, au-delà rouge, `topo/controle-plan.js`) ; tout plan importé s'exporte en DXF.
 - **Exporter** (`export/module.js`) : tuiles Plan / Points / Contrôles / Autres (Expert), PDF / DXF (CSV / LandXML Expert), PDF de liste sans colonnes vides ; CSV du plan grisé et expliqué sans volume (`expliquerCsv`).

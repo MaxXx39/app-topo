@@ -21,6 +21,7 @@ export const TYPES_IFC = [
   { nom: 'Fondations', couleur: '#a16207', ifc: ['IFCFOOTING'] },
   { nom: 'Escaliers', couleur: '#0891b2', ifc: ['IFCSTAIR', 'IFCSTAIRFLIGHT', 'IFCRAMP', 'IFCRAMPFLIGHT', 'IFCRAILING'] },
   { nom: 'Portes et fenêtres', couleur: '#16a34a', ifc: ['IFCDOOR', 'IFCWINDOW'] },
+  { nom: 'Bâtiments', couleur: '#9ca3af', ifc: ['BATIMENT'] }, // cubes swisstopo (topo/batiments.js)
   { nom: 'Autres', couleur: '#6b7280', ifc: [] },
 ];
 

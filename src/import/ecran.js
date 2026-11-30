@@ -240,6 +240,10 @@ export function creerEcranImport(conteneur, contenu, actions) {
       actions.commencerSurfaceSwisstopo();
       return;
     }
+    if (action === 'batiments-autour') {
+      actions.commencerBatiments?.();
+      return;
+    }
     if (action === 'cadastre-autour') {
       actions.commencerCadastre();
       return;
@@ -408,6 +412,10 @@ export function creerEcranImport(conteneur, contenu, actions) {
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9l7 4v8H4z" /><circle cx="12" cy="13" r="2" /></svg>
               <span><strong>Cadastre</strong><span class="aide">autour d'un point</span></span>
             </button>
+            ${actions.batimentsDisponibles?.() ? `<button type="button" class="bouton-import bouton-swisstopo" data-action="batiments-autour">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l6-4v16" /><path d="M10 21V11l10 3v7" /><path d="M2 21h20M7 12h.01M7 16h.01M15 16h.01M15 19h.01" /></svg>
+              <span><strong>Bâtiments</strong><span class="aide">swisstopo, 2D et 3D</span></span>
+            </button>` : ''}
           </div>
           ${messageControle.texte && messageControle.projet === projet.id ? `<p class="${messageControle.alerte ? 'erreur' : 'message-ok'}">${echapper(messageControle.texte)}</p>` : ''}
           ${pointOuvert ? `<div class="bloc-point-ajoute">
@@ -566,8 +574,8 @@ function pageGerer(projet, vue, ouverts) {
           <div class="champ-gerer">Couleur ${paletteCouleur({ couleur: plan.couleur, options: COULEURS_PLANS, attributs: `data-champ-couleur="plan-couleur" data-id="${plan.id}"`, nom: 'Couleur du plan' })}</div>
           <div class="actions-ligne-gerer">
             <button type="button" class="bouton-secondaire" data-action="voir-plan" data-id="${plan.id}">Voir</button>
-            <button type="button" class="bouton-secondaire ${plan.ifc ? 'seulement-expert' : 'seulement-intermediaire'}" data-action="recaler-plan" data-id="${plan.id}">Recaler</button>
-            ${plan.pdf?.image || plan.ifc ? '' : `<button type="button" class="bouton-secondaire seulement-intermediaire" data-action="exporter-plan" data-id="${plan.id}">Exporter</button>`}
+            ${plan.batiments ? '' : `<button type="button" class="bouton-secondaire ${plan.ifc ? 'seulement-expert' : 'seulement-intermediaire'}" data-action="recaler-plan" data-id="${plan.id}">Recaler</button>`}
+            ${plan.pdf?.image || (plan.ifc && !plan.batiments) ? '' : `<button type="button" class="bouton-secondaire seulement-intermediaire" data-action="exporter-plan" data-id="${plan.id}">Exporter</button>`}
             ${boutonsArchive('plan', plan.id, 'supprimer-plan')}
           </div>`,
       }));

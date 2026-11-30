@@ -32,8 +32,9 @@ export default defineConfig(({ mode }) => ({
         // téléchargée à l'installation ; elle l'est à la première photo HEIC, puis gardée sur
         // l'appareil (runtimeCaching ci-dessous) pour marcher ensuite sans connexion.
         // 0.129.0 : même chose pour la lecture des plans PDF (pdf.js, environ 1,8 Mo).
+        // 0.367.0 : même chose pour la lecture des formes 3D des bâtiments swisstopo (draco3d, environ 55 Ko + 270 Ko).
         // 0.262.0 : même chose pour la lecture des maquettes IFC (web-ifc, environ 3,5 Mo + 1,6 Mo).
-        globIgnores: ['**/heic-to-*.js', '**/pdf.min-*.js', '**/pdf.worker.min-*', '**/web-ifc-api-*.js'],
+        globIgnores: ['**/heic-to-*.js', '**/pdf.min-*.js', '**/pdf.worker.min-*', '**/web-ifc-api-*.js', '**/draco_decoder*'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
@@ -50,6 +51,11 @@ export default defineConfig(({ mode }) => ({
             urlPattern: /\/assets\/web-ifc(-api)?-[^/]+\.(js|wasm)$/,
             handler: 'CacheFirst',
             options: { cacheName: 'lecture-ifc', expiration: { maxEntries: 4 } },
+          },
+          {
+            urlPattern: /\/assets\/draco_decoder(_nodejs)?-[^/]+\.(js|wasm)$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'lecture-batiments', expiration: { maxEntries: 4 } },
           },
         ],
       },
