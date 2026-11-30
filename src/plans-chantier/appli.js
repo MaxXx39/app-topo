@@ -162,7 +162,7 @@ export function ouvrirPlansChantier({
   let bandeDessin = ''; // 0.327.0 : outils posés dans la bande du bas (accroches, ortho, échelle, 3D, texte) : remplie par htmlDessin
   const page = document.createElement('dialog');
   page.className = 'page-chantier';
-  habillerPage(page, { couleur: '#b45309', titre: 'Plans de chantier', contenuBande: () => bandeDessin });
+  habillerPage(page, { couleur: '#ea580c', titre: 'Plans de chantier', contenuBande: () => bandeDessin });
   document.body.append(page);
   page.showModal();
   surveillerCouleurs(page); // 0.363.0 : dernières couleurs sous chaque sélecteur de couleur

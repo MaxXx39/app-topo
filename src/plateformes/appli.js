@@ -32,7 +32,7 @@ import { htmlPastilles, htmlMenuFond } from '../plans-chantier/pastilles.js';
 import { pointOrthoDepuis } from '../topo/ortho.js';
 import { epaisseurTotale, quantitesStructure, texteStructure, surfaceDuContour, bermeDeSurLargeur, lireCouches, STRUCTURES_DEPART } from '../topo/plateforme-structure.js';
 
-const COULEUR_APPLI = '#6d28d9';
+const COULEUR_APPLI = '#a21caf';
 const DELAI_ARC = 150; // ms : appui sur le « + » avant que glisser courbe le côté (comme dans Plans de chantier)
 const MAX_ANNULER = 50;
 const f3 = (v) => (v == null || !Number.isFinite(v) ? '' : (Math.abs(v) < 0.0005 ? 0 : v).toFixed(3));
@@ -54,7 +54,7 @@ export function ouvrirPlateformes({
 }) {
   const page = document.createElement('dialog');
   page.className = 'page-plateformes';
-  habillerPage(page, { couleur: '#6d28d9', titre: 'Plateformes' });
+  habillerPage(page, { couleur: '#a21caf', titre: 'Plateformes' });
   document.body.append(page);
   page.showModal();
 

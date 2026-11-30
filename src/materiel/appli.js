@@ -72,7 +72,7 @@ function listeDeroulante(nom, titre, valeurs, courante, article) {
 export async function ouvrirMateriel({ materiel = null, nomsProjets = async () => [], quandRetour = null, message = () => {}, enregistrer = null }) {
   const page = document.createElement('dialog');
   page.className = 'page-materiel';
-  habillerPage(page, { couleur: '#0f766e', titre: 'Matériel' });
+  habillerPage(page, { couleur: '#15803d', titre: 'Matériel' });
   page.innerHTML = '<p class="vide">Chargement du parc…</p>';
   document.body.append(page);
   page.showModal();
