@@ -54,6 +54,7 @@ function cotesEnCache(triangles, equidistance) {
 import { lignesEtiquette, texteMorceau, placeEtiquetteMesure, valeurPrincipale, couleurDeMesure } from '../mesures/valeurs.js';
 import { nomsDeLaMesure } from '../topo/mesure.js';
 import { ajouterTous } from '../outils/bornes.js';
+import { sensDuRegard } from '../topo/coupe.js';
 const SEUIL_NOMS_CACHES = 300; // 0.245.0 : au-delà de ce nombre de points visibles, noms et altitudes cachés (sauf points prioritaires)
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -123,6 +124,7 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
  * - quandToucherPosition({ est, nord }) : appelé pendant le tracé d'une coupe (dessin.traceCoupe) ;
  * - quandCreerCoupe() : bouton « Coupe » touché (0.122.0, Intermédiaire) ; quandDeplacerCoupe(id, 'debut' ou 'fin', { est, nord }) :
  *   une extrémité de coupe glissée au doigt ; peutDeplacerCoupe() : faux en lecture seule ;
+ *   quandGlisserCoupe(id) : pendant le glissement d'une coupe (0.368.0, la fenêtre Coupe suit en direct) ;
  * - quandChangerZone(sommets) : zone Swisstopo changée (sommet ajouté ou glissé ; voir tracerZone) ;
  *   près d'un point levé, la position est celle de ce point
  * - quandToucherMesure(id) : appelé quand on touche une mesure (onglet Calculs › Mesures, hors modification)
@@ -137,7 +139,7 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
 // chaque geste sur le plan (poser, bouger, relâcher, molette) remet le délai de 5 s à zéro.
 const DELAI_RETOUR_SUIVI = 5000;
 
-export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, peutDeplacerCoupe, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire } = {}) {
+export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire } = {}) {
   // Réglage d'une liste : son choix, sinon celui de départ (en dessous d'Expert, les réglages d'Expert gardent leur valeur de départ).
   const reglageListe = (cle, id) => {
     const choix = id != null ? reglagesListe.get(id) : null;
@@ -197,6 +199,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
           Seul
         </button>
         <button type="button" class="puce seulement-intermediaire" data-action="vue-3d" title="Vue 3D des levés et surfaces montrés">3D</button>
+        <button type="button" class="puce seulement-intermediaire" data-action="coupes" title="Coupes : profils le long de lignes tracées sur le plan">Coupe</button>
         ${bulle('plan')}
         </div>
         <div class="menu-plans-dxf" hidden></div>
@@ -1588,15 +1591,29 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     for (const coupe of dessin.coupes ?? []) {
       const a = versEcran(coupe.debut.est, coupe.debut.nord, vue);
       const b = versEcran(coupe.fin.est, coupe.fin.nord, vue);
-      groupe.append(creerElement('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
+      // 0.368.0 : chaque coupe a sa couleur (la même dans la fenêtre Coupe), et une flèche au milieu = sens du regard.
+      const sous = creerElement('g', coupe.couleur ? { style: `--couleur-coupe: ${coupe.couleur}` } : {});
+      groupe.append(sous);
+      sous.append(creerElement('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
+      const regard = sensDuRegard(coupe.debut, coupe.fin);
+      if (regard) {
+        // À l'écran, le nord monte : y = −nord.
+        const [mx, my, rx, ry] = [(a.x + b.x) / 2, (a.y + b.y) / 2, regard.est, -regard.nord];
+        // Flèche de 30 px (pointe de 10 px), liseré blanc dessous pour rester lisible sur la photo et les points.
+        const [L, P] = [30, 10];
+        const bout = [mx + rx * L, my + ry * L];
+        const d = `M${mx} ${my} L${bout[0]} ${bout[1]} M${bout[0] - rx * P - ry * P * 0.7} ${bout[1] - ry * P + rx * P * 0.7} L${bout[0]} ${bout[1]} L${bout[0] - rx * P + ry * P * 0.7} ${bout[1] - ry * P - rx * P * 0.7}`;
+        sous.append(creerElement('path', { class: 'regard-coupe-lisere', d }));
+        sous.append(creerElement('path', { class: 'regard-coupe', d }));
+      }
       // Les noms sont écrits un peu au-delà des bouts, dans le prolongement du trait.
       const longueur = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const [ux, uy] = [(b.x - a.x) / longueur, (b.y - a.y) / longueur];
       for (const [bout, texte, sens] of [[a, coupe.nom, -1], [b, `${coupe.nom}'`, 1]]) {
-        groupe.append(creerElement('circle', { cx: bout.x, cy: bout.y, r: 6, class: 'poignee-coupe' }));
+        sous.append(creerElement('circle', { cx: bout.x, cy: bout.y, r: 6, class: 'poignee-coupe' }));
         const etiquette = creerElement('text', { x: bout.x + sens * ux * 14, y: bout.y + sens * uy * 14 + 5, 'text-anchor': 'middle' });
         etiquette.textContent = texte;
-        groupe.append(etiquette);
+        sous.append(etiquette);
       }
     }
     if (dessin.traceCoupe?.debut) {
@@ -2084,6 +2101,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       altitudeCoupe: ifc.find((plan) => !plan.batiments && plan.altitudeCoupe != null)?.altitudeCoupe ?? null,
     });
   });
+  // 0.368.0 : bouton « Coupe » à côté de « 3D » : ouvre la fenêtre Coupe (main.js).
+  conteneur.querySelector('[data-action="coupes"]').addEventListener('click', () => quandCreerCoupe?.());
   // « Seul » : seulement ce sur quoi je travaille (main.js choisit quoi garder).
   const boutonSeul = conteneur.querySelector('[data-action="seul-travail"]');
   boutonSeul.addEventListener('click', () => {
@@ -2532,6 +2551,17 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
           }
         }
       }
+      // 0.368.0 : un doigt posé sur le trait (pas sur un bout) prend toute la coupe (elle glisse sans tourner).
+      if (!glisseCoupe) {
+        let meilleurTrait = RAYON_TOUCHER / 2;
+        for (const coupe of dessin.coupes ?? []) {
+          const d = distanceAuSegment(position, versEcran(coupe.debut.est, coupe.debut.nord, vue), versEcran(coupe.fin.est, coupe.fin.nord, vue));
+          if (d <= meilleurTrait) {
+            meilleurTrait = d;
+            glisseCoupe = { coupe, bout: 'tout', bouge: false, depart: versTerrain(position.x, position.y, vue), debut: { ...coupe.debut }, fin: { ...coupe.fin } };
+          }
+        }
+      }
       // Lecture seule : on ne prend pas le bout (le plan se déplace comme d'habitude).
       if (glisseCoupe && !(peutDeplacerCoupe?.() ?? true)) glisseCoupe = null;
     }
@@ -2569,12 +2599,21 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       pointeurs.set(evenement.pointerId, position);
       if (toucher && distance(toucher, position) > 6) toucher = null;
       if (!toucher) {
-        // Le bout s'accroche au point levé le plus proche, sinon il suit le doigt (arrondi au mm).
-        const proche = pointLePlusProche(position);
-        const terrain = proche ? { est: proche.est, nord: proche.nord } : versTerrain(position.x, position.y, vue);
-        glisseCoupe.coupe[glisseCoupe.bout] = { est: Math.round(terrain.est * 1000) / 1000, nord: Math.round(terrain.nord * 1000) / 1000 };
+        const auMm = (v) => Math.round(v * 1000) / 1000;
+        if (glisseCoupe.bout === 'tout') {
+          // Toute la coupe suit le doigt (même décalage pour le début et la fin, arrondi au mm).
+          const ici = versTerrain(position.x, position.y, vue);
+          const [de, dn] = [ici.est - glisseCoupe.depart.est, ici.nord - glisseCoupe.depart.nord];
+          for (const bout of ['debut', 'fin']) glisseCoupe.coupe[bout] = { est: auMm(glisseCoupe[bout].est + de), nord: auMm(glisseCoupe[bout].nord + dn) };
+        } else {
+          // Le bout s'accroche au point levé le plus proche, sinon il suit le doigt (arrondi au mm).
+          const proche = pointLePlusProche(position);
+          const terrain = proche ? { est: proche.est, nord: proche.nord } : versTerrain(position.x, position.y, vue);
+          glisseCoupe.coupe[glisseCoupe.bout] = { est: auMm(terrain.est), nord: auMm(terrain.nord) };
+        }
         glisseCoupe.bouge = true;
         rafraichirCoupes();
+        quandGlisserCoupe?.(glisseCoupe.coupe.id); // 0.368.0 : la fenêtre Coupe suit en direct
       }
       return;
     }
@@ -2623,7 +2662,10 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       const fini = glisseCoupe;
       glisseCoupe = null;
       toucher = null;
-      if (fini.bouge) quandDeplacerCoupe?.(fini.coupe.id, fini.bout, { ...fini.coupe[fini.bout] });
+      if (fini.bouge && fini.bout === 'tout') {
+        quandDeplacerCoupe?.(fini.coupe.id, 'debut', { ...fini.coupe.debut });
+        quandDeplacerCoupe?.(fini.coupe.id, 'fin', { ...fini.coupe.fin });
+      } else if (fini.bouge) quandDeplacerCoupe?.(fini.coupe.id, fini.bout, { ...fini.coupe[fini.bout] });
       if (pointeurs.size === 0) finirLeGeste();
       return;
     }

@@ -1,6 +1,6 @@
 // Tests des coupes (profils le long d'une ligne).
 import { describe, it, expect } from 'vitest';
-import { profilSurface, longueurCoupe, cotesLongueur, cotesAltitude, decalerProfil } from '../src/topo/coupe.js';
+import { profilSurface, longueurCoupe, cotesLongueur, cotesAltitude, decalerProfil, pointsPresDeCoupe, nomCoupeSuivant, sensDuRegard } from '../src/topo/coupe.js';
 import { pt, pointsDeReference, volumeDeReference, STOCKS_REFERENCE } from './outils.js';
 
 // Carré de 10 m × 10 m en 2 triangles, en pente : altitude = 100 + Est local (1 m par m).
@@ -103,7 +103,18 @@ describe('preparerDessinCoupe', async () => {
   it('aucune surface traversée : rien à dessiner', () => {
     expect(preparerDessinCoupe(coupe, [{ nom: 'x', nature: 'stock', lignes: [] }], 171, 60)).toBeNull();
   });
+
+  it('0.368.0 : points proches dessinés, même sans surface ; hauteurs ×5', () => {
+    const points = [{ nom: 'P1', distance: 5, altitude: 103 }, { nom: 'P2', distance: 8, altitude: 108, posee: true }];
+    const dessin = preparerDessinCoupe({ ...coupe, exageration: 5 }, [], 171, 60, { points });
+    expect(dessin.points.map((p) => p.nom)).toEqual(['P1', 'P2']);
+    expect(dessin.points[1].posee).toBe(true);
+    expect(dessin.echelleHauteurs).toBe(dessin.echelle / 5);
+    const svg = coupeEnSvgTest(dessin);
+    expect(svg).toContain('P1');
+  });
 });
+import { coupeEnSvg as coupeEnSvgTest } from '../src/coupes/dessin.js';
 
 describe('grille des coupes en direct (0.90.1)', () => {
   it('pas de 1 m s\'il est lisible, sinon 2, 5, 10 m…', async () => {
@@ -131,5 +142,32 @@ describe('decalerProfil (0.152.0, delta Z de la surface)', () => {
   });
   it('delta nul : le même profil', () => {
     expect(decalerProfil(morceaux, 0)).toBe(morceaux);
+  });
+});
+
+describe('pointsPresDeCoupe, nomCoupeSuivant, sensDuRegard (0.368.0)', () => {
+  it('garde les points à moins de la distance, rangés le long de la coupe', () => {
+    const points = [
+      { nom: 'P1', est: 5, nord: 0.8, altitude: 101 },
+      { nom: 'P2', est: 2, nord: -0.5, altitude: 100 },
+      { nom: 'loin', est: 5, nord: 3, altitude: 100 },
+      { nom: 'avant', est: -1, nord: 0, altitude: 100 },
+    ];
+    const proches = pointsPresDeCoupe(points, { est: 0, nord: 0 }, { est: 10, nord: 0 }, 1);
+    expect(proches.map((p) => p.nom)).toEqual(['P2', 'P1']);
+    expect(proches[1].distance).toBeCloseTo(5, 9);
+    expect(proches[1].ecart).toBeCloseTo(0.8, 9);
+    expect(proches[0].ecart).toBeCloseTo(-0.5, 9);
+  });
+  it('noms : A, B… Z puis AA', () => {
+    expect(nomCoupeSuivant([])).toBe('A');
+    expect(nomCoupeSuivant(['A', 'C'])).toBe('B');
+    expect(nomCoupeSuivant('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''))).toBe('AA');
+  });
+  it('regard vers la gauche de A → A\'', () => {
+    const s = sensDuRegard({ est: 0, nord: 0 }, { est: 10, nord: 0 });
+    expect(s.est).toBeCloseTo(0, 9);
+    expect(s.nord).toBeCloseTo(1, 9);
+    expect(sensDuRegard({ est: 1, nord: 1 }, { est: 1, nord: 1 })).toBeNull();
   });
 });

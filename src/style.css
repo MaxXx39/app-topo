@@ -1888,14 +1888,24 @@ body.mode-dessin:is([data-onglet='surfaces'], [data-onglet='mesures']) .barre-ed
 
 /* Coupes sur le plan : trait bleu nuit, nom à chaque bout. */
 .plan .coupes line {
-  stroke: var(--sombre);
+  stroke: var(--couleur-coupe, var(--sombre));
   stroke-width: 2.5;
   stroke-dasharray: 10 4;
 }
 
 .plan .coupes circle {
-  fill: var(--sombre);
+  fill: var(--couleur-coupe, var(--sombre));
 }
+
+/* 0.368.0 : flèche du sens du regard, au milieu de la coupe. */
+.plan .coupes .regard-coupe {
+  fill: none;
+  stroke: var(--couleur-coupe, var(--sombre));
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.plan .coupes .regard-coupe-lisere { fill: none; stroke: #ffffff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 
 .plan .coupes circle.debut-trace {
   fill: var(--ambre);
@@ -1906,7 +1916,7 @@ body.mode-dessin:is([data-onglet='surfaces'], [data-onglet='mesures']) .barre-ed
 .plan .coupes text {
   font-size: 14px;
   font-weight: 700;
-  fill: var(--sombre);
+  fill: var(--couleur-coupe, var(--sombre));
   paint-order: stroke;
   stroke: #ffffff;
   stroke-width: 3px;
@@ -15594,3 +15604,67 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 .places-titre { display: inline-flex; gap: 2px; }
 .places-titre button { min-width: 24px; min-height: 20px; padding: 0 4px; border: 1px solid var(--bordure); border-radius: 4px; background: var(--surface); cursor: pointer; font-size: 0.8rem; }
 .places-titre button.actif { background: #b45309; color: #ffffff; border-color: #b45309; }
+
+/* ==========================================================================
+   Fenêtre Coupe (0.368.0) : flottante sur PC (déplacée par sa barre, taille par le coin), plein écran sur tablette
+   Android et téléphone (réglages en tiroir). Réduite : une barre en bas de l'écran. Couleur de chaque coupe :
+   --couleur-coupe (la même que sur le plan).
+   ========================================================================== */
+.fenetre-coupe {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 8px 28px rgba(16, 24, 20, 0.28);
+  overflow: hidden;
+}
+.fenetre-coupe[open] { display: flex; flex-direction: column; }
+.fenetre-coupe.flottante { left: 24px; top: 90px; width: min(820px, calc(100vw - 48px)); height: min(560px, calc(100vh - 120px)); min-width: 360px; min-height: 240px; resize: both; }
+.fenetre-coupe.plein-ecran { inset: var(--hauteur-entete) 0 0 0; width: 100%; height: auto; max-width: none; max-height: none; border-radius: 0; border: 0; }
+.fenetre-coupe.reduite { resize: none; min-width: 0; min-height: 0; width: auto; height: auto; top: auto; left: 50%; right: auto; bottom: calc(var(--hauteur-onglets) + 10px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); border-radius: 999px; }
+.fenetre-coupe.plein-ecran.reduite { inset: auto auto calc(var(--hauteur-onglets) + 10px + env(safe-area-inset-bottom, 0px)) 50%; }
+.barre-coupe { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: var(--sombre); color: #ffffff; cursor: move; user-select: none; touch-action: none; }
+.fenetre-coupe.plein-ecran .barre-coupe { cursor: default; }
+.barre-coupe .espace { flex: 1; }
+.barre-coupe .rond-aide { flex: none; }
+.barre-coupe .bouton-barre, .barre-coupe .fermer-coupe { min-width: 40px; min-height: 36px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.14); color: #ffffff; font: inherit; font-weight: 800; cursor: pointer; }
+.barre-coupe .bouton-secondaire { min-height: 36px; }
+.barre-reduite { cursor: default; padding: 6px 8px; border-radius: 999px; }
+.barre-reduite .bouton-restaurer { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ambre); color: var(--sombre); font: inherit; font-weight: 800; cursor: pointer; }
+.barre-reduite .consigne-trace { font-weight: 600; }
+.onglets-coupes { display: flex; gap: 4px; padding: 6px 8px 0; overflow-x: auto; border-bottom: 1px solid var(--bordure); background: var(--fond); flex: none; }
+.onglet-coupe { flex: none; min-height: 38px; padding: 0 12px; border: 1px solid var(--bordure); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--surface); color: var(--texte); font: inherit; font-weight: 700; cursor: pointer; border-top: 3px solid var(--couleur-coupe, var(--bordure)); opacity: 0.75; }
+.onglet-coupe.actif { opacity: 1; box-shadow: 0 -2px 0 var(--couleur-coupe, var(--ambre)) inset; }
+.onglet-coupe.ajouter { border-top-color: var(--bordure); color: var(--gris); font-weight: 600; opacity: 1; }
+.corps-coupe { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 290px; }
+.corps-coupe.panneau-replie { grid-template-columns: minmax(0, 1fr) 0; }
+.corps-coupe.panneau-replie .panneau-coupe { display: none; }
+.vues-coupes { overflow: auto; padding: 8px 30px 8px 10px; min-width: 0; }
+.bloc-coupe { padding: 6px 8px; border: 1px solid var(--bordure); border-left: 4px solid var(--couleur-coupe, var(--bordure)); border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
+.bloc-coupe.actif { box-shadow: 0 0 0 2px var(--couleur-coupe, var(--ambre)); cursor: default; }
+.bloc-coupe h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: 0.95rem; }
+.nom-coupe { color: var(--couleur-coupe, var(--texte)); font-weight: 800; }
+.bloc-coupe .dessin-coupe { margin: 6px 0 2px; }
+.dessin-coupe .point-coupe { fill: var(--sombre); stroke: #ffffff; stroke-width: 0.25; }
+.dessin-coupe .point-coupe.pose { fill: #ffffff; stroke: var(--sombre); stroke-width: 0.35; }
+.dessin-coupe text.nom-point-coupe { font-size: 2.4px; fill: var(--sombre); }
+.legende-coupe .rond-legende { width: 8px; height: 8px; border-radius: 50%; background: var(--sombre); }
+.panneau-coupe { overflow: auto; padding: 8px 10px 14px; border-left: 1px solid var(--bordure); background: var(--fond); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.panneau-coupe h4 { margin: 8px 0 0; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gris); }
+.panneau-coupe h4:first-child { margin-top: 0; font-size: 0.95rem; text-transform: none; letter-spacing: 0; }
+.panneau-coupe .case { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.panneau-coupe .carre-legende { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.ligne-coupe { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ligne-coupe select { min-height: 34px; font: inherit; }
+.fenetre-coupe .bouton-replier-panneau { right: 290px; }
+.corps-coupe.panneau-replie .bouton-replier-panneau { right: 0; }
+/* Plein écran (tablette, téléphone) : réglages dans un tiroir qui monte du bas, par-dessus les coupes. */
+.fenetre-coupe.plein-ecran .corps-coupe { grid-template-columns: minmax(0, 1fr); }
+.fenetre-coupe.plein-ecran .vues-coupes { padding-right: 10px; padding-bottom: calc(var(--hauteur-onglets) + 16px); }
+.fenetre-coupe.plein-ecran .panneau-coupe { position: absolute; inset: auto 0 0 0; max-height: 70%; border-left: 0; border-top: 1px solid var(--bordure); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(16, 24, 20, 0.2); transform: translateY(105%); transition: transform 0.2s ease; padding-bottom: calc(var(--hauteur-onglets) + 16px + env(safe-area-inset-bottom, 0px)); }
+.fenetre-coupe.plein-ecran .tiroir-ouvert .panneau-coupe { transform: none; }
+@media (prefers-reduced-motion: reduce) { .fenetre-coupe.plein-ecran .panneau-coupe { transition: none; } }

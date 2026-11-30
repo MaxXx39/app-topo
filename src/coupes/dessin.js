@@ -7,6 +7,7 @@
 import { ECHELLES } from '../export/echelle.js';
 import { cotesLongueur, cotesAltitude, longueurCoupe } from '../topo/coupe.js';
 import { formaterNombre } from '../topo/format.js';
+import { echapper as echapperSvg } from '../outils/echapper.js';
 
 // Couleur de chaque nature de surface dans les coupes (rouge, vert, bleu : [R, V, B]).
 const COULEURS_NATURE = {
@@ -16,6 +17,9 @@ const COULEURS_NATURE = {
   surface: [124, 58, 237], // violet (surface d'un dessin)
 };
 const COULEUR_AUTRE = [95, 109, 119]; // gris
+
+/** Exagérations des hauteurs proposées dans la fenêtre Coupe (0.368.0 ; avant : ×1 ou ×2). */
+export const EXAGERATIONS_COUPE = [1, 2, 5, 10];
 
 /** Couleur d'une surface dans les coupes, d'après sa nature : [R, V, B]. */
 export function couleurCoupe(nature) {
@@ -37,12 +41,14 @@ const MARGES = { gauche: 17, droite: 4, haut: 7, bas: 7 };
  *   courbes: [{ nom, couleur, lignes: [[{ x, y }]] }],
  *   cotesX: [{ x, texte }], cotesY: [{ y, texte }], extremites: [{ x, texte }] }
  */
-export function preparerDessinCoupe(coupe, profils, largeur, hauteur) {
+export function preparerDessinCoupe(coupe, profils, largeur, hauteur, { points = [] } = {}) {
   const traverses = profils.filter((p) => p.lignes.length > 0);
-  if (traverses.length === 0) return null;
+  // 0.368.0 : points proches de la coupe [{ nom, distance, altitude, posee }] (posee : posé sur la surface, son Z n'est pas utilisé).
+  const pointsVus = points.filter((p) => Number.isFinite(p.altitude));
+  if (traverses.length === 0 && pointsVus.length === 0) return null;
   const longueur = longueurCoupe(coupe.debut, coupe.fin);
-  const exageration = coupe.exageration === 2 ? 2 : 1;
-  const altitudes = traverses.flatMap((p) => p.lignes.flat().map((point) => point.altitude));
+  const exageration = EXAGERATIONS_COUPE.includes(coupe.exageration) ? coupe.exageration : 1;
+  const altitudes = [...traverses.flatMap((p) => p.lignes.flat().map((point) => point.altitude)), ...pointsVus.map((p) => p.altitude)];
   const altitudeMin = Math.min(...altitudes);
   // Coupe toute plate : on garde 1 m de hauteur pour l'échelle des hauteurs.
   const altitudeMax = Math.max(...altitudes) - altitudeMin < 0.01 ? altitudeMin + 1 : Math.max(...altitudes);
@@ -87,13 +93,14 @@ export function preparerDessinCoupe(coupe, profils, largeur, hauteur) {
     echelleHauteurs: echelle / exageration,
     hauteurTotale: cadre.y + cadre.hauteur + MARGES.bas,
     cadre,
-    courbes: traverses.map(({ nom, nature, lignes }) => ({
+    courbes: traverses.map(({ nom, nature, lignes, couleur }) => ({
       nom,
-      couleur: couleurCoupe(nature),
+      couleur: couleur ?? couleurCoupe(nature),
       lignes: lignes.map((ligne) => ligne.map((p) => ({ x: versX(p.distance), y: versY(p.altitude) }))),
     })),
     cotesX: cotesLongueur(longueur).map((distance) => ({ x: versX(distance), texte: formaterNombre(distance) })),
     cotesY,
+    points: pointsVus.map((p) => ({ x: versX(p.distance), y: versY(p.altitude), nom: p.nom, posee: Boolean(p.posee) })),
     extremites: [
       { x: versX(0), texte: coupe.nom },
       { x: versX(longueur), texte: `${coupe.nom}'` },
@@ -131,6 +138,11 @@ export function coupeEnSvg(dessin, largeur) {
     for (const ligne of lignes) {
       morceaux.push(`<polyline points="${ligne.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')}" stroke="${rvb(couleur)}" class="profil" />`);
     }
+  }
+  // 0.368.0 : points proches (rond plein ; rond vide s'il est posé sur la surface) et leur nom.
+  for (const p of dessin.points ?? []) {
+    morceaux.push(`<circle cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="0.9" class="${p.posee ? 'point-coupe pose' : 'point-coupe'}" />`);
+    morceaux.push(`<text x="${p.x.toFixed(2)}" y="${(p.y - 1.5).toFixed(2)}" text-anchor="middle" class="nom-point-coupe">${echapperSvg(p.nom)}</text>`);
   }
   return `<svg class="dessin-coupe" viewBox="0 0 ${largeur} ${hauteur}" role="img" aria-label="${dessin.titre}">${morceaux.join('')}</svg>`;
 }

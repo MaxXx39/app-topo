@@ -38,7 +38,7 @@ import { FORMATS_POINTS, fichierPoints } from './export/points.js';
 import { creerEcranProjet, blocPartage, projetsReunis } from './projet/ecran.js';
 import { ouvrirCarteProjets } from './projet/carte.js';
 import { creerEcranImport } from './import/ecran.js';
-import { creerEcranCoupes, nouvelleCoupe } from './coupes/ecran.js';
+import { creerFenetreCoupes } from './coupes/fenetre.js';
 import { creerEcranMesures } from './mesures/ecran.js';
 import { creerEcranDessin } from './dessin/ecran.js';
 import { creerEcranTalusSurface } from './dessin/talus-surface.js';
@@ -210,6 +210,7 @@ let resultatsCalculs = new Map(); // id de calcul -> volume (résultat de calcul
 let resultatsMesures = new Map(); // id de mesure -> longueurs, aires (résultat de calculerMesure)
 let ongletContexte = 'projets'; // dernier onglet (hors plan) : décide de ce que montre le plan
 let calculMontre = null; // id du calcul colorié sur le plan (bouton « Voir sur le plan »)
+let fenetreCoupes = null; // 0.368.0 : fenêtre Coupe (créée plus bas, voir creerFenetreCoupes)
 let traceCoupe = null; // coupe en train d'être tracée sur le plan : { id, etape: 'debut' ou 'fin', debut }
 // Calculs › Dessin : dessin en cours avec l'outil « pilote » (voir dessin/ecran.js), ou null :
 // { dessinId, accroche (objet pris en touchant : 'point', 'sommet', 'milieu', 'ligne', 'centre', voir
@@ -414,7 +415,6 @@ document.querySelector('#app').innerHTML = `
       <section class="panneau" data-onglet="volumes">
         <h2>Volumes ${bulle('volumes')}</h2>
         <div id="volumes"></div>
-        <div id="coupes" class="carte-section seulement-intermediaire"></div>
       </section>
       <section class="panneau" data-onglet="mesures" hidden>
         <div id="mesures"></div>
@@ -8353,6 +8353,8 @@ const plan = creerPlan(document.querySelector('#plan'), {
     coupe[bout] = position;
     modifie();
   },
+  quandGlisserCoupe: () => fenetreCoupes?.rafraichir(), // 0.368.0 : la fenêtre Coupe suit le doigt
+  quandCreerCoupe: () => creerCoupeSurPlan(),
   // Un point touché va à la liste en cours : celle d'une mesure (onglet Calculs › Mesures) ou d'une surface.
   quandToucherPoint: (nom) => {
     if (ongletContexte === 'mesures') ecranMesures.toucherPoint(nom);
@@ -8646,23 +8648,16 @@ function commencerTrace(coupe) {
   recalculer();
 }
 
-/** Abandonne le tracé en cours (la coupe garde sa position d'avant). */
-/** Bouton « Coupe » du plan : commence une nouvelle coupe (2 au plus), ou abandonne le tracé en cours. */
+/** Bouton « Coupe » du plan (0.368.0) : ouvre la fenêtre Coupe (ou abandonne le tracé en cours). */
 function creerCoupeSurPlan() {
   if (traceCoupe) {
     arreterTrace();
     return;
   }
-  if (refuserEnLectureSeule()) return;
-  const nouvelle = nouvelleCoupe(projet);
-  if (!nouvelle) {
-    afficherMessage('Il y a déjà 2 coupes (A et B) : glisse leurs bouts sur le plan, ou supprime-en une dans Calculs › Volumes', 5000);
-    return;
-  }
-  modifie();
-  commencerTrace(nouvelle);
+  fenetreCoupes.ouvrir();
 }
 
+/** Abandonne le tracé en cours (la coupe garde sa position d'avant). */
 function arreterTrace() {
   traceCoupe = null;
   afficherMessage('Tracé annulé');
@@ -8686,17 +8681,31 @@ function toucherPourCoupe(touche) {
   coupe.fin = position;
   traceCoupe = null;
   afficherMessage(`Coupe ${coupe.nom} – ${coupe.nom}' tracée`);
-  if (estTelephone()) afficherOnglet('volumes');
   modifie();
-  requestAnimationFrame(() => document.querySelector('#coupes .carte-coupe:last-of-type')?.scrollIntoView({ block: 'center' }));
+  fenetreCoupes.apresTrace(coupe.id); // 0.368.0 : la fenêtre Coupe revient sur cette coupe
 }
 
-const ecranCoupes = creerEcranCoupes(document.querySelector('#coupes'), {
+// 0.368.0 : fenêtre Coupe (bouton « Coupe » du plan), à la place de l'écran de Calculs › Volumes.
+/** Altitude de la surface de référence sous un point (m) : la 1re surface terrain montrée, sinon la 1re surface montrée. */
+function altitudeReferenceCoupe(est, nord) {
+  const surfaces = surfacesAffichees();
+  for (const s of [...surfaces.filter((x) => x.nature === 'terrain'), ...surfaces.filter((x) => x.nature !== 'terrain')]) {
+    const z = altitudeDeSurface(s.id)?.(est, nord);
+    if (Number.isFinite(z)) return z;
+  }
+  return null;
+}
+
+fenetreCoupes = creerFenetreCoupes({
   obtenirProjet: () => projet,
-  obtenirProfils: profilsDeCoupe,
+  obtenirSurfaces: () => surfacesAffichees().map((s) => ({ id: s.id, nom: s.nom, nature: s.nature })),
+  obtenirProfil: (surfaceId, coupe) => profilSurface(trianglesDeSurface(surfaceId), coupe.debut, coupe.fin),
+  obtenirPoints: () => pointsAffiches ?? [],
+  altitudeReference: altitudeReferenceCoupe,
   commencerTrace,
   arreterTrace,
   traceEnCours: () => traceCoupe,
+  lectureSeule: () => refuserEnLectureSeule(),
   quandChange: () => modifie(),
 });
 
@@ -8878,7 +8887,7 @@ function recalculer({ recadrer = false } = {}) {
   // 0.126.0 (vitesse) : les écrans cachés (Projet, Volumes…) ne sont redessinés qu'en les ouvrant.
   const panneauProjet = document.querySelector('.panneau[data-onglet="projets"]');
   afficherSiVisible('volumes', document.querySelector('.panneau[data-onglet="volumes"]'), () => ecranVolumes.afficher());
-  afficherSiVisible('coupes', document.querySelector('.panneau[data-onglet="volumes"]'), () => ecranCoupes.afficher());
+  fenetreCoupes?.rafraichir(); // 0.368.0 : la fenêtre Coupe (si ouverte) suit les changements du projet
   ecranMesures.afficher();
   ecranDessin.afficher(donneesDessin());
   ecranTalusSurface.afficher(donneesTalusSurfaces());

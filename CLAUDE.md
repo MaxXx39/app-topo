@@ -56,7 +56,7 @@ docs/                tableau des modes (xlsx) ; audit-2026-11/ (présentation de
 - Pas de SDK Android ici : le Kotlin est compilé par `apk.yml`.
 
 ## Livraison et publication
-- À chaque livraison : version augmentée dans `package.json` (ligne 4) **et** `package-lock.json` (lignes 3 et 9), CLAUDE.md et bulles d'aide à jour, `npm test` et `npm run build` sans erreur, essai Playwright, commit puis envoi sur la branche de travail (celle donnée par la session ; 23.11 : `claude/friendly-rubin-4x2rya`).
+- À chaque livraison : version augmentée dans `package.json` (ligne 4) **et** `package-lock.json` (lignes 3 et 9), CLAUDE.md et bulles d'aide à jour, `npm test` et `npm run build` sans erreur, essai Playwright, commit puis envoi sur la branche de travail (celle donnée par la session ; 30.11 : `claude/hopeful-shannon-4f9d6k`).
 - Publier site + APK (seulement sur demande) : PR vers `main`, attendre « construire » et « apk » au vert, fusionner, puis `git fetch origin main && git merge --ff-only origin/main`. Jamais de rebase ni de force-push. Si « apk » échoue avec « a release with the same tag name already exists » : relancer le job une fois.
 - **Windows** : `…/releases/download/windows-derniere-version/Topo.exe` (aussi `Topo-<version>.exe`) ; fabriqué à chaque envoi qui change `package.json` (nouvelle version, décision du 18.11) ou `windows/Topo/**`, ou à la main (Actions › « Fabriquer l'appli Windows ») ; un envoi sans changement de version (ex. CLAUDE.md seul) ne le refait pas. Après chaque livraison : vérifier que « apk » ET « Fabriquer l'appli Windows » sont au vert, au même numéro.
 - APK : `…/releases/download/apk-derniere-version/Topo.apk` (lien fixe, + `Topo-<version>.apk`).
@@ -73,7 +73,7 @@ docs/                tableau des modes (xlsx) ; audit-2026-11/ (présentation de
 - Noms de points jamais interprétés. Noms levés : contour `C-Stock-n-m`, ligne `L-lib-n-m`, point `P-lib-n`, aire `A-lib-n-m` ; sommets de dessin `D1-1`.
 - Dans l'appli on écrit **GNSS**, jamais « RX2 » (sauf l'ancien nom de liste « Levé RX2 date »).
 - Données sur l'appareil (IndexedDB) ; seule exception : Drive. Mot de passe NTRIP jamais dans le projet (sauf liste partagée swipos sur Drive, acceptée).
-- Réglages de l'appareil (hors projet) : `topo-affichage`, `topo-sous-dossier`, `topo-colonnes-points`, `topo-export-plan`, `topo-reglages` (téléphone, mode, `tailleFormes`, `tailleTexte` : 4 tailles ; `theme` : `normal` / `sombre`), `topo-terrain`, `topo-plan-terrain-part`, `topo-plan-guidage-part`, `topo-favoris-applis`, `topo-ordre-applis`, `topo-applis-masquees`, `topo-coupe-ifc` (altitude de coupe des IFC, par projet), `topo-materiel-noms` (articles et responsables du parc pour Réglages › Drive), `topo-materiel-drive` (état de la copie Drive du parc). `topo-appareil` a aussi `article` (n° du parc de la tablette, 0.274.0).
+- Réglages de l'appareil (hors projet) : `topo-affichage`, `topo-sous-dossier`, `topo-colonnes-points`, `topo-export-plan`, `topo-reglages` (téléphone, mode, `tailleFormes`, `tailleTexte` : 4 tailles ; `theme` : `normal` / `sombre`), `topo-terrain`, `topo-plan-terrain-part`, `topo-plan-guidage-part`, `topo-favoris-applis`, `topo-ordre-applis`, `topo-applis-masquees`, `topo-coupe-ifc` (altitude de coupe des IFC, par projet), `topo-fenetre-coupe` (place et taille de la fenêtre Coupe sur PC), `topo-materiel-noms` (articles et responsables du parc pour Réglages › Drive), `topo-materiel-drive` (état de la copie Drive du parc). `topo-appareil` a aussi `article` (n° du parc de la tablette, 0.274.0).
 - Fichiers exportés : un seul modèle **`affaire_contenu_date`** (`outils/nom-fichier.js`).
 - Icônes dessinées (`outils/icones.js`, `ICONES_LIGNE`, `.ico-ligne`) à la place des émojis ; signes de texte ✓ ⚠ ✎ ✕ ⚙ ★ gardés.
 - Pas de bouton « Annuler » visible : ne pas promettre d'annulation (Mesure rapide : « ↶ Retirer »).
@@ -92,7 +92,7 @@ Levé du 20/05/2026 (affaire 10 203), tolérance **0,5 %** : Stock 1 = 1636.197 
 - Mode des nouveautés décidé le 16.11 : liste d'implantation avec coches = Intermédiaire ; noms cachés de loin = tous ; « Contrôler » un plan = Intermédiaire (état visible dès Base) ; avertissements d'import = Expert.
 - **Code de sécurité** (`outils/code.js`, simple barrière, ne jamais l'écrire dans les bulles) : passer en Expert, nom de l'appareil, réglages NTRIP, roue ⚙ de Contrôle, prendre la main, listes partagées. Import de points de contrôle : sans code. « Relancer NTRIP » : sans code.
 
-## Fonctionnalités (état à la 0.367.0)
+## Fonctionnalités (état à la 0.368.0)
 Le détail version par version est dans `git log` ; ici seulement ce qui est en vigueur. Les noms entre `…` sont des repères pour `grep`.
 
 ### Navigation et en-tête
@@ -104,6 +104,7 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **Applis plein écran** (`<dialog>` : Calage, Matériel, Plans de chantier, Plateformes, Comparer) : nom du projet en haut, bouton ☰ de l'appli en bas à gauche comme les autres, sans bandeau (`navigation/cadre-page.js`). **Menu Applications ouvert = plan seul** (pas d'outils de l'appli d'avant). Appui long sur ce bouton = roue des favoris ; Plans de chantier y met accroches, ortho, échelle, 3D, texte (`contenuBande`).
 - **Applis plein écran (0.358.0)** : pas de flèche jaune « retour » en haut (`page-habillee`) ; bouton ☰ du bas 54 px / 15 px partout.
 - **Applis de PC compactes (0.357.0)** : `page-pc` posé par `habillerPage` hors APK ; CSS `html:has(dialog.page-pc[open])` (base 13 px, boutons / champs / fenêtres / ruban plus petits). Nouvelle appli plein écran : elle en profite toute seule.
+- **Harmoniser toujours (30.11)** : toute nouvelle fenêtre ou appli reprend l'allure des autres (barre de titre sombre, panneau de droite repliable `bouton-replier-panneau` sur PC, tiroir « ⚙ Réglages » sur tablette / téléphone, cadre commun `habillerPage` pour les applis plein écran).
 - **Mode téléphone** : écran < 500 px (`LARGEUR_TELEPHONE`), `.t-long` / `.t-court`. **Clavier ouvert** : plan caché (`body.clavier-ouvert`).
 - **Thèmes** : Normal / Sombre (« Plein soleil » supprimé). Noms lisibles en sombre sur le fond photo.
 
@@ -122,6 +123,11 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **Guidage** (Expert, `topo/lame.js`, `topo/outil.js`) : Grader / Bull (1 ou 2 GNSS) / Râteau, coupes G–D et Arr–Av à cadre fixe, règle monter / descendre (`bandeauRegle`), L1 / L2 (lignes), **portrait : 2 coupes l'une sous l'autre, téléphone : 1 coupe** (`vueDuGuidage`).
 - **Réseaux** (Expert, application de test, `projet.canalisations`, `topo/reseau.js`) : créer (DXF 3D, DXF à Z 0, points un à un ; FE = bas extérieur du tuyau ; tranchée facultative), voir (coupes perpendiculaire / dans l'axe, bords G / D du fond), implanter (axe ou bord ; FE / dessus / fond ; profil en long à < 1 m). Pas fait : modifier après coup, profondeur seule, types partagés par Drive, téléphone.
 
+### Coupes et 3D (refonte décidée le 30.11, détail dans `docs/historique/versions.md` § 0.368.0)
+- **Coupe** (0.368.0, Intermédiaire, tous appareils) : bouton « Coupe » à côté de « 3D » sur le plan → fenêtre `coupes/fenetre.js` (PC flottante, tablette / téléphone plein écran + tiroir). Coupes en nombre libre (A, B… AA), couleur par coupe, droites seulement (pas de coupe brisée), glisser un bout ou le trait, flèche = sens du regard, ⇄ Inverser, surfaces à cocher, points à moins de 0,5 / 1 / 2 / 5 m (1 m), hauteurs ×1 à ×10, « Dans le PDF du plan ». L'ancien écran de Calculs › Volumes est retiré.
+- **Règle du Z** (`topo/altitude-reference.js`) : Z à moins de 50 m du terrain de référence = vrai Z ; Z = 0 ou plus loin = posé sur la surface de référence. À appliquer aussi dans la nouvelle 3D.
+- **À venir** : 0.369.0 profondeur de vue (Aucune / 1 / 2 / 5 / 10 m / libre, à tester), réseaux, IFC, bâtiments swisstopo, cadastre, cote / pente ; 0.370.0 export PDF / DXF / image + coupe sur une feuille de Plans de chantier ; 0.371.0 → 0.373.0 **nouvelle 3D avec three.js (accord du 30.11)** : orbite / déplacer / zoom / recentrer, éléments, transparence par élément, fond, grille, axes, aérienne swisstopo sur surfaces et toits des bâtiments 3D, **vues enregistrées dans le projet (partagées par Drive)**, export PNG / PDF / DXF 3D. Arbres / pylônes : place prévue, l'utilisateur les définira. L'Effet 3D de Plans de chantier ne change pas.
+
 ### Plan
 - **Fond** swisstopo coché au départ (`plan.remettreFond()`), carte nationale au-delà de 2 km (`FONDS.carte`, zoom ≤ 26), case « Carte nationale », cadastre ; loupe « Manuel » (`plan/loupe.js`).
 - **Points** (`plan/formes.js`) : liseré noir, marque centrale selon le type (levé = rond, importé = carré, dessiné = losange, contrôle = triangle rouge, annotation = bulle) ; canvas au-delà de 1 500 points ; **noms et altitudes cachés au-delà de 300 points** (`SEUIL_NOMS_CACHES`, sauf liste en cours).
@@ -133,7 +139,7 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **Affaires (projets liés, 0.344 → 0.351, `topo/affaires.js`)** : un projet = plusieurs affaires (même désignation) ; une affaire = numéro + catégorie (ACQ, BÂT, GC, NAT, T/R, Autres ; liste partagée Drive `categoriesAffaires`, modifiable Expert ; une seule affaire par catégorie). Éléments avec **pastilles** (`pastilles: ['GC']`, petit rond coloré ; sans pastille = visible partout). Dans une affaire, les éléments des autres affaires ne sont ni listés ni dessinés. Expert : pastille 📋 ▾ (Toutes / affaires / Gérer : ajouter, modifier, fusionner, retirer, catégories), toucher un rond = changer ses affaires. Base / Intermédiaire : une ligne par affaire dans « Ouvrir », affaire fixe. Chaque ligne d'affaire a son ⋮ et son dossier de projets (`idProjet#idAffaire`). Fusion : on demande si l'original est gardé ou supprimé. Numéro du cartouche / exports = affaire choisie (`cartoucheActif`).
 - **Recalage** : paires (Helmert) ou par axes (Expert) ; **contrôle d'un plan** (écart ≤ 2 mm vert, ≤ 15 mm orange, au-delà rouge, `topo/controle-plan.js`) ; tout plan importé s'exporte en DXF.
 - **Exporter** (`export/module.js`) : tuiles Plan / Points / Contrôles / Autres (Expert), PDF / DXF (CSV / LandXML Expert), PDF de liste sans colonnes vides ; CSV du plan grisé et expliqué sans volume (`expliquerCsv`).
-- **Calculs** (Intermédiaire) : Volumes (référence ci-dessus), Coupes ; partie « Talus » (Expert : talus d'une surface). Dessin supprimé en 0.300.0 (remplacé par Plateformes), DAO supprimée en 0.301.0.
+- **Calculs** (Intermédiaire) : Volumes (référence ci-dessus) (Coupes : fenêtre du plan depuis 0.368.0) ; partie « Talus » (Expert : talus d'une surface). Dessin supprimé en 0.300.0 (remplacé par Plateformes), DAO supprimée en 0.301.0.
 
 ### Récepteur, APK, Drive, Windows
 - Récepteur : Bluetooth, NTRIP (swipos), journal NMEA (Expert), 2e GNSS (Expert), GPS tablette, cap automatique, PDOP (colonne de l'export). APK : pont `window.AppliAndroid`, batterie (arrière-plan coupé après 5 min), mise à jour, « Partage écran ».

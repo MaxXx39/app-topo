@@ -8,7 +8,7 @@
 //   leveActifId,                    // levé affiché
 //   surfaces: [...],                // stocks, terrassements, terrains... : voir topo/surface.js
 //   calculs: [...],                 // calculs de volume (onglet Calculs › Volumes) : voir volumes/calculs.js
-//   coupes: [{ id, nom ('A', 'B'), debut, fin, exageration (1 ou 2), dansPdf }],  // 2 au maximum
+//   coupes: [{ id, nom (A, B, C…), couleur, debut, fin, exageration, dansPdf, masques, points, distancePoints }],  // sans limite (0.368.0, voir coupes/donnees.js)
 //                                   // debut, fin : { est, nord } (m, MN95)
 //   mesures: [...],                 // longueurs et aires (onglet Calculs › Mesures) : voir topo/mesure.js
 //   cartouche: { affaire, lieu, dessinePar, date },   // affaire et lieu : infos du projet (onglet Projet) ;
@@ -42,6 +42,7 @@ import { calculsDUnAncienProjet } from '../volumes/calculs.js';
 import { typesVersSousDossiers } from '../topo/sous-dossiers.js';
 import { TOLERANCES_PAR_DEFAUT } from '../topo/controle.js';
 import { retirerMetreEtRecollement } from './retrait-metre-recollement.js';
+import { completerCoupes } from '../coupes/donnees.js';
 import { retirerDessins } from './retrait-dessins.js';
 import { centreDuProjet } from '../topo/centre-projet.js';
 import { numeroAffaireActif, affairesDe, migrerAffaires, affaireChoisie } from '../topo/affaires.js';
@@ -188,6 +189,8 @@ export function completerProjet(projet) {
   complet.implantations ??= [];
   // 0.212.0 : Métré et Recollement supprimés : leurs données sont retirées (projet/retrait-metre-recollement.js).
   retirerMetreEtRecollement(complet);
+  complet.coupes ??= [];
+  completerCoupes(complet); // 0.368.0 : couleur et réglages des coupes de la fenêtre Coupe
   complet.autres ??= [];
   complet.listesCachees ??= []; // listes de points décochées dans le menu « Points » du plan
   complet.pointsControle ??= [];

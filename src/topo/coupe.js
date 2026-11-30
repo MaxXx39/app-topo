@@ -109,3 +109,51 @@ export function decalerProfil(morceaux, delta) {
   if (!delta) return morceaux;
   return morceaux.map((m) => m.map((p) => ({ ...p, altitude: p.altitude + delta })));
 }
+
+/**
+ * Points proches d'une coupe (0.368.0, fenêtre Coupe) : ceux dont la projection tombe entre le début et la fin
+ * et qui sont à moins de "distanceMax" (m) de la ligne, en plan.
+ * - points : [{ nom, est, nord, altitude }] (m, MN95)
+ * Renvoie [{ nom, distance (m depuis le début), ecart (m, + à gauche de début → fin), altitude }], rangés par distance.
+ */
+export function pointsPresDeCoupe(points, debut, fin, distanceMax) {
+  const longueur = longueurCoupe(debut, fin);
+  if (longueur === 0 || !(distanceMax >= 0)) return [];
+  const ux = (fin.est - debut.est) / longueur;
+  const uy = (fin.nord - debut.nord) / longueur;
+  const proches = [];
+  for (const p of points ?? []) {
+    if (!Number.isFinite(p?.est) || !Number.isFinite(p?.nord)) continue;
+    const dx = p.est - debut.est;
+    const dy = p.nord - debut.nord;
+    const distance = dx * ux + dy * uy; // le long de la coupe
+    const ecart = -dx * uy + dy * ux; // perpendiculaire (+ à gauche)
+    if (distance < -PRECISION || distance > longueur + PRECISION || Math.abs(ecart) > distanceMax) continue;
+    proches.push({ nom: p.nom, distance: Math.min(longueur, Math.max(0, distance)), ecart, altitude: p.altitude });
+  }
+  return proches.sort((a, b) => a.distance - b.distance);
+}
+
+/**
+ * Nom de la coupe suivante (0.368.0, nombre libre) : A, B… Z, puis AA, AB… ; le premier nom libre.
+ * noms : noms déjà pris.
+ */
+export function nomCoupeSuivant(noms) {
+  const pris = new Set(noms ?? []);
+  const lettres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for (const l of lettres) if (!pris.has(l)) return l;
+  for (const a of lettres) for (const b of lettres) if (!pris.has(a + b)) return a + b;
+  let n = 1;
+  while (pris.has(`C${n}`)) n++;
+  return `C${n}`;
+}
+
+/**
+ * Sens du regard d'une coupe sur le plan (0.368.0) : on regarde la coupe avec le début (A) à gauche et la fin (A')
+ * à droite, donc vers la gauche de la ligne début → fin. Renvoie le vecteur unitaire { est, nord } (null si la coupe est nulle).
+ */
+export function sensDuRegard(debut, fin) {
+  const longueur = longueurCoupe(debut, fin);
+  if (longueur === 0) return null;
+  return { est: -(fin.nord - debut.nord) / longueur, nord: (fin.est - debut.est) / longueur };
+}
