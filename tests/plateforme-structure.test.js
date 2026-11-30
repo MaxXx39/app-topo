@@ -17,3 +17,29 @@ describe('structure d\'une plateforme', () => {
     expect(lireCouches(' ')).toBeNull();
   });
 });
+
+import { surfaceDuContour, bermeDeSurLargeur } from '../src/topo/plateforme-structure.js';
+import { profilTalus } from '../src/topo/plateforme.js';
+describe('surface du contour et sur-largeur', () => {
+  it('rectangle 20 × 10 = 200 m²', () => {
+    expect(surfaceDuContour([{ est: 0, nord: 0 }, { est: 20, nord: 0 }, { est: 20, nord: 10 }, { est: 0, nord: 10 }])).toBe(200);
+  });
+  it('sur-largeur de 2 m : plat sur 2 m, puis le talus 1:1', () => {
+    const p = { horizontal: 1, vertical: 1 };
+    const b = bermeDeSurLargeur(2, { deblai: p, remblai: p });
+    expect(profilTalus(100, 1.5, 'remblai', p, { ...b, p3: b.p3.remblai }).z).toBe(100);
+    expect(profilTalus(100, 3, 'remblai', p, { ...b, p3: b.p3.remblai }).z).toBe(99);
+    expect(bermeDeSurLargeur(0, {})).toBeNull();
+  });
+});
+
+import { talusPlateforme, trianglesTalus } from '../src/topo/plateforme.js';
+it('talus d\'une plateforme avec sur-largeur de 2 m : il commence 2 m plus loin', () => {
+  const s = [{ nom: '1', est: 0, nord: 0, alt: 102 }, { nom: '2', est: 20, nord: 0, alt: 102 }, { nom: '3', est: 20, nord: 20, alt: 102 }, { nom: '4', est: 0, nord: 20, alt: 102 }];
+  const p = { horizontal: 1, vertical: 1 };
+  const reg = (b) => () => ({ pentes: { deblai: p, remblai: p }, berme: b });
+  const bout = (t) => Math.min(...trianglesTalus(t).flat().map((q) => q.est));
+  const sans = talusPlateforme(s, reg(null), null, () => 100, { pas: 1 });
+  const avec = talusPlateforme(s, reg(bermeDeSurLargeur(2, { deblai: p, remblai: p })), null, () => 100, { pas: 1 });
+  expect(bout(avec)).toBeCloseTo(bout(sans) - 2, 1);
+});

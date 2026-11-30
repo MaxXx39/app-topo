@@ -2,6 +2,16 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.375.0 — Lot 2 des demandes du 30.11 (Plateformes, Matériel, grues génériques)
+- **Matériel : une seule personne à la fois** : verrou sur le dossier Drive « Matériel » (mêmes propriétés et 15 min que la main d'un projet, `lireVerrouMateriel` / `prendreVerrouMateriel` / `rendreVerrouMateriel`) ; occupé ailleurs = « Voir en lecture seule » ou « Prendre la main » (sans code, **à confirmer**) ; signe de vie 5 min ; rendu à la fermeture ; en lecture seule `changer()` refuse.
+- **Grues génériques** : « Grue à tour (générique) », « Grue automontante (générique) » ; bandeau en onglets (Modèle, Flèche, Châssis et fondation, Affichage) ; fondation massifs / radier cotés (`fondationGenerique`, appuis aux coins du châssis), texte sur la flèche ; aussi dans le DXF.
+- **Plateformes : étapes** (`topo/plateforme-etapes.js`, `projet.etapesPlateformes`, `plateforme.etapeId`) : créées par l'utilisateur, ordre ▲ ▼, rangement seulement (l'ordre de calcul reste « posée sur », renommé « Ordre de calcul ») ; `surface.etape` = nom (3D et page Surfaces rangées par étape).
+- **Plateformes : création** : réglages avant le 1er clic (nom, nature, couleur, surface de référence, structure, étape ; `demanderChamps` accepte `type: 'color'`) ; bouton « = Z » du point d'avant dans la bulle d'altitude.
+- **Sur-largeur avant le talus** (`pf.surLargeur`, `bermeDeSurLargeur` = berme de hauteur 0).
+- **Structure** (`topo/plateforme-structure.js`, `pf.structure`, bibliothèque = listes partagées partie `structures`, exemple de départ) : **règle à valider** : altitudes = dessus fini, terrassement / talus / volumes au fond de forme (dessus − épaisseur), quantités = surface en plan × épaisseur (m² pour une couche de 0 cm).
+- **Ortho** (bouton + F8, `topo/ortho.js`) ; **pastilles Fond / Plan / Points + 3D + Coupe** sur le plan de Plateformes.
+- **3D** : terrain retiré sous les plateformes (`topo/emprise-3d.js`, centre du triangle couvert) dans la 3D de Plateformes et la fenêtre 3D du plan ; dessus fini montré à part quand il y a une structure.
+
 ## 0.374.0 — Lot 1 des demandes du 30.11 (plan, coupe, 3D, implanter, plans de chantier)
 - **Coupes invisibles** : sans point dans le projet (seulement plans / plateformes), le plan s'arrêtait avant de dessiner les coupes (`dessinerCouches`) : corrigé.
 - **Coupe sur le plan** : flèche du milieu retirée ; à chaque bout, à l'extérieur, un triangle plein tourné vers le sens du regard (`.sens-coupe`) puis le nom écrit dans le sens de la coupe (jamais à l'envers).

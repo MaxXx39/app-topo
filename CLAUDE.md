@@ -92,7 +92,7 @@ Levé du 20/05/2026 (affaire 10 203), tolérance **0,5 %** : Stock 1 = 1636.197 
 - Mode des nouveautés décidé le 16.11 : liste d'implantation avec coches = Intermédiaire ; noms cachés de loin = tous ; « Contrôler » un plan = Intermédiaire (état visible dès Base) ; avertissements d'import = Expert.
 - **Code de sécurité** (`outils/code.js`, simple barrière, ne jamais l'écrire dans les bulles) : passer en Expert, nom de l'appareil, réglages NTRIP, roue ⚙ de Contrôle, prendre la main, listes partagées. Import de points de contrôle : sans code. « Relancer NTRIP » : sans code.
 
-## Fonctionnalités (état à la 0.374.0)
+## Fonctionnalités (état à la 0.375.0)
 Le détail version par version est dans `git log` ; ici seulement ce qui est en vigueur. Les noms entre `…` sont des repères pour `grep`.
 
 ### Navigation et en-tête
@@ -145,14 +145,16 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **Affaires (projets liés, 0.344 → 0.351, `topo/affaires.js`)** : un projet = plusieurs affaires (même désignation) ; une affaire = numéro + catégorie (ACQ, BÂT, GC, NAT, T/R, Autres ; liste partagée Drive `categoriesAffaires`, modifiable Expert ; une seule affaire par catégorie). Éléments avec **pastilles** (`pastilles: ['GC']`, petit rond coloré ; sans pastille = visible partout). Dans une affaire, les éléments des autres affaires ne sont ni listés ni dessinés. Expert : pastille 📋 ▾ (Toutes / affaires / Gérer : ajouter, modifier, fusionner, retirer, catégories), toucher un rond = changer ses affaires. Base / Intermédiaire : une ligne par affaire dans « Ouvrir », affaire fixe. Chaque ligne d'affaire a son ⋮ et son dossier de projets (`idProjet#idAffaire`). Fusion : on demande si l'original est gardé ou supprimé. Numéro du cartouche / exports = affaire choisie (`cartoucheActif`).
 - **Recalage** : paires (Helmert) ou par axes (Expert) ; **contrôle d'un plan** (écart ≤ 2 mm vert, ≤ 15 mm orange, au-delà rouge, `topo/controle-plan.js`) ; tout plan importé s'exporte en DXF.
 - **Exporter** (`export/module.js`) : tuiles Plan / Points / Contrôles / Autres (Expert), PDF / DXF (CSV / LandXML Expert), PDF de liste sans colonnes vides ; CSV du plan grisé et expliqué sans volume (`expliquerCsv`).
+- **Plateformes (0.375.0)** : étapes de l'utilisateur (`topo/plateforme-etapes.js`, rangement + ordre, pas l'ordre de calcul) ; réglages avant le 1er clic ; « = Z » du point d'avant ; sur-largeur avant talus ; **structure** (`topo/plateforme-structure.js`, bibliothèque partagée `structures` ; terrassement au fond de forme = dessus − épaisseur, **à valider**) ; Ortho F8 ; pastilles Fond / Plan / Points ; 3D sans terrain sous les plateformes (`topo/emprise-3d.js`).
 - **Calculs** (Intermédiaire) : Volumes (référence ci-dessus) (Coupes : fenêtre du plan depuis 0.368.0) ; partie « Talus » (Expert : talus d'une surface). Dessin supprimé en 0.300.0 (remplacé par Plateformes), DAO supprimée en 0.301.0.
 
 ### Récepteur, APK, Drive, Windows
 - Récepteur : Bluetooth, NTRIP (swipos), journal NMEA (Expert), 2e GNSS (Expert), GPS tablette, cap automatique, PDOP (colonne de l'export). APK : pont `window.AppliAndroid`, batterie (arrière-plan coupé après 5 min), mise à jour, « Partage écran ».
-- **Drive** : « App Topo › Configuration Projet » ; **une main par projet** (verrou 15 min) ; un appareil n'écrase jamais une version qu'il n'a pas reçue ; **listes partagées** fusionnées partie par partie (`listes-partagees.js`, dont `gabarits` de présentation depuis la 0.365.0) ; dossiers de projets.
+- **Drive** : « App Topo › Configuration Projet » ; **une main par projet** (verrou 15 min) ; **Matériel aussi : une seule personne à la fois** (verrou sur le dossier « Matériel », 0.375.0) ; un appareil n'écrase jamais une version qu'il n'a pas reçue ; **listes partagées** fusionnées partie par partie (`listes-partagees.js`, dont `gabarits` de présentation depuis la 0.365.0 et `structures` des plateformes depuis la 0.375.0) ; dossiers de projets.
 - **Windows** (`Topo.exe`, jamais lancé sur un vrai Windows) : sert l'appli web à `https://topo.appli/app-topo/` (ne jamais changer l'adresse) et glisse `pont-windows.js` ; port COM, NTRIP, Drive par identifiant « bureau » (secrets `GOOGLE_BUREAU_ID` / `GOOGLE_BUREAU_SECRET` à créer par l'utilisateur), fichiers dans Documents › Topo › Envois, mise à jour par la release `windows-derniere-version`. Pas fait : appareil photo, touche volume −, vibreur, batterie.
 
 ## Plans de chantier : état (28.11, 0.353.0)
+- **0.375.0** : grues génériques = « (générique) », onglets, fondation massifs / radier cotés (`fondationGenerique`), texte sur la flèche.
 - **0.374.0** : outil **Couper** (Modifier, Intermédiaire, `couperPolyligne`) ; bloc **Arbre à protéger** (Sécurité, clôture à 4,5 m **à valider**).
 - **0.366.0** : couleurs : un clic sur un sélecteur ouvre une fenêtre (dernières couleurs 6, palette, autre couleur) ; plus de pastilles dans l'appli (`couleurs-recentes.js`).
 - **0.365.0** : **gabarits pour tous les projets** (partie `gabarits` des listes partagées Drive ; sans ce qui est propre au chantier : `PROPRES_AU_PLAN`) en plus des gabarits du projet. Voir `docs/historique/versions.md`.

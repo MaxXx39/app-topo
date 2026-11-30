@@ -20,6 +20,7 @@ import { demanderTexte } from '../outils/choix.js';
 import { genererDxf3d } from './dxf-3d.js';
 import { nouvelleVue3d, reglagesDeLaVue } from './vues.js';
 import { rangerParCategorie, parEtape, REPLIEE_AU_DELA } from './categories.js';
+import { trianglesHorsEmprise } from '../topo/emprise-3d.js';
 
 const CLE_POSITION = 'topo-fenetre-3d'; // place et taille de la fenêtre flottante (par appareil)
 const CLE_REGLAGES = 'topo-vue3d'; // fond, grille, axes, exagération, couleurs, éléments cachés, transparences (par appareil)
@@ -182,7 +183,10 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
     const d = obtenirDonnees();
     signature = signatureDe(d);
     elements = [];
-    for (const s of d.surfaces ?? []) {
+    // 0.374.0 : une surface (terrain…) est retirée sous les plateformes montrées, sinon elle les cache (déblai).
+    const sousPlateformes = (d.surfaces ?? []).filter((s) => s.type === 'plateforme').flatMap((s) => s.triangles);
+    for (const s0 of d.surfaces ?? []) {
+      const s = s0.type === 'plateforme' || !sousPlateformes.length ? s0 : { ...s0, triangles: trianglesHorsEmprise(s0.triangles, sousPlateformes) };
       if (s.triangles.length) elements.push({ id: `s:${s.id}`, nom: s.nom, sorte: 'surface', plateforme: s.type === 'plateforme', etape: s.etape ?? null, couleur: RVB_EN_HEX(couleurCoupe(s.nature)), triangles: s.triangles });
     }
     for (const m of d.maquettes ?? []) {

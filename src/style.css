@@ -15741,3 +15741,7 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 .tete-etape-utilisateur b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tete-etape-utilisateur .nombre-categorie { font-size: 0.8em; padding: 0 6px; border-radius: 9px; background: var(--sombre); color: #fff; }
 .page-plateformes h3 .bouton-secondaire.petit { margin-left: 8px; vertical-align: middle; }
+/* 0.374.0 : pastilles posées sur le plan de Plateformes ; titres d'étape lisibles (boutons serrés). */
+.vue-plateformes { position: relative; }
+.vue-plateformes .pastilles-chantier { z-index: 3; }
+.tete-etape-utilisateur .bouton-lien { flex: none; min-width: 0; width: auto; padding: 2px 4px; min-height: 26px; }

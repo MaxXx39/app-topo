@@ -47,3 +47,23 @@ export function lireCouches(texte) {
   }
   return couches;
 }
+
+/** Surface en plan (m²) d'un contour fermé [{ est, nord }] (formule du lacet, valeur positive). */
+export function surfaceDuContour(sommets) {
+  let s = 0;
+  const n = sommets?.length ?? 0;
+  for (let i = 0; i < n; i++) {
+    const a = sommets[i];
+    const b = sommets[(i + 1) % n];
+    s += a.est * b.nord - b.est * a.nord;
+  }
+  return Math.abs(s) / 2;
+}
+
+/**
+ * Sur-largeur avant le talus (0.374.0) : bande plate de « largeur » m au niveau du bord, puis le talus de même pente.
+ * Renvoie la « berme » attendue par talusPlateforme ({ hauteur: 0, largeur, p3 }), ou null sans sur-largeur.
+ */
+export function bermeDeSurLargeur(largeur, pentes) {
+  return largeur > 0 && pentes ? { hauteur: 0, largeur, p3: pentes } : null;
+}

@@ -26,6 +26,11 @@ import {
   altitudesAuto, empriseOuvrage, hautOuvrage, contreUnOuvrage, traverseesOuvrage,
 } from '../topo/plateforme.js';
 import { ajouterEtape, deplacerEtape, retirerEtape, etapeDeUnite, plateformesParEtape } from '../topo/plateforme-etapes.js';
+import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
+import { trianglesHorsEmprise } from '../topo/emprise-3d.js';
+import { htmlPastilles, htmlMenuFond } from '../plans-chantier/pastilles.js';
+import { pointOrthoDepuis } from '../topo/ortho.js';
+import { epaisseurTotale, quantitesStructure, texteStructure, surfaceDuContour, bermeDeSurLargeur, lireCouches, STRUCTURES_DEPART } from '../topo/plateforme-structure.js';
 
 const COULEUR_APPLI = '#6d28d9';
 const DELAI_ARC = 150; // ms : appui sur le « + » avant que glisser courbe le côté (comme dans Plans de chantier)
@@ -163,16 +168,27 @@ export function ouvrirPlateformes({
           erreur ??= `${pf.nom} : ${res.erreur}`;
           continue;
         }
+        // 0.374.0 : structure (À VALIDER) : les altitudes = dessus fini ; terrassement et talus au fond de forme (dessus − épaisseur).
+        const ep = epaisseurTotale(pf.structure);
+        let sommetsTalus = res.sommets;
+        res.trianglesDessus = res.triangles;
+        if (ep > 0) {
+          res.triangles = res.triangles.map((t) => t.map((p) => ({ ...p, altitude: p.altitude - ep })));
+          sommetsTalus = res.sommets.map((x) => ({ ...x, alt: x.alt == null ? x.alt : x.alt - ep }));
+        }
+        res.quantitesStructure = ep > 0 || (pf.structure?.couches ?? []).length ? quantitesStructure(pf.structure, surfaceDuContour(res.sommets)) : null;
         if (altRef) {
           // 0.303.0 : contre la face extérieure d'un mur / radier / dalle, pas de talus.
           const n = res.sommets.length;
           // 0.304.0 : berme retirée pour l'instant (décision de l'utilisateur) : aucune, même si un ancien réglage existe.
-          const sansBerme = (x) => (x ? { pentes: x.pentes, berme: null } : null);
-          res.talus = talusPlateforme(res.sommets, (i) => (contreUnOuvrage(res.sommets[i], res.sommets[(i + 1) % n], ouvrages()) ? null : sansBerme(reglageDuCote(tous, pf, i))), null, altRef, { pas: 1 });
+          // 0.374.0 : sur-largeur avant le talus (bande plate, puis la même pente).
+          const sansBerme = (x) => (x ? { pentes: x.pentes, berme: bermeDeSurLargeur(Number(pf.surLargeur) || 0, x.pentes) } : null);
+          res.talus = talusPlateforme(sommetsTalus, (i) => (contreUnOuvrage(res.sommets[i], res.sommets[(i + 1) % n], ouvrages()) ? null : sansBerme(reglageDuCote(tous, pf, i))), null, altRef, { pas: 1 });
           res.erreursTalus = res.talus.erreurs;
           res.trianglesTalus = trianglesTalus(res.talus);
         }
         tri.push(...res.triangles, ...res.trianglesTalus);
+        // La surface du fond de forme sert au terrassement ; le dessus fini se voit dans la 3D de la page.
       }
       let volume = null;
       if (refTri.length && tri.length && !erreur) {
@@ -384,7 +400,7 @@ export function ouvrirPlateformes({
           <div class="groupe-ruban"><div class="boutons-groupe">${OUTILS.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" data-outil="${c}" title="${echapper(aide)}">${ico(i)}<span>${t}</span></button>`).join('')}
             <button type="button" class="outil-ruban" data-action="annuler" title="Annuler (Ctrl+Z)">${ico('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>')}<span>Annuler</span></button>
             <button type="button" class="outil-ruban" data-action="effacer" title="Effacer la plateforme choisie">${ico('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}<span>Effacer</span></button></div></div>
-          <div class="groupe-ruban"><div class="boutons-groupe">${ACCROCHES.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" data-accroche="${c}" title="Accroche : ${t}${aide ? ` (${aide})` : ''}">${ico(i)}<span>${t}</span></button>`).join('')}</div></div>
+          <div class="groupe-ruban"><div class="boutons-groupe"><button type="button" class="outil-ruban" data-action="ortho" title="Ortho (F8) : le point suivant part horizontal ou vertical (E-O / N-S) du point d'avant">${ico('<path d="M5 19V5M5 19H19"/><path d="M5 9H9V5" opacity=".6"/>')}<span>Ortho</span></button>${ACCROCHES.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" data-accroche="${c}" title="Accroche : ${t}${aide ? ` (${aide})` : ''}">${ico(i)}<span>${t}</span></button>`).join('')}</div></div>
           <div class="groupe-ruban"><div class="boutons-groupe">${FONDS.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" ${c.startsWith('action:') ? `data-action="${c.slice(7)}"` : `data-fond="${c}"`} title="${echapper(aide)}">${ico(i)}<span>${t}</span></button>`).join('')}</div></div>
           <div class="groupe-ruban"><div class="boutons-groupe">${VOIR.map(([c, i, t]) => `<button type="button" class="outil-ruban" data-voir="${c}" title="Montrer / cacher : ${t}">${ico(i)}<span>${t}</span></button>`).join('')}
             <button type="button" class="outil-ruban" data-action="vue-3d" title="Vue 3D : plateformes, talus et surface de référence">${ico('<path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5Z"/><path d="M12 12L20 7.5M12 12L4 7.5M12 12V21"/>')}<span>3D</span></button>
@@ -394,7 +410,7 @@ export function ouvrirPlateformes({
         <p class="consigne-calage" data-zone="consigne"></p>
         <div class="travail-plateformes">
           <div class="gauche-plateformes">
-            <div class="vue-calage vue-plateformes"><div class="toile-plateformes" data-toile></div><div class="pied-vue etat-chantier" data-zone="etat"></div></div>
+            <div class="vue-calage vue-plateformes avec-pastilles"><div class="toile-plateformes" data-toile></div><div class="plan-calques pastilles-chantier" data-zone="pastilles"></div><div class="pied-vue etat-chantier" data-zone="etat"></div></div>
             <div class="poignee-tableau-pf" data-poignee-tableau role="separator" aria-orientation="horizontal" title="Glisser pour agrandir ou réduire le tableau"></div>
             <section class="carte-calage tableau-plateforme">
               <div class="onglets-plateforme" role="tablist"><button type="button" data-onglet="tableau" role="tab"><span data-zone="titre-tableau">Tableau</span></button><button type="button" data-onglet="c1" role="tab">Coupe 1</button><button type="button" data-onglet="c2" role="tab">Coupe 2</button></div>
@@ -441,6 +457,28 @@ export function ouvrirPlateformes({
     poignee.addEventListener('pointercancel', fin);
   }
 
+  /**
+   * 0.374.0 (demande du 30.11) : pastilles Fond / Plan / Points sur le plan, plus 3D et Coupe, comme dans les autres applis.
+   * Fond = photo, carte, cadastre ; Plan = plans montrés dessous ; Points = points levés et leurs noms.
+   */
+  let pastilleOuverte = null;
+  function majPastilles() {
+    const z = page.querySelector('[data-zone="pastilles"]');
+    if (!z) return;
+    const f = fondPf();
+    const tous = plans().filter((p) => p.visible !== false);
+    const caches = new Set(f.plansCaches ?? []);
+    const caseP = (attr, v, texte, coche) => `<label class="case ligne-menu-plan"><input type="checkbox" ${attr}="${echapper(v)}" ${coche ? 'checked' : ''}> ${texte}</label>`;
+    const menus = {
+      fond: htmlMenuFond({ ortho: f.ortho, carte: f.carte, cadastre: f.cadastre, surfaces: true }).replace(/<label[^>]*>\s*<input[^>]*data-pastille-fond="surfaces"[\s\S]*?<\/label>/, ''),
+      plan: tous.length ? `${tous.map((p) => caseP('data-pastille-plan', p.id, echapper(p.nom ?? p.id), !caches.has(p.id))).join('')}<button type="button" class="bouton-secondaire petit" data-action="fond-calques">Calques…</button>` : '<p class="aide-calage">Aucun plan affiché dans le projet.</p>',
+      points: `${caseP('data-pastille-points', 'points', 'Points levés', f.points !== false)}${caseP('data-pastille-points', 'noms', 'Noms des plateformes', etat.voir.noms)}${caseP('data-pastille-points', 'alt', 'Altitudes', etat.voir.alt)}`,
+    };
+    const pales = { fond: !f.ortho && !f.carte && !f.cadastre, plan: tous.length > 0 && tous.every((p) => caches.has(p.id)), points: f.points === false };
+    const extra = `<button type="button" class="puce" data-action="vue-3d" title="Vue 3D">3D</button><button type="button" class="puce" data-action="pastille-coupe" title="Coupe A (onglet Coupe ; tracer si elle n'existe pas)">Coupe</button>`;
+    z.innerHTML = htmlPastilles({ ouvert: pastilleOuverte, pales, menus, extra });
+  }
+
   function majTout() {
     if (!page.isConnected) return;
     page.querySelectorAll('[data-outil]').forEach((b) => b.classList.toggle('actif', b.dataset.outil === etat.outil));
@@ -448,6 +486,8 @@ export function ouvrirPlateformes({
     page.querySelectorAll('[data-voir]').forEach((b) => b.classList.toggle('actif', etat.voir[b.dataset.voir]));
     page.querySelectorAll('[data-fond]').forEach((b) => b.classList.toggle('actif', fondPf()[b.dataset.fond] !== false && Boolean(fondPf()[b.dataset.fond] ?? b.dataset.fond === 'points')));
     page.querySelector('[data-action="annuler"]').disabled = pile.length === 0;
+    page.querySelector('[data-action="ortho"]')?.classList.toggle('actif', Boolean(etat.ortho));
+    majPastilles();
     majBandeau();
     majTableau();
     majPanneau();
@@ -571,6 +611,13 @@ export function ouvrirPlateformes({
     return `<option value="">— rien (pas de talus) —</option>${surfaces().map((x) => `<option value="${echapper(x.id)}" ${x.id === choisi ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}${autres.length ? `<optgroup label="Autres étapes">${autres.map((x) => `<option value="${echapper(x.id)}" ${x.id === choisi ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}</optgroup>` : ''}`;
   }
 
+  /** 0.374.0 : bibliothèque des structures (listes partagées Drive ; l'exemple de départ tant qu'elle est vide). */
+  const bibliothequeStructures = () => {
+    const l = lireListesPartagees().structures ?? [];
+    return l.length ? l : STRUCTURES_DEPART;
+  };
+  const texteCouchesCm = (structure) => (structure?.couches ?? []).map((c) => (Number(c.epaisseur) > 0 ? `${Math.round(Number(c.epaisseur) * 1000) / 10} ${c.materiau}` : c.materiau)).join('; ');
+
   const m3 = (v) => `${Math.round(v).toLocaleString('fr-CH').replace(/\u202f|\s/g, ' ')} m³`;
 
   function majPanneau() {
@@ -614,6 +661,13 @@ export function ouvrirPlateformes({
       ${pf.auto?.mode === 'surface' ? `<label class="champ-calage"><span>Surface</span><select data-auto="surfaceId"><option value="">— choisir —</option>${surfaces().map((x) => `<option value="${echapper(x.id)}" ${x.id === pf.auto.surfaceId ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}</select></label>` : ''}
       <h3>Talus de ${echapper(u.nom)}</h3>
       <label class="champ-calage"><span>Posée sur (surface de référence)</span><select data-unite-ref="${echapper(u.id)}">${optionsReference(u.id, u.source.terrainId ?? null)}</select></label>
+      <label class="champ-calage"><span>Sur-largeur avant le talus (m)</span><input type="text" inputmode="text" class="hv" data-pf-nombre="surLargeur" value="${f2(pf.surLargeur ?? 0)}"></label>
+      <h3>Structure de ${echapper(pf.nom)}</h3>
+      <label class="champ-calage"><span>De la bibliothèque</span><select data-structure="choisir"><option value="">— aucune / tapée —</option>${bibliothequeStructures().map((x) => `<option value="${echapper(x.id)}" ${x.id === pf.structure?.id ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}</select></label>
+      <label class="champ-calage"><span>Couches (cm puis matériau, séparées par ;)</span><input type="text" data-structure="texte" value="${echapper(texteCouchesCm(pf.structure))}" placeholder="5 Enrobé; 5 Grave 0/16; 40 Grave 0/45; Géotextile"></label>
+      ${pf.structure?.couches?.length ? `<p class="aide-calage">${echapper(texteStructure(pf.structure))} · épaisseur ${f3(epaisseurTotale(pf.structure))} m : terrassement au fond de forme</p>
+      <button type="button" class="bouton-secondaire petit" data-action="structure-garder">＋ Garder dans la bibliothèque</button>
+      ${r?.quantitesStructure ? `<table class="quantites-structure"><tbody>${r.quantitesStructure.map((q) => `<tr><td>${echapper(q.materiau)}</td><td>${q.volume != null ? `${q.volume.toFixed(1)} m³` : `${q.surface.toFixed(1)} m²`}</td></tr>`).join('')}</tbody></table>` : ''}` : ''}
       ${r?.erreursTalus?.length ? `<p class="note-calage alerte">⚠ ${r.erreursTalus.map(echapper).join('<br>')}</p>` : ''}
       <h3>Volumes de l'étape (avec talus)</h3>
       ${r?.volume ? `<p class="resume-volume"><span class="chiffre deblai">Déblai ${r.volume.deblai.toFixed(1)} m³</span> · <span class="chiffre remblai">Remblai ${r.volume.remblai.toFixed(1)} m³</span><br><span class="aide-calage">Emprise ${r.volume.surface.toFixed(1)} m²${r.volume.horsTerrain > 0.01 ? ` · ⚠ ${r.volume.horsTerrain.toFixed(1)} m² hors de la surface de référence` : ''}</span></p>`
@@ -1266,6 +1320,12 @@ export function ouvrirPlateformes({
       const a = accrocher(mode, pos, tol, mode === 'point' ? { points: points().map((p) => ({ est: p.est, nord: p.nord, altitude: p.altitude ?? null, nom: p.nom })) } : src);
       if (a) return { est: a.est, nord: a.nord, altitude: a.altitude ?? null };
     }
+    // 0.374.0 : Ortho (F8) : point libre tiré horizontal / vertical depuis le point d'avant du dessin en cours.
+    const avant = etat.saisie?.points?.at(-1) ?? etat.saisie?.debut ?? null;
+    if (etat.ortho && avant && Number.isFinite(avant.est)) {
+      const o = pointOrthoDepuis(avant, pos);
+      if (o) return { est: o.est, nord: o.nord, altitude: null, libre: true, ortho: true };
+    }
     return { est: pos.est, nord: pos.nord, altitude: null, libre: true };
   }
 
@@ -1592,6 +1652,27 @@ export function ouvrirPlateformes({
     return r;
   }
 
+  const NATURES_PLATEFORME = [['plateforme', 'Plateforme'], ['route', 'Route / chemin'], ['place', 'Place / parking'], ['fouille', 'Fond de fouille'], ['batiment', 'Bâtiment'], ['digue', 'Talus / digue'], ['autre', 'Autre']];
+
+  /** Fenêtre des réglages d'une nouvelle plateforme : nom, nature, couleur, surface de référence, structure, étape. */
+  async function demanderReglagesNouvelle() {
+    const modele = nouvellePlateforme(liste(), 'apercu');
+    const derniere = liste().at(-1);
+    const refs = [['', '— rien (pas de talus) —'], ...surfaces().map((x) => [x.id, x.nom]), ...etapesCalculees().ordre.map((u) => [surfaceDeUnite(u.id), `Étape : ${u.nom}`]).filter(([id]) => id)];
+    const v = await demanderChamps({
+      titre: 'Nouvelle plateforme',
+      champs: [
+        { cle: 'nom', titre: 'Nom', valeur: modele.nom },
+        { cle: 'nature', titre: 'Nature', choix: NATURES_PLATEFORME, valeur: 'plateforme' },
+        { cle: 'couleur', titre: 'Couleur', type: 'color', valeur: modele.couleur },
+        { cle: 'terrainId', titre: 'Surface de référence (talus)', choix: refs, valeur: derniere?.terrainId ?? '' },
+        { cle: 'structure', titre: 'Structure', choix: [['', '— aucune —'], ...bibliothequeStructures().map((x) => [x.id, `${x.nom} (${texteStructure(x)})`])], valeur: derniere?.structure?.id ?? '' },
+        { cle: 'etapeId', titre: 'Étape', choix: [['', '— aucune —'], ...(projet().etapesPlateformes ?? []).map((x) => [x.id, x.nom])], valeur: derniere?.etapeId ?? '' },
+      ],
+    });
+    return v ? { ...v, nom: v.nom.trim() || modele.nom } : null;
+  }
+
   async function finirPlateforme() {
     const s = etat.saisie;
     if (etat.outil === 'ouvrage') return finirOuvrage();
@@ -1608,6 +1689,18 @@ export function ouvrirPlateformes({
     for (const x of pf.sommets) pf.talus[x.nom] = { ...TALUS_DEFAUT };
     // Surface de référence : celle de la dernière plateforme, sinon la première proposée.
     pf.terrainId = liste().at(-1)?.terrainId ?? null;
+    // 0.374.0 : réglages choisis avant le 1er clic
+    const rn = etat.reglagesNouvelle;
+    if (rn) {
+      pf.nom = rn.nom;
+      pf.nature = rn.nature || 'plateforme';
+      if (/^#[0-9a-f]{6}$/i.test(rn.couleur)) pf.couleur = rn.couleur;
+      pf.terrainId = rn.terrainId || null;
+      const st = bibliothequeStructures().find((x) => x.id === rn.structure);
+      if (st) pf.structure = structuredClone(st);
+      if ((projet().etapesPlateformes ?? []).some((x) => x.id === rn.etapeId)) pf.etapeId = rn.etapeId;
+    }
+    etat.reglagesNouvelle = null;
     liste().push(pf);
     etat.choisiId = pf.id;
     etat.saisie = null;
@@ -1885,11 +1978,24 @@ export function ouvrirPlateformes({
   /** 0.307.0 : vue 3D des étapes (plateformes + talus) et des surfaces sur lesquelles elles sont posées. */
   function ouvrir3d() {
     const e = etapesCalculees();
-    const elements = e.ordre.map((u) => ({ nom: u.nom, triangles: e.parUnite.get(u.id)?.triangles ?? [] })).filter((x) => x.triangles.length);
+    // 0.374.0 : ce qui est posé sur une surface la cache : la surface est retirée sous lui (terrain sous la plateforme,
+    // plateforme sous sa sur-profondeur), sinon on ne voit pas la plateforme en déblai.
+    const couvrants = new Map(); // id de la surface de référence → triangles posés dessus
+    for (const u of e.ordre) {
+      if (!u.terrainId) continue;
+      couvrants.set(u.terrainId, [...(couvrants.get(u.terrainId) ?? []), ...(e.parUnite.get(u.id)?.triangles ?? [])]);
+    }
+    const sansDessous = (id, tri) => trianglesHorsEmprise(tri, couvrants.get(id) ?? []);
+    const elements = e.ordre.map((u) => ({ nom: u.nom, triangles: sansDessous(surfaceDeUnite(u.id), e.parUnite.get(u.id)?.triangles ?? []) })).filter((x) => x.triangles.length);
     if (!elements.length) return message('Rien à voir en 3D : il faut au moins une plateforme complète (altitudes).', 3500);
+    // Structure : le dessus fini se voit aussi (la surface de l'étape est le fond de forme).
+    for (const pf of liste()) {
+      const r = resultats().get(pf.id);
+      if (epaisseurTotale(pf.structure) > 0 && r?.trianglesDessus?.length) elements.push({ nom: `${pf.nom} (dessus fini)`, triangles: r.trianglesDessus });
+    }
     const etapes = new Set(e.ordre.map((u) => surfaceDeUnite(u.id)));
     for (const id of new Set(e.ordre.map((u) => u.terrainId).filter((x) => x && !etapes.has(x)))) {
-      const tri = trianglesDeSurface(id) ?? [];
+      const tri = sansDessous(id, trianglesDeSurface(id) ?? []);
       if (tri.length) elements.push({ nom: surfaces().find((x) => x.id === id)?.nom ?? 'Terrain', triangles: tri });
     }
     ouvrirVue3d(elements, 'Plateformes en 3D');
@@ -1949,6 +2055,16 @@ export function ouvrirPlateformes({
     const b = ev.target.closest('button');
     if (!b) return;
     const pf = choisie();
+    if (b.dataset.action === 'structure-garder' && pf?.structure) {
+      const nom = await demanderTexte({ titre: 'Nom de la structure (pour tous les projets, par Drive)', valeur: pf.structure.nom && pf.structure.nom !== 'Tapée' ? pf.structure.nom : '' });
+      if (!nom?.trim()) return;
+      const liste = (lireListesPartagees().structures ?? []).filter((x) => x.nom !== nom.trim());
+      const nouvelle = { id: nouvelIdentifiant(), nom: nom.trim(), couches: structuredClone(pf.structure.couches) };
+      ecrireListesPartagees({ ...lireListesPartagees(), structures: [...liste, nouvelle] });
+      pf.structure = structuredClone(nouvelle);
+      message(`Structure « ${nouvelle.nom} » gardée dans la bibliothèque`, 3000, { ok: true });
+      return enregistrer();
+    }
     // 0.374.0 : étapes créées par l'utilisateur (rangement, ordre)
     if (b.dataset.action === 'etape-ajouter') {
       const nom = await demanderTexte({ titre: 'Nom de l\'étape', valeur: `Étape ${(projet().etapesPlateformes ?? []).length + 1}` });
@@ -2008,6 +2124,12 @@ export function ouvrirPlateformes({
     }
     if (b.dataset.action === 'retour') return fermer();
     if (b.dataset.outil) {
+      // 0.374.0 (demande du 30.11) : nouvelle plateforme : ses réglages AVANT le 1er clic.
+      if (b.dataset.outil === 'plateforme' && !lectureSeule()) {
+        const reglages = await demanderReglagesNouvelle();
+        if (!reglages) return;
+        etat.reglagesNouvelle = reglages;
+      }
       etat.outil = b.dataset.outil;
       etat.saisie = null;
       return majTout();
@@ -2045,6 +2167,24 @@ export function ouvrirPlateformes({
     }
     if (b.dataset.action === 'fond-calques') {
       return ouvrirGestionCalques({ plans: () => plans().filter((p) => p.visible !== false && !(fondPf().plansCaches ?? []).includes(p.id)), plan: () => ({ fond: fondPf() }), avantChangement: () => true, enregistrer: () => modifie(), redessiner: () => redessiner() });
+    }
+    if (b.dataset.action === 'ortho') {
+      etat.ortho = !etat.ortho;
+      return majTout();
+    }
+    if (b.dataset.pastille) {
+      pastilleOuverte = pastilleOuverte === b.dataset.pastille ? null : b.dataset.pastille;
+      return majPastilles();
+    }
+    if (b.dataset.action === 'pastille-coupe') {
+      const premiere = coupes()[0];
+      if (premiere) etat.onglet = premiere.id;
+      else {
+        etat.outil = 'coupe';
+        etat.saisie = { coupe: 'c1' };
+        message('Coupe : cliquez les 2 bouts sur le plan.', 3000);
+      }
+      return majTout();
     }
     if (b.dataset.action === 'vue-3d') return ouvrir3d();
     if (b.dataset.action === 'remblayer') return remblayerContre();
@@ -2125,6 +2265,33 @@ export function ouvrirPlateformes({
   page.addEventListener('change', (ev) => setTimeout(() => changement(ev.target), 0));
   async function changement(c) {
     if (!c.isConnected && !c.dataset) return;
+    // 0.374.0 : menus des pastilles Fond / Plan / Points
+    if (c.dataset.pastilleFond) {
+      const f = fondPf();
+      const cle = c.dataset.pastilleFond;
+      f[cle] = c.checked;
+      if (cle === 'carte' && f.carte) f.ortho = false;
+      if (cle === 'ortho' && f.ortho) f.carte = false;
+      modifie();
+      majTout();
+      return redessiner();
+    }
+    if (c.dataset.pastillePlan) {
+      const caches = new Set(fondPf().plansCaches ?? []);
+      if (c.checked) caches.delete(c.dataset.pastillePlan);
+      else caches.add(c.dataset.pastillePlan);
+      fondPf().plansCaches = [...caches];
+      modifie();
+      majTout();
+      return redessiner();
+    }
+    if (c.dataset.pastillePoints) {
+      if (c.dataset.pastillePoints === 'points') fondPf().points = c.checked;
+      else etat.voir[c.dataset.pastillePoints] = c.checked;
+      modifie();
+      majTout();
+      return redessiner();
+    }
     const pf = choisie();
     if (!pf) return;
     if (c.dataset.pente !== undefined && pf.auto?.mode) return majTableau();
@@ -2190,6 +2357,29 @@ export function ouvrirPlateformes({
       u.source.terrainId = c.value || null;
       return enregistrer();
     }
+    // 0.374.0 : sur-largeur et structure
+    if (c.dataset.pfNombre === 'surLargeur') {
+      const v = nombre(c.value);
+      if (v === null || v < 0) return message('Sur-largeur : un nombre de mètres (0 = aucune).', 3000);
+      if (!avantChangement()) return;
+      if (v > 0) pf.surLargeur = v;
+      else delete pf.surLargeur;
+      return enregistrer();
+    }
+    if (c.dataset.structure === 'choisir') {
+      if (!avantChangement()) return;
+      const x = bibliothequeStructures().find((y) => y.id === c.value);
+      if (x) pf.structure = structuredClone(x);
+      else delete pf.structure;
+      return enregistrer();
+    }
+    if (c.dataset.structure === 'texte') {
+      const couches = lireCouches(c.value);
+      if (!avantChangement()) return;
+      if (couches) pf.structure = { id: null, nom: 'Tapée', couches };
+      else delete pf.structure;
+      return enregistrer();
+    }
     if (c.dataset.pf === 'etapeId') {
       let id = c.value || null;
       if (id === '__nouvelle') {
@@ -2237,6 +2427,11 @@ export function ouvrirPlateformes({
 
   page.addEventListener('keydown', (ev) => {
     const dansChamp = ev.target.matches?.('input, select, textarea');
+    if (ev.key === 'F8') { // 0.374.0 : Ortho
+      ev.preventDefault();
+      etat.ortho = !etat.ortho;
+      return majTout();
+    }
     if (ev.key.toLowerCase() === 'z' && (ev.ctrlKey || ev.metaKey) && !dansChamp) {
       ev.preventDefault();
       return annuler();
