@@ -34,6 +34,8 @@ import { creerEcranVolumes, texteBase } from './volumes/ecran.js';
 import { preparerPhoto } from './photos/photo.js';
 import { creerEcranExport, telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
 import { definirMiseEnPage } from './export/feuille-commune.js';
+import { creerOutilsConstruction } from './plan/outils-construction.js';
+import { versEcran as versEcranVue } from './plan/vue.js';
 import { ouvrirMiseEnPage } from './export/fenetre-mise-en-page.js';
 import { reglagesMiseEnPage } from './topo/mise-en-page.js';
 import { ouvrirFenetreExport } from './export/fenetre-export.js';
@@ -6830,7 +6832,10 @@ function envoyerPlansChantierAuPlan() {
   const { menu, dessin } = preparerPlansChantier(plans, lireChoixPlansChantier(projet.id));
   const seul = elementSeul();
   const charge = bibliothequeChargee() ? 'b' : '';
-  plan.afficherPlansChantier({ menu, dessin: seul ? [] : dessin.map((d) => ({ ...d, signature: d.signature + charge })) });
+  const liste = seul ? [] : dessin.map((d) => ({ ...d, signature: d.signature + charge }));
+  // 0.377.0 : lignes de construction du levé (Édition Lever), sur le même canvas
+  if ((projet.constructionsLeve ?? []).length || constructionsLeve.actif()) liste.push({ constructionsLeve: true, signature: JSON.stringify([projet.constructionsLeve ?? [], constructionsLeve.etat]) });
+  plan.afficherPlansChantier({ menu, dessin: liste });
 }
 
 function plansPourLePlan() {
@@ -7235,6 +7240,20 @@ function nomProposeAjout() {
   return '';
 }
 
+// 0.377.0 (demande du 30.11) : lignes de construction dans « Édition Lever » (ajout de points à la main, PC) : les mêmes
+// outils que Métré / Plateformes / Plans de chantier ; rangées dans le projet (projet.constructionsLeve), dessinées sur
+// le canvas des plans de chantier du plan principal, et utilisées par les accroches de l'ajout.
+const constructionsLeve = creerOutilsConstruction({
+  lignes: () => (projet.constructionsLeve ??= []),
+  nouvelId: () => nouvelIdentifiant(),
+  enregistrer: () => {
+    modifie();
+    envoyerPlansChantierAuPlan();
+  },
+  message: (t, d) => afficherMessage(t, d),
+  peutModifier: () => !refuserEnLectureSeule(),
+});
+
 function commencerAjout() {
   if (refuserEnLectureSeule()) return;
   if (!leveEnCours() || !stockEnCours()) {
@@ -7258,6 +7277,7 @@ function arreterAjout() {
   if (!ajoutLevee.actif) return;
   ajoutLevee.actif = false;
   ajoutLevee.choix = null;
+  constructionsLeve.arreter();
   document.querySelector('.barre-ajout')?.remove();
   envoyerImplantationAuPlan();
   plan.rafraichirImplantation();
@@ -7285,8 +7305,19 @@ function dessinerBarreAjout() {
         plan.rafraichirImplantation();
       } else if (action === 'fin-ajout') arreterAjout();
     });
+    barre.addEventListener('click', (evenement) => {
+      const bc = evenement.target.closest('button[data-construction]');
+      if (!bc) return;
+      constructionsLeve.basculer(bc.dataset.construction);
+      dessinerBarreAjout();
+      envoyerPlansChantierAuPlan();
+    });
+    barre.addEventListener('change', (evenement) => {
+      const c = evenement.target;
+      if (c.dataset.constructionChamp) constructionsLeve.changer(c.dataset.constructionChamp, c.value);
+    });
     barre.addEventListener('keydown', (evenement) => {
-      if (evenement.key === 'Enter') validerAjout();
+      if (evenement.key === 'Enter' && !evenement.target.dataset?.constructionChamp) validerAjout();
     });
     document.querySelector('#plan .plan-cadre').append(barre);
   }
@@ -7297,6 +7328,8 @@ function dessinerBarreAjout() {
       ${ACCROCHES_AJOUT.map(([cle, titre]) => `<button type="button" class="puce-choix ${ajoutLevee.accroche === cle ? 'actif' : ''}" data-action="accroche-ajout" data-valeur="${cle}">${titre}</button>`).join('')}
       <button type="button" class="bouton" data-action="fin-ajout">Terminé</button>
     </div>
+    <div class="ligne-barre-pointage ligne-construction-ajout">${constructionsLeve.htmlBoutons()}</div>
+    ${constructionsLeve.actif() ? `<p class="aide-pointage">${echapper(constructionsLeve.consigne() ?? '')}</p>` : ''}
     ${c ? `<div class="choix-pointage">
       <span class="coordonnees-pointage">E ${formaterNombre(c.est)} · N ${formaterNombre(c.nord)}</span>
       <label>Nom<input type="text" data-pointage="nom" value="${echapper(nomProposeAjout())}" autocomplete="off" autocapitalize="characters" /></label>
@@ -7311,6 +7344,15 @@ function toucherPourAjout(position, tolerance) {
   const sources = ajoutLevee.accroche === 'point'
     ? { lignes: [], cercles: [], points: pointsDuProjet() }
     : sourcesDesPlans(plansAccrochables(), position, tolerance);
+  // 0.377.0 : les lignes de construction servent aussi à l'accroche
+  if (ajoutLevee.accroche !== 'point') sources.lignes = [...(sources.lignes ?? []), ...constructionsLeve.sources()];
+  if (constructionsLeve.actif()) {
+    const trouve = accrocher(ajoutLevee.accroche, position, tolerance, avecToutesLesLignes(ajoutLevee.accroche, sources)) ?? position;
+    constructionsLeve.clic([trouve.est, trouve.nord], [position.est, position.nord], tolerance);
+    dessinerBarreAjout();
+    envoyerPlansChantierAuPlan();
+    return;
+  }
   const trouve = accrocher(ajoutLevee.accroche, position, tolerance, avecToutesLesLignes(ajoutLevee.accroche, sources));
   if (!trouve) {
     const quoi = { point: 'Aucun point du projet', sommet: 'Aucun sommet', milieu: 'Aucune ligne', ligne: 'Aucune ligne', croisement: 'Aucun croisement de lignes', centre: 'Aucun cercle' }[ajoutLevee.accroche];
@@ -7346,6 +7388,19 @@ async function validerAjout() {
     return;
   }
   const point = { est: ajoutLevee.choix.est, nord: ajoutLevee.choix.nord, altitude, source: 'accroche', creeLe: new Date().toISOString(), creePar: nomDeLAppareil() };
+  // 0.377.0 (demande du 30.11) : Levé chantier : le point tapé à la main prend les attributs choisis (libellé, nature, Ø,
+  // profondeur…), comme un point pris au GNSS (radier, 3 coins…).
+  if (stock.nature === 'chantier') {
+    const chantier = lireAttributsChantier(libelleChantier(terrain.chantier.libelle), terrain.chantier);
+    if (chantier.erreur) {
+      refuser(`Point refusé : ${chantier.erreur}`);
+      return;
+    }
+    ajoutLevee.choix = null;
+    prendrePointChantier(leve, stock, nomTape, point, chantier.attributs);
+    dessinerBarreAjout();
+    return;
+  }
   const role = await controlerPlacePoint(stock, leveDirect.role, point);
   if (!role) return;
   const nomVoulu = role === leveDirect.role ? nomTape : '';
@@ -8535,7 +8590,10 @@ const plan = creerPlan(document.querySelector('#plan'), {
     ecrireChoixPlanChantier(projet.id, id, changements);
     envoyerPlansChantierAuPlan();
   },
-  dessinerChantier: (ctx, vue, liste) => dessinerPlansChantierSurPlan(ctx, vue, liste, projet.symboles, envoyerPlansChantierAuPlan),
+  dessinerChantier: (ctx, vue, liste) => {
+    dessinerPlansChantierSurPlan(ctx, vue, liste.filter((d) => !d.constructionsLeve), projet.symboles, envoyerPlansChantierAuPlan);
+    if (liste.some((d) => d.constructionsLeve)) constructionsLeve.dessiner(ctx, (e, n) => versEcranVue(e, n, vue));
+  },
   // 0.262.0 : coupe en plan des maquettes IFC (choix de la tablette).
   lireCoupeIfc: () => ({ niveaux: niveauxDesIfc((projet.plansDxf ?? []).filter(estPlanIfc)), choix: lireChoixCoupeIfc(projet.id), altitude: altitudeIfcDeLaTablette().altitude }),
   quandChoisirCoupeIfc: (choix) => choisirCoupeIfc(choix),

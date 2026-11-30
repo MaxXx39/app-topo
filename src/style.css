@@ -15859,3 +15859,12 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .table-couches input[type='text']:not(.hv) { width: 100%; box-sizing: border-box; }
 .liste-pf-etapes .ligne-decapage { padding: 5px 8px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--surface); }
 .liste-pf-etapes .ligne-decapage .vols-etape { flex-direction: row; align-items: center; gap: 6px; }
+/* 0.377.0 : outils de construction dans la barre d'ajout de points (Édition Lever) */
+.barre-ajout .ligne-construction-ajout { flex-wrap: wrap; }
+.barre-ajout .groupe-construction { flex-wrap: wrap; }
+.barre-ajout .groupe-construction .outil-ruban { min-width: 40px; min-height: 40px; padding: 2px 4px; }
+.barre-ajout .ligne-construction-ajout { display: flex; flex-direction: row; align-items: center; }
+.barre-ajout .groupe-construction { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; gap: 2px; }
+.barre-ajout .groupe-construction .outil-ruban { color: #e2e8f0; border-color: transparent; background: transparent; }
+.barre-ajout .groupe-construction .outil-ruban.actif { color: #fde68a; border-color: #fde68a; background: rgba(253, 230, 138, 0.12); }
+.barre-ajout .champ-construction { color: #e2e8f0; }
