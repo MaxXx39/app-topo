@@ -36,6 +36,8 @@ export const CATEGORIES_ZONE = [
   { cle: 'autre', nom: 'Autre', couleur: '#a855f7' },
   // 0.312.0 (demande du 24.11) : la zone « Bâtiment » a un Z bas et un Z haut, visibles sur la vue de côté (couleur proposée, à confirmer).
   { cle: 'batiment', nom: 'Bâtiment', couleur: '#78716c' },
+  // 0.376.0 (demande du 30.11) : survol interdit pour les grues (marge de sécurité tapée, voir topo/survol-grue.js).
+  { cle: 'survol', nom: 'Survol interdit (grue)', couleur: '#b91c1c' },
 ];
 
 // Styles de ligne (0.288.0, dimensions en mm sur le papier) :
