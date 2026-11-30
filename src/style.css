@@ -15856,3 +15856,4 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .ruban-plateformes .groupe-construction { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; }
 .ruban-plateformes .groupe-construction .champ-construction { align-self: center; }
 .ruban-calage.ruban-plateformes { flex-wrap: wrap; overflow-x: visible; }
+.table-couches input[type='text']:not(.hv) { width: 100%; box-sizing: border-box; }

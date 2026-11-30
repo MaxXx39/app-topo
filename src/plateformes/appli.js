@@ -15,7 +15,7 @@ import { demanderCases } from '../outils/choix.js';
 import { ouvrirVue3d } from '../plan/vue3d.js';
 import { webglDisponible } from '../vue3d/fenetre.js';
 import { ouvrirBibliothequeStructures } from './bibliotheque-structures.js';
-import { svgSchemaStructure } from '../topo/plateforme-structure.js';
+import { svgSchemaStructure, couleurMateriau } from '../topo/plateforme-structure.js';
 import { creerOutilsConstruction } from '../plan/outils-construction.js';
 import { lignesPourAccroche } from '../topo/constructions.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
@@ -740,7 +740,12 @@ export function ouvrirPlateformes({
       <p class="aide-calage">Talus de chaque côté : dans le tableau (cocher plusieurs lignes pour tout changer d'un coup).</p>
       ${r?.erreursTalus?.length ? `<p class="note-calage alerte">⚠ ${r.erreursTalus.map(echapper).join('<br>')}</p>` : ''}`,
       structure: `<label class="champ-calage"><span>De la bibliothèque</span><select data-structure="choisir"><option value="">— aucune / tapée —</option>${bibliothequeStructures().map((x) => `<option value="${echapper(x.id)}" ${x.id === pf.structure?.id ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}</select></label>
-      <label class="champ-calage"><span>Couches (cm puis matériau, séparées par ;)</span><input type="text" data-structure="texte" value="${echapper(texteCouchesCm(pf.structure))}" placeholder="5 Enrobé; 5 Grave 0/16; 40 Grave 0/45; Géotextile"></label>
+      <table class="mesures-metre table-couches"><thead><tr><th>Couche (du haut vers le bas)</th><th class="nb">cm</th><th></th></tr></thead><tbody>
+        ${(pf.structure?.couches ?? []).map((k, i) => `<tr data-couche-pf="${i}"><td><input type="text" data-couche-pf-champ="materiau" value="${echapper(k.materiau)}" maxlength="40" aria-label="Matériau de la couche ${i + 1}"></td>
+          <td class="nb"><input type="text" inputmode="decimal" class="hv" data-couche-pf-champ="cm" value="${Math.round(Number(k.epaisseur) * 1000) / 10}" aria-label="Épaisseur en cm"></td>
+          <td><button type="button" class="bouton-lien" data-retirer-couche-pf="${i}" aria-label="Retirer la couche">✕</button></td></tr>`).join('')}
+      </tbody></table>
+      <button type="button" class="bouton-secondaire petit" data-action="ajouter-couche-pf">＋ Couche</button>
       ${pf.structure?.couches?.length ? `<div data-zone="schema-structure"></div><p class="aide-calage">${echapper(texteStructure(pf.structure))} · épaisseur ${f3(epaisseurTotale(pf.structure))} m : terrassement au fond de forme</p>
       <button type="button" class="bouton-secondaire petit" data-action="structure-garder">＋ Garder dans la bibliothèque</button>
       ${r?.quantitesStructure ? `<table class="quantites-structure"><tbody>${r.quantitesStructure.map((q) => `<tr><td>${echapper(q.materiau)}</td><td>${q.volume != null ? `${q.volume.toFixed(1)} m³` : `${q.surface.toFixed(1)} m²`}</td></tr>`).join('')}</tbody></table>` : ''}` : ''}
@@ -2111,9 +2116,30 @@ export function ouvrirPlateformes({
     for (const u of [...liste(), ...groupes()]) if (u.terrainId) ids.add(u.terrainId);
     return [...ids];
   }
+  // 0.377.0 (demande du 30.11) : couches de la structure visibles sur les coupes : le dessus fini, puis le dessous de chaque
+  // couche (dessus − épaisseurs cumulées), de la couleur du matériau. Le dessous de la dernière = fond de forme (la surface).
+  function couchesPourCoupe() {
+    const rvb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const res = [];
+    for (const pf of liste()) {
+      const r = resultats().get(pf.id);
+      const couches = pf.structure?.couches ?? [];
+      if (!couches.length || !r?.trianglesDessus?.length) continue;
+      res.push({ id: `couche:${pf.id}:dessus`, nom: `${pf.nom} · dessus fini`, nature: 'plateforme', couleur: rvb(couleurMateriau(couches[0])), triangles: r.trianglesDessus });
+      let cumul = 0;
+      couches.forEach((k, i) => {
+        cumul += Number(k.epaisseur) || 0;
+        if (!(Number(k.epaisseur) > 0) || i === couches.length - 1) return;
+        const d = cumul;
+        res.push({ id: `couche:${pf.id}:${i}`, nom: `${pf.nom} · sous ${k.materiau}`, nature: 'plateforme', couleur: rvb(couleurMateriau(couches[i + 1] ?? k)), triangles: r.trianglesDessus.map((t) => t.map((p) => ({ ...p, altitude: p.altitude - d }))) });
+      });
+    }
+    return res;
+  }
   outilsPlan?.entrer({
     parent: page,
     idsSurfaces: idsSurfacesPlateformes,
+    surfacesEnPlus: couchesPourCoupe,
     commencerTrace: (coupe) => {
       etat.outil = 'coupe';
       etat.saisie = { coupeId: coupe.id };
@@ -2218,6 +2244,18 @@ export function ouvrirPlateformes({
     const b = ev.target.closest('button');
     if (!b) return;
     const pf = choisie();
+    if (b.dataset.action === 'ajouter-couche-pf' && pf) {
+      if (!avantChangement()) return;
+      pf.structure = { id: null, nom: 'Tapée', couches: [...(pf.structure?.couches ?? []), { materiau: 'Grave 0/45', epaisseur: 0.3 }] };
+      return enregistrer();
+    }
+    if (b.dataset.retirerCouchePf !== undefined && pf?.structure) {
+      if (!avantChangement()) return;
+      const couches = pf.structure.couches.filter((_, i) => i !== Number(b.dataset.retirerCouchePf));
+      if (couches.length) pf.structure = { ...pf.structure, id: null, nom: 'Tapée', couches };
+      else delete pf.structure;
+      return enregistrer();
+    }
     if (b.dataset.action === 'bibliotheque-materiaux') {
       return ouvrirBibliothequeStructures({ parent: page, nouvelId: () => nouvelIdentifiant(), quandChange: () => majPanneau(), message });
     }
@@ -2596,6 +2634,26 @@ export function ouvrirPlateformes({
       const x = bibliothequeStructures().find((y) => y.id === c.value);
       if (x) pf.structure = structuredClone(x);
       else delete pf.structure;
+      return enregistrer();
+    }
+    // 0.377.0 (demande du 30.11) : couches tapées dans un petit tableau (une ligne par couche : matériau, cm)
+    if (c.dataset.couchePfChamp) {
+      const i = Number(c.closest('[data-couche-pf]')?.dataset.couchePf);
+      const couche = pf.structure?.couches?.[i];
+      if (!couche) return majPanneau();
+      if (c.dataset.couchePfChamp === 'cm') {
+        const v = nombre(c.value);
+        if (v === null || v < 0) {
+          message('Épaisseur illisible (en cm, exemple : 40 ; 0 pour un géotextile).', 3500);
+          return majPanneau();
+        }
+        if (!avantChangement()) return;
+        couche.epaisseur = Math.round(v * 10) / 1000;
+      } else {
+        if (!avantChangement()) return;
+        couche.materiau = c.value.trim() || couche.materiau;
+      }
+      pf.structure = { ...pf.structure, id: null, nom: 'Tapée' };
       return enregistrer();
     }
     if (c.dataset.structure === 'texte') {

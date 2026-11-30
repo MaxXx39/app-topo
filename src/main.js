@@ -8852,8 +8852,9 @@ fenetreCoupes = creerFenetreCoupes({
   obtenirCartouche: () => cartoucheActif(projet),
   message: (texte) => afficherMessage(texte),
   obtenirParent: () => contexteOutils?.parent ?? document.body,
-  obtenirSurfaces: () => surfacesDesOutils().map((s) => ({ id: s.id, nom: s.nom, nature: s.nature })),
-  obtenirProfil: (surfaceId, coupe) => profilSurface(trianglesDeSurface(surfaceId), coupe.debut, coupe.fin),
+  // 0.377.0 : une page (Plateformes) peut ajouter des surfaces à elle (couches de la structure), avec leur couleur [r, v, b].
+  obtenirSurfaces: () => [...surfacesDesOutils().map((s) => ({ id: s.id, nom: s.nom, nature: s.nature })), ...(contexteOutils?.surfacesEnPlus?.() ?? []).map(({ id, nom, nature, couleur }) => ({ id, nom, nature, couleur }))],
+  obtenirProfil: (surfaceId, coupe) => profilSurface((contexteOutils?.surfacesEnPlus?.() ?? []).find((s) => s.id === surfaceId)?.triangles ?? trianglesDeSurface(surfaceId), coupe.debut, coupe.fin),
   obtenirPoints: () => pointsAffiches ?? [],
   altitudeReference: altitudeReferenceCoupe,
   // 0.369.0 : maquettes IFC et bâtiments 3D montrés, réseaux, limites du cadastre montré.
