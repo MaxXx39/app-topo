@@ -15819,3 +15819,15 @@ dialog.page-metre[open] {
 body.corps-autre-fenetre-3d { margin: 0; background: #0f172a; overflow: hidden; }
 dialog.dans-autre-fenetre { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; border: none; border-radius: 0; display: flex; flex-direction: column; }
 dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
+
+/* 0.377.0 : fenêtre « Mise en page » commune des PDF */
+.fenetre-mise-en-page { width: min(560px, 96vw); }
+.fenetre-mise-en-page .apercu-cartouche-mp { display: block; width: 100%; border: 1px solid var(--bordure); border-radius: 6px; margin: 4px 0 6px; background: #fff; }
+.fenetre-mise-en-page .ligne-mp { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: flex-end; }
+.fenetre-mise-en-page .ligne-mp .champ-calage { flex: 1 1 120px; }
+.fenetre-mise-en-page .ligne-cases-mp { gap: 2px 12px; }
+.fenetre-mise-en-page .logo-mp { max-height: 34px; max-width: 140px; border: 1px solid var(--bordure); border-radius: 4px; background: #fff; }
+.fenetre-mise-en-page input[type='number'] { width: 70px; }
+.fenetre-mise-en-page textarea { width: 100%; box-sizing: border-box; }
+.bouton-mise-en-page { align-self: flex-end; }
+.ligne-mise-en-page { display: flex; justify-content: flex-end; margin: 4px 0; }

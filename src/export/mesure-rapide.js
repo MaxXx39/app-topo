@@ -5,6 +5,7 @@
 // - DXF (R12, MN95) : calques MESURE_POINTS (points 3D), MESURE_NOMS (numéro / nom), MESURE_LIGNES
 //   (polyligne 3D, fermée dès 3 points) et MESURE_TEXTES (longueur de chaque côté, résumé).
 import { jsPDF } from 'jspdf';
+import { cartouchePiedDePage, nordCommun, barreCommune, miseCommune } from './feuille-commune.js';
 import { formaterNombre } from '../topo/format.js';
 import { COULEURS } from './pdf.js';
 import { ECHELLES, barreEchellePapier } from './echelle.js';
@@ -107,9 +108,11 @@ export function pdfMesureRapide({ mesure, titre = 'Mesure rapide', cartouche = {
   y = tableau(doc, y, 'Points', ['N°', 'Nom', 'Est', 'Nord', 'Altitude'], [12, 48, 40, 40, 30],
     mesure.points.map((p, i) => [String(i + 1), p.nom || '—', nombre(p.est), nombre(p.nord), nombre(p.altitude)]));
   if (mesure.cotes.length > 0) {
-    tableau(doc, y + 4, 'Côtés', ['Côté', 'Long. 2D', 'Long. 3D', 'Diff. alt.', 'Pente'], [30, 37, 37, 33, 33],
+    y = tableau(doc, y + 4, 'Côtés', ['Côté', 'Long. 2D', 'Long. 3D', 'Diff. alt.', 'Pente'], [30, 37, 37, 33, 33],
       mesure.cotes.map((c) => [`${c.de} - ${c.a}`, nombre(c.longueur2d), nombre(c.longueur3d), nombre(c.deltaH), pente(c.pente)]));
   }
+  // 0.377.0 : cartouche de la mise en page commune en bas de page.
+  cartouchePiedDePage(doc, { largeur: 210, hauteur: 297 }, y, { ...cartouche, titre }, { format: 'a4', sens: 'portrait', marge: MARGE });
   return doc.output('blob');
 }
 
@@ -138,6 +141,15 @@ function croquis(doc, { points, cotes }, x, y, l, h, fond = null) {
     doc.circle(px, py, 1, 'F');
     doc.text(nomDuPoint(p, i), px + 1.8, py - 1.8);
   });
+  // 0.377.0 : flèche du Nord et barre d'échelle de la mise en page commune (sinon les anciennes).
+  const r = miseCommune();
+  if (r) {
+    const k = 297 / 420;
+    const t = 12 * k * (r.nordTaille / 100);
+    nordCommun(doc, x + l - 1.1 * t, y + 1.25 * t, k, r);
+    barreCommune(doc, x + 6, y + h - 9, 40, k, r, denominateur);
+    return y + h;
+  }
   // Nord.
   doc.setDrawColor(...COULEURS.texte);
   doc.line(x + l - 8, y + 14, x + l - 8, y + 5);

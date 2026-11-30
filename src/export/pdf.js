@@ -21,6 +21,9 @@ import { lireLibelles, couleurDuNom, couleurDeLigne } from '../leve/libelles.js'
 // Logo Perrin, dans le fichier PDF (image JPEG de 406 × 104 pixels, écrite dans le code).
 import logoPerrin from '../assets/logo-perrin.jpg?inline';
 import { contenuDuPlan, zoneDe } from './zone-plan.js';
+// 0.377.0 : mise en page commune des PDF (mêmes cartouche, Nord, barre d'échelle et titre que Plans de chantier, en vrais traits)
+import { miseCommune, nordCommun, barreCommune, cartoucheCommun, titreCommun } from './feuille-commune.js';
+import { tailleElements, cartoucheEnColonne, titreDansCadre, champsDuCartouche } from '../topo/mise-en-page.js';
 
 export { zoneDe };
 
@@ -63,6 +66,10 @@ export function appliquerFormat(format, orientation = 'paysage') {
   CADRE_PLAN = mise.cadrePlan;
   COLONNE = mise.colonne;
   Y_CARTOUCHE = PAGE.hauteur - PAGE.marge - 2 - HAUTEUR_LOGO_CARTOUCHE - LIGNES_CARTOUCHE * HAUTEUR_LIGNE_CARTOUCHE;
+  PAGE.format = format;
+  // Mise en page commune : le cartouche est plus bas (36 mm en A3) ; la colonne descend jusqu'à lui.
+  const r = miseCommune();
+  if (r) Y_CARTOUCHE = r.cartoucheActif ? boitesCartoucheCommun(r).haut - 2 : PAGE.hauteur - PAGE.marge - 2;
   return { page: PAGE, cadrePlan: CADRE_PLAN, colonne: COLONNE, yCartouche: Y_CARTOUCHE };
 }
 appliquerFormat('a4');
@@ -348,6 +355,12 @@ export function terminerCadrePlan(doc, echelle, sources) {
   doc.restoreGraphicsState();
   dessinerBarreEchelle(doc, echelle);
   dessinerNord(doc);
+  // 0.377.0 : titre de la mise en page commune (bandeau en haut du cadre du plan), s'il est choisi
+  const r = miseCommune();
+  if (r?.titrePage.actif) {
+    const k = tailleElements(PAGE);
+    titreCommun(doc, titreDansCadre(CADRE_PLAN, k, r), k, r, champsDuCartouche({ echelle }, r, texteFormat()));
+  }
   if (sources.length > 0) {
     // Mention obligatoire de la source du fond
     doc.setFontSize(5.5);
@@ -725,8 +738,15 @@ export function polygonePlein(doc, sommets, style = 'F') {
   doc.lines(ecarts, premier.x, premier.y, [1, 1], style, true);
 }
 
+/** Cadres du cartouche commun en bas de la colonne de droite (voir topo/mise-en-page.js). */
+function boitesCartoucheCommun(r) {
+  return cartoucheEnColonne({ x: COLONNE.x, largeur: COLONNE.largeur, hauteurPage: PAGE.hauteur, marge: 10 }, tailleElements(PAGE), r);
+}
+
 /** Barre d'échelle en bas à gauche du plan : 4 cases noires et blanches, et l'échelle écrite. */
 function dessinerBarreEchelle(doc, echelle) {
+  const r = miseCommune();
+  if (r) return barreCommune(doc, CADRE_PLAN.x + 6, CADRE_PLAN.y + CADRE_PLAN.hauteur - 9, 60, tailleElements(PAGE), r, echelle);
   const { metres, mm } = barreEchellePapier(echelle, 60);
   const x = CADRE_PLAN.x + 6;
   const y = CADRE_PLAN.y + CADRE_PLAN.hauteur - 9;
@@ -747,6 +767,13 @@ function dessinerBarreEchelle(doc, echelle) {
 
 /** Flèche du Nord en haut à droite du plan. */
 function dessinerNord(doc) {
+  const r = miseCommune();
+  if (r) {
+    const k = tailleElements(PAGE);
+    const t = 12 * k * (r.nordTaille / 100);
+    const titre = titreDansCadre(CADRE_PLAN, k, r);
+    return nordCommun(doc, CADRE_PLAN.x + CADRE_PLAN.largeur - 1.1 * t, CADRE_PLAN.y + (titre?.h ?? 0) + 1.25 * t, k, r);
+  }
   const x = CADRE_PLAN.x + CADRE_PLAN.largeur - 10;
   const y = CADRE_PLAN.y + 8;
   doc.setFillColor(...COULEURS.texte);
@@ -927,6 +954,12 @@ function dessinerColonne(doc, calcules, cartouche, { choix, relief, ecarts, comp
 
 /** Cartouche en bas à droite : logo, puis affaire, lieu, date, dessiné par, échelle, coordonnées, fichier. */
 export function dessinerCartouche(doc, cartouche) {
+  const r = miseCommune();
+  if (r) {
+    if (!r.cartoucheActif) return;
+    const { cartouche: K, texteCartouche: T } = boitesCartoucheCommun(r);
+    return cartoucheCommun(doc, K, T, tailleElements(PAGE), r, champsDuCartouche(cartouche, r, texteFormat()));
+  }
   const x = COLONNE.x;
   // Cartouche en bas à droite
   const lignesCartouche = [
@@ -959,6 +992,11 @@ export function dessinerCartouche(doc, cartouche) {
     doc.text(texte, x + 1.5, yl + 5.2);
   });
   doc.setFont('helvetica', 'normal');
+}
+
+/** « A4 paysage » : format de la feuille en cours. */
+function texteFormat() {
+  return `${String(PAGE.format ?? 'a4').toUpperCase()} ${PAGE.orientation ?? 'paysage'}`;
 }
 
 /** Trait de chaque coupe sur le plan (tirets bleu nuit), avec son nom à chaque bout (A et A'). */

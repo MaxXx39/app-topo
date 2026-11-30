@@ -1,0 +1,165 @@
+// Fenêtre « Mise en page » commune des PDF (0.377.0, décision du 30.11 : une fenêtre commune, un réglage par projet).
+// Mêmes réglages que Plans de chantier : cartouche sur mesure (informations, tailles, couleurs), logos, texte au-dessus,
+// flèche du Nord, barre d'échelle, titre. Rangé dans projet.miseEnPage (part sur Drive avec le projet).
+// Le papier, le sens et l'échelle restent choisis dans la fenêtre Exporter de chaque PDF.
+import { echapper } from '../outils/echapper.js';
+import { bulle } from '../aide/bulles.js';
+import { CHAMPS_CARTOUCHE, COULEUR_TEXTE_CARTOUCHE, COULEURS_DEFAUT_CARTOUCHE, STYLES_NORD, STYLES_BARRE, STYLES_TITRE, ELEMENTS_TITRE } from '../topo/feuille-chantier.js';
+import { reglagesMiseEnPage, champsDuCartouche } from '../topo/mise-en-page.js';
+import { dessinerApercuCartouche, chargerLogos, chargerImage, LOGOS_LIVRES } from '../plans-chantier/feuille.js';
+
+const NOMS_LOGOS = { perrin: 'Perrin', natalini: 'Natalini', ronchi: 'Ronchi' };
+
+/** Ouvre la fenêtre. projet() : le projet ouvert ; modifie() : à appeler après un changement ; message(texte, durée). */
+export function ouvrirMiseEnPage({ projet, modifie, message = () => {}, lectureSeule = () => false }) {
+  const fenetre = document.createElement('dialog');
+  fenetre.className = 'fenetre-choix fenetre-mise-en-page';
+  document.body.append(fenetre);
+  const f = () => (projet().miseEnPage ??= {});
+  const ouvertes = new Set(['cartouche']);
+
+  function changer(fonction) {
+    if (lectureSeule()) {
+      message('Projet ouvert en lecture seule ici : rien n\'est modifié.', 4000);
+      return dessiner();
+    }
+    fonction(f());
+    modifie();
+    dessiner();
+  }
+
+  function dessiner() {
+    const r = reglagesMiseEnPage(projet());
+    const champs = champsDuCartouche({ affaire: projet().affaire ?? '', lieu: projet().nom ?? '', echelle: 500 }, r, 'A3 paysage');
+    const perso = r.cartouchePerso?.champs ?? {};
+    const section = (cle, titre, contenu) => `<details class="categorie-metre" data-section="${cle}" ${ouvertes.has(cle) ? 'open' : ''}><summary>${titre}</summary><div class="corps-categorie-metre">${contenu}</div></details>`;
+    const caseC = (attr, coche, texte) => `<label class="case"><input type="checkbox" data-mp="${attr}" ${coche ? 'checked' : ''}> ${texte}</label>`;
+    const liste = (attr, options, valeur) => `<select data-mp="${attr}">${options.map(([c, t]) => `<option value="${c}" ${c === valeur ? 'selected' : ''}>${echapper(t)}</option>`).join('')}</select>`;
+    const champ = (titre, html) => `<label class="champ-calage"><span>${titre}</span>${html}</label>`;
+    const nombre = (attr, v, mini, maxi, pas = 1) => `<input type="number" data-mp="${attr}" value="${v}" min="${mini}" max="${maxi}" step="${pas}">`;
+    const couleur = (attr, v) => `<input type="color" data-mp="${attr}" value="${echapper(v)}">`;
+    fenetre.innerHTML = `<h2>Mise en page des PDF ${bulle('miseEnPage')}</h2>
+      <p class="aide-calage">Pour tous les PDF de ce projet.</p>
+      <canvas class="apercu-cartouche-mp" data-zone="apercu"></canvas>
+      ${section('cartouche', 'Cartouche', `${caseC('cartoucheActif', r.cartoucheActif, 'Cartouche sur la feuille')}
+        ${champ('Affaire - désignation (vide = celle du projet)', `<input type="text" data-mp="chantier" value="${echapper(r.chantier)}" maxlength="120">`)}
+        ${champ('Titre du plan (vide = celui de l\'export)', `<input type="text" data-mp="titre" value="${echapper(r.titre)}" maxlength="120">`)}
+        <div class="ligne-mp">${champ('Indice', `<input type="text" data-mp="indice" value="${echapper(r.indice)}" maxlength="8">`)}${champ('Dessiné par', `<input type="text" data-mp="auteur" value="${echapper(r.auteur)}" maxlength="60">`)}</div>
+        <table class="mesures-metre"><thead><tr><th>Information</th><th>Voir</th><th>Taille (pt)</th><th>Couleur</th></tr></thead><tbody>
+        ${CHAMPS_CARTOUCHE.map(([c, nom, taille]) => `<tr><td>${echapper(nom)}</td>
+          <td><input type="checkbox" data-mp-champ="${c}" data-quoi="visible" ${perso[c]?.visible !== false ? 'checked' : ''} aria-label="Voir ${echapper(nom)}"></td>
+          <td><input type="number" data-mp-champ="${c}" data-quoi="taille" value="${perso[c]?.taille ?? taille}" min="4" max="16" step="0.5" aria-label="Taille de ${echapper(nom)}"></td>
+          <td><input type="color" data-mp-champ="${c}" data-quoi="couleur" value="${echapper(perso[c]?.couleur ?? COULEURS_DEFAUT_CARTOUCHE[c] ?? COULEUR_TEXTE_CARTOUCHE)}" aria-label="Couleur de ${echapper(nom)}"></td></tr>`).join('')}</tbody></table>`)}
+      ${section('logos', `Logos (${r.logos.length})`, `${Object.keys(LOGOS_LIVRES).map((l) => caseC(`logo:${l}`, r.logos.includes(l), NOMS_LOGOS[l] ?? l)).join('')}
+        ${r.logos.filter((l) => !LOGOS_LIVRES[l]).map((l, i) => `<div class="ligne-mp"><img class="logo-mp" src="${echapper(l)}" alt="Logo choisi ${i + 1}"><button type="button" class="bouton-lien" data-action-mp="retirer-logo" data-i="${i}">Retirer</button></div>`).join('')}
+        <button type="button" class="bouton-secondaire" data-action-mp="ajouter-logo">＋ Autre image…</button>`)}
+      ${section('texte', 'Texte au-dessus du cartouche', `<textarea data-mp="texteCartouche.texte" rows="3" maxlength="300">${echapper(r.texteCartouche.texte)}</textarea>
+        <div class="ligne-mp">${champ('Taille (pt)', nombre('texteCartouche.taille', r.texteCartouche.taille, 4, 20, 0.5))}${champ('Couleur', couleur('texteCartouche.couleur', r.texteCartouche.couleur))}</div>
+        ${caseC('texteCartouche.fond', r.texteCartouche.fond, 'Fond blanc')}`)}
+      ${section('nord', 'Flèche du Nord', `${caseC('nord', r.nord, 'Flèche du Nord')}
+        <div class="ligne-mp">${champ('Style', liste('nordStyle', STYLES_NORD, r.nordStyle))}${champ('Taille (%)', nombre('nordTaille', r.nordTaille, 50, 250, 10))}${champ('Couleur', couleur('nordCouleur', r.nordCouleur))}</div>`)}
+      ${section('barre', 'Barre d\'échelle', `${caseC('barre', r.barre, 'Barre d\'échelle')}
+        <div class="ligne-mp">${champ('Style', liste('barreStyle', STYLES_BARRE, r.barreStyle))}${champ('Taille (%)', nombre('barreTaille', r.barreTaille, 50, 250, 10))}${champ('Couleur', couleur('barreCouleur', r.barreCouleur))}</div>
+        <div class="ligne-mp">${champ('Longueur (m, 0 = auto)', nombre('barreLongueur', r.barreLongueur, 0, 5000, 1))}${caseC('barreFond', r.barreFond, 'Fond blanc')}</div>`)}
+      ${section('titre', 'Titre de la feuille', `${caseC('titrePage.actif', r.titrePage.actif, 'Bandeau de titre en haut du plan')}
+        <div class="ligne-mp">${champ('Style', liste('titrePage.style', STYLES_TITRE, r.titrePage.style))}${champ('Taille (pt)', nombre('titrePage.taille', r.titrePage.taille, 8, 40, 1))}</div>
+        <div class="ligne-mp">${champ('Texte', couleur('titrePage.couleur', r.titrePage.couleur))}${champ('Fond / trait', couleur('titrePage.couleurFond', r.titrePage.couleurFond))}</div>
+        ${champ('Texte libre', `<input type="text" data-mp="titrePage.texteLibre" value="${echapper(r.titrePage.texteLibre)}" maxlength="120">`)}
+        <div class="ligne-mp ligne-cases-mp">${ELEMENTS_TITRE.filter(([c]) => c !== 'phase').map(([c, t]) => caseC(`titreElement:${c}`, r.titrePage.elements.includes(c), t)).join('')}</div>`)}
+      <div class="boutons-choix"><button type="button" class="bouton" data-action-mp="fermer">Fermer</button>
+        <button type="button" class="bouton-lien" data-action-mp="defaut">Remettre les réglages de départ</button></div>`;
+    const toile = fenetre.querySelector('[data-zone="apercu"]');
+    chargerLogos(r).then((logos) => {
+      if (!toile.isConnected) return;
+      dessinerApercuCartouche(toile, { r, champs, logos, dim: { l: 135, h: 36, k: 1 } });
+    });
+  }
+
+  const ecrire = (obj, chemin, valeur) => {
+    const [a, b] = chemin.split('.');
+    if (b) obj[a] = { ...(obj[a] ?? {}), [b]: valeur };
+    else obj[a] = valeur;
+  };
+
+  fenetre.addEventListener('toggle', (ev) => {
+    const cle = ev.target.dataset?.section;
+    if (cle) (ev.target.open ? ouvertes.add(cle) : ouvertes.delete(cle));
+  }, true);
+
+  fenetre.addEventListener('change', (ev) => {
+    const c = ev.target;
+    if (c.dataset.mpChamp) {
+      return changer((x) => {
+        const r = reglagesMiseEnPage(projet());
+        const champs = { ...(r.cartouchePerso?.champs ?? {}) };
+        const cle = c.dataset.mpChamp;
+        const v = c.dataset.quoi === 'visible' ? c.checked : c.dataset.quoi === 'taille' ? Number(c.value) : c.value;
+        champs[cle] = { ...(champs[cle] ?? {}), [c.dataset.quoi]: v };
+        x.cartouchePerso = { champs };
+      });
+    }
+    const cle = c.dataset.mp;
+    if (!cle) return;
+    if (cle.startsWith('logo:')) {
+      const l = cle.slice(5);
+      return changer((x) => {
+        const logos = reglagesMiseEnPage(projet()).logos.filter((y) => y !== l);
+        x.logos = (c.checked ? [l, ...logos] : logos).slice(0, 4);
+      });
+    }
+    if (cle.startsWith('titreElement:')) {
+      const e = cle.slice(13);
+      return changer((x) => {
+        const els = new Set(reglagesMiseEnPage(projet()).titrePage.elements);
+        if (c.checked) els.add(e);
+        else els.delete(e);
+        x.titrePage = { ...(x.titrePage ?? {}), elements: ELEMENTS_TITRE.map(([k]) => k).filter((k) => els.has(k)) };
+      });
+    }
+    const valeur = c.type === 'checkbox' ? c.checked : c.type === 'number' ? Number(c.value) : c.value;
+    changer((x) => ecrire(x, cle, valeur));
+  });
+
+  fenetre.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-action-mp]');
+    if (!b) return;
+    const a = b.dataset.actionMp;
+    if (a === 'fermer') return fenetre.close();
+    if (a === 'defaut') {
+      if (b.dataset.confirmer !== 'oui') {
+        b.dataset.confirmer = 'oui';
+        b.textContent = 'Tout remettre ? Toucher encore';
+        return;
+      }
+      return changer(() => { projet().miseEnPage = {}; });
+    }
+    if (a === 'retirer-logo') {
+      const autres = reglagesMiseEnPage(projet()).logos.filter((l) => !LOGOS_LIVRES[l]);
+      const enlever = autres[Number(b.dataset.i)];
+      return changer((x) => { x.logos = reglagesMiseEnPage(projet()).logos.filter((l) => l !== enlever); });
+    }
+    if (a === 'ajouter-logo') {
+      const entree = document.createElement('input');
+      entree.type = 'file';
+      entree.accept = 'image/png,image/jpeg';
+      const fichier = await new Promise((ok) => {
+        entree.addEventListener('change', () => ok(entree.files?.[0] ?? null));
+        entree.click();
+      });
+      if (!fichier) return;
+      const image = await chargerImage(URL.createObjectURL(fichier));
+      if (!image) return message(`« ${fichier.name} » n'est pas une image lisible.`, 5000);
+      const k = Math.min(1, 600 / Math.max(image.width, image.height));
+      const toile = document.createElement('canvas');
+      toile.width = Math.round(image.width * k);
+      toile.height = Math.round(image.height * k);
+      toile.getContext('2d').drawImage(image, 0, 0, toile.width, toile.height);
+      const adresse = toile.toDataURL(fichier.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.9);
+      changer((x) => { x.logos = [...reglagesMiseEnPage(projet()).logos, adresse].slice(0, 4); });
+    }
+  });
+  fenetre.addEventListener('close', () => fenetre.remove());
+  dessiner();
+  fenetre.showModal();
+  return fenetre;
+}

@@ -192,57 +192,7 @@ export function dessinerPage(ctx, donnees, prep, pxParMm, { avecTextes = true, l
   ctx.strokeRect(mm(c.x), mm(c.y), mm(c.l), mm(c.h));
   if (prep.r.nord) dessinerNord(ctx, mise.nord, s, prep.r.rotation, prep.r.nordStyle, prep.r.nordCouleur); // le nord tourne avec le plan (0.332.0) ; style et couleur au choix (0.337.0)
   if (prep.r.situation.actif) dessinerSituation(ctx, d, prep, s, quandTuile, texte);
-  if (prep.r.barre) {
-    const R = prep.r;
-    const b = barreDeLaFeuille(plan.echelle ?? 200, mise.barre.max, R.barreLongueur);
-    const x = mise.barre.x;
-    const y = mise.barre.y;
-    const f = R.barreTaille / 100;
-    const h = 1.6 * mise.k * f;
-    const tt = 6 * mise.k * f; // taille des chiffres
-    const coul = R.barreCouleur;
-    const largeur = R.barreStyle === 'texte' ? 40 * mise.k * f : b.mm + 14 * mise.k * f;
-    if (R.barreFond) { // 0.339.0 : fond blanc derrière l'échelle (réglable)
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.fillRect(mm(x - 2 * mise.k), mm(y - 6 * mise.k * f), mm(largeur), mm(9 * mise.k * f));
-    }
-    ctx.strokeStyle = coul;
-    ctx.lineWidth = Math.max(1, 0.2 * s);
-    if (R.barreStyle === 'texte') {
-      texte(`1:${plan.echelle ?? 200}`, x, y, tt * 1.4, { gras: true, couleur: coul });
-    } else if (R.barreStyle === 'simple') { // ligne graduée tous les quarts
-      ctx.beginPath();
-      ctx.moveTo(mm(x), mm(y + h));
-      ctx.lineTo(mm(x + b.mm), mm(y + h));
-      for (let i = 0; i <= 4; i++) {
-        ctx.moveTo(mm(x + (b.mm / 4) * i), mm(y + h));
-        ctx.lineTo(mm(x + (b.mm / 4) * i), mm(y + h - (i % 2 ? 1 : 2) * mise.k * f));
-      }
-      ctx.stroke();
-      texte('0', x, y - 2.2 * mise.k * f, tt, { align: 'center', couleur: coul });
-      texte(`${b.metres} m`, x + b.mm, y - 2.2 * mise.k * f, tt, { align: 'center', couleur: coul });
-    } else if (R.barreStyle === 'chiffres') { // ligne + chiffres 0, ½, 1
-      ctx.beginPath();
-      ctx.moveTo(mm(x), mm(y + h * 0.5));
-      ctx.lineTo(mm(x + b.mm), mm(y + h * 0.5));
-      ctx.stroke();
-      [0, 0.5, 1].forEach((u) => {
-        ctx.beginPath();
-        ctx.moveTo(mm(x + b.mm * u), mm(y));
-        ctx.lineTo(mm(x + b.mm * u), mm(y + h));
-        ctx.stroke();
-        texte(u === 0 ? '0' : `${Math.round(b.metres * u * 10) / 10}${u === 1 ? ' m' : ''}`, x + b.mm * u, y - 2.2 * mise.k * f, tt, { align: 'center', couleur: coul });
-      });
-    } else { // barre alternée (départ)
-      for (let i = 0; i < 4; i++) {
-        ctx.fillStyle = i % 2 ? '#ffffff' : coul;
-        ctx.fillRect(mm(x + (b.mm / 4) * i), mm(y), mm(b.mm / 4), mm(h));
-      }
-      ctx.strokeRect(mm(x), mm(y), mm(b.mm), mm(h));
-      texte('0', x, y - 2.2 * mise.k * f, tt, { align: 'center', couleur: coul });
-      texte(`${b.metres} m`, x + b.mm, y - 2.2 * mise.k * f, tt, { align: 'center', couleur: coul });
-    }
-  }
+  if (prep.r.barre) dessinerBarreEchelle(ctx, s, mise.barre, mise.k, prep.r, plan.echelle ?? 200, texte);
 
   // --- Planning des phases (diagramme de Gantt) à gauche du cartouche.
   if (prep.r.planning && mise.planning.l > 40 * mise.k) {
@@ -582,6 +532,67 @@ export function dessinerApercuCartouche(canvas, { r, champs, logos, dim }) {
   dessinerCartouche(ctx, s, { x: 0, y: ex, l: dim.l, h: dim.h }, dim.k, r, champs, logos, texte);
 }
 
+
+/**
+ * Barre d'échelle (0.377.0 : sortie de dessinerPage pour la mise en page commune des PDF). barre : { x, y, max } (mm) ;
+ * k : taille des éléments (A3 = 1) ; R : réglages (barreStyle, barreTaille, barreCouleur, barreFond, barreLongueur) ;
+ * echelle : dénominateur ; texte(t, x, y, taille, options) écrit un texte. ctx : toile, ou crayon PDF (export/crayon-pdf.js).
+ */
+export function dessinerBarreEchelle(ctx, s, barre, k, R, echelle, texte) {
+  const mm = (v) => v * s;
+  {
+    const b = barreDeLaFeuille(echelle, barre.max, R.barreLongueur);
+    const x = barre.x;
+    const y = barre.y;
+    const f = R.barreTaille / 100;
+    const h = 1.6 * k * f;
+    const tt = 6 * k * f; // taille des chiffres
+    const coul = R.barreCouleur;
+    const largeur = R.barreStyle === 'texte' ? 40 * k * f : b.mm + 14 * k * f;
+    if (R.barreFond) { // 0.339.0 : fond blanc derrière l'échelle (réglable)
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fillRect(mm(x - 2 * k), mm(y - 6 * k * f), mm(largeur), mm(9 * k * f));
+    }
+    ctx.strokeStyle = coul;
+    ctx.lineWidth = Math.max(1, 0.2 * s);
+    if (R.barreStyle === 'texte') {
+      texte(`1:${echelle}`, x, y, tt * 1.4, { gras: true, couleur: coul });
+    } else if (R.barreStyle === 'simple') { // ligne graduée tous les quarts
+      ctx.beginPath();
+      ctx.moveTo(mm(x), mm(y + h));
+      ctx.lineTo(mm(x + b.mm), mm(y + h));
+      for (let i = 0; i <= 4; i++) {
+        ctx.moveTo(mm(x + (b.mm / 4) * i), mm(y + h));
+        ctx.lineTo(mm(x + (b.mm / 4) * i), mm(y + h - (i % 2 ? 1 : 2) * k * f));
+      }
+      ctx.stroke();
+      texte('0', x, y - 2.2 * k * f, tt, { align: 'center', couleur: coul });
+      texte(`${b.metres} m`, x + b.mm, y - 2.2 * k * f, tt, { align: 'center', couleur: coul });
+    } else if (R.barreStyle === 'chiffres') { // ligne + chiffres 0, ½, 1
+      ctx.beginPath();
+      ctx.moveTo(mm(x), mm(y + h * 0.5));
+      ctx.lineTo(mm(x + b.mm), mm(y + h * 0.5));
+      ctx.stroke();
+      [0, 0.5, 1].forEach((u) => {
+        ctx.beginPath();
+        ctx.moveTo(mm(x + b.mm * u), mm(y));
+        ctx.lineTo(mm(x + b.mm * u), mm(y + h));
+        ctx.stroke();
+        texte(u === 0 ? '0' : `${Math.round(b.metres * u * 10) / 10}${u === 1 ? ' m' : ''}`, x + b.mm * u, y - 2.2 * k * f, tt, { align: 'center', couleur: coul });
+      });
+    } else { // barre alternée (départ)
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = i % 2 ? '#ffffff' : coul;
+        ctx.fillRect(mm(x + (b.mm / 4) * i), mm(y), mm(b.mm / 4), mm(h));
+      }
+      ctx.strokeRect(mm(x), mm(y), mm(b.mm), mm(h));
+      texte('0', x, y - 2.2 * k * f, tt, { align: 'center', couleur: coul });
+      texte(`${b.metres} m`, x + b.mm, y - 2.2 * k * f, tt, { align: 'center', couleur: coul });
+    }
+  }
+
+}
+
 function boite(ctx, b, s) {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(b.x * s, b.y * s, b.l * s, b.h * s);
@@ -590,8 +601,8 @@ function boite(ctx, b, s) {
   ctx.strokeRect(b.x * s, b.y * s, b.l * s, b.h * s);
 }
 
-/** Flèche du nord (le plan est toujours nord en haut). */
-function dessinerNord(ctx, n, s, rotation = 0, style = 'boussole', couleur = '#1b2b36') {
+/** Flèche du nord (le plan est toujours nord en haut). Exportée en 0.377.0 (mise en page commune des PDF). */
+export function dessinerNord(ctx, n, s, rotation = 0, style = 'boussole', couleur = '#1b2b36') {
   const x = n.x * s;
   const y = n.y * s;
   const t = n.t * s;

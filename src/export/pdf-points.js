@@ -2,6 +2,7 @@
 // les infos connues de chaque point (mêmes colonnes que le CSV), sur A4 paysage, autant de feuilles
 // que nécessaire. Option : des feuilles de photos à la suite (les photos rattachées aux points).
 import { jsPDF } from 'jspdf';
+import { cartouchePiedDePage } from './feuille-commune.js';
 import { TITRES_INFOS, TITRES_CHANTIER, TITRES_ANNOTATION, infosDuPoint, avecChantier, infosChantier, avecAnnotation, infosAnnotation } from './points.js';
 import { appliquerFormat, dessinerPagePhotos, PHOTOS_PAR_PAGE, COULEURS } from './pdf.js';
 
@@ -64,6 +65,8 @@ export function pdfPoints({ titre, points, roles = new Map(), cartouche = {}, ph
     doc.setFontSize(9);
     doc.text('Aucun point.', MARGE + 2, y + 2);
   }
+  // 0.377.0 : cartouche de la mise en page commune, en bas de la dernière page du tableau.
+  cartouchePiedDePage(doc, { largeur: 297, hauteur: 210 }, y, { ...cartouche, titre }, { format: 'a4', sens: 'paysage', marge: MARGE });
   // Feuilles de photos à la suite (case « avec les photos »).
   if (photos.length > 0) {
     appliquerFormat('a4');

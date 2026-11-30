@@ -1,0 +1,71 @@
+// Mise en page commune des PDF (0.377.0, demande du 30.11 : « l'onglet de mise en page de Plans de chantier pour tous les
+// exports PDF »). Un réglage par projet (projet.miseEnPage, part sur Drive avec le projet) : cartouche sur mesure, logos,
+// texte au-dessus du cartouche, flèche du Nord, barre d'échelle, titre, indice, auteur. Mêmes réglages et mêmes dessins
+// que Plans de chantier (topo/feuille-chantier.js, plans-chantier/feuille.js), mais en vrais traits (export/crayon-pdf.js).
+// Calculs sans écran. Unités : mm de papier.
+import { reglagesElements, cartouchePersoDe, texteCartoucheDe, titrePageDe, listeLogos, hauteurTitrePage, hauteurTexteCartouche } from './feuille-chantier.js';
+
+/** Réglages complétés de la mise en page du projet (valeurs de départ pour ce qui manque). */
+export function reglagesMiseEnPage(projet) {
+  const f = projet?.miseEnPage ?? {};
+  return {
+    ...reglagesElements(f),
+    nord: f.nord !== false,
+    barre: f.barre !== false,
+    cartouchePerso: cartouchePersoDe(f.cartouchePerso),
+    texteCartouche: texteCartoucheDe(f.texteCartouche),
+    titrePage: titrePageDe(f.titrePage),
+    logos: listeLogos(f),
+    indice: f.indice ?? 'A',
+    auteur: f.auteur ?? '',
+    titre: f.titre ?? '',
+    chantier: f.chantier ?? '',
+  };
+}
+
+/** Taille des éléments d'une feuille (A3 = 1, A4 ≈ 0,71), comme Plans de chantier. */
+export const tailleElements = (page) => Math.max(page.largeur, page.hauteur) / 420;
+
+/**
+ * Cartouche commun posé en bas d'une colonne (x, largeur) d'une feuille de hauteur « hauteurPage » avec une marge :
+ * { cartouche, texteCartouche (ou null), haut (mm : la colonne s'arrête là) }. k : taille des éléments.
+ */
+export function cartoucheEnColonne({ x, largeur, hauteurPage, marge }, k, r) {
+  const h = 36 * k;
+  const cartouche = { x, y: hauteurPage - marge - h, l: largeur, h };
+  const ex = hauteurTexteCartouche(r.texteCartouche, k);
+  const texteCartouche = ex ? { x, y: cartouche.y - ex, l: largeur, h: ex } : null;
+  return { cartouche, texteCartouche, haut: cartouche.y - ex };
+}
+
+/** Bandeau du titre posé en haut du cadre du plan { x, y, largeur, hauteur } (ou null si le titre n'est pas actif). */
+export function titreDansCadre(cadre, k, r) {
+  const h = hauteurTitrePage(r.titrePage, k);
+  return h ? { x: cadre.x, y: cadre.y, l: cadre.largeur, h } : null;
+}
+
+/**
+ * Champs du cartouche à partir du cartouche d'un export : { affaire, lieu, date, dessinePar, echelle, texteEchelle,
+ * fichierPoints, titre }. format : « A4 paysage ». Le réglage du projet (titre, indice, auteur, chantier) passe devant.
+ */
+export function champsDuCartouche(cartouche = {}, r, format = '') {
+  const affaire = r.chantier || [cartouche.affaire, cartouche.lieu].filter((t) => t && t !== '-').join(' - ');
+  return {
+    affaire,
+    projet: cartouche.fichierPoints ? `Points : ${cartouche.fichierPoints}` : 'Coordonnées MN95 (m)',
+    titre: r.titre || cartouche.titre || 'Plan',
+    phase: cartouche.texteEchelle && !Number.isFinite(Number(cartouche.echelle)) ? cartouche.texteEchelle : '',
+    echelle: Number.isFinite(Number(cartouche.echelle)) && cartouche.echelle ? cartouche.echelle : '',
+    format,
+    date: cartouche.date || new Date().toLocaleDateString('fr-CH'),
+    indice: r.indice,
+    auteur: r.auteur || (cartouche.dessinePar && cartouche.dessinePar !== '-' ? cartouche.dessinePar : ''),
+  };
+}
+
+/** Réglage « sur mesure » du cartouche pour ces champs : l'échelle est cachée quand il n'y en a pas (3D, coupes à 2 échelles…). */
+export function persoPourChamps(perso, champs) {
+  if (champs.echelle) return perso;
+  const base = perso ?? { champs: {} };
+  return { ...base, champs: { ...base.champs, echelle: { ...(base.champs?.echelle ?? {}), visible: false } } };
+}

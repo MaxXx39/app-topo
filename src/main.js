@@ -33,6 +33,9 @@ import { creerEditeurSurfaces } from './surfaces/editeur.js';
 import { creerEcranVolumes, texteBase } from './volumes/ecran.js';
 import { preparerPhoto } from './photos/photo.js';
 import { creerEcranExport, telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
+import { definirMiseEnPage } from './export/feuille-commune.js';
+import { ouvrirMiseEnPage } from './export/fenetre-mise-en-page.js';
+import { reglagesMiseEnPage } from './topo/mise-en-page.js';
 import { ouvrirFenetreExport } from './export/fenetre-export.js';
 import { FORMATS_POINTS, fichierPoints } from './export/points.js';
 import { creerEcranProjet, blocPartage, projetsReunis } from './projet/ecran.js';
@@ -2135,6 +2138,15 @@ function ouvrirPlateformes() {
 }
 
 /** Métré (0.376.0, Intermédiaire) : page plein écran à part (metre/appli.js) ; postes rangés dans projet.postesMetre (par affaire). */
+// 0.377.0 : mise en page commune des PDF (cartouche, logos, Nord, barre d'échelle, titre) : réglage du projet ouvert,
+// lu par les PDF (export/feuille-commune.js) ; la fenêtre s'ouvre depuis tout bouton [data-ouvrir-mise-en-page].
+definirMiseEnPage(() => (projet ? reglagesMiseEnPage(projet) : null));
+document.addEventListener('click', (evenement) => {
+  if (!evenement.target.closest?.('[data-ouvrir-mise-en-page]')) return;
+  evenement.preventDefault();
+  ouvrirMiseEnPage({ projet: () => projet, modifie: () => modifie(), message: (t, d) => afficherMessage(t, d), lectureSeule: () => lectureSeule() });
+});
+
 function ouvrirMetre() {
   fenetreReglages?.fermer?.();
   navigation?.fermer();

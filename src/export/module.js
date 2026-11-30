@@ -9,6 +9,7 @@
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { aAcces } from '../reglages/reglages.js';
+import { BOUTON_MISE_EN_PAGE } from './mise-en-page.js';
 
 // [clé, titre, mode minimum (classe seulement-…), ou '' pour tous les modes].
 // 0.146.0 : Plan, Points et Contrôles en grosses tuiles ; le reste derrière « Autres ▾ ».
@@ -117,7 +118,7 @@ export function creerModuleExport(conteneur, actions) {
     const nbControles = projet.controles.length;
     panneau('controles').innerHTML = nbControles > 0
       ? `<p class="aide">${nbControles} contrôle(s) et refus notés dans le projet</p>
-        <div class="ligne-outils">${bouton('CSV', 'data-export="controles" data-format="csv"')}${bouton('PDF', 'data-export="controles" data-format="pdf"')}</div>`
+        <div class="ligne-outils">${bouton('CSV', 'data-export="controles" data-format="csv"')}${bouton('PDF', 'data-export="controles" data-format="pdf"')}</div><div class="ligne-mise-en-page">${BOUTON_MISE_EN_PAGE}</div>`
       : '<p class="vide">Aucun contrôle dans ce projet.</p>';
     const nbImplantations = projet.implantations.length;
     panneau('implantations').innerHTML = nbImplantations > 0

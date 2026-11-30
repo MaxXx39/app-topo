@@ -4,7 +4,7 @@ import { nomFichierExport } from '../outils/nom-fichier.js';
 import { genererCsv } from './csv.js';
 import { genererDxf } from './dxf.js';
 import { EQUIDISTANCES_PDF } from './mise-en-page.js';
-import { brancherFeuillePrevue, champsMiseEnPage, lireMiseEnPage, resumeMiseEnPage, texteFeuille } from './mise-en-page.js';
+import { BOUTON_MISE_EN_PAGE, brancherFeuillePrevue, champsMiseEnPage, lireMiseEnPage, resumeMiseEnPage, texteFeuille } from './mise-en-page.js';
 import { zonePremiereFeuille } from './zone-plan.js';
 import { ecrireLandXML, geometrieDeSurface } from '../topo/landxml.js';
 import { plageAltitudes, equidistanceAuto } from '../topo/courbes.js';
@@ -102,6 +102,7 @@ export function creerEcranExport(conteneur, { obtenirGroupes, obtenirDonnees: do
     </div>
     </details>
     <p class="feuille-prevue" data-pour="pdf" data-zone="feuille-prevue"></p>
+    <div class="ligne-mise-en-page" data-pour="pdf">${BOUTON_MISE_EN_PAGE}</div>
     <button type="button" class="bouton bouton-exporter" data-action="exporter">Exporter</button>
     <p class="aide" data-zone="message"></p>
   `;

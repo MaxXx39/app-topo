@@ -29,6 +29,9 @@ export function champsMiseEnPage() {
     </div>`;
 }
 
+/** 0.377.0 : bouton qui ouvre la fenêtre « Mise en page » commune (voir export/fenetre-mise-en-page.js et main.js). */
+export const BOUTON_MISE_EN_PAGE = `<button type="button" class="bouton-secondaire bouton-mise-en-page seulement-intermediaire" data-ouvrir-mise-en-page title="Cartouche, logos, flèche du Nord, barre d'échelle et titre de tous les PDF du projet">⚙ Mise en page (cartouche, Nord…)</button>`;
+
 /** Choix lus dans le formulaire : { papier ('auto', 'a4'…), orientation, echelleImposee (nombre ou null) }. */
 export function lireMiseEnPage(conteneur) {
   const valeur = (nom, defaut) => conteneur.querySelector(`[data-champ="${nom}"]`)?.value ?? defaut;

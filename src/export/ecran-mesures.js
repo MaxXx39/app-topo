@@ -5,7 +5,7 @@ import { nomFichierExport } from '../outils/nom-fichier.js';
 import { genererCsvMesures } from './csv.js';
 import { genererDxfMesures } from './dxf.js';
 import { EQUIDISTANCES_PDF } from './mise-en-page.js';
-import { brancherFeuillePrevue, champsMiseEnPage, lireMiseEnPage, texteFeuille } from './mise-en-page.js';
+import { BOUTON_MISE_EN_PAGE, brancherFeuillePrevue, champsMiseEnPage, lireMiseEnPage, texteFeuille } from './mise-en-page.js';
 import { contenuDesMesures } from './zone-plan.js';
 import { telecharger, dateSuisse } from './ecran.js';
 import { bulle } from '../aide/bulles.js';
@@ -61,6 +61,7 @@ export function creerEcranExportMesures(conteneur, { obtenirGroupes, obtenirDonn
     </div>
     <div data-pour="pdf">${champsCartouche()}</div>
     <p class="feuille-prevue" data-pour="pdf" data-zone="feuille-prevue"></p>
+    <div class="ligne-mise-en-page" data-pour="pdf">${BOUTON_MISE_EN_PAGE}</div>
     <button type="button" class="bouton bouton-exporter" data-action="exporter">Exporter</button>
     <p class="aide" data-zone="message"></p>
     </details>
