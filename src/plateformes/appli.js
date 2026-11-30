@@ -16,6 +16,8 @@ import { ouvrirVue3d } from '../plan/vue3d.js';
 import { webglDisponible } from '../vue3d/fenetre.js';
 import { ouvrirBibliothequeStructures } from './bibliotheque-structures.js';
 import { svgSchemaStructure } from '../topo/plateforme-structure.js';
+import { creerOutilsConstruction } from '../plan/outils-construction.js';
+import { lignesPourAccroche } from '../topo/constructions.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
 import { accrocher, sourcesDesPlans } from '../topo/accroche.js';
 import { trianglerAvecContraintes, volumeEntreSurfaces, altitudeSurTriangle } from '../topo/volume.js';
@@ -66,8 +68,24 @@ export function ouvrirPlateformes({
     const pr = projet();
     pr.plateformes ??= [];
     pr.constructionsPlateformes ??= [];
+    // 0.377.0 : lignes de construction communes { id, p: [[e, n]…], couleur } (avant : [e1, n1, e2, n2])
+    if (pr.constructionsPlateformes.some(Array.isArray)) {
+      pr.constructionsPlateformes = pr.constructionsPlateformes.map((x) => (Array.isArray(x) ? { id: nouvelIdentifiant(), p: [[x[0], x[1]], [x[2], x[3]]], couleur: '#06b6d4' } : x));
+    }
     return pr.plateformes;
   };
+  // 0.377.0 (demande du 30.11) : les mêmes lignes de construction que Plans de chantier et Métré (plan/outils-construction.js).
+  const constructions = creerOutilsConstruction({
+    lignes: () => {
+      liste();
+      return projet().constructionsPlateformes;
+    },
+    nouvelId: () => nouvelIdentifiant(),
+    enregistrer: () => enregistrer(),
+    message: (t, d) => message(t, d),
+    peutModifier: () => avantChangement(),
+    orthoHote: () => etat?.ortho,
+  });
   // 0.302.0 : groupes de plateformes (une seule surface) et coupes (2 au plus) de la page.
   const groupes = () => (projet().groupesPlateformes ??= []);
   // 0.377.0 (demande du 30.11) : les coupes sont celles du projet (fenêtre Coupe commune, la même que sur le plan) ;
@@ -361,6 +379,10 @@ export function ouvrirPlateformes({
   /** Échap : bulle ouverte, dessin en cours, outil, point choisi, l'un après l'autre. */
   function echap() {
     if (bulleOuverte) return fermerBulle(false);
+    if (constructions.actif()) {
+      constructions.arreter();
+      return majTout();
+    }
     if (etat.saisie) {
       etat.saisie = null;
       return majTout();
@@ -383,7 +405,6 @@ export function ouvrirPlateformes({
     ['plateforme', '<path d="M4 18l3-12 12 2 1 10z"/>', 'Plateforme', 'Nouvelle plateforme : cliquer les angles (accroches), finir sur le 1er angle ou Entrée'],
     ['rupture', '<path d="M4 18L20 6" stroke-width="2.6"/>', 'Rupture', 'Ligne de rupture : cliquer deux points existants de la plateforme'],
     ['interieur', '<rect x="4" y="4" width="16" height="16" rx="1"/><circle cx="12" cy="12" r="2.2"/>', 'Pt intér.', 'Point intérieur isolé : cliquer dans la plateforme'],
-    ['construction', '<path d="M3 20L21 4" stroke-dasharray="3 3"/>', 'Constr.', 'Ligne de construction (2D, pour l\'accroche) : 2 clics'],
     ['surprof', '<path d="M3 8h5l2 6h4l2-6h5"/>', 'Sur-prof.', 'Sur-profondeur ou sur-hauteur dans la plateforme choisie : cliquer son contour'],
     ['ouvrage', '<path d="M4 20V8h4v12M8 14h12"/><path d="M4 8h4"/>', 'Ouvrage', 'Mur (la ligne = face extérieure), radier ou dalle : pas de talus contre eux'],
   ];
@@ -410,6 +431,7 @@ export function ouvrirPlateformes({
           <div class="groupe-ruban"><div class="boutons-groupe">${OUTILS.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" data-outil="${c}" title="${echapper(aide)}">${ico(i)}<span>${t}</span></button>`).join('')}
             <button type="button" class="outil-ruban" data-action="annuler" title="Annuler (Ctrl+Z)">${ico('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>')}<span>Annuler</span></button>
             <button type="button" class="outil-ruban" data-action="effacer" title="Effacer la plateforme choisie">${ico('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}<span>Effacer</span></button></div></div>
+          <div data-zone="ruban-construction" class="zone-ruban-construction"></div>
           <div class="groupe-ruban"><div class="boutons-groupe"><button type="button" class="outil-ruban" data-action="ortho" title="Ortho (F8) : le point suivant part horizontal ou vertical (E-O / N-S) du point d'avant">${ico('<path d="M5 19V5M5 19H19"/><path d="M5 9H9V5" opacity=".6"/>')}<span>Ortho</span></button>${ACCROCHES.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" data-accroche="${c}" title="Accroche : ${t}${aide ? ` (${aide})` : ''}">${ico(i)}<span>${t}</span></button>`).join('')}</div></div>
           <div class="groupe-ruban"><div class="boutons-groupe">${FONDS.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" ${c.startsWith('action:') ? `data-action="${c.slice(7)}"` : `data-fond="${c}"`} title="${echapper(aide)}">${ico(i)}<span>${t}</span></button>`).join('')}</div></div>
           <div class="groupe-ruban"><div class="boutons-groupe">${VOIR.map(([c, i, t]) => `<button type="button" class="outil-ruban" data-voir="${c}" title="Montrer / cacher : ${t}">${ico(i)}<span>${t}</span></button>`).join('')}
@@ -491,6 +513,8 @@ export function ouvrirPlateformes({
 
   function majTout() {
     if (!page.isConnected) return;
+    const zc = page.querySelector('[data-zone="ruban-construction"]');
+    if (zc) zc.innerHTML = constructions.htmlBoutons();
     page.querySelectorAll('[data-outil]').forEach((b) => b.classList.toggle('actif', b.dataset.outil === etat.outil));
     page.querySelectorAll('[data-accroche]').forEach((b) => b.classList.toggle('actif', etat.accroches.has(b.dataset.accroche)));
     page.querySelectorAll('[data-voir]').forEach((b) => b.classList.toggle('actif', etat.voir[b.dataset.voir]));
@@ -510,12 +534,15 @@ export function ouvrirPlateformes({
   function majConsigne() {
     const c = page.querySelector('[data-zone="consigne"]');
     const s = etat.saisie;
+    if (constructions.actif()) {
+      c.textContent = constructions.consigne();
+      return;
+    }
     c.textContent = {
       choisir: choisie() ? 'Glisser un carré = déplacer l\'angle ; « + » au milieu d\'un côté = ajouter un point ; toucher un angle ou une pente = la changer (✕ = retirer le point).' : 'Choisissez une plateforme (clic dedans) ou dessinez-en une (outil « Plateforme »).',
       plateforme: s?.points?.length ? `${s.points.length} angle(s) : cliquez le suivant (altitude dans la bulle) ; 1er angle, double-clic ou Entrée pour finir ; Échap abandonne.` : 'Cliquez les angles de la plateforme : l\'altitude se tape dans la bulle (accroche sur un angle d\'une autre plateforme = angle partagé).',
       rupture: s?.debut ? `Ligne de rupture depuis ${s.debut} : cliquez le 2e point.` : 'Ligne de rupture : cliquez un point existant de la plateforme choisie, puis un autre.',
       interieur: 'Cliquez dans la plateforme choisie : point intérieur (altitude dans la bulle ; vide = celle de la surface).',
-      construction: s?.debut ? 'Cliquez le 2e point de la ligne de construction.' : 'Ligne de construction : 2 clics (elle sert seulement à l\'accroche).',
       surprof: s?.points?.length ? `${s.points.length} point(s) du contour (dans la plateforme parente) ; 1er point ou Entrée pour finir.` : 'Sur-profondeur / sur-hauteur : cliquez son contour DANS la plateforme choisie (sa parente).',
       ouvrage: s?.points?.length ? `${s.points.length} point(s) ; Entrée = mur ouvert ; 1er point = contour fermé (bâtiment, radier, dalle).` : 'Ouvrage : cliquez la FACE EXTÉRIEURE du mur (ou le contour du radier / de la dalle), accroches sur les plans DXF.',
       coupe: s?.a ? 'Cliquez la fin de la coupe (accroches actives) ; Échap abandonne.' : 'Coupe : cliquez son début (accroches actives). Ses bouts se glissent ensuite avec « Choisir ».',
@@ -965,19 +992,8 @@ export function ouvrirPlateformes({
     ctx.setTransform(d, 0, 0, d, 0, 0);
     zonesToucher = [];
     const r = resultats();
-    // Lignes de construction (cyan, tirets)
-    ctx.strokeStyle = '#06b6d4';
-    ctx.setLineDash([6, 5]);
-    ctx.lineWidth = 1;
-    for (const [e1, n1, e2, n2] of projet().constructionsPlateformes ?? []) {
-      const a = versEcran(e1, n1, vue);
-      const b = versEcran(e2, n2, vue);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
+    // Lignes de construction (tirets, leur couleur ; outils communs)
+    constructions.dessiner(ctx, (e, n) => versEcran(e, n, vue));
     // Talus (sous les plateformes)
     // 0.303.0 : ouvrages (murs, radiers, dalles) : emprise grise, face extérieure en trait épais.
     for (const o of ouvrages()) {
@@ -1072,17 +1088,7 @@ export function ouvrirPlateformes({
         });
       }
     }
-    if ((etat.outil === 'construction' && s?.debut) && etat.curseur) {
-      const a = ecran(s.debut);
-      const b = ecran(etat.curseur);
-      ctx.strokeStyle = '#06b6d4';
-      ctx.setLineDash([6, 5]);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
+
     // Accroche au survol
     if (etat.accrocheVue) {
       const q = ecran(etat.accrocheVue);
@@ -1390,7 +1396,7 @@ export function ouvrirPlateformes({
       for (const p of s) sommetsPf.push({ est: p.est, nord: p.nord, altitude: p.alt, nom: p.nom, pf: pf.id });
     }
     for (const o of ouvrages()) for (const an of empriseOuvrage(o).anneaux) lignes.push({ points: an.map(([est, nord]) => ({ est, nord, altitude: null })), ferme: o.ferme || an !== empriseOuvrage(o).anneaux[0] || o.type !== 'mur' });
-    for (const [e1, n1, e2, n2] of projet().constructionsPlateformes ?? []) lignes.push({ points: [{ est: e1, nord: n1, altitude: null }, { est: e2, nord: n2, altitude: null }], ferme: false });
+    lignes.push(...lignesPourAccroche(projet().constructionsPlateformes ?? []));
     return { lignes, cercles: src.cercles, points: src.points, sommetsPf };
   }
 
@@ -1473,8 +1479,10 @@ export function ouvrirPlateformes({
     const terrain = versTerrain(p.x, p.y, vue);
     if (!pointeurs.has(ev.pointerId)) {
       // Survol : accroche montrée pendant un dessin, coordonnées en bas.
-      etat.curseur = etat.outil !== 'choisir' ? pointAccroche(terrain) : terrain;
-      etat.accrocheVue = etat.outil !== 'choisir' && !etat.curseur.libre ? etat.curseur : null;
+      const accroche = etat.outil !== 'choisir' || constructions.actif();
+      etat.curseur = accroche ? pointAccroche(terrain) : terrain;
+      etat.accrocheVue = accroche && !etat.curseur.libre ? etat.curseur : null;
+      if (constructions.actif()) constructions.apercu([etat.curseur.est, etat.curseur.nord]);
       majEtat();
       redessinerDessus();
       return;
@@ -1566,6 +1574,11 @@ export function ouvrirPlateformes({
 
   function clic(pos, cible) {
     const pf = choisie();
+    if (constructions.actif()) {
+      const a = pointAccroche(pos);
+      constructions.clic([a.est, a.nord], [pos.est, pos.nord], pxTol() / vue.echelle);
+      return majTout();
+    }
     if (etat.outil === 'choisir') {
       if (cible?.type === 'plus') {
         if (!avantChangement()) return;
@@ -1702,17 +1715,6 @@ export function ouvrirPlateformes({
         });
       }
       return;
-    }
-    if (etat.outil === 'construction') {
-      if (!etat.saisie?.debut) {
-        etat.saisie = { debut: a };
-        return majTout();
-      }
-      if (!avantChangement()) return;
-      const d = etat.saisie.debut;
-      projet().constructionsPlateformes.push([d.est, d.nord, a.est, a.nord].map((v) => Math.round(v * 1000) / 1000));
-      etat.saisie = null;
-      return enregistrer();
     }
     if (!pf) return message('Choisissez d\'abord une plateforme (outil « Choisir », clic dedans).', 3500);
     if (etat.outil === 'rupture') {
@@ -2287,7 +2289,16 @@ export function ouvrirPlateformes({
       return enregistrer();
     }
     if (b.dataset.action === 'retour') return fermer();
+    if (b.dataset.construction) {
+      constructions.basculer(b.dataset.construction);
+      if (constructions.actif()) {
+        etat.outil = 'choisir';
+        etat.saisie = null;
+      }
+      return majTout();
+    }
     if (b.dataset.outil) {
+      constructions.arreter();
       // 0.374.0 (demande du 30.11) : nouvelle plateforme : ses réglages AVANT le 1er clic.
       if (b.dataset.outil === 'plateforme' && !lectureSeule()) {
         const reglages = await demanderReglagesNouvelle();
@@ -2472,6 +2483,7 @@ export function ouvrirPlateformes({
   page.addEventListener('change', (ev) => setTimeout(() => changement(ev.target), 0));
   async function changement(c) {
     if (!c.isConnected && !c.dataset) return;
+    if (c.dataset.constructionChamp) return constructions.changer(c.dataset.constructionChamp, c.value);
     if (c.dataset.cochePf) {
       if (c.checked) selectionTableau.add(c.dataset.cochePf);
       else selectionTableau.delete(c.dataset.cochePf);

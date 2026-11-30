@@ -29,7 +29,9 @@ const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
  * lignes() : tableau (modifiable) des lignes de construction de l'appli ; nouvelId() ; enregistrer() après un changement ;
  * message(texte, durée) ; peutModifier() ; limites(pos, tol) : autres lignes [[e, n], …] du plan pour Prolonger / Ajuster.
  */
-export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message = () => {}, peutModifier = () => true, limites = () => [] }) {
+export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message = () => {}, peutModifier = () => true, limites = () => [], orthoHote = null }) {
+  // orthoHote() (facultatif) : l'appli a déjà son bouton Ortho (Plateformes) ; on suit le sien et le nôtre n'est pas montré.
+  const orthoActif = () => (orthoHote ? Boolean(orthoHote()) : etat.ortho);
   const etat = { outil: null, ortho: false, couleur: '#0891b2', distance: '1', debut: null, choisie: null, curseur: null };
 
   const toutes = () => lignes();
@@ -40,7 +42,7 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
 
   function htmlBoutons() {
     const b = (cle, texte) => `<button type="button" class="outil-ruban ${(cle === 'ortho' ? etat.ortho : etat.outil === cle) ? 'actif' : ''}" data-construction="${cle}" title="${echapper(AIDES[cle])}" aria-pressed="${cle === 'ortho' ? etat.ortho : etat.outil === cle}">${svg(ICONES[cle])}<span>${texte}</span></button>`;
-    return `<div class="groupe-ruban groupe-construction">${b('ortho', 'Ortho')}${b('tracer', 'Constr.')}${b('decaler', 'Décaler')}
+    return `<div class="groupe-ruban groupe-construction">${orthoHote ? '' : b('ortho', 'Ortho')}${b('tracer', 'Constr.')}${b('decaler', 'Décaler')}
       <label class="champ-construction" title="Distance du décalage (m)"><input type="text" inputmode="decimal" data-construction-champ="distance" value="${echapper(etat.distance)}" aria-label="Distance du décalage (m)">m</label>
       ${b('prolonger', 'Prolonger')}${b('ajuster', 'Ajuster')}${b('couper', 'Couper')}${b('effacer', 'Effacer')}
       <label class="champ-construction" title="Couleur des nouvelles lignes de construction"><input type="color" data-construction-champ="couleur" value="${echapper(etat.couleur)}" aria-label="Couleur des lignes de construction"></label></div>`;
@@ -71,7 +73,7 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
 
   /** Ortho appliqué au point pos ([e, n]) depuis le point d'avant (s'il y en a un et si Ortho est allumé). */
   function ortho(depuis, pos) {
-    return etat.ortho && depuis ? orthoDepuis(depuis, pos) : pos;
+    return orthoActif() && depuis ? orthoDepuis(depuis, pos) : pos;
   }
 
   function autresLimites(i, pos, tol) {

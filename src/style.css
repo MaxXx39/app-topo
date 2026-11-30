@@ -15851,3 +15851,8 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .fenetre-structures .liste-structures { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
 .fenetre-structures .liste-structures button.actif { outline: 2px solid #a21caf; }
 .fenetre-structures .schema-structure-cadre { margin: 8px 0; }
+/* 0.377.0 : outils de construction communs dans le ruban de Plateformes (en ligne, comme les autres groupes) */
+.zone-ruban-construction { display: contents; }
+.ruban-plateformes .groupe-construction { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; }
+.ruban-plateformes .groupe-construction .champ-construction { align-self: center; }
+.ruban-calage.ruban-plateformes { flex-wrap: wrap; overflow-x: visible; }
