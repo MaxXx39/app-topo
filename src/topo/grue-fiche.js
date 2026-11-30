@@ -214,6 +214,23 @@ function massifs(g) {
   return res;
 }
 
+/**
+ * Fondation d'une grue générique (0.374.0, demande du 30.11 : comme les grues d'après fiche) : 4 massifs carrés
+ * (côté massifL, 2 m au départ) aux coins du châssis de côté c (m), ou un radier radierL × radierB (5 × 5 m au départ)
+ * centré sur l'axe ; avec leurs cotes. o : objet posé (massifs, radier, massifL, radierL, radierB). Renvoie des primitives.
+ */
+export function fondationGenerique(o, c) {
+  const nombreOu = (v, defaut) => (Number.isFinite(Number(v)) && v !== '' && v != null && Number(v) > 0 ? Number(v) : defaut);
+  if (o?.radier) {
+    const g = { radierL: nombreOu(o.radierL, 5), radierB: nombreOu(o.radierB, 5) };
+    return [...radier(g), ...coteDuMassif([0, 0], g.radierL, g.radierB)];
+  }
+  if (!o?.massifs) return [];
+  const L = nombreOu(o.massifL, 2);
+  const g = { tour: { pied: { type: 'ST', c }, mat: 1.6 }, massifL: L, massifB: L };
+  return [...massifs(g), ...coteDuMassif(appuisDuPied(g.tour)[0], L)];
+}
+
 /** Radier : une dalle béton L × B (m) centrée sous l'axe de la grue, dans l'orientation du pied (0.358.0). */
 function radier(g) {
   return piece(BETON, 'peinture', rectArrondi(-g.radierL / 2, -g.radierB / 2, g.radierL / 2, g.radierB / 2, 0.03, 1), '#6b7280');

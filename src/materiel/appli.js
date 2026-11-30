@@ -92,8 +92,67 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
 
   // --- Enregistrement : sur l'appareil tout de suite, sur Drive peu après ---
 
+  // 0.374.0 (demande du 30.11) : une seule personne à la fois, comme un projet. occupePar = verrou d'un autre appareil
+  // (lecture seule), null = on a la main (ou Drive non connecté : rien à protéger).
+  let occupePar = null;
+  let minuterieVerrou = null;
+  const SIGNE_VERROU_MS = 5 * 60 * 1000; // signe de vie toutes les 5 min (le verrou expire après 15 min)
+
+  const texteOccupe = () => `Matériel ouvert sur « ${occupePar?.nom ?? '?'} » : lecture seule`;
+
+  /** Prend la main sur le Matériel si personne d'autre ne l'a ; sinon demande quoi faire. */
+  async function prendreLaMain() {
+    if (!materiel?.connecte() || !materiel.verrou) return;
+    try {
+      const autre = await materiel.prendre();
+      if (!autre) {
+        occupePar = null;
+        clearInterval(minuterieVerrou);
+        minuterieVerrou = setInterval(signeDeVie, SIGNE_VERROU_MS);
+        return;
+      }
+      const depuis = autre.depuis ? new Date(autre.depuis).toLocaleString('fr-CH', { dateStyle: 'short', timeStyle: 'short' }) : '';
+      const reponse = await demanderChoix({
+        titre: 'Matériel déjà ouvert',
+        texte: `Le Matériel est ouvert sur « ${autre.nom} »${depuis ? ` depuis le ${depuis}` : ''}. Une seule personne peut le modifier à la fois.`,
+        boutons: [
+          { cle: 'lecture', texte: 'Voir en lecture seule', principal: true },
+          { cle: 'prendre', texte: 'Prendre la main', detail: 'l\'autre appareil passe en lecture seule' },
+        ],
+      });
+      if (reponse === 'prendre') {
+        await materiel.prendre({ forcer: true });
+        occupePar = null;
+        clearInterval(minuterieVerrou);
+        minuterieVerrou = setInterval(signeDeVie, SIGNE_VERROU_MS);
+      } else occupePar = autre;
+    } catch (erreur) {
+      message(`Matériel : verrou Drive non lu (${erreur.message})`, 5000);
+    }
+    dessiner();
+  }
+
+  /** Toutes les 5 min : le verrou reste à cet appareil ; si un autre l'a pris, on passe en lecture seule. */
+  async function signeDeVie() {
+    try {
+      const autre = await materiel.prendre();
+      if (autre) {
+        occupePar = autre;
+        clearInterval(minuterieVerrou);
+        message(`${texteOccupe()} (la main a été prise)`, 8000);
+        dessiner();
+      }
+    } catch {
+      // pas de réseau : on réessaie au prochain signe de vie
+    }
+  }
+
   /** Applique un changement (fonction qui modifie le parc) ; une erreur est affichée, rien n'est enregistré. */
   async function changer(action) {
+    if (occupePar) {
+      message(`${texteOccupe()}. Fermez puis rouvrez Matériel pour prendre la main.`, 5000);
+      return { ok: false };
+    }
     let resultat;
     try {
       resultat = action(parc);
@@ -274,6 +333,11 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
       ok: ['Drive : à jour', 'etat-ok'],
       erreur: [`Drive : erreur (${etatDrive.texte})`, 'etat-erreur'],
     }[etatDrive.quoi];
+    if (occupePar) {
+      zone.className = 'etat-partage etat-erreur';
+      zone.textContent = `🔒 ${texteOccupe()}`;
+      return;
+    }
     zone.className = `etat-partage ${classe}`;
     zone.textContent = texte;
   }
@@ -1000,6 +1064,8 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
 
   function fermer() {
     clearTimeout(minuterieEnvoi);
+    clearInterval(minuterieVerrou);
+    if (!occupePar && materiel?.connecte() && materiel.rendre) materiel.rendre().catch(() => {});
     if (etat.aEnvoyer) synchroniser(); // dernier envoi, même après la fermeture de la page
     for (const adresse of adresses.values()) URL.revokeObjectURL(adresse);
     page.close();
@@ -1012,6 +1078,6 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
     projets = noms;
     if (partie === 'chantiers' && page.isConnected) dessiner();
   }).catch(() => {});
-  synchroniser();
+  synchroniser().then(() => prendreLaMain());
   return { fermer };
 }

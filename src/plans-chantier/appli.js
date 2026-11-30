@@ -3295,7 +3295,7 @@ export function ouvrirPlansChantier({
 
   /** Nom de ce qui va être posé (panneau de l'outil). */
   function nomDeLaPose(pose) {
-    if (pose.type === 'grue') return pose.modele === 'auto' ? 'Grue automontante' : pose.modele === 'mobile' ? 'Grue mobile' : pose.modele === 'fiche' ? `Grue ${modeleDe(pose.modeleGrue).nom}` : 'Grue à tour';
+    if (pose.type === 'grue') return pose.modele === 'auto' ? 'Grue automontante (générique)' : pose.modele === 'mobile' ? 'Grue mobile' : pose.modele === 'fiche' ? `Grue ${modeleDe(pose.modeleGrue).nom}` : 'Grue à tour (générique)';
     if (pose.etage) return 'Base-vie à étage';
     return bib().find((x) => x.cle === pose.cle)?.nom ?? pose.cle;
   }
@@ -3353,17 +3353,24 @@ export function ouvrirPlansChantier({
       const fleches = flechesDisponibles(bib(), o.modele ?? 'tour');
       const chassis = chassisDisponibles(bib());
       const cote = coteChassis(o.chassis);
-      return `${rotation}${orienter}
-        <label class="champ-calage"><span>Modèle</span><select data-prop="modele">
-          <option value="tour" ${o.modele !== 'auto' ? 'selected' : ''}>Grue à tour</option><option value="auto" ${o.modele === 'auto' ? 'selected' : ''}>Grue automontante</option></select></label>
-        <label class="champ-calage"><span>Longueur de la flèche (m)</span><input type="number" min="${FLECHE_MIN}" max="${FLECHE_MAX}" step="0.5" value="${sy?.fleche ?? o.fleche ?? 40}" data-prop="fleche" list="fleches-grue"></label>
+      // 0.374.0 (demande du 30.11) : rangée comme les grues d'après fiche (onglets) ; fondation (massifs / radier) et texte.
+      const bloc = (titre, contenu) => `<div class="groupe-grue"><b>${titre}</b>${contenu}</div>`;
+      const opt = (v, t, ok) => `<option value="${v}" ${ok ? 'selected' : ''}>${echapper(t)}</option>`;
+      const massifs = Boolean(o.massifs) && !o.radier;
+      return bloc('Modèle', `<label class="champ-calage"><span>Modèle</span><select data-prop="modele">
+          <option value="tour" ${o.modele !== 'auto' ? 'selected' : ''}>Grue à tour (générique)</option><option value="auto" ${o.modele === 'auto' ? 'selected' : ''}>Grue automontante (générique)</option></select></label>`)
+        + bloc('Flèche', `<label class="champ-calage"><span>Longueur de la flèche (m)</span><input type="number" min="${FLECHE_MIN}" max="${FLECHE_MAX}" step="0.5" value="${sy?.fleche ?? o.fleche ?? 40}" data-prop="fleche" list="fleches-grue"></label>
         <datalist id="fleches-grue">${fleches.map((f) => `<option value="${f}"></option>`).join('')}</datalist>
-        ${champCase('Châssis (coté sur le plan)', 'prop-case', 'chassisOui', Boolean(cote))}
+        ${champNombre('Orientation de la flèche (indépendante du châssis)', 'prop', 'rotationFleche', o.rotationFleche ?? 0, -360, 360, 1, '°')}
+        <label class="champ-calage"><span>Abaque (portée : charge) — vide = cercles tous les 5 m dès 20 m</span><input type="text" maxlength="200" value="${echapper(o.abaqueTexte ?? '')}" placeholder="20:5.2, 25:3.8, 30:2.9" data-prop="abaqueTexte"></label>`)
+        + bloc('Châssis et fondation', `${champCase('Châssis (coté sur le plan)', 'prop-case', 'chassisOui', Boolean(cote))}
         ${cote ? `<label class="champ-calage"><span>Côté du châssis (m)</span><input type="number" min="${CHASSIS_MIN}" max="${CHASSIS_MAX}" step="0.05" value="${cote.toFixed(2)}" data-prop="chassis" list="chassis-grue"></label>
         <datalist id="chassis-grue">${chassis.map((c) => `<option value="${c}"></option>`).join('')}</datalist>` : ''}
-        ${champNombre('Orientation de la flèche (indépendante du châssis)', 'prop', 'rotationFleche', o.rotationFleche ?? 0, -360, 360, 1, '°')}
-        ${champCase('Rayon d\'action', 'prop-case', 'rayon', o.rayon !== false)}
-        <label class="champ-calage"><span>Abaque (portée : charge) — vide = cercles tous les 5 m dès 20 m</span><input type="text" maxlength="200" value="${echapper(o.abaqueTexte ?? '')}" placeholder="20:5.2, 25:3.8, 30:2.9" data-prop="abaqueTexte"></label>`;
+        <label class="champ-calage"><span>Fondation</span><select data-prop="fondation">${opt('aucune', 'Aucune', !massifs && !o.radier)}${opt('massifs', 'Massifs', massifs)}${opt('radier', 'Radier', Boolean(o.radier))}</select></label>
+        ${massifs ? champNombre('Côté du massif', 'prop', 'massifL', Number(o.massifL) || 2, 0.1, 30, 0.1, 'm') : ''}
+        ${o.radier ? `${champNombre('Radier : longueur', 'prop', 'radierL', Number(o.radierL) || 5, 0.5, 60, 0.1, 'm')}${champNombre('Radier : largeur', 'prop', 'radierB', Number(o.radierB) || 5, 0.5, 60, 0.1, 'm')}` : ''}`)
+        + bloc('Affichage', `${champCase('Rayon d\'action', 'prop-case', 'rayon', o.rayon !== false)}
+        <label class="champ-calage" title="Écrit le long de la flèche"><span>Texte sur la flèche</span><input type="text" maxlength="60" value="${echapper(o.texteFleche ?? '')}" placeholder="ex. Grue G1" data-prop="texteFleche"></label>`);
     }
     if (o.etage) {
       const textes = o.etage.textes ?? ['1er', 'Rez'];

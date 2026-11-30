@@ -25,6 +25,7 @@ import {
   unitesPlateformes, ordreDesEtapes, profilLeLong, volumeTerrainAFin, COULEURS_PLATEFORMES,
   altitudesAuto, empriseOuvrage, hautOuvrage, contreUnOuvrage, traverseesOuvrage,
 } from '../topo/plateforme.js';
+import { ajouterEtape, deplacerEtape, retirerEtape, etapeDeUnite, plateformesParEtape } from '../topo/plateforme-etapes.js';
 
 const COULEUR_APPLI = '#6d28d9';
 const DELAI_ARC = 150; // ms : appui sur le « + » avant que glisser courbe le côté (comme dans Plans de chantier)
@@ -95,7 +96,7 @@ export function ouvrirPlateformes({
 
   // --- Annuler, enregistrer ---
 
-  const instantane = () => JSON.stringify({ p: projet().plateformes ?? [], c: projet().constructionsPlateformes ?? [], g: projet().groupesPlateformes ?? [], k: projet().coupesPlateformes ?? [], o: projet().ouvragesPlateformes ?? [] });
+  const instantane = () => JSON.stringify({ p: projet().plateformes ?? [], c: projet().constructionsPlateformes ?? [], g: projet().groupesPlateformes ?? [], k: projet().coupesPlateformes ?? [], o: projet().ouvragesPlateformes ?? [], e: projet().etapesPlateformes ?? [] });
   function avantChangement() {
     if (lectureSeule()) {
       message('Projet ouvert en lecture seule ici : rien n\'est modifié.', 4000);
@@ -107,8 +108,9 @@ export function ouvrirPlateformes({
   }
   function annuler() {
     if (!pile.length) return message('Rien à annuler.', 2000);
-    const { p, c, g, k, o } = JSON.parse(pile.pop());
+    const { p, c, g, k, o, e } = JSON.parse(pile.pop());
     projet().ouvragesPlateformes = o ?? [];
+    projet().etapesPlateformes = e ?? [];
     projet().plateformes = p;
     projet().constructionsPlateformes = c;
     projet().groupesPlateformes = g ?? [];
@@ -304,6 +306,10 @@ export function ouvrirPlateformes({
           pr.surfaces.push(x);
         }
         Object.assign(x, { nom: avecPrefixe(u.nom, PREFIXE_SURFACE), nomFichier: u.nom, points: pts, faces });
+        // 0.374.0 : étape de la plateforme (rangement dans Surfaces et la 3D)
+        const etape = etapeDeUnite(pr, u);
+        if (etape) x.etape = etape.nom;
+        else delete x.etape;
         delete x.erreurPlateforme;
       }
     }
@@ -493,6 +499,7 @@ export function ouvrirPlateformes({
       <label>Nom <input type="text" data-pf="nom" value="${echapper(pf.nom)}" maxlength="40"></label>
       <label>Couleur <input type="color" data-pf="couleur" value="${echapper(pf.couleur)}"></label>
       <label>Groupe <select data-pf="groupeId"><option value="">— aucun —</option>${groupes().map((g) => `<option value="${echapper(g.id)}" ${g.id === pf.groupeId ? 'selected' : ''}>${echapper(g.nom)}</option>`).join('')}<option value="__nouveau">＋ Nouveau groupe…</option></select></label>
+      <label>Étape <select data-pf="etapeId"><option value="">— aucune —</option>${(projet().etapesPlateformes ?? []).map((x) => `<option value="${echapper(x.id)}" ${x.id === pf.etapeId ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}<option value="__nouvelle">＋ Nouvelle étape…</option></select></label>
       ${groupeDe(pf) ? `<label>Nom du groupe <input type="text" data-groupe-nom value="${echapper(groupeDe(pf).nom)}" maxlength="40"></label>` : ''}
       <span class="aide-calage">${pf.sommets.length} angles · ${pf.interieurs.length} pt intérieur · ${pf.ruptures.length} rupture · ${n} triangles${r?.erreur ? ` · <b class="alerte">⚠ ${echapper(r.erreur)}</b>` : ''}</span>
       ${pf.ruptures.length ? `<button type="button" class="bouton-secondaire petit" data-action="retirer-rupture">✕ Dernière rupture</button>` : ''}`;
@@ -584,9 +591,16 @@ export function ouvrirPlateformes({
         ${v ? `<div class="vols-etape"><span class="deblai">D ${m3(v.deblai)}</span><span class="remblai">R ${m3(v.remblai)}</span></div>` : res?.erreur ? `<div class="aide-calage alerte">⚠ ${echapper(res.erreur)}</div>` : ''}</div></li>`;
     };
     z.innerHTML = `
-      <h3>Plateformes</h3>
-      <div class="liste-plateformes">${liste().map((p) => `<button type="button" data-choisir="${echapper(p.id)}" class="${p.id === etat.choisiId ? 'actif' : ''}"><i style="background:${echapper(p.couleur)}"></i>${echapper(p.nom)}<small>${groupeDe(p) ? echapper(groupeDe(p).nom) : p.sommets.some((s) => s.lien) ? 'accrochée' : ''}</small></button>`).join('') || '<p class="aide-calage">Aucune : outil « Plateforme ».</p>'}</div>
-      ${e.ordre.length ? `<h3>Étapes</h3>
+      <h3>Étapes <button type="button" class="bouton-secondaire petit" data-action="etape-ajouter" title="Nouvelle étape (ex. Terrassement général)">＋ Étape</button></h3>
+      ${plateformesParEtape(projet()).map((g, k, tout) => `<div class="etape-utilisateur">
+        ${g.etape ? `<div class="tete-etape-utilisateur"><b>${k + 1}. ${echapper(g.etape.nom)}</b><span class="nombre-categorie">${g.plateformes.length}</span>
+          <button type="button" class="bouton-lien" data-etape-action="monter" data-id="${echapper(g.etape.id)}" ${k === 0 ? 'disabled' : ''} aria-label="Monter l'étape">▲</button>
+          <button type="button" class="bouton-lien" data-etape-action="descendre" data-id="${echapper(g.etape.id)}" ${k >= (projet().etapesPlateformes ?? []).length - 1 ? 'disabled' : ''} aria-label="Descendre l'étape">▼</button>
+          <button type="button" class="bouton-lien" data-etape-action="renommer" data-id="${echapper(g.etape.id)}" aria-label="Renommer l'étape">✎</button>
+          <button type="button" class="bouton-lien" data-etape-action="retirer" data-id="${echapper(g.etape.id)}" aria-label="Retirer l'étape (les plateformes restent)">✕</button></div>`
+        : tout.length > 1 ? '<div class="tete-etape-utilisateur"><b>Sans étape</b></div>' : ''}
+      <div class="liste-plateformes">${g.plateformes.map((p) => `<button type="button" data-choisir="${echapper(p.id)}" class="${p.id === etat.choisiId ? 'actif' : ''}"><i style="background:${echapper(p.couleur)}"></i>${echapper(p.nom)}<small>${groupeDe(p) ? echapper(groupeDe(p).nom) : p.sommets.some((s) => s.lien) ? 'accrochée' : ''}</small></button>`).join('') || '<p class="aide-calage">Aucune plateforme dans cette étape.</p>'}</div></div>`).join('') || '<p class="aide-calage">Aucune : outil « Plateforme ».</p>'}
+      ${e.ordre.length ? `<h3>Ordre de calcul (posée sur)</h3>
       <div class="choix-etape"><button type="button" data-action="etape-seule" class="${etat.etapeSeule ? 'actif' : ''}">L'étape seule</button><button type="button" data-action="etape-toutes" class="${etat.etapeSeule ? '' : 'actif'}">Toutes</button></div>
       <ol class="chaine-etapes">${e.ordre.map(ligneEtape).join('')}</ol>
       <div class="totaux-etapes"><span>Somme des étapes</span><span class="deblai">D ${m3(tot.somme.deblai)}</span><span class="remblai">R ${m3(tot.somme.remblai)}</span>
@@ -1488,6 +1502,7 @@ export function ouvrirPlateformes({
         ouvrirBulle({
           x: ecran(point).x, y: ecran(point).y, titre: `Angle ${s.points.length} : altitude (m)`, valeur: f3(point.alt),
           pente: dernier?.alt != null ? { titre: 'ou pente depuis le point d\'avant (%)' } : null,
+          memeQue: dernier?.alt ?? null, // 0.374.0 : bouton « = Z du point d'avant »
           apercu: (texte, textePente) => {
             const pc = String(textePente).trim() !== '' ? nombre(String(textePente).replace('%', '')) : null;
             if (pc !== null && dernier?.alt != null) point.alt = Math.round((dernier.alt + (pc / 100) * Math.hypot(point.est - dernier.est, point.nord - dernier.nord)) * 1000) / 1000;
@@ -1688,13 +1703,14 @@ export function ouvrirPlateformes({
 
   let bulleOuverte = null; // { el, valider, input }
   /** Ouvre une bulle sur le plan en (x, y) (px de la toile) : titre, valeur, valider(texte) ; supprimer() facultatif. */
-  function ouvrirBulle({ x, y, titre, valeur = '', valider, supprimer = null, pente = null, apercu = null }) {
+  function ouvrirBulle({ x, y, titre, valeur = '', valider, supprimer = null, pente = null, apercu = null, memeQue = null }) {
     fermerBulle(false);
     const el = document.createElement('div');
     el.className = 'bulle-plateforme';
     // 0.307.0 : « pente » = { titre } : 2e champ « ou pente depuis le point d'avant (%) » ; valider(altitude, pente).
     el.innerHTML = `<label>${echapper(titre)}<input type="text" inputmode="text" value="${echapper(valeur)}" data-bulle-champ="alt"></label>
       ${pente ? `<label>${echapper(pente.titre)}<input type="text" inputmode="text" value="" placeholder="%" data-bulle-champ="pente" class="champ-pente-bulle"></label>` : ''}
+      ${memeQue != null ? `<button type="button" class="bouton-secondaire petit" data-bulle="meme" title="Même altitude que le point d'avant">= ${echapper(f3(memeQue))}</button>` : ''}
       <button type="button" class="bouton-principal petit" data-bulle="ok" title="Valider (Entrée)">✓</button>
       ${supprimer ? '<button type="button" class="bouton-secondaire petit" data-bulle="retirer" title="Retirer ce point (Suppr)">✕</button>' : ''}`;
     toile.append(el);
@@ -1710,7 +1726,14 @@ export function ouvrirPlateformes({
       const b = ev.target.closest('[data-bulle]');
       if (!b) return;
       if (b.dataset.bulle === 'ok') fermerBulle(true);
-      else {
+      else if (b.dataset.bulle === 'meme') {
+        // 0.374.0 : même altitude que le point d'avant (la pente tapée est effacée)
+        input.value = f3(memeQue);
+        const champPente = el.querySelector('[data-bulle-champ="pente"]');
+        if (champPente) champPente.value = '';
+        apercu?.(input.value, '');
+        fermerBulle(true);
+      } else {
         fermerBulle(false);
         supprimer();
       }
@@ -1926,6 +1949,38 @@ export function ouvrirPlateformes({
     const b = ev.target.closest('button');
     if (!b) return;
     const pf = choisie();
+    // 0.374.0 : étapes créées par l'utilisateur (rangement, ordre)
+    if (b.dataset.action === 'etape-ajouter') {
+      const nom = await demanderTexte({ titre: 'Nom de l\'étape', valeur: `Étape ${(projet().etapesPlateformes ?? []).length + 1}` });
+      if (!nom?.trim() || !avantChangement()) return;
+      const etape = ajouterEtape(projet(), nouvelIdentifiant(), nom);
+      if (pf && !pf.etapeId) pf.etapeId = etape.id;
+      return enregistrer();
+    }
+    if (b.dataset.etapeAction) {
+      const id = b.dataset.id;
+      const etape = (projet().etapesPlateformes ?? []).find((x) => x.id === id);
+      if (!etape) return;
+      if (b.dataset.etapeAction === 'renommer') {
+        const nom = await demanderTexte({ titre: 'Nom de l\'étape', valeur: etape.nom });
+        if (!nom?.trim() || !avantChangement()) return;
+        etape.nom = nom.trim();
+        return enregistrer();
+      }
+      if (b.dataset.etapeAction === 'retirer') {
+        if (b.dataset.confirmer !== 'oui') {
+          b.dataset.confirmer = 'oui';
+          b.textContent = 'Retirer ?';
+          return;
+        }
+        if (!avantChangement()) return;
+        retirerEtape(projet(), id);
+        return enregistrer();
+      }
+      if (!avantChangement()) return;
+      deplacerEtape(projet(), id, b.dataset.etapeAction === 'monter' ? -1 : 1);
+      return enregistrer();
+    }
     if (b.dataset.action === 'etape-seule' || b.dataset.action === 'etape-toutes') {
       etat.etapeSeule = b.dataset.action === 'etape-seule';
       return majTout();
@@ -2133,6 +2188,18 @@ export function ouvrirPlateformes({
       if (!avantChangement()) return;
       const u = uniteDe(pf);
       u.source.terrainId = c.value || null;
+      return enregistrer();
+    }
+    if (c.dataset.pf === 'etapeId') {
+      let id = c.value || null;
+      if (id === '__nouvelle') {
+        const nom = await demanderTexte({ titre: 'Nom de l\'étape', valeur: `Étape ${(projet().etapesPlateformes ?? []).length + 1}` });
+        if (!nom?.trim()) return majTout();
+        if (!avantChangement()) return;
+        id = ajouterEtape(projet(), nouvelIdentifiant(), nom).id;
+      } else if (!avantChangement()) return;
+      if (id) pf.etapeId = id;
+      else delete pf.etapeId;
       return enregistrer();
     }
     if (c.dataset.pf === 'groupeId') {

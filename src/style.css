@@ -15734,3 +15734,10 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 .categorie-3d .nombre-categorie { font-size: 0.8em; padding: 0 6px; border-radius: 9px; background: var(--sombre); color: #fff; }
 .tete-categorie-3d { padding: 4px 0; border-bottom: 1px dashed var(--bordure); }
 .etape-3d { margin: 6px 0 2px; font-size: 0.85em; font-weight: 700; color: var(--texte-doux, #475569); text-transform: uppercase; }
+
+/* 0.374.0 : Plateformes : étapes créées par l'utilisateur (titre, nombre, ▲ ▼ ✎ ✕) et leurs plateformes. */
+.etape-utilisateur { margin: 4px 0 8px; }
+.tete-etape-utilisateur { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--bordure); }
+.tete-etape-utilisateur b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tete-etape-utilisateur .nombre-categorie { font-size: 0.8em; padding: 0 6px; border-radius: 9px; background: var(--sombre); color: #fff; }
+.page-plateformes h3 .bouton-secondaire.petit { margin-left: 8px; vertical-align: middle; }

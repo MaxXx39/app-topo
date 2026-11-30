@@ -12,7 +12,8 @@ import {
 } from '../topo/plan-chantier.js';
 import { textureMateriau } from './textures.js';
 import { grueDeLObjet, symboleDeLObjetPose } from '../topo/grue-mobile.js';
-import { nuance, primitivesEtage, chassisLibre, boiteSymbole, echelleDeLObjet } from '../topo/symboles.js';
+import { nuance, primitivesEtage, chassisLibre, boiteSymbole, echelleDeLObjet, coteChassis } from '../topo/symboles.js';
+import { fondationGenerique } from '../topo/grue-fiche.js';
 
 const ecranDe = (d) => ([e, n]) => versEcran(e, n, d.vue);
 
@@ -1173,6 +1174,11 @@ export function dessinerSymbolePose(d, o) {
     if (!g) return manquant(d, o, q);
     debut();
     const ch = chassisLibre(bib, o.chassis); // 0.290.0 : côté libre, coté
+    // 0.374.0 : massifs ou radier sous une grue générique (comme les grues d'après fiche)
+    if (o.modele === 'tour' || o.modele === 'auto' || !o.modele) {
+      const fond = fondationGenerique(o, coteChassis(o.chassis) ?? (o.modele === 'auto' ? 4.2 : 4.5));
+      if (fond.length) dessinerPrimitives(ctx, fond, e, d.mm, opts);
+    }
     if (ch) dessinerPrimitives(ctx, ch.primitives, e, d.mm, opts);
     if (o.rayon !== false && g.rayon?.length) dessinerRayon(ctx, g, e, d.mm, rot, opts.texteU, 'cercles');
     dessinerPrimitives(ctx, g.primitives, e, d.mm, { ...opts, ombreForte: true });
