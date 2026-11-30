@@ -27,7 +27,7 @@ import { pointsDuDessin } from '../topo/dessin.js';
 import { dateHeureDuPoint, jourDuPoint, trierParDate } from '../topo/date-point.js';
 import { nomDuType, resumeArchive } from '../projet/archives.js';
 import { lireSousDossiers, sousDossiersEffectifs, pastilleSousDossier } from '../topo/sous-dossiers.js';
-import { pastillesAffaireHtml, pastillesDe } from '../topo/affaires.js';
+import { pastillesAffaireHtml, pastillesAffaireCliquables, pastillesDe } from '../topo/affaires.js';
 import { CATEGORIES_POINTS, CATEGORIES_LEVES, COLONNES_POINTS, categorieDeListe, ordreColonnes, deplacerColonne, listesDuTableau, lignesDuTableau, trierLignes, texteDate, csvDuTableau } from './tableau-points.js';
 
 /**
@@ -46,12 +46,26 @@ import { CATEGORIES_POINTS, CATEGORIES_LEVES, COLONNES_POINTS, categorieDeListe,
  *
  * Renvoie { afficher(projet, dernierImport, dernierPlan) }.
  */
+// 0.350.0 : « + affaire » montré sur les lignes (projet à plusieurs affaires, Expert) : réglé par main.js.
+let ajoutAffaireEcran = () => false;
+
 export function creerEcranImport(conteneur, contenu, actions) {
+  ajoutAffaireEcran = () => Boolean(actions.ajoutAffaire?.());
   // Les deux zones reçoivent les mêmes écouteurs (boutons, champs, cases).
   const zones = [conteneur, contenu];
   const ecouter = (type, fonction, capture = false) => zones.forEach((zone) => zone.addEventListener(type, fonction, capture));
   // Catégories de « Contenu du projet » repliées par l'utilisateur (ouvertes au départ).
   const categoriesFermees = new Set();
+  // 0.350.0 : pastilles d'affaire et de dossier touchées dans les pages du projet : le bon choix s'ouvre tout de suite.
+  ecouter('click', (evenement) => {
+    const affaire = evenement.target.closest('[data-affaire-de]');
+    const dossiers = evenement.target.closest('[data-dossiers-de]');
+    if (!affaire && !dossiers) return;
+    evenement.preventDefault();
+    evenement.stopPropagation();
+    if (affaire) actions.choisirAffaires?.(affaire.dataset.affaireDe);
+    else actions.choisirDossiers?.(dossiers.dataset.dossiersDe);
+  }, true);
   ecouter('toggle', (evenement) => {
     const categorie = evenement.target.dataset?.categorie;
     if (!categorie) return;
@@ -226,6 +240,10 @@ export function creerEcranImport(conteneur, contenu, actions) {
       actions.commencerSurfaceSwisstopo();
       return;
     }
+    if (action === 'batiments-autour') {
+      actions.commencerBatiments?.();
+      return;
+    }
     if (action === 'cadastre-autour') {
       actions.commencerCadastre();
       return;
@@ -394,6 +412,10 @@ export function creerEcranImport(conteneur, contenu, actions) {
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9l7 4v8H4z" /><circle cx="12" cy="13" r="2" /></svg>
               <span><strong>Cadastre</strong><span class="aide">autour d'un point</span></span>
             </button>
+            ${actions.batimentsDisponibles?.() ? `<button type="button" class="bouton-import bouton-swisstopo" data-action="batiments-autour">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l6-4v16" /><path d="M10 21V11l10 3v7" /><path d="M2 21h20M7 12h.01M7 16h.01M15 16h.01M15 19h.01" /></svg>
+              <span><strong>Bâtiments</strong><span class="aide">swisstopo, 2D et 3D</span></span>
+            </button>` : ''}
           </div>
           ${messageControle.texte && messageControle.projet === projet.id ? `<p class="${messageControle.alerte ? 'erreur' : 'message-ok'}">${echapper(messageControle.texte)}</p>` : ''}
           ${pointOuvert ? `<div class="bloc-point-ajoute">
@@ -471,7 +493,8 @@ function ligneGerer({ cle, titre, nature = '', categorie = null, couleur = '#94a
   // 0.251.0 : dossiers de la ligne : pastilles (tous les modes) et, dans le menu ⚙, cases pour la ranger (Expert).
   const dossiers = projet && element ? sousDossiersEffectifs(projet, element, genre) : [];
   const liste = projet && element ? lireSousDossiers(projet) : [];
-  const pastilles = pastillesAffaireHtml(projet && element ? pastillesDe(projet, element, genre) : []) + dossiers.map((nom) => pastilleSousDossier(nom, liste)).join('');
+  // 0.350.0 : toucher une pastille (affaire ou dossier) = la changer directement.
+  const pastilles = (projet && element ? pastillesAffaireCliquables(element.id, pastillesDe(projet, element, genre), ajoutAffaireEcran()) : '') + (dossiers.length > 0 && element ? `<span class="dossiers-cliquables" data-dossiers-de="${element.id}">${dossiers.map((nom) => pastilleSousDossier(nom, liste)).join('')}</span>` : '');
   // 0.252.0 : liste déroulante (bouton « Dossiers : Canalo, Terrassement ▾ ») avec une case à cocher par dossier ; reste ouverte tant qu'on coche.
   const cleListe = `dos:${cle}`;
   const listeOuverte = ouverts.has(cleListe);
@@ -551,8 +574,8 @@ function pageGerer(projet, vue, ouverts) {
           <div class="champ-gerer">Couleur ${paletteCouleur({ couleur: plan.couleur, options: COULEURS_PLANS, attributs: `data-champ-couleur="plan-couleur" data-id="${plan.id}"`, nom: 'Couleur du plan' })}</div>
           <div class="actions-ligne-gerer">
             <button type="button" class="bouton-secondaire" data-action="voir-plan" data-id="${plan.id}">Voir</button>
-            <button type="button" class="bouton-secondaire ${plan.ifc ? 'seulement-expert' : 'seulement-intermediaire'}" data-action="recaler-plan" data-id="${plan.id}">Recaler</button>
-            ${plan.pdf?.image || plan.ifc ? '' : `<button type="button" class="bouton-secondaire seulement-intermediaire" data-action="exporter-plan" data-id="${plan.id}">Exporter</button>`}
+            ${plan.batiments ? '' : `<button type="button" class="bouton-secondaire ${plan.ifc ? 'seulement-expert' : 'seulement-intermediaire'}" data-action="recaler-plan" data-id="${plan.id}">Recaler</button>`}
+            ${plan.pdf?.image || (plan.ifc && !plan.batiments) ? '' : `<button type="button" class="bouton-secondaire seulement-intermediaire" data-action="exporter-plan" data-id="${plan.id}">Exporter</button>`}
             ${boutonsArchive('plan', plan.id, 'supprimer-plan')}
           </div>`,
       }));
@@ -847,7 +870,7 @@ function listePlansDxf(projet, calquesOuverts, caches = new Set()) {
           <strong class="nom-plan-dxf">${echapper(plan.nom)}</strong>
           <span class="pastille-gerer" style="background: ${plan.couleur ?? '#64748b'}" title="Couleur du plan"></span>
         </div>
-        ${(plan.sousDossiers ?? []).length > 0 || (plan.pastilles ?? []).length > 0 ? `<div class="ligne-type-dxf">${pastillesAffaireHtml(plan.pastilles)}${(plan.sousDossiers ?? []).map((nom) => pastilleSousDossier(nom, dossiersListe)).join('')}</div>` : ''}
+        ${(plan.sousDossiers ?? []).length > 0 || (plan.pastilles ?? []).length > 0 ? `<div class="ligne-type-dxf">${pastillesAffaireCliquables(plan.id, plan.pastilles, ajoutAffaireEcran())}${(plan.sousDossiers ?? []).length ? `<span class="dossiers-cliquables" data-dossiers-de="${plan.id}">${plan.sousDossiers.map((nom) => pastilleSousDossier(nom, dossiersListe)).join('')}</span>` : ''}</div>` : ''}
         <div class="ligne-outils">
           <span class="aide">${plan.compte?.objets ?? 0} objets · ${visibles} / ${plan.calques.length} calques affichés</span>
           <button type="button" class="bouton-lien bouton-lien-neutre" data-action="voir-plan" data-id="${plan.id}">voir</button>

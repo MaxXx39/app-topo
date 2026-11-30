@@ -9,13 +9,15 @@ import { lirePoints } from './topo/import-points.js';
 import { lireLandXML, fusionnerSurfaces } from './topo/landxml.js';
 import { creerSurfaceSwisstopo } from './import/zone-swisstopo.js';
 import { creerCadastreAutour } from './import/zone-cadastre.js';
+import { creerBatimentsAutour } from './import/zone-batiments.js';
+import { dxf3dDesBatiments } from './topo/batiments.js';
 import { lectureAndroidDisponible, lireParAndroid } from './android/pont.js';
 import { lireDXF } from './topo/dxf-lecture.js';
 import { texteDuDxf, lirePlanDxf, estEnMn95 } from './topo/dxf-plan.js';
 import { bornesMaquette, couleurCalqueIfc } from './topo/ifc.js';
 import { estPlanIfc, lireChoixCoupeIfc, enregistrerChoixCoupeIfc, niveauxDesIfc, altitudeCoupeIfc, planIfcCoupe, arrondiRecepteur, objetsIfcSurCoupe, objetsIfcLeLong, signatureIfc, objetIfcEn } from './plan/coupe-ifc.js';
 import { nuageDriveRouge } from './topo/etat-drive.js';
-import { affairesDe, aPlusieursAffaires, ajouterAffaire, modifierAffaire, retirerAffaire, affaireChoisie, definirAffaire, rangerNouveauxDansAffaire, definirPastilles, pastillesDe, fusionnerProjet, numeroDeLAffaire, cartoucheActif, elementsDesAffaires, retenirAffaire, lireAffaireRetenue, categoriesAffaires, enregistrerCategoriesAffaires, nettoyerCategories, PRINCIPALE } from './topo/affaires.js';
+import { dansAffaire, pastillesVisibles, affairesDe, aPlusieursAffaires, ajouterAffaire, modifierAffaire, retirerAffaire, affaireChoisie, definirAffaire, rangerNouveauxDansAffaire, definirPastilles, pastillesDe, fusionnerProjet, numeroDeLAffaire, cartoucheActif, elementsDesAffaires, retenirAffaire, lireAffaireRetenue, categoriesAffaires, enregistrerCategoriesAffaires, nettoyerCategories, PRINCIPALE } from './topo/affaires.js';
 import { lireSousDossiers, enregistrerSousDossiers, ajouterSousDossierProjet, changerCouleurSousDossierProjet, retirerSousDossierProjet, estDossierDuProjet, COULEURS_CHOIX, nettoyerSousDossiers, sousDossiersUtilises, typesVersSousDossiers, basculerSousDossier, sousDossierChoisi, definirSousDossier, texteSur, retenirChoix, lireChoix, dansSousDossier, SANS_SOUS_DOSSIER, elementsRangeables, idsHorsSousDossier, estMontre, estDansSousDossier, definirFiltreApplications, suffixeDossiers, sousDossiersEffectifs } from './topo/sous-dossiers.js';
 import { dxfDuPdf, lireEchelle, PREFIXE_PDF, precisionPdf } from './topo/pdf-dxf.js';
 import { chargerPdfjs, ouvrirPdf, contenuDeLaPage, imageDeLaPage } from './import/pdf.js';
@@ -2116,7 +2118,7 @@ function ouvrirPlateformes() {
     },
     plans: () => plansDuProjet(),
     points: () => pointsDuProjet(),
-    surfaces: () => projet.surfaces.filter((s) => s.type !== 'plateforme' && trianglesDeSurface(s.id).length > 0).map((s) => ({ id: s.id, nom: s.nom })),
+    surfaces: () => projet.surfaces.filter((s) => s.type !== 'plateforme' && estMontre(projet, s, 'surface') && trianglesDeSurface(s.id).length > 0).map((s) => ({ id: s.id, nom: s.nom })),
     trianglesDeSurface: (id) => trianglesDeSurface(id),
     lectureSeule: () => lectureSeule(),
     quandRetour: () => navigation.ouvrirPage(),
@@ -2307,6 +2309,9 @@ function retirerPointControleConfirme(id) {
 }
 
 const ecranImport = creerEcranImport(document.querySelector('#importer'), document.querySelector('#contenu-projet'), {
+  choisirAffaires: (id) => choisirAffairesDeLElement(id),
+  choisirDossiers: (id) => choisirDossiersDeLElement(id),
+  ajoutAffaire: () => aPlusieursAffaires(projet) && aAcces('expert'),
   exporterListe: (type, id) => exporterListe(type, id),
   exporterPlanRecale: (id) => exporterPlanRecale(id),
   importerSurface: (fichier) => importerSurface(fichier),
@@ -2628,11 +2633,20 @@ const ecranImport = creerEcranImport(document.querySelector('#importer'), docume
   commencerPointage: () => commencerPointage(),
   commencerSurfaceSwisstopo: () => {
     if (cadastreAutour.actif()) cadastreAutour.arreter();
+  if (batimentsAutour.actif()) batimentsAutour.arreter();
     surfaceSwisstopo.commencer();
   },
   commencerCadastre: () => {
     if (surfaceSwisstopo.actif()) surfaceSwisstopo.arreter();
+    if (batimentsAutour.actif()) batimentsAutour.arreter();
     cadastreAutour.commencer();
+  },
+  // 30.11 (Expert, site PC et Topo Bureau) : bâtiments swisstopo (swissBUILDINGS3D), voir import/zone-batiments.js.
+  batimentsDisponibles: () => !(estDansAppliAndroid() && !estDansAppliBureau() && !estDansAppliWindows()),
+  commencerBatiments: () => {
+    if (surfaceSwisstopo.actif()) surfaceSwisstopo.arreter();
+    if (cadastreAutour.actif()) cadastreAutour.arreter();
+    batimentsAutour.commencer();
   },
   montrerCalqueDxf: (id, numero, visible) => {
     const calque = projet.plansDxf.find((p) => p.id === id)?.calques[numero];
@@ -4020,6 +4034,11 @@ function exporterPlanRecale(id) {
   // 0.214.0 : tout plan importé s'exporte (avant : seulement les recalés et les dessins DAO) ; non recalé = tel qu'il a été importé.
   const recale = Boolean(choisi.recalage?.applique || choisi.dao);
   const nom = String(choisi.nom).replace(/\.dxf$/i, '');
+  // Cubes des bâtiments swisstopo : DXF 3D (une face 3D par triangle, MN95, altitudes comprises).
+  if (choisi.batiments && choisi.contenu?.maquette) {
+    telecharger(new Blob([octetsDxf(dxf3dDesBatiments(choisi.contenu.maquette))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), nom.replace(/\s*\(3D[^)]*\)$/, '_3D'))}.dxf`);
+    return;
+  }
   telecharger(new Blob([octetsDxf(genererDxfPlan(planRecale(choisi)))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), `${nom}${recale ? '_MN95' : ''}`)}.dxf`);
 }
 
@@ -6166,7 +6185,9 @@ function plansDuProjet() {
   // 0.258.0 : tous les plans sont listés ; le dossier choisi ne fait que cocher / décocher (voir appliquerDossierALAffichage).
   // 0.262.0 : une maquette IFC devient le plan coupé à l'altitude choisie par la tablette.
   const altitudeIfc = (projet.plansDxf ?? []).some(estPlanIfc) ? altitudeIfcDeLaTablette().altitude : null;
+  // 0.351.0 : dans une affaire, les plans d'une autre affaire ne sont ni listés ni dessinés (ni dans les applis plein écran).
   return (projet.plansDxf ?? [])
+    .filter((p) => dansAffaire(projet, p, 'plan'))
     .map((p) => (estPlanIfc(p) ? planIfcCoupe(p, altitudeIfc, p.id === recalage.planId ? null : undefined) : p.id === recalage.planId ? p : planRecale(p)));
 }
 
@@ -6222,6 +6243,7 @@ function commencerRecalage(id) {
   if (pointage.actif) arreterPointage();
   if (surfaceSwisstopo.actif()) surfaceSwisstopo.arreter();
   if (cadastreAutour.actif()) cadastreAutour.arreter();
+  if (batimentsAutour.actif()) batimentsAutour.arreter();
   recalage.planId = id;
   recalage.choix = null;
   recalage.candidat = null;
@@ -6959,6 +6981,32 @@ const cadastreAutour = creerCadastreAutour({
   },
 });
 
+// --- Bâtiments swisstopo autour d'un point (30.11, Expert, site PC et Topo Bureau) : voir import/zone-batiments.js ---
+const batimentsAutour = creerBatimentsAutour({
+  get plan() {
+    return plan;
+  },
+  get cadre() {
+    return document.querySelector('#plan .plan-cadre');
+  },
+  afficherMessage,
+  allerAuPlan: () => {
+    if (estTelephone()) afficherOnglet('plan');
+  },
+  avantDeCommencer: () => {
+    if (pointage.actif) arreterPointage();
+  },
+  nomsPris: () => [...projet.leves.map((l) => l.nom), ...projet.plansDxf.map((p) => p.nom)],
+  chercher: (adresse) => fetch(adresse),
+  ajouterBatiments: ({ planDxf, plan3d }) => {
+    const maintenant = new Date().toISOString();
+    // Les emprises en 2D (un plan DXF comme les autres : accroches, Afficher, export DXF) et les cubes en 3D (comme une maquette IFC).
+    projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: maintenant, ...planDxf, couleur: '#f97316', dejaCale: true, batiments: true });
+    projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: maintenant, ...plan3d, dejaCale: true, batiments: true });
+    modifie({ recadrer: true });
+  },
+});
+
 // --- Points ajoutés en touchant le plan DXF (Projet › Imports › Point › Pointer sur le plan DXF) ---
 // pointage : { actif, accroche ('sommet', 'milieu', 'ligne', 'centre'), choix (point touché, à
 // contrôler et valider : { est, nord, altitude }) }. Le plan ne bouge pas : une croix montre le
@@ -6971,6 +7019,7 @@ function commencerPointage() {
   if (ajoutLevee.actif) arreterAjout();
   if (surfaceSwisstopo.actif()) surfaceSwisstopo.arreter();
   if (cadastreAutour.actif()) cadastreAutour.arreter();
+  if (batimentsAutour.actif()) batimentsAutour.arreter();
   pointage.actif = true;
   pointage.choix = null;
   dessinerBarrePointage();
@@ -7088,6 +7137,7 @@ function commencerAjout() {
   if (pointage.actif) arreterPointage();
   if (surfaceSwisstopo.actif()) surfaceSwisstopo.arreter();
   if (cadastreAutour.actif()) cadastreAutour.arreter();
+  if (batimentsAutour.actif()) batimentsAutour.arreter();
   ajoutLevee.actif = true;
   ajoutLevee.choix = null;
   dessinerBarreAjout();
@@ -8324,6 +8374,8 @@ const plan = creerPlan(document.querySelector('#plan'), {
   quandToucherSelectionCalques: (position, tolerance) => toucherSelectionCalques(position, tolerance),
   quandChoisirCalques: (mode) => choisirCalques(mode),
   quandChoisirDossiers: (id) => choisirDossiersDeLElement(id),
+  quandChoisirAffaires: (id) => choisirAffairesDeLElement(id),
+  ajoutAffaire: () => aPlusieursAffaires(projet) && aAcces('expert'),
   // « Voir toute la ligne » (0.118.0) cochée ou décochée (aussi décochée par « Ma position »).
   quandVoirLigne: (coche) => {
     implanter.voirLigne = coche && Boolean(implanter.ligne);
@@ -8339,7 +8391,7 @@ const plan = creerPlan(document.querySelector('#plan'), {
   // Couleur d'une liste (menu « Afficher » ; aussi dans Projet › Listes de points).
   quandColorerListe: (id, couleur) => colorerListe(id, couleur),
   quandToucherPhoto: (id) => montrerPhoto(id),
-  quandChangerZone: (sommets) => (cadastreAutour.actif() ? cadastreAutour.changerZone(sommets) : surfaceSwisstopo.changerZone(sommets)),
+  quandChangerZone: (sommets) => (cadastreAutour.actif() ? cadastreAutour.changerZone(sommets) : batimentsAutour.actif() ? batimentsAutour.changerZone(sommets) : surfaceSwisstopo.changerZone(sommets)),
   quandMontrerListe: (id, visible) => {
     if (typeof id === 'string' && id.startsWith('section:')) {
       // 0.192.0 : case d'une catégorie d'Afficher : toutes ses listes d'un coup.
@@ -8832,7 +8884,7 @@ function recalculer({ recadrer = false } = {}) {
   ecranTalusSurface.afficher(donneesTalusSurfaces());
   // Choix des côtés d'un talus (0.135.0) : sur tablette / téléphone, le plan passe en haut de Dessin (voir style.css).
   document.body.classList.toggle('en-choix-cotes-talus', choixCotesTalusActif());
-  afficherSiVisible('import', panneauProjet, () => ecranImport.afficher(projet, dernierImport, dernierPlan));
+  afficherSiVisible('import', panneauProjet, () => ecranImport.afficher(projetDeLAffaire(), dernierImport, dernierPlan));
   afficherSiVisible('export', panneauProjet, () => moduleExport.afficher(projet));
   montrerOngletProjet();
   // Point à implanter de la liste : ses coordonnées à jour (Annuler a pu l'enlever).
@@ -8852,7 +8904,8 @@ function recalculer({ recadrer = false } = {}) {
   // Plan : les listes de points cochées (menu « Points » : surfaces, métrés, Autres, fichiers,
   // points ajoutés) ; leurs points, et seulement les contours, lignes et triangles des surfaces cochées.
   // Pendant une modification (surface, mesure), comme avant : les points et surfaces du levé affiché.
-  const toutesLesListes = listesDePoints(projet);
+  // 0.351.0 : dans une affaire, les listes d'une autre affaire ne sont ni dans « Afficher » ni dessinées.
+  const toutesLesListes = listesDePoints(projet).filter((l) => pastillesVisibles(projet, l.pastilles));
   plan.afficherListesPoints(toutesLesListes);
   // Bouton « Seul » : les autres listes sont dessinées comme décochées (le menu ne change pas).
   const gardees = listesDuTravail(toutesLesListes);
@@ -9188,15 +9241,6 @@ async function choisirDossiersDeLElement(id) {
   if (!trouve) return;
   const leve = trouve.element.leveId ? projet.leves.find((l) => l.id === trouve.element.leveId) : null;
   const cible = leve && Array.isArray(leve.sousDossiers) ? leve : trouve.element;
-  // 0.346.0 : projet à plusieurs affaires : l'Expert peut aussi régler les pastilles (catégories) de l'élément.
-  if (aPlusieursAffaires(projet) && aAcces('expert')) {
-    const quoi = await demanderChoix({ titre: `« ${cible.nom ?? 'cet élément'} »`, boutons: [
-      { cle: 'dossiers', texte: 'Changer les dossiers', principal: true },
-      { cle: 'pastilles', texte: `Changer les pastilles d'affaire (${pastillesDe(projet, trouve.element, trouve.genre).join(', ') || 'aucune : visible partout'})` },
-    ] });
-    if (!quoi) return;
-    if (quoi === 'pastilles') return changerPastillesDeLElement(trouve.element, trouve.genre);
-  }
   const actuels = new Set(sousDossiersEffectifs(projet, trouve.element, trouve.genre));
   const cochees = await demanderCases({
     titre: `Dossiers de « ${cible.nom ?? 'cet élément'} »`,
@@ -9222,6 +9266,25 @@ async function changerPastillesDeLElement(element, genre) {
     modifie();
     choisirAffaire(affaireChoisie()); // l'élément peut disparaître de la vue (ou apparaître)
   }
+}
+
+/**
+ * 0.351.0 : le projet tel que les pages du projet le montrent (Liste de points, Plans, Surfaces, Gérer) : dans une affaire,
+ * seulement ses éléments (et ceux sans pastille). Les tableaux sont filtrés, les éléments restent les MÊMES objets
+ * (une modification faite dans une page touche bien le projet).
+ */
+function projetDeLAffaire() {
+  if (!affaireChoisie()) return projet;
+  const garder = (cle, genre) => (projet[cle] ?? []).filter((e) => dansAffaire(projet, e, genre));
+  return { ...projet, leves: garder('leves', 'leve'), surfaces: garder('surfaces', 'surface'), autres: garder('autres', 'autre'), plansDxf: garder('plansDxf', 'plan'), dessins: garder('dessins', 'dessin'), canalisations: garder('canalisations', 'reseau') };
+}
+
+/** Pastilles d'affaire d'un élément trouvé par son identifiant (toucher sa pastille d'affaire) : Expert seulement. */
+function choisirAffairesDeLElement(id) {
+  if (!aAcces('expert')) return afficherMessage('Seul l\'Expert change les affaires d\'un élément.', 3000);
+  if (refuserEnLectureSeule()) return undefined;
+  const trouve = elementsDesAffaires(projet).find(({ element }) => element.id === id);
+  return trouve ? changerPastillesDeLElement(trouve.element, trouve.genre) : undefined;
 }
 
 /** Choisit l'affaire de cette tablette pour ce projet (« » = Toutes, Expert seulement) et redessine tout. */
@@ -9348,6 +9411,21 @@ async function ouvrirMenuAffaires() {
       modifie();
       choisirAffaire(affaire.id);
       afficherMessage(`${titreProjet(source)} fusionné : affaire ${affaire.numero} ${affaire.categorie} (${nombre} éléments)`, 5000, { ok: true });
+      // 0.352.0 : la ligne de la nouvelle affaire reste dans le dossier de projets du projet d'origine.
+      const dossierSource = dossierDuProjet(lireDossiers(), source.id);
+      if (dossierSource) ecrireDossiers(rangerProjet(lireDossiers(), `${projet.id}#${affaire.id}`, dossierSource));
+      // 0.352.0 : l'original reste tant qu'on ne dit rien : on demande.
+      const sort = await demanderChoix({
+        titre: `Que faire de « ${titreProjet(source)} » ?`,
+        texte: `Tout son contenu est maintenant dans ce projet (affaire ${affaire.categorie} · ${affaire.numero}).`,
+        boutons: [
+          { cle: 'garder', texte: 'Le garder', principal: true },
+          { cle: 'appareil', texte: 'Le supprimer de cet appareil' },
+          ...(partage?.etat.connecte ? [{ cle: 'partout', texte: 'Le supprimer partout (appareil et Drive)', classe: 'bouton-danger' }] : []),
+        ],
+      });
+      if (sort === 'appareil') await actionsProjet.supprimerProjet(source.id);
+      else if (sort === 'partout') await actionsProjet.supprimerPartout(source.id);
     }
   } catch (erreur) {
     afficherMessage(erreur.message, 6000);
@@ -9375,16 +9453,24 @@ function ouvrirMenuAffairesDeroulant() {
     ...affairesDe(projet).filter((a) => aPlusieursAffaires(projet) || a.principale).map((a) => ligne(a.id, `${a.categorie || '—'} · ${a.numero}`, a.id === choix)),
     '<button type="button" class="ligne-menu-dossiers" data-affaire-gerer><span>⚙ Gérer les affaires…</span></button>',
   ].join('');
-  const entete = document.querySelector('.entete')?.getBoundingClientRect();
-  menu.style.top = `${Math.round(entete?.bottom ?? 56) + 4}px`;
-  document.body.append(menu);
+  // 0.351.0 : une appli plein écran ouverte (Plans de chantier, Calage…) est une fenêtre au premier plan : la liste s'ouvre
+  // DANS cette fenêtre, sous sa pastille (sinon elle restait cachée derrière et on ne pouvait pas la toucher).
+  const page = [...document.querySelectorAll('dialog[open]')].at(-1) ?? null;
+  const pastillePage = page?.querySelector('[data-affaire-chantier], .pastille-affaire-page');
+  const repere = (pastillePage ?? document.querySelector('.entete'))?.getBoundingClientRect();
+  menu.style.top = `${Math.round(repere?.bottom ?? 56) + 4}px`;
+  if (pastillePage) {
+    menu.style.right = 'auto';
+    menu.style.left = `${Math.max(8, Math.round(Math.min(repere.left, window.innerWidth - 240)))}px`;
+  }
+  (page ?? document.body).append(menu);
   const fermer = () => {
     menu.remove();
     document.removeEventListener('pointerdown', dehors, true);
     document.removeEventListener('keydown', touche, true);
   };
   const dehors = (evenement) => {
-    if (!menu.contains(evenement.target) && !evenement.target.closest('#pastille-affaire')) fermer();
+    if (!menu.contains(evenement.target) && !evenement.target.closest('#pastille-affaire, [data-affaire-chantier], .pastille-affaire-page')) fermer();
   };
   const touche = (evenement) => {
     if (evenement.key === 'Escape') fermer();
@@ -9399,6 +9485,7 @@ function ouvrirMenuAffairesDeroulant() {
   document.addEventListener('pointerdown', dehors, true);
   document.addEventListener('keydown', touche, true);
 }
+document.addEventListener('topo-choisir-affaires', (evenement) => choisirAffairesDeLElement(evenement.detail?.id));
 document.querySelector('#pastille-affaire')?.addEventListener('click', (evenement) => {
   evenement.stopPropagation();
   ouvrirMenuAffairesDeroulant();

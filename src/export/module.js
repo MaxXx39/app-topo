@@ -124,10 +124,10 @@ export function creerModuleExport(conteneur, actions) {
       ? `<p class="aide">${nbImplantations} implantation(s) enregistrée(s)</p><div class="ligne-outils">${bouton('CSV', 'data-export="implantations"')}</div>`
       : '<p class="vide">Aucune implantation enregistrée.</p>';
     // 0.147.0 : le dessin DAO (déjà en MN95) s'exporte ici aussi.
-    const recales = (projet.plansDxf ?? []).filter((p) => p.recalage?.applique || (p.dao && p.dao.objets?.length));
+    const recales = (projet.plansDxf ?? []).filter((p) => p.recalage?.applique || (p.dao && p.dao.objets?.length) || p.batiments);
     panneau('dxf').innerHTML = recales.length > 0
-      ? `<div class="lignes-export">${recales.map((p) => `<div class="ligne-export"><span><strong>${echapper(p.nom)}</strong> <span class="aide">${p.dao ? 'dessin DAO, MN95' : 'recalé en MN95'}</span></span>${bouton('DXF', `data-export="dxf" data-id="${p.id}"`)}</div>`).join('')}</div>`
-      : '<p class="vide">Aucun plan DXF recalé.</p>';
+      ? `<div class="lignes-export">${recales.map((p) => `<div class="ligne-export"><span><strong>${echapper(p.nom)}</strong> <span class="aide">${p.batiments ? (p.contenu?.maquette ? 'bâtiments swisstopo en 3D, MN95' : 'bâtiments swisstopo en 2D, MN95') : p.dao ? 'dessin DAO, MN95' : 'recalé en MN95'}</span></span>${bouton('DXF', `data-export="dxf" data-id="${p.id}"`)}</div>`).join('')}</div>`
+      : '<p class="vide">Aucun plan DXF recalé ni bâtiment swisstopo.</p>';
     const nbCadastres = projet.leves.filter((l) => l.cadastre).length;
     const nbSwisstopo = projet.surfaces.filter((x) => x.type === 'swisstopo').length;
     const case1 = (cle, texte) => `<label class="case"><input type="checkbox" data-paquet="${cle}" ${choixPaquet[cle] ? 'checked' : ''} /> ${texte}</label>`;
