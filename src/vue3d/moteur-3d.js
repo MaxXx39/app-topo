@@ -1,0 +1,327 @@
+// Scène de la vue 3D (0.371.0, bibliothèque three.js 0.170.0, accord du 30.11) : chargée seulement à la 1re ouverture
+// de la vue 3D (import dynamique), puis gardée sur l'appareil (cache « lecture-3d », vite.config.js).
+// Navigation (OrbitControls) : glisser = tourner autour ; clic droit / 2 doigts = déplacer ; molette / pincer = zoomer.
+// Repère : voir preparation.js (x = Est, y = altitude, z = −Nord, ramenés près du centre).
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { versScene, pasDeGrille } from './preparation.js';
+import { couleurRVB } from '../plan/couleurs.js';
+
+const FONDS = {
+  ciel: null, // dégradé (texture faite à la demande)
+  blanc: '#ffffff',
+  gris: '#e5e7eb',
+  sombre: '#1f2630',
+  noir: '#000000',
+};
+
+/** Texture du ciel : dégradé bleu (haut) → blanc bleuté (bas). */
+function textureCiel() {
+  const toile = document.createElement('canvas');
+  [toile.width, toile.height] = [4, 256];
+  const ctx = toile.getContext('2d');
+  const degrade = ctx.createLinearGradient(0, 0, 0, 256);
+  degrade.addColorStop(0, '#4b7fb5');
+  degrade.addColorStop(1, '#dbe7f1');
+  ctx.fillStyle = degrade;
+  ctx.fillRect(0, 0, 4, 256);
+  const texture = new THREE.CanvasTexture(toile);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/**
+ * Crée la scène dans le canvas "toile". quandVueChange() : appelé quand la caméra bouge (boussole…).
+ * Renvoie les commandes de la scène (voir la fin du fichier).
+ */
+export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
+  const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true, preserveDrawingBuffer: true });
+  rendu.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 10000);
+  const controles = new OrbitControls(camera, toile);
+  controles.screenSpacePanning = true;
+  controles.enableDamping = false;
+  controles.maxPolarAngle = Math.PI * 0.499; // on ne passe pas sous le terrain
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.6));
+  const soleil = new THREE.DirectionalLight(0xffffff, 1.4);
+  soleil.position.set(-1, 2, 1.5);
+  scene.add(soleil);
+  // Tout ce qui vient du projet est dans "monde" (son échelle verticale = l'exagération des hauteurs).
+  const monde = new THREE.Group();
+  scene.add(monde);
+  const objets = new Map(); // id de l'élément → objet three.js
+  let decor = new THREE.Group(); // grille, axes
+  scene.add(decor);
+  let cadre = null;
+  let ciel = null;
+  let prevu = false;
+
+  const dessiner = () => {
+    if (prevu) return;
+    prevu = true;
+    requestAnimationFrame(() => {
+      prevu = false;
+      rendu.render(scene, camera);
+    });
+  };
+  controles.addEventListener('change', () => {
+    dessiner();
+    quandVueChange();
+  });
+  const taille = new ResizeObserver(() => {
+    const { width, height } = toile.getBoundingClientRect();
+    if (width < 2 || height < 2) return;
+    rendu.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    dessiner();
+  });
+  taille.observe(toile);
+
+  const vider = (objet) => {
+    objet.traverse((o) => {
+      o.geometry?.dispose();
+      if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());
+      else o.material?.dispose();
+    });
+  };
+
+  /** Triangles [[p, q, r]] → maillage ; couleurs par sommet (altitude) ou couleur unie. */
+  function maillage(triangles, { couleur, plage, parAltitude }) {
+    const positions = new Float32Array(triangles.length * 9);
+    const couleurs = parAltitude ? new Float32Array(triangles.length * 9) : null;
+    let k = 0;
+    for (const t of triangles) {
+      for (const p of t) {
+        const [x, y, z] = versScene(p, cadre.centre);
+        positions.set([x, y, z], k);
+        if (couleurs) {
+          const [r, v, b] = couleurRVB(p.altitude, plage);
+          couleurs.set([r / 255, v / 255, b / 255], k);
+        }
+        k += 3;
+      }
+    }
+    const geometrie = new THREE.BufferGeometry();
+    geometrie.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    if (couleurs) geometrie.setAttribute('color', new THREE.BufferAttribute(couleurs, 3));
+    geometrie.computeVertexNormals();
+    const matiere = new THREE.MeshLambertMaterial({ color: couleurs ? 0xffffff : couleur, vertexColors: Boolean(couleurs), side: THREE.DoubleSide, flatShading: true, transparent: true });
+    return new THREE.Mesh(geometrie, matiere);
+  }
+
+  /** Lignes [{ points, couleur }] → segments. */
+  function traits(lignes, couleurDefaut) {
+    const groupe = new THREE.Group();
+    const parCouleur = new Map();
+    for (const l of lignes) {
+      const c = l.couleur || couleurDefaut;
+      if (!parCouleur.has(c)) parCouleur.set(c, []);
+      const liste = parCouleur.get(c);
+      for (let i = 0; i + 1 < l.points.length; i++) liste.push(...versScene(l.points[i], cadre.centre), ...versScene(l.points[i + 1], cadre.centre));
+    }
+    for (const [c, sommets] of parCouleur) {
+      const geometrie = new THREE.BufferGeometry();
+      geometrie.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sommets), 3));
+      groupe.add(new THREE.LineSegments(geometrie, new THREE.LineBasicMaterial({ color: c, transparent: true })));
+    }
+    return groupe;
+  }
+
+  /** Points (ronds de 7 pixels, toujours de la même taille à l'écran) ; posés sur la surface = plus clairs. */
+  function nuage(points, couleur) {
+    const groupe = new THREE.Group();
+    for (const [poses, teinte] of [[false, couleur], [true, '#ffffff']]) {
+      const liste = points.filter((p) => Boolean(p.posee) === poses);
+      if (liste.length === 0) continue;
+      const geometrie = new THREE.BufferGeometry();
+      geometrie.setAttribute('position', new THREE.BufferAttribute(new Float32Array(liste.flatMap((p) => versScene(p, cadre.centre))), 3));
+      groupe.add(new THREE.Points(geometrie, new THREE.PointsMaterial({ color: teinte, size: 7, sizeAttenuation: false, transparent: true })));
+    }
+    return groupe;
+  }
+
+  /** Tuyaux : tubes le long de leur axe (FE + rayon), rayon = Ø / 2. */
+  function tuyaux(tubes) {
+    const groupe = new THREE.Group();
+    for (const t of tubes) {
+      if (t.points.length < 2) continue;
+      const courbe = new THREE.CurvePath();
+      for (let i = 0; i + 1 < t.points.length; i++) {
+        courbe.add(new THREE.LineCurve3(new THREE.Vector3(...versScene(t.points[i], cadre.centre)), new THREE.Vector3(...versScene(t.points[i + 1], cadre.centre))));
+      }
+      const geometrie = new THREE.TubeGeometry(courbe, Math.max(8, t.points.length * 4), Math.max(0.02, t.rayon), 10, false);
+      groupe.add(new THREE.Mesh(geometrie, new THREE.MeshLambertMaterial({ color: t.couleur, transparent: true })));
+    }
+    return groupe;
+  }
+
+  /** Coupes du projet : plans verticaux translucides de leur couleur, du bas au haut de la scène. */
+  function plansDeCoupe(coupes) {
+    const groupe = new THREE.Group();
+    for (const c of coupes) {
+      const bas = cadre.altMin - 1;
+      const haut = cadre.altMax + 1;
+      const coins = [{ ...c.debut, altitude: bas }, { ...c.fin, altitude: bas }, { ...c.fin, altitude: haut }, { ...c.debut, altitude: haut }].map((p) => versScene(p, cadre.centre));
+      const geometrie = new THREE.BufferGeometry();
+      geometrie.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...coins[0], ...coins[1], ...coins[2], ...coins[0], ...coins[2], ...coins[3]]), 3));
+      groupe.add(new THREE.Mesh(geometrie, new THREE.MeshBasicMaterial({ color: c.couleur, side: THREE.DoubleSide, transparent: true, opacity: 0.25, depthWrite: false })));
+      const bord = new THREE.BufferGeometry();
+      bord.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...coins[0], ...coins[1], ...coins[1], ...coins[2], ...coins[2], ...coins[3], ...coins[3], ...coins[0]]), 3));
+      groupe.add(new THREE.LineSegments(bord, new THREE.LineBasicMaterial({ color: c.couleur })));
+    }
+    return groupe;
+  }
+
+  /**
+   * Met les éléments dans la scène (remplace ceux d'avant). elements : [{ id, sorte ('surface', 'maquette', 'points', 'lignes',
+   * 'reseaux', 'coupes'), couleur, triangles | points | lignes | tubes | coupes }] (MN95). cadreScene : cadreDesSommets de tout.
+   * couleurs : 'altitude' (surfaces) ou 'element'.
+   */
+  function mettre(elements, cadreScene, { couleurs = 'altitude' } = {}) {
+    for (const o of objets.values()) {
+      monde.remove(o);
+      vider(o);
+    }
+    objets.clear();
+    const nouveauCadre = !cadre || Math.abs(cadre.centre.est - cadreScene.centre.est) > 1e-6 || Math.abs(cadre.taille - cadreScene.taille) > 1e-6;
+    cadre = cadreScene;
+    const plage = { min: cadre.altMin, max: cadre.altMax };
+    for (const e of elements) {
+      let objet = null;
+      if (e.sorte === 'surface') objet = maillage(e.triangles, { couleur: e.couleur, plage, parAltitude: couleurs === 'altitude' });
+      else if (e.sorte === 'maquette') objet = maillage(e.triangles, { couleur: e.couleur, plage, parAltitude: false });
+      else if (e.sorte === 'points') objet = nuage(e.points, e.couleur);
+      else if (e.sorte === 'lignes') objet = traits(e.lignes, e.couleur);
+      else if (e.sorte === 'reseaux') objet = tuyaux(e.tubes);
+      else if (e.sorte === 'coupes') objet = plansDeCoupe(e.coupes);
+      if (!objet) continue;
+      objet.userData.id = e.id;
+      objets.set(e.id, objet);
+      monde.add(objet);
+    }
+    refaireDecor();
+    if (nouveauCadre) recentrer();
+    dessiner();
+  }
+
+  let reglagesDecor = { grille: true, axes: true };
+  function refaireDecor() {
+    scene.remove(decor);
+    vider(decor);
+    decor = new THREE.Group();
+    scene.add(decor);
+    if (!cadre) return;
+    const y = (cadre.altMin - cadre.centre.altitude) * monde.scale.y - 0.01;
+    if (reglagesDecor.grille) {
+      const pas = pasDeGrille(cadre.taille);
+      const n = Math.ceil((cadre.taille * 1.2) / pas);
+      const grille = new THREE.GridHelper(n * pas, n, 0x6b7280, 0x9ca3af);
+      grille.material.transparent = true;
+      grille.material.opacity = 0.45;
+      grille.position.y = y;
+      decor.add(grille);
+    }
+    if (reglagesDecor.axes) {
+      // Axes : rouge = Est, vert = altitude, bleu = Nord (vers le fond, d'où le signe −).
+      const l = pasDeGrille(cadre.taille) * 2;
+      const coin = new THREE.Vector3(-cadre.taille * 0.5, y, cadre.taille * 0.5);
+      for (const [direction, couleur] of [[[1, 0, 0], 0xdc2626], [[0, 1, 0], 0x16a34a], [[0, 0, -1], 0x2563eb]]) {
+        decor.add(new THREE.ArrowHelper(new THREE.Vector3(...direction), coin, l, couleur, l * 0.2, l * 0.1));
+      }
+    }
+  }
+
+  /**
+   * Réglages : { cachees (Set des id cachés), opacites ({ id: 0 à 1 }), fond (voir CHOIX_FONDS de preparation.js), grille, axes, exageration }.
+   */
+  function regler({ cachees = new Set(), opacites = {}, fond = 'ciel', grille = true, axes = true, exageration = 1 } = {}) {
+    for (const [id, objet] of objets) {
+      objet.visible = !cachees.has(id);
+      const opacite = opacites[id] ?? 1;
+      objet.traverse((o) => {
+        if (!o.material) return;
+        if (o.material.userData.opaciteDeBase === undefined) o.material.userData.opaciteDeBase = o.material.opacity;
+        o.material.opacity = o.material.userData.opaciteDeBase * opacite;
+        o.material.depthWrite = opacite > 0.98 && o.material.userData.opaciteDeBase === 1;
+      });
+    }
+    if (fond === 'ciel') scene.background = (ciel ??= textureCiel());
+    else scene.background = new THREE.Color(FONDS[fond] ?? '#ffffff');
+    monde.scale.y = exageration;
+    reglagesDecor = { grille, axes };
+    refaireDecor();
+    dessiner();
+  }
+
+  /** Vue de départ : de biais depuis le sud-ouest, tout le projet dans l'image. */
+  function recentrer() {
+    if (!cadre) return;
+    const d = cadre.taille * 1.4;
+    controles.target.set(0, 0, 0);
+    camera.near = Math.max(0.05, cadre.taille / 2000);
+    camera.far = cadre.taille * 40;
+    camera.updateProjectionMatrix();
+    camera.position.set(-d * 0.55, d * 0.6, d * 0.7);
+    controles.update();
+    dessiner();
+  }
+
+  /** Vu de dessus (nord en haut). */
+  function dessus() {
+    if (!cadre) return;
+    const cible = controles.target.clone();
+    camera.position.set(cible.x, cible.y + cadre.taille * 1.8, cible.z + 0.001);
+    controles.update();
+    dessiner();
+  }
+
+  /** Zoom par bouton : facteur < 1 = s'approcher. */
+  function zoomer(facteur) {
+    const v = camera.position.clone().sub(controles.target).multiplyScalar(facteur);
+    camera.position.copy(controles.target.clone().add(v));
+    controles.update();
+    dessiner();
+  }
+
+  /** Cap de la caméra (°, 0 = on regarde vers le nord) : pour la boussole. */
+  function cap() {
+    const v = controles.target.clone().sub(camera.position);
+    return ((Math.atan2(v.x, -v.z) * 180) / Math.PI + 360) % 360;
+  }
+
+  /** Position de la caméra et du point visé (MN95, m) : pour les vues enregistrées. */
+  function lireCamera() {
+    if (!cadre) return null;
+    const enMn95 = (v) => ({ est: v.x + cadre.centre.est, nord: -v.z + cadre.centre.nord, altitude: v.y / (monde.scale.y || 1) + cadre.centre.altitude });
+    return { position: enMn95(camera.position), cible: enMn95(controles.target) };
+  }
+
+  /** Remet la caméra (voir lireCamera). */
+  function ecrireCamera({ position, cible }) {
+    if (!cadre || !position || !cible) return;
+    const versV = (p) => new THREE.Vector3(p.est - cadre.centre.est, (p.altitude - cadre.centre.altitude) * (monde.scale.y || 1), -(p.nord - cadre.centre.nord));
+    controles.target.copy(versV(cible));
+    camera.position.copy(versV(position));
+    controles.update();
+    dessiner();
+  }
+
+  /** Image PNG de ce que l'on voit. */
+  function imagePng() {
+    rendu.render(scene, camera);
+    return new Promise((resoudre) => toile.toBlob(resoudre, 'image/png'));
+  }
+
+  function detruire() {
+    taille.disconnect();
+    controles.dispose();
+    for (const o of objets.values()) vider(o);
+    vider(decor);
+    ciel?.dispose();
+    rendu.dispose();
+  }
+
+  return { mettre, regler, recentrer, dessus, zoomer, cap, lireCamera, ecrireCamera, imagePng, detruire };
+}

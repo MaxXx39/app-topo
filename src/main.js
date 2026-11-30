@@ -39,6 +39,7 @@ import { creerEcranProjet, blocPartage, projetsReunis } from './projet/ecran.js'
 import { ouvrirCarteProjets } from './projet/carte.js';
 import { creerEcranImport } from './import/ecran.js';
 import { creerFenetreCoupes } from './coupes/fenetre.js';
+import { creerFenetre3d, webglDisponible } from './vue3d/fenetre.js';
 import { lignesDesPlans } from './topo/drapage.js';
 import { creerEcranMesures } from './mesures/ecran.js';
 import { creerEcranDessin } from './dessin/ecran.js';
@@ -212,6 +213,7 @@ let resultatsMesures = new Map(); // id de mesure -> longueurs, aires (résultat
 let ongletContexte = 'projets'; // dernier onglet (hors plan) : décide de ce que montre le plan
 let calculMontre = null; // id du calcul colorié sur le plan (bouton « Voir sur le plan »)
 let fenetreCoupes = null; // 0.368.0 : fenêtre Coupe (créée plus bas, voir creerFenetreCoupes)
+let fenetre3d = null; // 0.371.0 : fenêtre 3D (three.js, créée plus bas, voir creerFenetre3d)
 let traceCoupe = null; // coupe en train d'être tracée sur le plan : { id, etape: 'debut' ou 'fin', debut }
 // Calculs › Dessin : dessin en cours avec l'outil « pilote » (voir dessin/ecran.js), ou null :
 // { dessinId, accroche (objet pris en touchant : 'point', 'sommet', 'milieu', 'ligne', 'centre', voir
@@ -8357,6 +8359,15 @@ const plan = creerPlan(document.querySelector('#plan'), {
     modifie();
   },
   quandGlisserCoupe: () => fenetreCoupes?.rafraichir(), // 0.368.0 : la fenêtre Coupe suit le doigt
+  // 0.371.0 : bouton « 3D » : nouvelle fenêtre (three.js) ; sans WebGL, l'ancienne vue 3D (plan.js).
+  quandOuvrir3d: () => {
+    if (!webglDisponible()) {
+      afficherMessage('Cet appareil ne sait pas dessiner la vraie 3D (WebGL) : vue 3D simple', 5000);
+      return false;
+    }
+    fenetre3d.ouvrir();
+    return true;
+  },
   quandCreerCoupe: () => creerCoupeSurPlan(),
   // Un point touché va à la liste en cours : celle d'une mesure (onglet Calculs › Mesures) ou d'une surface.
   quandToucherPoint: (nom) => {
@@ -8718,6 +8729,21 @@ fenetreCoupes = creerFenetreCoupes({
   quandChange: () => modifie(),
 });
 
+// 0.371.0 : fenêtre 3D (bouton « 3D » du plan) : ce qui est montré sur le plan, en vraie 3D.
+fenetre3d = creerFenetre3d({
+  obtenirDonnees: () => ({
+    surfaces: surfacesAffichees().filter((s) => estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, triangles: trianglesDeSurface(s.id) })),
+    maquettes: maquettesPourCoupe(projet.plansDxf),
+    points: pointsAffiches ?? [],
+    plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({ id: p.id, nom: p.nom, lignes: lignesDesPlans([p]) })),
+    reseaux: projet.canalisations ?? [],
+    coupes: projet.coupes ?? [],
+  }),
+  altitudeReference: altitudeReferenceCoupe,
+  obtenirCartouche: () => cartoucheActif(projet),
+  message: (texte) => afficherMessage(texte),
+});
+
 // --- Mesures (onglet Calculs › Mesures) : longueurs et aires, à part des surfaces et des volumes ---
 
 /** Nom d'une mesure dans les listes : avec sa sorte, et son levé s'il y en a plusieurs. */
@@ -8898,6 +8924,7 @@ function recalculer({ recadrer = false } = {}) {
   const panneauProjet = document.querySelector('.panneau[data-onglet="projets"]');
   afficherSiVisible('volumes', document.querySelector('.panneau[data-onglet="volumes"]'), () => ecranVolumes.afficher());
   fenetreCoupes?.rafraichir(); // 0.368.0 : la fenêtre Coupe (si ouverte) suit les changements du projet
+  fenetre3d?.rafraichir(); // 0.371.0 : la fenêtre 3D aussi (refaite seulement si ce qu'elle montre a changé)
   ecranMesures.afficher();
   ecranDessin.afficher(donneesDessin());
   ecranTalusSurface.afficher(donneesTalusSurfaces());

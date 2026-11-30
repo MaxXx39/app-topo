@@ -15684,3 +15684,28 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 .panneau-coupe .champ-court { width: 70px; min-height: 34px; padding: 4px 6px; }
 .panneau-coupe .bouton-secondaire.actif { background: var(--ambre); color: var(--sombre); border-color: var(--ambre-fonce); }
 .mesure-liste { font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+/* ==========================================================================
+   Fenêtre 3D (0.371.0) : même allure que la fenêtre Coupe (classes .fenetre-coupe = fenêtre d'outil du plan), la vue
+   three.js prend la place, outils en colonne à droite de la vue, boussole en haut à gauche.
+   ========================================================================== */
+.fenetre-vue3d.flottante { width: min(980px, calc(100vw - 48px)); height: min(640px, calc(100vh - 120px)); }
+.fenetre-vue3d .corps-coupe { grid-template-columns: minmax(0, 1fr) 270px; }
+.fenetre-vue3d .bouton-replier-panneau { right: 270px; }
+.fenetre-vue3d .corps-coupe.panneau-replie { grid-template-columns: minmax(0, 1fr) 0; }
+.fenetre-vue3d.plein-ecran .corps-coupe { grid-template-columns: minmax(0, 1fr); }
+.zone-3d { position: relative; min-width: 0; min-height: 0; background: #1f2630; }
+.toile-vue3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.outils-vue3d { position: absolute; right: 30px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.fenetre-vue3d.plein-ecran .outils-vue3d { right: 10px; }
+.outils-vue3d .bouton-barre { min-width: 42px; min-height: 42px; border: 0; border-radius: 10px; background: rgba(27, 43, 54, 0.82); color: #ffffff; font: inherit; font-size: 1.1rem; font-weight: 800; cursor: pointer; }
+.boussole-3d { position: absolute; left: 10px; top: 10px; width: 40px; height: 40px; border-radius: 50%; background: rgba(27, 43, 54, 0.72); display: grid; place-items: center; pointer-events: none; }
+.boussole-3d::before { content: ""; position: absolute; top: 5px; left: 50%; transform: translateX(-50%); border: 7px solid transparent; border-bottom: 13px solid #ef4444; border-top: 0; }
+.boussole-3d span { margin-top: 18px; color: #ffffff; font-size: 0.7rem; font-weight: 800; }
+.vide-3d { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; color: #ffffff; text-align: center; font-weight: 600; }
+.onglets-3d { margin: -8px -10px 4px; }
+.element-3d { display: grid; gap: 2px; padding: 4px 0 6px; border-bottom: 1px solid var(--bordure); }
+.element-3d .case { min-height: 30px; }
+.reglette-3d { display: grid; grid-template-columns: auto minmax(0, 1fr) 3.2em; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--gris); }
+.reglette-3d input { width: 100%; }
+.fenetre-vue3d.plein-ecran .vide-3d { padding-bottom: calc(var(--hauteur-onglets) + 20px); }
+.vide-3d[hidden] { display: none; }

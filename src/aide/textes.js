@@ -103,6 +103,8 @@ export const TEXTES_AIDE = {
     'Ajoute un volume : « Stock seul » ou « Comparaison de 2 surfaces ». Remblai = dessus au-dessus de la base, déblai = au-dessous. « Détail » : valeurs intermédiaires.',
   base:
     'Stock seul : volume au-dessus de sa base (le contour, ou une altitude donnée). Comparaison : 1re surface = référence, 2e = comparée ; remblai en rouge, déblai en jaune sur le plan.',
+  fenetre3d:
+    'Bouton « 3D » du plan. Glisser = tourner autour ; clic droit ou 2 doigts = déplacer ; molette ou pincer = zoomer. ⌖ remet la vue de départ, ⤓ vu de dessus, ⇩ exporte l\'image. Réglages : éléments à cocher avec leur transparence (Trans.), fond, grille, axes, hauteurs. Points et plans à Z 0 (ou à plus de 50 m du terrain) sont posés sur la surface.',
   fenetreCoupe:
     'Bouton « Coupe » du plan. ＋ Nouvelle : touche le début puis la fin sur le plan. Sur le plan, glisse un bout ou le trait entier : la coupe suit. La flèche au milieu = sens du regard (⇄ Inverser). Points : ceux à moins de la distance choisie ; rond vide = posé sur la surface (Z à 0 ou à plus de 50 m du terrain). Profondeur : ce qui est derrière la coupe, estompé (à tester). 📏 Mesurer : touche 2 points du dessin (horizontale, Δh, pente). ▾ réduit la fenêtre.',
   exporterProjet:

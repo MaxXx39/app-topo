@@ -14,7 +14,7 @@
 
 ## Stack
 - JavaScript vanilla (modules ES), **Vite 8**, **vite-plugin-pwa**, **Vitest 5** ; plan en SVG (fond DXF en canvas).
-- Bibliothèques : `delaunator` + `@kninnug/constrainautor` (triangulation), `jspdf` (PDF), `pdf-lib` 1.17.1 (rapport du comparateur de PDF, accord du 22.11, chargé au 1er rapport), `heic-to` (photos HEIC), `pdfjs-dist` 6.4.299 (plans PDF, version legacy, accord du 05.11), `web-ifc` 0.0.78 (maquettes IFC, accord du 17.11 ; ~5 Mo chargés seulement au 1er import IFC, gardés hors ligne : cache `lecture-ifc`), `draco3d` 1.5.9 (décompression des formes 3D des bâtiments swisstopo, accord du 30.11 ; ~330 Ko chargés au 1er import de bâtiments, cache `lecture-batiments`).
+- Bibliothèques : `delaunator` + `@kninnug/constrainautor` (triangulation), `jspdf` (PDF), `three` 0.170.0 (vraie 3D, accord du 30.11 ; chargé à la 1re ouverture de la 3D, cache `lecture-3d`), `pdf-lib` 1.17.1 (rapport du comparateur de PDF, accord du 22.11, chargé au 1er rapport), `heic-to` (photos HEIC), `pdfjs-dist` 6.4.299 (plans PDF, version legacy, accord du 05.11), `web-ifc` 0.0.78 (maquettes IFC, accord du 17.11 ; ~5 Mo chargés seulement au 1er import IFC, gardés hors ligne : cache `lecture-ifc`), `draco3d` 1.5.9 (décompression des formes 3D des bâtiments swisstopo, accord du 30.11 ; ~330 Ko chargés au 1er import de bâtiments, cache `lecture-batiments`).
 - APK Android : Kotlin sans bibliothèque (sauf `play-services-auth`), WebView ; la même appli web sert l'APK.
 - Appli Windows : C# .NET Framework 4.8, WinForms, une seule bibliothèque `Microsoft.Web.WebView2` 1.0.2903.40 (accord du 14.11) ; la même appli web sert le `.exe`.
 - Hébergement : GitHub Pages (`publier.yml`) ; APK par `apk.yml` (release `apk-derniere-version`). Partage de projets : Google Drive (`drive.file`).
@@ -73,7 +73,7 @@ docs/                tableau des modes (xlsx) ; audit-2026-11/ (présentation de
 - Noms de points jamais interprétés. Noms levés : contour `C-Stock-n-m`, ligne `L-lib-n-m`, point `P-lib-n`, aire `A-lib-n-m` ; sommets de dessin `D1-1`.
 - Dans l'appli on écrit **GNSS**, jamais « RX2 » (sauf l'ancien nom de liste « Levé RX2 date »).
 - Données sur l'appareil (IndexedDB) ; seule exception : Drive. Mot de passe NTRIP jamais dans le projet (sauf liste partagée swipos sur Drive, acceptée).
-- Réglages de l'appareil (hors projet) : `topo-affichage`, `topo-sous-dossier`, `topo-colonnes-points`, `topo-export-plan`, `topo-reglages` (téléphone, mode, `tailleFormes`, `tailleTexte` : 4 tailles ; `theme` : `normal` / `sombre`), `topo-terrain`, `topo-plan-terrain-part`, `topo-plan-guidage-part`, `topo-favoris-applis`, `topo-ordre-applis`, `topo-applis-masquees`, `topo-coupe-ifc` (altitude de coupe des IFC, par projet), `topo-fenetre-coupe` (place et taille de la fenêtre Coupe sur PC), `topo-materiel-noms` (articles et responsables du parc pour Réglages › Drive), `topo-materiel-drive` (état de la copie Drive du parc). `topo-appareil` a aussi `article` (n° du parc de la tablette, 0.274.0).
+- Réglages de l'appareil (hors projet) : `topo-affichage`, `topo-sous-dossier`, `topo-colonnes-points`, `topo-export-plan`, `topo-reglages` (téléphone, mode, `tailleFormes`, `tailleTexte` : 4 tailles ; `theme` : `normal` / `sombre`), `topo-terrain`, `topo-plan-terrain-part`, `topo-plan-guidage-part`, `topo-favoris-applis`, `topo-ordre-applis`, `topo-applis-masquees`, `topo-coupe-ifc` (altitude de coupe des IFC, par projet), `topo-fenetre-coupe` / `topo-fenetre-3d` (place et taille des fenêtres Coupe et 3D sur PC), `topo-vue3d` (réglages de la 3D), `topo-materiel-noms` (articles et responsables du parc pour Réglages › Drive), `topo-materiel-drive` (état de la copie Drive du parc). `topo-appareil` a aussi `article` (n° du parc de la tablette, 0.274.0).
 - Fichiers exportés : un seul modèle **`affaire_contenu_date`** (`outils/nom-fichier.js`).
 - Icônes dessinées (`outils/icones.js`, `ICONES_LIGNE`, `.ico-ligne`) à la place des émojis ; signes de texte ✓ ⚠ ✎ ✕ ⚙ ★ gardés.
 - Pas de bouton « Annuler » visible : ne pas promettre d'annulation (Mesure rapide : « ↶ Retirer »).
@@ -92,7 +92,7 @@ Levé du 20/05/2026 (affaire 10 203), tolérance **0,5 %** : Stock 1 = 1636.197 
 - Mode des nouveautés décidé le 16.11 : liste d'implantation avec coches = Intermédiaire ; noms cachés de loin = tous ; « Contrôler » un plan = Intermédiaire (état visible dès Base) ; avertissements d'import = Expert.
 - **Code de sécurité** (`outils/code.js`, simple barrière, ne jamais l'écrire dans les bulles) : passer en Expert, nom de l'appareil, réglages NTRIP, roue ⚙ de Contrôle, prendre la main, listes partagées. Import de points de contrôle : sans code. « Relancer NTRIP » : sans code.
 
-## Fonctionnalités (état à la 0.370.0)
+## Fonctionnalités (état à la 0.371.0)
 Le détail version par version est dans `git log` ; ici seulement ce qui est en vigueur. Les noms entre `…` sont des repères pour `grep`.
 
 ### Navigation et en-tête
@@ -128,7 +128,8 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **Règle du Z** (`topo/altitude-reference.js`) : Z à moins de 50 m du terrain de référence = vrai Z ; Z = 0 ou plus loin = posé sur la surface de référence. À appliquer aussi dans la nouvelle 3D.
 - **0.369.0** : dans la coupe aussi maquettes IFC, bâtiments 3D, réseaux (tuyau + tranchée), limites du cadastre ; profondeur de vue (Aucune / 1 / 2 / 5 / 10 m / Libre, **à tester**) ; 📏 Mesurer (horizontale, Δh, pente %).
 - **0.370.0** : Exporter… PDF (A4, 3 coupes par feuille) / DXF (`coupes/dxf-coupe.js`) / image PNG ; PDF du plan avec tout le contenu ; **Plans de chantier › Présentation › Détails › Coupe** = cadre « coupe du projet » (sorte `'coupe'` des cadres de détail, 2 au plus, `coupes/canvas.js`).
-- **À venir** : 0.371.0 → 0.373.0 **nouvelle 3D avec three.js (accord du 30.11)** : orbite / déplacer / zoom / recentrer, éléments, transparence par élément, fond, grille, axes, aérienne swisstopo sur surfaces et toits des bâtiments 3D, **vues enregistrées dans le projet (partagées par Drive)**, export PNG / PDF / DXF 3D. Arbres / pylônes : place prévue, l'utilisateur les définira. L'Effet 3D de Plans de chantier ne change pas.
+- **0.371.0 3D** : fenêtre `vue3d/fenetre.js` + moteur three.js `vue3d/moteur-3d.js` (chargé à la 1re ouverture, cache `lecture-3d`) ; fenêtres d'outil communes : `outils/fenetre-flottante.js` ; éléments + transparence, fond, grille, axes, hauteurs, image PNG ; sans WebGL = ancienne vue (`plan/vue3d.js`).
+- **À venir** : 0.372.0 → 0.373.0 : aérienne swisstopo sur surfaces et toits des bâtiments 3D, **vues enregistrées dans le projet (partagées par Drive)**, export PNG / PDF / DXF 3D. Arbres / pylônes : place prévue, l'utilisateur les définira. L'Effet 3D de Plans de chantier ne change pas.
 
 ### Plan
 - **Fond** swisstopo coché au départ (`plan.remettreFond()`), carte nationale au-delà de 2 km (`FONDS.carte`, zoom ≤ 26), case « Carte nationale », cadastre ; loupe « Manuel » (`plan/loupe.js`).

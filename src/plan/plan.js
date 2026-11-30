@@ -125,6 +125,7 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
  * - quandCreerCoupe() : bouton « Coupe » touché (0.122.0, Intermédiaire) ; quandDeplacerCoupe(id, 'debut' ou 'fin', { est, nord }) :
  *   une extrémité de coupe glissée au doigt ; peutDeplacerCoupe() : faux en lecture seule ;
  *   quandGlisserCoupe(id) : pendant le glissement d'une coupe (0.368.0, la fenêtre Coupe suit en direct) ;
+ *   quandOuvrir3d() : bouton « 3D » (0.371.0) ; vrai si la nouvelle fenêtre 3D s'est ouverte (sinon : ancienne vue 3D) ;
  * - quandChangerZone(sommets) : zone Swisstopo changée (sommet ajouté ou glissé ; voir tracerZone) ;
  *   près d'un point levé, la position est celle de ce point
  * - quandToucherMesure(id) : appelé quand on touche une mesure (onglet Calculs › Mesures, hors modification)
@@ -139,7 +140,7 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
 // chaque geste sur le plan (poser, bouger, relâcher, molette) remet le délai de 5 s à zéro.
 const DELAI_RETOUR_SUIVI = 5000;
 
-export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire } = {}) {
+export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire } = {}) {
   // Réglage d'une liste : son choix, sinon celui de départ (en dessous d'Expert, les réglages d'Expert gardent leur valeur de départ).
   const reglageListe = (cle, id) => {
     const choix = id != null ? reglagesListe.get(id) : null;
@@ -2088,6 +2089,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   appliquerTransparence(); // transparence de départ (60 %)
   // Vue 3D (0.99.0 ; Intermédiaire depuis 0.143.0) : les triangles des levés et surfaces montrés sur le plan.
   conteneur.querySelector('[data-action="vue-3d"]').addEventListener('click', () => {
+    // 0.371.0 : nouvelle fenêtre 3D (three.js, main.js) ; l'ancienne vue reste pour un appareil sans WebGL.
+    if (quandOuvrir3d?.()) return;
     // 0.126.0 : un élément par levé / surface (choix « Tout » ou un seul dans la fenêtre 3D).
     const elements = dessin.stocks
       .map((stock, index) => ({ nom: stock.nom, triangles: estVisible(stock) ? dessin.resultats[index]?.trianglesDessus ?? [] : [] }))

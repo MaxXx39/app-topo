@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.371.0 — Nouvelle fenêtre 3D (three.js, 4e lot du 30.11, Intermédiaire)
+- **Bibliothèque ajoutée (accord du 30.11)** : `three` **0.170.0** (version fixe) ; tout ce qui l'utilise est dans `vue3d/moteur-3d.js`, chargé à la 1re ouverture (fichier `moteur-3d-*.js` ~525 Ko, 131 Ko compressé), gardé hors ligne (cache `lecture-3d`, `vite.config.js`).
+- **Fenêtre** (`vue3d/fenetre.js`, bouton « 3D » du plan) : même allure que la fenêtre Coupe (`outils/fenetre-flottante.js`, commun aux deux : flottante sur PC, place / taille `topo-fenetre-3d` ; plein écran + tiroir « ⚙ Réglages » sur tablette / téléphone). Onglets **Éléments** (case + glissière « Trans. » par élément) et **Affichage** (fond Ciel / Blanc / Gris clair / Gris foncé / Noir, grille au sol, axes, hauteurs ×1 à ×5, couleurs selon l'altitude ou par élément). Réglages gardés par appareil (`topo-vue3d`).
+- **Éléments** : surfaces montrées, maquettes IFC et bâtiments 3D, points montrés, plans DXF et cadastre, réseaux (tubes FE + Ø/2), coupes de la fenêtre Coupe (plans verticaux translucides). **Règle du Z** appliquée aux points et aux lignes (`pointsPoses`, `lignesPosees` de `vue3d/preparation.js`).
+- **Naviguer** : OrbitControls (glisser = tourner, clic droit / 2 doigts = déplacer, molette / pincer = zoomer) ; boutons ⌖ recentrer, ⤓ dessus, ＋ / −, ⇩ image PNG ; boussole. La scène n'est refaite que si ce qui est montré change (`signatureDe`).
+- **Sans WebGL** : message, puis l'ancienne vue 3D (`plan/vue3d.js`, gardée aussi pour « Plateformes en 3D »).
+
 ## 0.370.0 — Coupe : exports PDF / DXF / image, coupe sur une feuille de Plans de chantier (3e lot du 30.11)
 - **Exporter…** (panneau de la fenêtre Coupe, fenêtre Exporter commune) : **PDF** (toutes les coupes tracées, A4 paysage, 3 par feuille, cartouche ; `creerPdfCoupes` de export/pdf.js), **DXF** (toutes, l'une sous l'autre, X = distance, Y = altitude × exagération ; calques `COUPE_<nom>_…` ; `coupes/dxf-coupe.js`), **Image PNG** (la coupe choisie, 10 px / mm). Noms `affaire_coupes_date`.
 - **PDF du plan** (case « Dans le PDF du plan ») : la coupe y a maintenant tout ce que montre la fenêtre (points, maquettes, réseaux, cadastre, profondeur, mesures ; `pourPdf`) ; 3 coupes par feuille ; titre au-dessus des noms A / A' (il les recouvrait).

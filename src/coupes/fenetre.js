@@ -18,7 +18,7 @@ import { tuyauxSurCoupe, couleurDuType } from '../topo/reseau.js';
 import { nouvelleCoupe, DISTANCES_POINTS, DISTANCE_POINTS_DEPART, PROFONDEURS } from './donnees.js';
 import { altitudeAUtiliser } from '../topo/altitude-reference.js';
 import { preparerDessinCoupe, coupeEnSvg, texteEchellesCoupe, couleurCoupe, EXAGERATIONS_COUPE } from './dessin.js';
-import { estDansAppliAndroid, estDansAppliWindows } from '../android/pont.js';
+import { fenetreEnPleinEcran, installerFenetreFlottante } from '../outils/fenetre-flottante.js';
 import { ouvrirFenetreExport } from '../export/fenetre-export.js';
 import { enregistrer } from '../export/ecran.js';
 import { nomFichierExport } from '../outils/nom-fichier.js';
@@ -45,27 +45,6 @@ const STYLE_IMAGE = `
 // Taille du dessin d'une coupe (mm de la viewBox, mis à la largeur de la fenêtre).
 const DESSIN = { largeur: 170, hauteur: 70 };
 const CLE_POSITION = 'topo-fenetre-coupe'; // position et taille de la fenêtre flottante (par appareil)
-
-/** Vrai si la fenêtre s'ouvre en plein écran (tablette Android, téléphone, petit écran). */
-function enPleinEcran() {
-  return (estDansAppliAndroid() && !estDansAppliWindows() && !window.AppliAndroid?.estBureau) || !window.matchMedia('(min-width: 900px)').matches;
-}
-
-function lirePosition() {
-  try {
-    return JSON.parse(localStorage.getItem(CLE_POSITION) ?? 'null');
-  } catch {
-    return null;
-  }
-}
-
-function ecrirePosition(position) {
-  try {
-    localStorage.setItem(CLE_POSITION, JSON.stringify(position));
-  } catch {
-    // rien : la fenêtre reprendra sa place de départ
-  }
-}
 
 /**
  * Crée la fenêtre (cachée tant qu'on ne l'ouvre pas). Options :
@@ -99,7 +78,7 @@ export function creerFenetreCoupes(options) {
 
   function creer() {
     fenetre = document.createElement('dialog');
-    fenetre.className = `fenetre-coupe ${enPleinEcran() ? 'plein-ecran' : 'flottante'}`;
+    fenetre.className = `fenetre-coupe ${fenetreEnPleinEcran() ? 'plein-ecran' : 'flottante'}`;
     fenetre.setAttribute('aria-label', 'Coupes');
     document.body.append(fenetre);
     fenetre.addEventListener('cancel', (evenement) => {
@@ -109,45 +88,7 @@ export function creerFenetreCoupes(options) {
     fenetre.addEventListener('click', cliquer);
     fenetre.addEventListener('pointerdown', toucherDessin);
     fenetre.addEventListener('change', changer);
-    if (fenetre.classList.contains('flottante')) {
-      const position = lirePosition();
-      if (position) Object.assign(fenetre.style, { left: `${position.x}px`, top: `${position.y}px`, width: `${position.l}px`, height: `${position.h}px` });
-      installerDeplacement();
-      // Taille réglée par le coin (CSS resize) : gardée pour la prochaine ouverture.
-      new ResizeObserver(() => memoriser()).observe(fenetre);
-    }
-  }
-
-  function memoriser() {
-    if (!fenetre?.open || reduite || !fenetre.classList.contains('flottante')) return;
-    const r = fenetre.getBoundingClientRect();
-    if (r.width > 0) ecrirePosition({ x: Math.round(r.left), y: Math.round(r.top), l: Math.round(r.width), h: Math.round(r.height) });
-  }
-
-  /** La barre de titre déplace la fenêtre flottante (souris ou doigt). */
-  function installerDeplacement() {
-    let prise = null;
-    fenetre.addEventListener('pointerdown', (evenement) => {
-      const barre = evenement.target.closest('.barre-coupe');
-      if (!barre || evenement.target.closest('button, select, input') || reduite) return;
-      const r = fenetre.getBoundingClientRect();
-      prise = { id: evenement.pointerId, dx: evenement.clientX - r.left, dy: evenement.clientY - r.top };
-      barre.setPointerCapture(evenement.pointerId);
-    });
-    fenetre.addEventListener('pointermove', (evenement) => {
-      if (!prise || evenement.pointerId !== prise.id) return;
-      const x = Math.min(window.innerWidth - 80, Math.max(0, evenement.clientX - prise.dx));
-      const y = Math.min(window.innerHeight - 40, Math.max(0, evenement.clientY - prise.dy));
-      Object.assign(fenetre.style, { left: `${x}px`, top: `${y}px` });
-    });
-    const lacher = (evenement) => {
-      if (prise && evenement.pointerId === prise.id) {
-        prise = null;
-        memoriser();
-      }
-    };
-    fenetre.addEventListener('pointerup', lacher);
-    fenetre.addEventListener('pointercancel', lacher);
+    if (fenetre.classList.contains('flottante')) installerFenetreFlottante(fenetre, { cle: CLE_POSITION, selecteurBarre: '.barre-coupe', actif: () => !reduite });
   }
 
   function ouvrir(idCoupe) {
