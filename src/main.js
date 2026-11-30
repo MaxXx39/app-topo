@@ -3882,9 +3882,18 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       },
       annulerDernierPoint: () => {
         const leve = leveEnCours();
+        // 0.377.0 : un cadre à 3 coins en attente (coins pas encore devenus un point) : ↶ retire le dernier coin pris.
+        const enAttente = stockEnCours()?.cadres?.find((c) => !c.coins && c.coinsPris?.length > 0);
+        if (enAttente) {
+          enAttente.coinsPris.pop();
+          if (enAttente.coinsPris.length === 0) stockEnCours().cadres = stockEnCours().cadres.filter((c) => c !== enAttente);
+          afficherMessage('Dernier coin retiré');
+          modifie();
+          return;
+        }
         const dernier = leve?.points[leve.points.length - 1];
         if (!dernier || !confirm(`Effacer le dernier point (${dernier.nom}) ?`)) return;
-        for (const c of projet.autres) if (c.cadres) c.cadres = c.cadres.map((cadre) => ({ ...cadre, noms: cadre.noms.filter((n) => n !== dernier.nom) })).filter((cadre) => cadre.noms.length > 0);
+        for (const c of projet.autres) if (c.cadres) c.cadres = c.cadres.map((cadre) => ({ ...cadre, noms: cadre.noms.filter((n) => n !== dernier.nom) })).filter((cadre) => cadre.noms.length > 0 || cadre.coinsPris?.length > 0);
         annulerDernierPoint(leve, [...projet.surfaces, ...projet.autres]);
         retirerPointDesMesures(projet, dernier.nom); // le point sort aussi des mesures (Calculs › Mesures)
         afficherMessage(`Point ${dernier.nom} effacé`);
@@ -7432,35 +7441,62 @@ function refuser(texte) {
  * Ouvrage en 3 coins : les 3 points sont des points isolés ; au 3e, le cadre (taille, direction) est calculé et gardé.
  */
 function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
-  const alt = altitudesDuPoint(point.altitude, attributs);
   const rect = attributs.forme === 'rect';
+  let pointFinal = point;
+  let cadre = null;
+  let mesures = null;
+  if (rect) {
+    // 0.377.0 (demande du 30.11) : les 3 coins ne font PAS 3 points ; ils sont gardés dans le cadre en attente,
+    // et au 3e coin un seul point est créé au centre, à l'altitude moyenne des 3 coins.
+    stock.cadres ??= [];
+    cadre = stock.cadres.find((c) => !c.coins && c.libelle === attributs.libelle);
+    if (!cadre) stock.cadres.push((cadre = { id: nouvelIdentifiant(), libelle: attributs.libelle, nature: attributs.nature, noms: [], coinsPris: [] }));
+    cadre.coinsPris ??= [];
+    cadre.coinsPris.push({ est: point.est, nord: point.nord, altitude: point.altitude, gnss: point.gnss });
+    noterJournal({ type: 'point', controleRecent: controleRecentIci() });
+    if (cadre.coinsPris.length < 3) {
+      vibrer(60);
+      sonValidation();
+      afficherMessage(`Coin ${cadre.coinsPris.length} sur 3 pris`, 2500, { ok: true });
+      modifie();
+      return;
+    }
+    try {
+      mesures = cadreDeTroisCoins(cadre.coinsPris);
+    } catch (erreur) {
+      cadre.coinsPris = [];
+      refuser(`Cadre impossible : ${erreur.message}. Recommence les 3 coins`);
+      modifie();
+      return;
+    }
+    pointFinal = { est: mesures.centre.est, nord: mesures.centre.nord, altitude: mesures.tampon, gnss: point.gnss };
+  }
+  const alt = altitudesDuPoint(pointFinal.altitude, attributs);
   const role = rect ? 'isole' : leveDirect.role;
   const finir = (roleFinal) => {
     const nom = (roleFinal === role && nomVoulu.trim()) || prochainNom(projet, stock, roleFinal, attributs.libelle);
     const resultat = ajouterPointDirect(leve, stock, roleFinal, {
-      ...point, nom, altitude: alt.altitude, chantier: { ...attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier },
+      ...pointFinal, nom, altitude: alt.altitude, chantier: { ...attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier },
     }, nomsDuProjet(projet));
-    if (resultat.erreur) return rangerPointPris(resultat);
-    if (rect) {
-      stock.cadres ??= [];
-      let cadre = stock.cadres.find((c) => c.noms.length < 3 && c.libelle === attributs.libelle);
-      if (!cadre) stock.cadres.push((cadre = { id: nouvelIdentifiant(), libelle: attributs.libelle, nature: attributs.nature, noms: [] }));
-      cadre.noms.push(nom);
+    if (resultat.erreur) {
+      if (cadre) cadre.coinsPris = [];
+      return rangerPointPris(resultat);
+    }
+    // 0.377.0 : la profondeur tapée ne sert qu'à CE point (remise à vide après chaque enregistrement).
+    terrain.chantier.profondeur = '';
+    retenirReglagesTerrain();
+    if (cadre) {
+      cadre.noms = [nom];
+      delete cadre.coinsPris;
+      Object.assign(cadre, { coins: mesures.coins, centre: mesures.centre, longueur: mesures.longueur, largeur: mesures.largeur, direction: mesures.direction, tampon: mesures.tampon, ecartAngleDroit: mesures.ecartAngleDroit });
       resultat.point.chantier.cadre = cadre.id;
-      if (cadre.noms.length === 3) {
-        try {
-          const c = cadreDeTroisCoins(cadre.noms.map((n) => leve.points.find((p) => p.nom === n)));
-          Object.assign(cadre, { coins: c.coins, centre: c.centre, longueur: c.longueur, largeur: c.largeur, direction: c.direction, tampon: c.tampon, ecartAngleDroit: c.ecartAngleDroit });
-          if (c.ecartAngleDroit > 3) afficherMessage(`Cadre fini, mais l'angle droit s'écarte de ${c.ecartAngleDroit.toFixed(1)}° : vérifie les coins`, 5000);
-        } catch (erreur) {
-          afficherMessage(`Cadre impossible : ${erreur.message}`, 5000);
-        }
-      }
+      if (mesures.ecartAngleDroit > 3) afficherMessage(`Cadre fini, mais l'angle droit s'écarte de ${mesures.ecartAngleDroit.toFixed(1)}° : vérifie les coins`, 5000);
     }
     rangerPointPris(resultat);
   };
-  controlerPlacePoint(stock, role, point).then((roleFinal) => {
+  controlerPlacePoint(stock, role, pointFinal).then((roleFinal) => {
     if (roleFinal) finir(roleFinal);
+    else if (cadre) cadre.coinsPris = [];
   });
 }
 
@@ -7673,13 +7709,13 @@ function donneesChantier(stock) {
   const natures = libelle.libre ? [] : toutesNatures[libelle.reseau ? 'reseau' : 'bordure'];
   const nature = libelle.libre ? '' : natures.includes(terrain.chantier.nature) ? terrain.chantier.nature : natures[0];
   const mode = libelle.modes.includes(terrain.chantier.mode) ? terrain.chantier.mode : libelle.modes[0] ?? '';
-  const cadre = (stock.cadres ?? []).find((c) => c.noms.length < 3 && c.libelle === libelle.abreviation);
-  const dernier = (stock.cadres ?? []).filter((c) => c.noms.length === 3).at(-1);
+  const cadre = (stock.cadres ?? []).find((c) => !c.coins && c.libelle === libelle.abreviation);
+  const dernier = (stock.cadres ?? []).filter((c) => c.coins).at(-1);
   return {
     libelles, libelle, natures, nature, mode, couleursNatures: Object.fromEntries(natures.map((n) => [n, couleurNatureChantier(n, toutesNatures.couleurs)])), forme: libelle.ouvrage ? terrain.chantier.forme : 'ronde',
     diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, remarque: terrain.chantier.remarque,
-    coinsFaits: cadre?.noms.length ?? 0,
-    dernierCadre: dernier ? { nom: dernier.noms[0].replace(/-\d+$/, ''), longueur: dernier.longueur, largeur: dernier.largeur, direction: dernier.direction, ecart: dernier.ecartAngleDroit } : null,
+    coinsFaits: cadre?.coinsPris?.length ?? 0,
+    dernierCadre: dernier ? { nom: dernier.noms[0], longueur: dernier.longueur, largeur: dernier.largeur, direction: dernier.direction, ecart: dernier.ecartAngleDroit } : null,
   };
 }
 

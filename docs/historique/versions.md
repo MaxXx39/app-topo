@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.377.0 — Lot 1 (début) des demandes du 30.11 : Levé chantier
+- **Champ « Prof. »** : plus large (112 px) et titre raccourci, le titre cachait ce qu'on tapait sur la tablette Windows.
+- **Profondeur remise à vide** après chaque point enregistré (`terrain.chantier.profondeur`).
+- **Ouvrage à 3 coins** : les 3 coins ne font plus 3 points ; ils sont gardés dans `cadre.coinsPris` (cadre en attente, sans `coins`), et au 3e coin UN seul point est créé au centre, altitude = moyenne des 3 coins (puis radier = tampon − profondeur si tapée). Le rectangle est dessiné sur les 3 coins (`cadre.coins`), `cadre.noms = [point central]`. ↶ retire le dernier coin pris. À essayer : pas de coin visible sur le plan avant le 3e.
+- **Radier / fil d'eau** contrôlé : `altitudesDuPoint` fait bien tampon − profondeur (mode « Tampon » + profondeur tapée) ; en mode « FE » l'altitude levée est le fil d'eau, donc radier et FE peuvent avoir le même Z si la profondeur est vide ou si le mode FE est choisi.
+
 ## 0.376.0 — Lot 3 des demandes du 30.11 (Métré, survol interdit des grues, 3D sur un 2e écran)
 - **Métré** (Intermédiaire, site + APK, `metre/appli.js`, calculs `topo/metre.js`, `projet.postesMetre`, genre d'affaire `metre`) : tableau des postes (1 à 3 réf., désignation, unité, prévu, métré, écart vert à ±5 %, validé) ; fiche par catégories (Poste, Mesures, Totaux, Affichage, Validation, Note) ; mesures tapées ou dessinées sur le plan de la page (m = longueur à plat, m² = surface, pce = nombre de points ; accroche points levés + sommets des plans) ; plusieurs dates ; couleur / épaisseur par poste ; ⇩ CSV. **Pas encore** : photos des mesures, import d'un tableau de soumission, PDF, mesure sur le plan principal.
 - **Survol interdit (grue)** (`topo/survol-grue.js`) : genre de zone « Survol interdit (grue) » + marge (m, 0 au départ) ; pour chaque grue, directions testées tous les 1° (flèche = segment axe → portée) ; secteur interdit en rouge sur le rayon, limites tracées avec leur azimut ; dessiné dans `dessinerObjets` (écran, feuille, plan principal).
