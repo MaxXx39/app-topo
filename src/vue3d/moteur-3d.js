@@ -36,8 +36,10 @@ function textureCiel() {
  * Renvoie les commandes de la scène (voir la fin du fichier).
  */
 export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
+  // 0.376.0 : la fenêtre de la toile (la 3D peut être sortie dans une autre fenêtre du navigateur, sur un 2e écran).
+  const fen = toile.ownerDocument?.defaultView ?? window;
   const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true, preserveDrawingBuffer: true });
-  rendu.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  rendu.setPixelRatio(Math.min(2, fen.devicePixelRatio || 1));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 10000);
   const controles = new OrbitControls(camera, toile);
@@ -61,7 +63,7 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
   const dessiner = () => {
     if (prevu) return;
     prevu = true;
-    requestAnimationFrame(() => {
+    fen.requestAnimationFrame(() => {
       prevu = false;
       rendu.render(scene, camera);
     });
@@ -70,7 +72,7 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
     dessiner();
     quandVueChange();
   });
-  const taille = new ResizeObserver(() => {
+  const taille = new fen.ResizeObserver(() => {
     const { width, height } = toile.getBoundingClientRect();
     if (width < 2 || height < 2) return;
     rendu.setSize(width, height, false);

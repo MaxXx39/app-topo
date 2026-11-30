@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.376.0 — Lot 3 des demandes du 30.11 (Métré, survol interdit des grues, 3D sur un 2e écran)
+- **Métré** (Intermédiaire, site + APK, `metre/appli.js`, calculs `topo/metre.js`, `projet.postesMetre`, genre d'affaire `metre`) : tableau des postes (1 à 3 réf., désignation, unité, prévu, métré, écart vert à ±5 %, validé) ; fiche par catégories (Poste, Mesures, Totaux, Affichage, Validation, Note) ; mesures tapées ou dessinées sur le plan de la page (m = longueur à plat, m² = surface, pce = nombre de points ; accroche points levés + sommets des plans) ; plusieurs dates ; couleur / épaisseur par poste ; ⇩ CSV. **Pas encore** : photos des mesures, import d'un tableau de soumission, PDF, mesure sur le plan principal.
+- **Survol interdit (grue)** (`topo/survol-grue.js`) : genre de zone « Survol interdit (grue) » + marge (m, 0 au départ) ; pour chaque grue, directions testées tous les 1° (flèche = segment axe → portée) ; secteur interdit en rouge sur le rayon, limites tracées avec leur azimut ; dessiné dans `dessinerObjets` (écran, feuille, plan principal).
+- **3D sur un 2e écran** : ⧉ dans la barre de la fenêtre 3D (PC) : la fenêtre 3D est déplacée dans une fenêtre du navigateur (`window.open`, styles recopiés), le moteur est recréé (`moteur-3d.js` utilise la fenêtre de sa toile).
+
 ## 0.375.0 — Lot 2 des demandes du 30.11 (Plateformes, Matériel, grues génériques)
 - **Matériel : une seule personne à la fois** : verrou sur le dossier Drive « Matériel » (mêmes propriétés et 15 min que la main d'un projet, `lireVerrouMateriel` / `prendreVerrouMateriel` / `rendreVerrouMateriel`) ; occupé ailleurs = « Voir en lecture seule » ou « Prendre la main » (sans code, **à confirmer**) ; signe de vie 5 min ; rendu à la fermeture ; en lecture seule `changer()` refuse.
 - **Grues génériques** : « Grue à tour (générique) », « Grue automontante (générique) » ; bandeau en onglets (Modèle, Flèche, Châssis et fondation, Affichage) ; fondation massifs / radier cotés (`fondationGenerique`, appuis aux coins du châssis), texte sur la flèche ; aussi dans le DXF.

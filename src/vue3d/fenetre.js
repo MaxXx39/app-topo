@@ -101,6 +101,7 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
         <strong>▣ 3D</strong> ${bulle('fenetre3d')}
         <span class="espace"></span>
         <button type="button" class="bouton-secondaire bouton-tiroir-3d" data-action="tiroir" aria-expanded="false">⚙ Réglages</button>
+        ${fenetreEnPleinEcran() ? '' : '<button type="button" class="bouton-barre" data-action="autre-fenetre" title="Ouvrir la 3D dans une fenêtre à part (à glisser sur un 2e écran)" aria-label="Fenêtre à part">⧉</button>'}
         <button type="button" class="bouton-barre" data-action="fermer" aria-label="Fermer la vue 3D" title="Fermer">✕</button>
       </div>
       <div class="corps-coupe">
@@ -136,6 +137,7 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
   }
 
   async function ouvrir() {
+    if (autreFenetre && !autreFenetre.closed) autreFenetre.focus();
     if (!fenetre) creer();
     if (!fenetre.open) fenetre.show(); // pas modale : le plan reste utilisable à côté (PC)
     preparerElements();
@@ -161,6 +163,49 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
     moteur = null;
     fenetre?.remove();
     fenetre = null;
+    if (autreFenetre && !autreFenetre.closed) autreFenetre.close();
+    autreFenetre = null;
+  }
+
+  /**
+   * 0.376.0 (demande du 30.11) : la 3D dans une fenêtre à part du navigateur (PC), à glisser sur un 2e écran. La même
+   * fenêtre 3D (réglages, vues, exports) y est déplacée ; le moteur est recréé dans la nouvelle fenêtre. Fermer cette
+   * fenêtre ferme la 3D.
+   */
+  let autreFenetre = null;
+  function sortirDansAutreFenetre() {
+    if (!fenetre) return;
+    const w = window.open('', 'topo-vue-3d', 'width=1200,height=800');
+    if (!w) return message('Le navigateur a bloqué la nouvelle fenêtre : autorisez les fenêtres pour ce site, puis réessayez.');
+    autreFenetre = w;
+    const doc = w.document;
+    doc.title = 'Topo — 3D';
+    doc.head.innerHTML = '<meta charset="utf-8">';
+    for (const el of document.querySelectorAll('link[rel="stylesheet"], style')) {
+      if (el.tagName === 'LINK') {
+        const l = doc.createElement('link');
+        l.rel = 'stylesheet';
+        l.href = el.href; // adresse complète (la nouvelle fenêtre n'a pas d'adresse de base)
+        doc.head.append(l);
+      } else doc.head.append(el.cloneNode(true));
+    }
+    doc.body.className = 'corps-autre-fenetre-3d';
+    doc.body.replaceChildren();
+    moteur?.detruire();
+    moteur = null;
+    if (fenetre.open) fenetre.close();
+    fenetre.classList.remove('flottante');
+    fenetre.classList.add('dans-autre-fenetre');
+    fenetre.removeAttribute('style');
+    fenetre.querySelector('[data-action="autre-fenetre"]')?.remove();
+    doc.body.append(doc.adoptNode(fenetre));
+    w.addEventListener('pagehide', () => {
+      if (autreFenetre === w) {
+        autreFenetre = null;
+        fermer();
+      }
+    });
+    ouvrir();
   }
 
   /** Le projet a changé : on refait la scène (une fois par image), si la fenêtre est ouverte. */
@@ -269,6 +314,7 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
     if (!cible) return;
     const action = cible.dataset.action;
     if (action === 'fermer') return fermer();
+    if (action === 'autre-fenetre') return sortirDansAutreFenetre();
     if (action === 'tiroir') {
       tiroirOuvert = !tiroirOuvert;
       return afficherPanneau();

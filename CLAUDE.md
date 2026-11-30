@@ -92,7 +92,7 @@ Levé du 20/05/2026 (affaire 10 203), tolérance **0,5 %** : Stock 1 = 1636.197 
 - Mode des nouveautés décidé le 16.11 : liste d'implantation avec coches = Intermédiaire ; noms cachés de loin = tous ; « Contrôler » un plan = Intermédiaire (état visible dès Base) ; avertissements d'import = Expert.
 - **Code de sécurité** (`outils/code.js`, simple barrière, ne jamais l'écrire dans les bulles) : passer en Expert, nom de l'appareil, réglages NTRIP, roue ⚙ de Contrôle, prendre la main, listes partagées. Import de points de contrôle : sans code. « Relancer NTRIP » : sans code.
 
-## Fonctionnalités (état à la 0.375.0)
+## Fonctionnalités (état à la 0.376.0)
 Le détail version par version est dans `git log` ; ici seulement ce qui est en vigueur. Les noms entre `…` sont des repères pour `grep`.
 
 ### Navigation et en-tête
@@ -115,7 +115,7 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **Mesure de durée** (Intermédiaire, APK) : appui long sur « Enreg. » = 5 / 15 / 30 s, **moyenne arithmétique (à valider)** ; Contrôle : 5 s d'office ; fenêtre de résultat (moyenne, mini, maxi, écart) ; `topo/mesure-duree.js`.
 - **Annotation** : point (Manuel, GNSS, GPS tablette ≤ 3 m), remarques et photos, liste `Annot-AAAAMMJJ`, fiche (bandeau caché quand elle est ouverte), exports CSV / PDF / DXF.
 - **Mesure rapide** : points, L 2D / 3D, Δh, pente, périmètre, surface, **angles dès 3 points**, enregistrer dans `LV-Mesures rapides`, PDF / DXF ; accroche Perpendiculaire (Expert).
-- **Recollement et Métré supprimés** (0.212, données retirées à l'ouverture : `projet/retrait-metre-recollement.js`). Calculs › Mesures supprimé. Métré à repenser, en dernier.
+- **Recollement et ancien Métré supprimés** (0.212, données `metres` retirées à l'ouverture : `projet/retrait-metre-recollement.js`). **Nouveau Métré (0.376.0, Intermédiaire)** : page `metre/appli.js`, calculs `topo/metre.js`, `projet.postesMetre` (par affaire) ; postes CAN (1 à 3 réf.), mesures tapées ou dessinées (longueur / surface / nombre), validation client, CSV. Pas encore : photos, import de soumission, PDF.
 
 ### Implanter, Contrôle, Guidage, Réseaux
 - **Implanter** : Point / Ligne / Surface / Talus / Altitude ; fiche + gros bouton « Implanter » ; accroches (Point, Sommet, Milieu, Sur ligne, Croisement, Centre, **Centre pts** : 2 points = milieu, 3 = centre du cercle, altitude moyenne **à valider** ; Manuel = loupe) ; cible (2 m / 1 m / 20 cm, `CIBLES`) ; **Point** : zoom gardé en changeant de point et pour l'encart (0.374.0, `echelleImplantation`, **à essayer**) ; **Ligne** : blocs gauche / droite / monter / descendre, flèche perpendiculaire (palier orange 2 cm / 5 cm), **pente du segment en cours**, flèche collée à la ligne sur le plan (`plan/fleche-ecart.js`), « Retour » 48 px ; **Surface** : coupes perpendiculaire / dans l'axe, cadre fixe hauteur = 0,45 × largeur, échelles ×0,5 à ×3, case « Cana » ; liste « À implanter » avec coches et écarts (vert ≤ 2 cm, orange ≤ 4 cm).
@@ -130,6 +130,7 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **0.370.0** : Exporter… PDF (A4, 3 coupes par feuille) / DXF (`coupes/dxf-coupe.js`) / image PNG ; PDF du plan avec tout le contenu ; **Plans de chantier › Présentation › Détails › Coupe** = cadre « coupe du projet » (sorte `'coupe'` des cadres de détail, 2 au plus, `coupes/canvas.js`).
 - **0.371.0 3D** : fenêtre `vue3d/fenetre.js` + moteur three.js `vue3d/moteur-3d.js` (chargé à la 1re ouverture, cache `lecture-3d`) ; fenêtres d'outil communes : `outils/fenetre-flottante.js` ; éléments + transparence, fond, grille, axes, hauteurs, image PNG ; sans WebGL = ancienne vue (`plan/vue3d.js`).
 - **0.372.0** : onglet Images de la 3D : photo aérienne swisstopo sur une surface ou sur les toits d'une maquette (`vue3d/ortho.js`).
+- **0.376.0** : ⧉ = la 3D dans une fenêtre à part du navigateur (2e écran, PC).
 - **0.374.0** : coupe sur le plan = triangle plein à chaque bout (sens du regard) + nom dans le sens de la coupe, plus de flèche au milieu ; coupes dessinées même sans point ; cadastre de la couleur du plan dans la coupe ; 3D : éléments et images par catégorie repliable (`vue3d/categories.js`), plateformes par étape.
 - **0.373.0** : onglet Vues de la 3D (`projet.vues3d`, `vue3d/vues.js` : caméra + tous les réglages, partagées par Drive) ; ⇩ Exporter : PNG, PDF (`creerPdfVue3d`), DXF 3D MN95 (`vue3d/dxf-3d.js`). **Les 6 lots de la refonte sont faits ; à essayer par l'utilisateur** (profondeur de vue à tester ; 3D sur tablette ; photo aérienne sur un vrai chantier). Arbres / pylônes : place prévue, l'utilisateur les définira. L'Effet 3D de Plans de chantier ne change pas.
 
@@ -154,6 +155,7 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **Windows** (`Topo.exe`, jamais lancé sur un vrai Windows) : sert l'appli web à `https://topo.appli/app-topo/` (ne jamais changer l'adresse) et glisse `pont-windows.js` ; port COM, NTRIP, Drive par identifiant « bureau » (secrets `GOOGLE_BUREAU_ID` / `GOOGLE_BUREAU_SECRET` à créer par l'utilisateur), fichiers dans Documents › Topo › Envois, mise à jour par la release `windows-derniere-version`. Pas fait : appareil photo, touche volume −, vibreur, batterie.
 
 ## Plans de chantier : état (28.11, 0.353.0)
+- **0.376.0** : zone **« Survol interdit (grue) »** (`topo/survol-grue.js`) : marge tapée (0 au départ), secteur interdit du rayon en rouge, limites avec azimut.
 - **0.375.0** : grues génériques = « (générique) », onglets, fondation massifs / radier cotés (`fondationGenerique`), texte sur la flèche.
 - **0.374.0** : outil **Couper** (Modifier, Intermédiaire, `couperPolyligne`) ; bloc **Arbre à protéger** (Sécurité, clôture à 4,5 m **à valider**).
 - **0.366.0** : couleurs : un clic sur un sélecteur ouvre une fenêtre (dernières couleurs 6, palette, autre couleur) ; plus de pastilles dans l'appli (`couleurs-recentes.js`).
@@ -188,7 +190,7 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 
 ## Idées validées par l'utilisateur (24.11, pas encore codées)
 - **Implanter le plan de chantier** : le plan de chantier devient un calque dans Terrain (Implanter : point, ligne, abscisse). Idée jugée intéressante ; mode et détails **à demander avant de coder**.
-- **Zone de survol interdit pour une grue** : zone dessinée et marquée « survol interdit » pour une grue, avec le rayon de la grue coupé en rouge et le secteur autorisé. Idée jugée intéressante ; mode, marge et règles **à demander avant de coder** (valeurs de sécurité données par l'utilisateur, jamais devinées).
+- **Zone de survol interdit pour une grue** : faite en 0.376.0 (marge tapée par l'utilisateur, à essayer).
 - Les autres idées (maquettes du 24.11) ne sont **pas validées** : ne rien coder sans accord.
 
 ## Historique détaillé (hors de ce fichier, pour économiser les tokens)
