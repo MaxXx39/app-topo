@@ -15,6 +15,12 @@ export function lignesFichePoint(point) {
   const infos = infosDuPoint(point);
   const lignes = TITRES_INFOS.map((titre, i) => [titre, String(infos[i] ?? '')]).filter(([titre, valeur]) => !SANS.has(titre) && valeur !== '');
   if (point.gnss?.appareil) lignes.push(['Tablette', point.gnss.appareil]);
+  // 0.377.0 : qui a pris ou créé le point (utilisateur choisi à l'ouverture de l'appli, sinon l'appareil)
+  const qui = point.utilisateur ?? point.gnss?.utilisateur ?? null;
+  if (qui) lignes.push(['Utilisateur', qui]);
+  if (point.creePar && point.creePar !== point.gnss?.appareil) lignes.push(['Créé par', point.creePar]);
+  if (point.etiquette) lignes.push(['Étiquette', point.etiquette]);
+  if (point.modifieLe) lignes.push(['Modifié le', new Date(point.modifieLe).toLocaleString('fr-CH')]);
   if (point.chantier) {
     const attributs = infosChantier(point);
     TITRES_CHANTIER.forEach((titre, i) => {
@@ -25,9 +31,10 @@ export function lignesFichePoint(point) {
 }
 
 /** HTML de la fiche. { nom, liste (nom de la liste du point, facultatif), lignes, controle (facultatif : 'ajouter' ou 'retirer', bouton Expert) }. */
-export function htmlFichePoint({ nom, liste, lignes, controle = null }) {
+export function htmlFichePoint({ nom, liste, lignes, controle = null, modifiable = false }) {
   return `<div class="encadre-annotation fiche-point" role="dialog" aria-label="Point ${echapper(nom)}">
       <div class="entete-encadre-annotation"><strong>${echapper(nom)}</strong><span>${echapper(liste ?? '')}</span>
+        ${modifiable ? '<button type="button" class="bouton-secondaire petit seulement-expert" data-action="modifier-fiche" title="Modifier ce point (Expert)">✎ Modifier</button>' : ''}
         <button type="button" class="fermer-encadre-annotation" data-action="fermer-fiche" aria-label="Fermer">×</button></div>
       <table class="table-fiche-point"><tbody>${lignes.map(([titre, valeur]) => `<tr><th>${echapper(titre)}</th><td>${echapper(valeur)}</td></tr>`).join('')}</tbody></table>
       ${controle ? `<button type="button" class="bouton seulement-expert" data-action="controle-fiche" data-valeur="${controle}">${controle === 'ajouter' ? 'Ajouter aux points de contrôle' : 'Retirer des points de contrôle'}</button>` : ''}
@@ -40,5 +47,35 @@ export function htmlFicheCalque({ planNom, calqueNom }) {
       <div class="entete-encadre-annotation"><strong>${echapper(calqueNom || 'Calque sans nom')}</strong><span>${echapper(planNom ?? '')}</span>
         <button type="button" class="fermer-encadre-annotation" data-action="fermer-fiche" aria-label="Fermer">×</button></div>
       <button type="button" class="bouton" data-action="masquer-calque">Masquer ce calque</button>
+    </div>`;
+}
+
+/**
+ * 0.377.0 : formulaire de modification d'un point (Expert). point ; libelle (du levé chantier, ou null) ; libelles, natures :
+ * listes du chantier. Altitude = altitude LEVÉE (tampon, dessus ou FE) ; FE / radier sont recalculés.
+ */
+export function htmlEditionPoint({ nom, liste, point, libelle = null, libelles = [], natures = [] }) {
+  const c = point.chantier ?? {};
+  const champ = (titre, html) => `<tr><th>${echapper(titre)}</th><td>${html}</td></tr>`;
+  const texte = (cle, valeur, mode = 'text') => `<input type="text" inputmode="${mode}" data-edition="${cle}" value="${echapper(valeur ?? '')}">`;
+  const choix = (cle, options, valeur) => `<select data-edition="${cle}">${options.map(([v, t]) => `<option value="${echapper(v)}" ${String(v) === String(valeur ?? '') ? 'selected' : ''}>${echapper(t)}</option>`).join('')}</select>`;
+  const lignes = [champ(libelle ? 'Altitude levée (m)' : 'Altitude (m)', texte('altitude', (c.altitudeLevee ?? point.altitude)?.toFixed?.(3) ?? '', 'decimal')),
+    champ('Texte de l\'étiquette (PDF)', texte('etiquette', point.etiquette ?? ''))];
+  if (libelle) {
+    lignes.push(champ('Libellé', choix('libelle', libelles.map((l) => [l.abreviation, l.nom]), libelle.abreviation)));
+    if (!libelle.libre) lignes.push(champ('Nature', choix('nature', natures.map((n) => [n, n]), c.nature)));
+    if (libelle.modes?.length) lignes.push(champ('Levé sur', choix('mode', libelle.modes.map((m) => [m, { tampon: 'Tampon', fe: 'Fil d\'eau', dessus: 'Dessus' }[m] ?? m]), c.mode ?? libelle.modes[0])));
+    if (libelle.champs.includes('diametre')) lignes.push(champ('Ø (mm)', texte('diametre', c.diametre, 'decimal')));
+    if (libelle.champs.includes('gaine')) lignes.push(champ('Gaine (int / ext)', texte('gaine', c.diametreInterieur != null ? `${c.diametreInterieur}/${c.diametre}` : '')));
+    if (libelle.champs.includes('nombre')) lignes.push(champ('Nombre', texte('nombre', c.nombre, 'numeric')));
+    if (libelle.champs.includes('profondeur')) lignes.push(champ('Profondeur (m)', texte('profondeur', c.profondeur, 'decimal')));
+    if (libelle.champs.includes('materiau')) lignes.push(champ('Matériau', texte('materiau', c.materiau)));
+    if (libelle.champs.includes('remarque')) lignes.push(champ('Remarque', texte('remarque', c.remarque)));
+  }
+  return `<div class="encadre-annotation fiche-point edition-point" role="dialog" aria-label="Modifier ${echapper(nom)}">
+      <div class="entete-encadre-annotation"><strong>✎ ${echapper(nom)}</strong><span>${echapper(liste ?? '')}</span>
+        <button type="button" class="fermer-encadre-annotation" data-action="fermer-fiche" aria-label="Fermer">×</button></div>
+      <table class="table-fiche-point"><tbody>${lignes.join('')}</tbody></table>
+      <div class="ligne-outils"><button type="button" class="bouton" data-action="enregistrer-edition">Enregistrer</button><button type="button" class="bouton-lien" data-action="annuler-edition">Annuler</button></div>
     </div>`;
 }

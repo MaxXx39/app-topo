@@ -1024,6 +1024,56 @@ function dessinerBande(ctx, pts, m, couleur, epaisseur, ech, pxM, o) {
       ctx.stroke();
       ctx.restore();
     }
+  } else if (m.type === 'palplanches') {
+    // Profil en créneaux le long de la ligne : haut plat, pente, bas plat, pente (un profil = elementM).
+    const e = Math.max(4, m.elementM * pxM * ech);
+    const fins = positionsLeLong(pts, Math.max(0.5, e / 12), 0);
+    const onde = (s) => {
+      const u = ((s / (2 * e)) % 1 + 1) % 1; // 0..1 sur deux profils
+      if (u < 0.3) return 0.5;
+      if (u < 0.5) return 0.5 - (u - 0.3) / 0.2;
+      if (u < 0.8) return -0.5;
+      return -0.5 + (u - 0.8) / 0.2;
+    };
+    ctx.beginPath();
+    fins.forEach((r, i) => {
+      const [nx, ny] = [-Math.sin(r.angle), Math.cos(r.angle)];
+      const d = onde(r.s) * w;
+      if (i) ctx.lineTo(r.x + nx * d, r.y + ny * d);
+      else ctx.moveTo(r.x + nx * d, r.y + ny * d);
+    });
+    ctx.strokeStyle = couleur;
+    ctx.lineWidth = Math.max(1.2, epaisseur * 1.6);
+    ctx.lineJoin = 'miter';
+    ctx.stroke();
+    ctx.lineJoin = 'round';
+  } else if (m.type === 'berlinoise') {
+    // Bois (blindage) entre les poteaux, puis un poteau en H (2 ailes parallèles à la ligne + l'âme) à chaque entraxe.
+    tube(Math.max(1.5, w * 0.35), '#a16207');
+    const h = w;
+    for (const r of positionsLeLong(pts, Math.max(4, m.elementM * pxM * ech), 0)) {
+      ctx.save();
+      ctx.translate(r.x, r.y);
+      ctx.rotate(r.angle);
+      ctx.fillStyle = couleur;
+      const ep = Math.max(1, h * 0.12);
+      ctx.fillRect(-h / 2, -h / 2, h, ep);
+      ctx.fillRect(-h / 2, h / 2 - ep, h, ep);
+      ctx.fillRect(-ep / 2, -h / 2, ep, h);
+      ctx.restore();
+    }
+  } else if (m.type === 'pieux') {
+    // Pieux sécants : ronds qui se recoupent ; un sur deux plus foncé (primaires / secondaires).
+    const rayon = w / 2;
+    positionsLeLong(pts, Math.max(3, m.elementM * pxM * ech), 0).forEach((r, i) => {
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, rayon, 0, 2 * Math.PI);
+      ctx.fillStyle = i % 2 ? 'rgba(148, 163, 184, 0.55)' : 'rgba(71, 85, 105, 0.55)';
+      ctx.fill();
+      ctx.strokeStyle = couleur;
+      ctx.lineWidth = Math.max(0.8, epaisseur);
+      ctx.stroke();
+    });
   } else if (m.type === 'heras') {
     // Treillis : trait double fin ; pieds en béton perpendiculaires à chaque joint de panneau ; croisillon par panneau.
     tube(Math.max(2, w * 0.1), '#94a3b8');

@@ -12989,7 +12989,9 @@ dialog.fenetre-chantier h2 { margin: 0; padding: 12px 14px; background: var(--so
 .attributs-chantier .champ-chantier.manque { border-color: var(--rouge); background: var(--rouge-clair); }
 .attributs-chantier .champ-chantier span { font-size: 0.65rem; font-weight: 800; color: var(--gris); flex: none; }
 .attributs-chantier .champ-chantier input, .attributs-chantier .champ-chantier select { border: 0; outline: 0; background: transparent; min-height: 0; height: 100%; padding: 0; font-size: 0.9rem; width: 100%; min-width: 0; color: var(--encre, var(--texte)); }
-.attributs-chantier .champ-chantier.d, .attributs-chantier .champ-chantier.p { flex: 0 0 76px; }
+.attributs-chantier .champ-chantier.d { flex: 0 0 76px; }
+/* 0.377.0 : « Prof. » plus large, sinon le titre cachait ce qu'on tape (tablette Windows). */
+.attributs-chantier .champ-chantier.p { flex: 0 0 112px; }
 .attributs-chantier .champ-chantier.m { flex: 0 0 84px; }
 .attributs-chantier .champ-chantier.g { flex: 0 0 104px; }
 .attributs-chantier .champ-chantier.n { flex: 0 0 62px; }
@@ -14117,7 +14119,7 @@ body.mode-telephone .pastille-hors-ligne { top: 4px; right: 6px; width: 60px; mi
 .tableau-laser th, .tableau-laser td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--bordure, #d4d4d8); }
 .tableau-laser th { font-weight: normal; opacity: 0.8; }
 .tableau-serie-laser td, .tableau-serie-laser th { font-size: 0.9em; }
-.resultat-laser { border: 2px solid #b91c1c; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.resultat-laser { border: 2px solid #262626; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .laser-ok { color: #15803d; font-weight: bold; }
 .laser-pas-ok { color: #b91c1c; font-weight: bold; }
 .laser-attente, .laser-vide { opacity: 0.75; margin: 0; }
@@ -14146,11 +14148,11 @@ body.mode-telephone .pastille-hors-ligne { top: 4px; right: 6px; width: 60px; mi
   body[data-onglet='test-laser'] .panneau[data-onglet='test-laser'] { padding-top: 4px; border-top-left-radius: 0; border-top-right-radius: 0; }
   body[data-onglet='test-laser'] .boutons-taille-plan { position: absolute; bottom: 0; left: 50%; z-index: 3; display: flex; gap: 2px; transform: translateX(-50%); }
 }
-.panneau[data-onglet='test-laser'] { border-top: 4px solid #b91c1c; }
+.panneau[data-onglet='test-laser'] { border-top: 4px solid #262626; }
 .barre-laser { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border-radius: 8px; background: var(--fond-doux, #f1f5f9); }
 .barre-laser > span { flex: 1 1 auto; }
 .barre-laser.laser-connecte { background: #dcfce7; color: #14532d; }
-.station-cible-laser { outline: 2px solid #b91c1c; outline-offset: 2px; border-radius: 6px; }
+.station-cible-laser { outline: 2px solid #262626; outline-offset: 2px; border-radius: 6px; }
 
 /* 0.272.0 : case « Messages RTCM entiers (Stonex) » des réglages NTRIP (APK seulement : cachée sous Windows). */
 .ligne-case { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 0.95rem; }
@@ -14296,7 +14298,7 @@ dialog.page-materiel[open] {
   padding: 10px 16px;
   background: var(--sombre);
   color: #ffffff;
-  border-bottom: 4px solid #0f766e;
+  border-bottom: 4px solid #15803d;
 }
 .entete-materiel h2 { margin: 0; font-size: 1.05rem; letter-spacing: 0.04em; text-transform: uppercase; color: #ffffff; }
 .entete-materiel .etat-partage { margin-left: auto; }
@@ -14322,7 +14324,7 @@ dialog.page-materiel[open] {
 .tableau-materiel th, .tableau-materiel td { padding: 6px 10px; border-bottom: 1px solid var(--bordure); text-align: left; white-space: nowrap; }
 .tableau-materiel td:nth-child(2) { white-space: normal; min-width: 180px; }
 .tableau-materiel tbody tr { cursor: pointer; }
-.tableau-materiel tbody tr:hover { background: color-mix(in srgb, #0f766e 8%, var(--surface)); }
+.tableau-materiel tbody tr:hover { background: color-mix(in srgb, #15803d 8%, var(--surface)); }
 .tableau-materiel .nombre { text-align: right; font-variant-numeric: tabular-nums; }
 .tableau-materiel .tri { border: none; background: none; padding: 0; color: var(--gris); font: inherit; font-weight: 600; cursor: pointer; }
 .tableau-materiel .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -14414,8 +14416,8 @@ dialog.page-materiel[open] {
 .jour-pl b { color: var(--encre); font-size: 0.85rem; }
 .jour-pl.we { background: color-mix(in srgb, var(--gris) 14%, var(--surface)); }
 .jour-pl.lundi { border-left-color: var(--gris); }
-.jour-pl.auj { box-shadow: inset 0 0 0 2px #0f766e; }
-.entete-pl .jour-pl.auj b { color: #0f766e; }
+.jour-pl.auj { box-shadow: inset 0 0 0 2px #15803d; }
+.entete-pl .jour-pl.auj b { color: #15803d; }
 .jour-pl.veille { background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--gris) 22%, transparent) 4px 6px); }
 .categorie-pl { position: sticky; left: 0; padding: 4px 10px; background: var(--sombre); color: #ffffff; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; width: max-content; min-width: 100%; }
 .barre-pl, .apercu-pl {
@@ -14438,7 +14440,7 @@ dialog.page-materiel[open] {
 .barre-pl .texte-pl i { opacity: 0.75; font-size: 0.72rem; }
 .poignee-pl { flex: 0 0 10px; align-self: stretch; cursor: ew-resize; }
 .poignee-pl:hover { background: rgba(0, 0, 0, 0.18); }
-.apercu-pl { background: color-mix(in srgb, #0f766e 30%, transparent); border: 2px dashed #0f766e; pointer-events: none; }
+.apercu-pl { background: color-mix(in srgb, #15803d 30%, transparent); border: 2px dashed #15803d; pointer-events: none; }
 .bulle-planning { position: fixed; z-index: 50; padding: 4px 8px; border-radius: 6px; background: var(--sombre); color: #ffffff; font-size: 0.8rem; pointer-events: none; white-space: nowrap; }
 .annee-pl { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .annee-pl th, .annee-pl td { border-bottom: 1px solid var(--bordure); padding: 3px 4px; }
@@ -14604,10 +14606,10 @@ dialog.page-comparateur[open] {
   width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: none;
   background: var(--fond); color: var(--encre);
 }
-.entete-comparateur { border-bottom-color: #0e7490; }
-.occupe-comparateur { margin-left: auto; padding: 4px 10px; border-radius: 999px; background: #0e7490; color: #ffffff; font-size: 0.85rem; }
-.page-comparateur .outil-ruban.actif { background: color-mix(in srgb, #0e7490 14%, var(--surface)); border-color: #0e7490; color: #0e7490; }
-.page-comparateur .choix-hachures button.actif { background: #0e7490; }
+.entete-comparateur { border-bottom-color: #0369a1; }
+.occupe-comparateur { margin-left: auto; padding: 4px 10px; border-radius: 999px; background: #0369a1; color: #ffffff; font-size: 0.85rem; }
+.page-comparateur .outil-ruban.actif { background: color-mix(in srgb, #0369a1 14%, var(--surface)); border-color: #0369a1; color: #0369a1; }
+.page-comparateur .choix-hachures button.actif { background: #0369a1; }
 .choix-planche { max-width: 220px; padding: 4px 6px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--surface); color: var(--encre); }
 .case-ruban, .reglage-ruban { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 0.7rem; color: var(--gris); padding: 0 4px; }
 .reglage-ruban input { width: 90px; }
@@ -14622,19 +14624,19 @@ dialog.page-comparateur[open] {
 .toile-comparateur canvas { position: absolute; top: 0; left: 0; }
 .toile-comparateur .fond-comparateur.deuxieme { left: calc(50% + 2px); }
 .toile-comparateur .dessus-comparateur { pointer-events: none; }
-.poignee-rideau { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #0e7490; cursor: ew-resize; z-index: 2; }
-.poignee-rideau span { position: absolute; top: 50%; left: -14px; width: 30px; height: 30px; border-radius: 50%; background: #0e7490; color: #ffffff; display: grid; place-items: center; transform: translateY(-50%); }
+.poignee-rideau { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #0369a1; cursor: ew-resize; z-index: 2; }
+.poignee-rideau span { position: absolute; top: 50%; left: -14px; width: 30px; height: 30px; border-radius: 50%; background: #0369a1; color: #ffffff; display: grid; place-items: center; transform: translateY(-50%); }
 .legende-comparateur { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.8rem; color: var(--gris); }
 .legende-comparateur span { display: inline-flex; align-items: center; gap: 5px; }
 .legende-comparateur i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
 .panneau-comparateur { min-height: 0; overflow-y: auto; }
 .onglets-panneau { display: flex; gap: 4px; }
 .onglets-panneau button { flex: 1; padding: 6px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--surface); color: var(--encre); cursor: pointer; }
-.onglets-panneau button.actif { background: #0e7490; color: #ffffff; border-color: #0e7490; font-weight: 700; }
+.onglets-panneau button.actif { background: #0369a1; color: #ffffff; border-color: #0369a1; font-weight: 700; }
 .filtres-modifs button { font-size: 0.8rem; }
 .liste-modifs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .liste-modifs .modif { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 7px; border: 1px solid var(--bordure); border-radius: 10px; background: var(--surface); cursor: pointer; }
-.liste-modifs .modif.choisie { outline: 2px solid #0e7490; }
+.liste-modifs .modif.choisie { outline: 2px solid #0369a1; }
 .liste-modifs .num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #d97706; color: #ffffff; font-weight: 800; font-size: 0.78rem; }
 .liste-modifs .num.annot { background: #7c3aed; }
 .liste-modifs .etat-validee .num { background: #15803d; }
@@ -14680,7 +14682,7 @@ dialog.page-chantier[open] {
   width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: none;
   background: var(--fond); color: var(--encre);
 }
-.entete-chantier { border-bottom-color: #b45309; }
+.entete-chantier { border-bottom-color: #ea580c; }
 /* 0.335.0 : outils dans le bandeau du haut ; pastilles Fond / Plan / Points posées sur le plan */
 .outils-entete { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: #ffffff; }
 .outils-entete + .nom-plan-chantier { margin-left: 0; }
@@ -14697,13 +14699,13 @@ dialog.page-chantier[open] {
 .vue-chantier.avec-pastilles, .vue-feuille.avec-pastilles { position: relative; }
 .pastilles-chantier { z-index: 6; max-width: calc(100% - 20px); }
 .pastilles-chantier .puce.pale { opacity: 0.45; }
-.pastilles-chantier .puce.ouvert { outline: 2px solid #b45309; }
+.pastilles-chantier .puce.ouvert { outline: 2px solid #ea580c; }
 .pastilles-chantier .menu-pastille { max-height: 60vh; overflow-y: auto; min-width: 250px; }
 .pastilles-chantier .liste-calques-menu { list-style: none; margin: 0 0 6px 16px; padding: 0; max-height: 220px; overflow-y: auto; }
 .pastilles-chantier .liste-calques-menu li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; }
-.nom-plan-chantier { margin-left: auto; padding: 4px 10px; border-radius: 999px; background: #b45309; color: #ffffff; font-size: 0.85rem; }
+.nom-plan-chantier { margin-left: auto; padding: 4px 10px; border-radius: 999px; background: #ea580c; color: #ffffff; font-size: 0.85rem; }
 .page-chantier .outil-ruban svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.page-chantier .outil-ruban.actif { background: color-mix(in srgb, #b45309 14%, var(--surface)); border-color: #b45309; color: #b45309; }
+.page-chantier .outil-ruban.actif { background: color-mix(in srgb, #ea580c 14%, var(--surface)); border-color: #ea580c; color: #ea580c; }
 .page-chantier .outil-ruban.petit { min-width: 0; height: 46px; padding: 2px 7px; }
 .page-chantier .outil-ruban.petit span { font-size: 0.75rem; }
 .travail-chantier { flex: 1 1 auto; min-height: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) 300px; }
@@ -14720,7 +14722,7 @@ dialog.page-chantier[open] {
 .panneau-chantier select, .panneau-chantier input[type='number'], .panneau-chantier input[type='text'] { padding: 6px 8px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--surface); color: var(--encre); font: inherit; }
 .phases-chantier { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .phases-chantier li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid var(--bordure); border-radius: 8px; }
-.phases-chantier li.active { border-color: #b45309; background: color-mix(in srgb, #b45309 10%, var(--surface)); }
+.phases-chantier li.active { border-color: #ea580c; background: color-mix(in srgb, #ea580c 10%, var(--surface)); }
 .phases-chantier input[type='color'] { width: 24px; height: 22px; padding: 0; border: none; background: none; }
 .phases-chantier .nom-phase { flex: 1; text-align: left; border: none; background: none; color: inherit; font: inherit; cursor: pointer; padding: 2px 0; }
 .phases-chantier li.active .nom-phase { font-weight: 700; }
@@ -14730,7 +14732,7 @@ dialog.page-chantier[open] {
 .elements-chantier { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; }
 .elements-chantier button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 4px 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 0.85rem; text-align: left; cursor: pointer; }
 .elements-chantier button:hover { border-color: var(--bordure); }
-.elements-chantier button.actif { border-color: #b45309; background: color-mix(in srgb, #b45309 10%, var(--surface)); font-weight: 600; }
+.elements-chantier button.actif { border-color: #ea580c; background: color-mix(in srgb, #ea580c 10%, var(--surface)); font-weight: 600; }
 .elements-chantier i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .couleur-element { display: flex; align-items: flex-end; gap: 10px; }
 .couleur-element input[type='color'] { width: 48px; height: 32px; padding: 0; border: 1px solid var(--bordure); border-radius: 6px; background: none; }
@@ -14739,12 +14741,12 @@ dialog.page-chantier[open] {
 .liste-genres { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; border: 1px solid var(--bordure); border-radius: 8px; padding: 3px; background: var(--surface); }
 .liste-genres button { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 0.85rem; text-align: left; cursor: pointer; }
 .liste-genres button:hover { border-color: var(--bordure); }
-.liste-genres button.actif { border-color: #b45309; background: color-mix(in srgb, #b45309 10%, var(--surface)); font-weight: 600; }
+.liste-genres button.actif { border-color: #ea580c; background: color-mix(in srgb, #ea580c 10%, var(--surface)); font-weight: 600; }
 .liste-genres .apercu-genre { flex: none; }
 .liste-genres button > span { flex: 1; min-width: 0; }
 .case-chantier { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
 .actions-chantier { display: flex; flex-wrap: wrap; gap: 6px; }
-.champ-calage input[type='range'] { width: 100%; accent-color: #b45309; }
+.champ-calage input[type='range'] { width: 100%; accent-color: #ea580c; }
 
 /* 0.289.0 : Plans de chantier, bibliothèque des symboles (panneau de gauche), réglages d'un symbole, onglet Feuille. */
 .travail-chantier.avec-biblio { grid-template-columns: 250px minmax(0, 1fr) 300px; }
@@ -14755,11 +14757,11 @@ dialog.page-chantier[open] {
 .biblio-chantier h3 { margin: 4px 0 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gris); }
 .categories-biblio { display: flex; flex-wrap: wrap; gap: 4px; }
 .categories-biblio button { padding: 3px 8px; border: 1px solid var(--bordure); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; font-size: 0.78rem; cursor: pointer; }
-.categories-biblio button.actif { border-color: #b45309; background: #b45309; color: #ffffff; }
+.categories-biblio button.actif { border-color: #ea580c; background: #ea580c; color: #ffffff; }
 .liste-biblio { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: start; }
 .entree-biblio { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px; border: 1px solid var(--bordure); border-radius: 8px; background: #ffffff; color: #1b2b36; font: inherit; text-align: left; cursor: pointer; }
-.entree-biblio:hover { border-color: #b45309; }
-.entree-biblio.actif { border-color: #b45309; box-shadow: 0 0 0 2px color-mix(in srgb, #b45309 35%, transparent); }
+.entree-biblio:hover { border-color: #ea580c; }
+.entree-biblio.actif { border-color: #ea580c; box-shadow: 0 0 0 2px color-mix(in srgb, #ea580c 35%, transparent); }
 .entree-biblio canvas { width: 100%; height: 62px; }
 .entree-biblio .nom { font-size: 0.75rem; font-weight: 600; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entree-biblio .dims { font-size: 0.7rem; color: #64748b; }
@@ -14767,7 +14769,7 @@ dialog.page-chantier[open] {
 .ligne-rotation .champ-calage { flex: 1 1 90px; }
 .poses-etage { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .poses-etage button { padding: 2px; border: 1px solid var(--bordure); border-radius: 6px; background: #ffffff; cursor: pointer; }
-.poses-etage button.actif { border-color: #b45309; box-shadow: 0 0 0 2px color-mix(in srgb, #b45309 35%, transparent); }
+.poses-etage button.actif { border-color: #ea580c; box-shadow: 0 0 0 2px color-mix(in srgb, #ea580c 35%, transparent); }
 .poses-etage canvas { width: 100%; height: 44px; display: block; }
 .vue-feuille { min-height: 320px; }
 .toile-feuille { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #94a3b8; }
@@ -14786,14 +14788,14 @@ dialog.page-chantier[open] {
 .saisie-longueur input { padding: 4px 6px; border: 1px solid var(--bordure); border-radius: 6px; background: var(--surface); color: var(--encre); font: inherit; }
 
 /* 0.293.0 : bandeau de l'élément choisi (Plans de chantier), sous le ruban */
-.page-chantier .ruban-element { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 5px 10px; background: #fff7ed; border-bottom: 2px solid #b45309; }
+.page-chantier .ruban-element { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 5px 10px; background: #fff7ed; border-bottom: 2px solid #ea580c; }
 .page-chantier .ruban-element .puce-element { font-weight: 700; color: #7c2d12; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-chantier .ruban-element .champ-bandeau { display: flex; align-items: center; gap: 4px; font-size: 12px; }
 .page-chantier .ruban-element .champ-bandeau input[type="number"] { width: 64px; }
 .page-chantier .ruban-element .champ-bandeau input[type="color"] { width: 34px; height: 26px; padding: 0; }
 .page-chantier .ruban-element .groupe-ordre { display: inline-flex; gap: 2px; }
 .page-chantier .ruban-element .bouton-secondaire.petit { padding: 3px 8px; min-height: 0; }
-.page-chantier .ruban-element button.actif { background: #b45309; color: #fff; }
+.page-chantier .ruban-element button.actif { background: #ea580c; color: #fff; }
 
 /* 0.293.0 : gestion des phases (Plans de chantier) */
 .fenetre-phases { width: min(920px, 96vw); max-height: 92vh; }
@@ -14809,8 +14811,8 @@ dialog.page-chantier[open] {
 .fenetre-phases .case-vue.mode-estompe { background: #fef9c3; }
 .fenetre-phases .case-vue.mode-assombri { background: #cbd5e1; }
 .fenetre-phases .case-vue.mode-couleur { background: #dbeafe; }
-.fenetre-phases .case-vue.choisie { outline: 3px solid #b45309; }
-.fenetre-phases .editeur-vue { margin-top: 10px; padding: 8px 10px; border: 2px solid #b45309; border-radius: 10px; background: #fff7ed; }
+.fenetre-phases .case-vue.choisie { outline: 3px solid #ea580c; }
+.fenetre-phases .editeur-vue { margin-top: 10px; padding: 8px 10px; border: 2px solid #ea580c; border-radius: 10px; background: #fff7ed; }
 .fenetre-phases .editeur-vue h3 { margin: 0 0 6px; font-size: 14px; }
 
 /* 0.293.0 : tout ce qui concerne l'élément choisi est dans le bandeau du haut */
@@ -14833,7 +14835,7 @@ dialog.page-chantier[open] {
 .page-chantier .ruban-element .propre-element textarea { min-width: 260px; height: 56px; font: inherit; }
 .page-chantier .ruban-element .styles-lignes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; max-width: 260px; }
 .page-chantier .ruban-element .style-ligne button { padding: 0 6px; min-height: 22px; border: 1px solid #94a3b8; border-radius: 5px; background: #fff; cursor: pointer; }
-.page-chantier .ruban-element .style-ligne button.actif { background: #b45309; color: #fff; }
+.page-chantier .ruban-element .style-ligne button.actif { background: #ea580c; color: #fff; }
 
 /* 0.296.0 : calques des plans affichés (Plans de chantier) */
 .fenetre-calques { width: min(560px, 96vw); max-height: 90vh; }
@@ -14859,7 +14861,7 @@ dialog.page-chantier[open] {
 .page-chantier .ruban-une-ligne .outil-ruban span { display: block; font-size: 0.6rem; line-height: 1.05; white-space: nowrap; }
 .page-chantier .ruban-une-ligne .outil-ruban svg { width: 20px; height: 20px; }
 .page-chantier .ruban-une-ligne .champ-ortho { width: 46px; height: 26px; padding: 2px 3px; font-size: 12px; }
-.page-chantier .ruban-une-ligne [data-action="ortho"].actif::after { content: '✓'; position: absolute; right: 1px; top: -1px; font-size: 11px; font-weight: 900; color: #b45309; }
+.page-chantier .ruban-une-ligne [data-action="ortho"].actif::after { content: '✓'; position: absolute; right: 1px; top: -1px; font-size: 11px; font-weight: 900; color: #ea580c; }
 /* 0.320.4 : un seul défilement pour le bandeau d'un élément (le bandeau entier), pas deux l'un dans l'autre. */
 .page-chantier .ruban-element { max-height: 40vh; overflow-y: auto; }
 .page-chantier .ruban-element .propre-element { height: auto; max-height: none; overflow: visible; align-content: flex-start; }
@@ -14883,16 +14885,16 @@ dialog.page-plateformes[open] {
   width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: none;
   background: var(--fond); color: var(--encre);
 }
-.entete-plateformes { border-bottom-color: #6d28d9; }
-.puce-plateformes { background: #6d28d9; }
+.entete-plateformes { border-bottom-color: #a21caf; }
+.puce-plateformes { background: #a21caf; }
 .page-plateformes .outil-ruban svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.page-plateformes .outil-ruban.actif { background: color-mix(in srgb, #6d28d9 14%, var(--surface)); border-color: #6d28d9; color: #6d28d9; }
+.page-plateformes .outil-ruban.actif { background: color-mix(in srgb, #a21caf 14%, var(--surface)); border-color: #a21caf; color: #a21caf; }
 .page-plateformes .ruban-plateformes { align-items: center; gap: 2px; }
 .page-plateformes .ruban-plateformes .groupe-ruban { padding: 2px 5px; }
 .page-plateformes .ruban-plateformes .outil-ruban { padding: 2px 5px; min-width: 42px; height: 42px; }
 .champ-alt-suivante { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--gris); padding: 0 6px; }
 .champ-alt-suivante input { width: 84px; padding: 4px 6px; border: 1px solid var(--bordure); border-radius: 6px; background: var(--surface); color: var(--encre); font: inherit; text-align: right; }
-.bandeau-plateforme { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 5px 10px; background: #f5f3ff; border-bottom: 2px solid #6d28d9; border-radius: 8px 8px 0 0; font-size: 0.85rem; }
+.bandeau-plateforme { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 5px 10px; background: #f5f3ff; border-bottom: 2px solid #a21caf; border-radius: 8px 8px 0 0; font-size: 0.85rem; }
 body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 .bandeau-plateforme label { display: flex; align-items: center; gap: 4px; }
 .bandeau-plateforme input[type='text'] { width: 140px; padding: 3px 6px; border: 1px solid var(--bordure); border-radius: 6px; background: var(--surface); color: var(--encre); font: inherit; }
@@ -14920,7 +14922,7 @@ body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 .table-plateforme tr.ligne-cote td { background: color-mix(in srgb, #92400e 5%, var(--surface)); font-size: 0.8rem; }
 .table-plateforme tr.ligne-cote td:first-child { padding-left: 20px; color: var(--gris); }
 .table-plateforme tr.interieur td { color: var(--gris); }
-.table-plateforme tr.choisi td { background: color-mix(in srgb, #6d28d9 14%, var(--surface)); }
+.table-plateforme tr.choisi td { background: color-mix(in srgb, #a21caf 14%, var(--surface)); }
 .bouton-lien { border: none; background: none; cursor: pointer; color: var(--gris); font-size: 1rem; padding: 0 2px; }
 .bouton-lien.detache { color: var(--rouge); }
 .panneau-plateformes { overflow-y: auto; }
@@ -14928,7 +14930,7 @@ body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 .panneau-plateformes select, .panneau-plateformes input[type='text'] { padding: 4px 6px; border: 1px solid var(--bordure); border-radius: 6px; background: var(--surface); color: var(--encre); font: inherit; }
 .liste-plateformes { display: flex; flex-direction: column; gap: 2px; }
 .liste-plateformes button { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 0.88rem; text-align: left; cursor: pointer; }
-.liste-plateformes button.actif { border-color: #6d28d9; background: color-mix(in srgb, #6d28d9 10%, var(--surface)); font-weight: 600; }
+.liste-plateformes button.actif { border-color: #a21caf; background: color-mix(in srgb, #a21caf 10%, var(--surface)); font-weight: 600; }
 .liste-plateformes i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .liste-plateformes small { margin-left: auto; color: var(--gris); }
 .grille-berme { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; font-size: 0.85rem; }
@@ -14942,7 +14944,7 @@ body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 /* 0.302.0 : Plateformes : onglets Tableau / Coupe 1 / Coupe 2, coupe, étapes, berme d'un côté. */
 .onglets-plateforme { display: flex; gap: 2px; border-bottom: 1px solid var(--bordure); }
 .onglets-plateforme button { padding: 5px 12px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; background: none; color: var(--gris); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
-.onglets-plateforme button.actif { background: var(--surface); border-color: var(--bordure); color: #6d28d9; margin-bottom: -1px; }
+.onglets-plateforme button.actif { background: var(--surface); border-color: var(--bordure); color: #a21caf; margin-bottom: -1px; }
 .partie-coupe { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
 .tete-coupe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 0.85rem; }
 .tete-coupe .boutons-coupe { margin-left: auto; display: flex; gap: 6px; }
@@ -14951,18 +14953,18 @@ body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 .svg-coupe .axe-coupe { font-size: 10px; fill: #5f6d77; }
 .svg-coupe .nom-coupe { font-size: 10px; fill: #1b2b36; font-weight: 700; }
 .svg-coupe .terrain-coupe { fill: none; stroke: #7c5a3a; stroke-width: 1.6; }
-.svg-coupe .etape-coupe { fill: none; stroke: #6d28d9; stroke-width: 2.8; }
-.svg-coupe .dessous-coupe { fill: none; stroke: #6d28d9; stroke-width: 1.6; stroke-dasharray: 6 4; }
-.svg-coupe .autre-coupe { fill: none; stroke: #6d28d9; stroke-width: 1; opacity: 0.35; }
+.svg-coupe .etape-coupe { fill: none; stroke: #a21caf; stroke-width: 2.8; }
+.svg-coupe .dessous-coupe { fill: none; stroke: #a21caf; stroke-width: 1.6; stroke-dasharray: 6 4; }
+.svg-coupe .autre-coupe { fill: none; stroke: #a21caf; stroke-width: 1; opacity: 0.35; }
 .svg-coupe .deblai-coupe { fill: #c2410c; fill-opacity: 0.32; stroke: none; }
 .svg-coupe .remblai-coupe { fill: #15803d; fill-opacity: 0.32; stroke: none; }
 .choix-etape { display: flex; gap: 4px; }
 .choix-etape button { padding: 3px 10px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--surface); color: var(--encre); font: inherit; font-size: 0.8rem; cursor: pointer; }
-.choix-etape button.actif { background: #6d28d9; border-color: #6d28d9; color: #ffffff; }
+.choix-etape button.actif { background: #a21caf; border-color: #a21caf; color: #ffffff; }
 .chaine-etapes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .etape-pf { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; padding: 5px 6px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
 .etape-pf:hover { border-color: var(--bordure); }
-.etape-pf.choisie { border-color: #6d28d9; background: color-mix(in srgb, #6d28d9 10%, var(--surface)); }
+.etape-pf.choisie { border-color: #a21caf; background: color-mix(in srgb, #a21caf 10%, var(--surface)); }
 .rond-etape { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #ffffff; font-size: 0.75rem; font-weight: 700; }
 .titre-etape { font-weight: 700; font-size: 0.88rem; }
 .puce-type { font-size: 0.68rem; padding: 0 6px; border: 1px solid var(--bordure); border-radius: 999px; color: var(--gris); font-weight: 600; }
@@ -14997,7 +14999,7 @@ body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 .table-plateforme input[type='checkbox'] { margin: 0; width: 14px; height: 14px; vertical-align: middle; }
 .table-plateforme tr.ligne-cote td { font-size: 0.76rem; }
 .table-plateforme .bouton-lien { font-size: 0.9rem; line-height: 1; }
-.bulle-plateforme { position: absolute; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 5px 7px; background: var(--surface); color: var(--encre); border: 1.5px solid #6d28d9; border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); font-size: 0.8rem; cursor: default; }
+.bulle-plateforme { position: absolute; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 5px 7px; background: var(--surface); color: var(--encre); border: 1.5px solid #a21caf; border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); font-size: 0.8rem; cursor: default; }
 .bulle-plateforme label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .bulle-plateforme input { width: 86px; padding: 3px 6px; border: 1px solid var(--bordure); border-radius: 6px; background: var(--surface); color: var(--encre); font: inherit; text-align: right; }
 .bulle-plateforme .petit { padding: 3px 8px; min-height: 0; }
@@ -15035,7 +15037,7 @@ body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 .bulle-plateforme .champ-pente-bulle { width: 64px; }
 .poignee-tableau-pf { flex: none; height: 10px; margin: -6px 0; cursor: row-resize; touch-action: none; display: flex; align-items: center; justify-content: center; z-index: 2; }
 .poignee-tableau-pf::before { content: ''; width: 46px; height: 4px; border-radius: 2px; background: var(--bordure); }
-.poignee-tableau-pf:hover::before { background: #6d28d9; }
+.poignee-tableau-pf:hover::before { background: #a21caf; }
 .gauche-plateformes > .tableau-plateforme.taille-main { flex: 0 0 var(--hauteur-tableau-pf); }
 .page-plateformes .ruban-plateformes { flex-wrap: nowrap; overflow-x: auto; }
 .page-plateformes .ruban-plateformes .groupe-ruban { padding: 2px 2px; flex-shrink: 0; }
@@ -15046,8 +15048,8 @@ body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 .page-chantier .fiche-grue { list-style: none; margin: 0.4rem 0 0; padding: 0; font-size: 0.85rem; display: grid; gap: 0.3rem; }
 .page-chantier .fiche-grue li { line-height: 1.3; }
 .page-chantier .fiche-grue small { display: block; color: var(--gris); }
-.page-chantier .fiche-grue .alerte-fiche { color: #b45309; }
-.page-chantier .coupe-chantier { flex: 0 0 auto; border-top: 2px solid #b45309; background: #fff; overflow: hidden; }
+.page-chantier .fiche-grue .alerte-fiche { color: #ea580c; }
+.page-chantier .coupe-chantier { flex: 0 0 auto; border-top: 2px solid #ea580c; background: #fff; overflow: hidden; }
 .page-chantier .coupe-chantier[hidden] { display: none; }
 .page-chantier .entete-coupe { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font-size: 0.85rem; }
 .page-chantier .entete-coupe select { flex: 1 1 auto; min-width: 0; padding: 4px 6px; border: 1px solid var(--bordure); border-radius: 8px; font: inherit; }
@@ -15056,7 +15058,7 @@ body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 .fenetre-modeles-grues .corps-modeles-grues { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; overflow: auto; max-height: 72vh; }
 .fenetre-modeles-grues .liste-modeles-grues ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
 .fenetre-modeles-grues .liste-modeles-grues li button { width: 100%; text-align: left; padding: 6px 8px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--surface); font: inherit; font-size: 0.85rem; cursor: pointer; }
-.fenetre-modeles-grues .liste-modeles-grues li button.actif { border-color: #b45309; background: color-mix(in srgb, #b45309 12%, var(--surface)); }
+.fenetre-modeles-grues .liste-modeles-grues li button.actif { border-color: #ea580c; background: color-mix(in srgb, #ea580c 12%, var(--surface)); }
 .fenetre-modeles-grues .boutons-modeles { display: grid; gap: 4px; }
 .fenetre-modeles-grues h3 { margin: 12px 0 4px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gris); }
 .fenetre-modeles-grues h3 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
@@ -15125,7 +15127,7 @@ body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 .elements-chantier .ligne-element { display: flex; align-items: center; gap: 2px; }
 .elements-chantier .ligne-element > button:first-child { flex: 1; min-width: 0; }
 .elements-chantier button.cadenas-liste { width: 26px; flex: none; justify-content: center; padding: 4px; opacity: 0.45; }
-.elements-chantier button.cadenas-liste.actif { opacity: 1; color: #b45309; }
+.elements-chantier button.cadenas-liste.actif { opacity: 1; color: #ea580c; }
 .bandeau-element [data-action="verrou"] svg, .ruban-element [data-action="verrou"] svg { display: block; }
 
 /* 0.320.0 : le ruban de Caler plan reste sur une ligne (défile si trop étroit) : deux groupes « Axe » en plus */
@@ -15143,7 +15145,7 @@ body.appli-windows.vue-implantation .cible-haut:not(.vert-clair):not(.jaune-oran
 
 /* 0.321.0 : cadre commun des applis plein écran (nom du projet en haut, bouton Applications en bas à gauche) */
 dialog.page-materiel[open], dialog.page-calage[open], dialog.page-comparateur[open],
-dialog.page-chantier[open], dialog.page-plateformes[open] { padding-bottom: 0; }
+dialog.page-chantier[open], dialog.page-plateformes[open], dialog.page-metre[open] { padding-bottom: 0; }
 .bandeau-projet-page {
   order: -2; flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
   min-height: 34px; padding: 4px 16px; background: #1b2b36; color: #ffffff;
@@ -15195,7 +15197,7 @@ body.page-applis-ouverte :is(.cible-haut, .bouton-inverser-cible, .barre-pointag
 .grille-logos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
 .case-logo { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: 1px solid var(--bordure); border-radius: 10px; background: var(--surface); color: var(--encre); font: inherit; font-size: 0.72rem; cursor: pointer; }
 .case-logo .logo-materiel { width: 34px; height: 34px; margin: 0; }
-.case-logo.actif { border: 2px solid #0f766e; background: color-mix(in srgb, #0f766e 10%, var(--surface)); }
+.case-logo.actif { border: 2px solid #15803d; background: color-mix(in srgb, #15803d 10%, var(--surface)); }
 
 /* 0.327.0 : bande du bas des applis plein écran : place à droite du bouton ☰ pour les outils de l'appli (Plans de chantier : accroches, ortho, échelle, 3D, texte). */
 .bande-appli.bande-page { gap: 8px; }
@@ -15203,7 +15205,7 @@ body.page-applis-ouverte :is(.cible-haut, .bouton-inverser-cible, .barre-pointag
 .bande-page .zone-bande-page:empty { display: none; }
 .bande-page .zone-bande-page .groupe-ruban { flex: none; display: flex; align-items: center; gap: 2px; padding: 0 4px; border: none; border-right: 1px solid var(--bordure); border-radius: 0; background: transparent; }
 .bande-page .zone-bande-page .outil-ruban { min-width: 40px; min-height: 44px; padding: 2px 5px; }
-.page-chantier .bande-page .outil-ruban.actif { background: color-mix(in srgb, #b45309 14%, var(--surface)); border-color: #b45309; color: #b45309; }
+.page-chantier .bande-page .outil-ruban.actif { background: color-mix(in srgb, #ea580c 14%, var(--surface)); border-color: #ea580c; color: #ea580c; }
 .page-chantier .bande-page .outil-ruban svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .page-chantier .bande-page .outil-ruban span { font-size: 0.7rem; }
 .champ-bande, .case-bande { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; white-space: nowrap; }
@@ -15214,7 +15216,7 @@ body.appli-windows .bande-page .zone-bande-page .outil-ruban { min-height: 40px;
 .bande-page .zone-bande-page .groupe-ruban .titre-groupe { display: none; }
 .bande-page .zone-bande-page .champ-bande span, .bande-page .zone-bande-page .case-bande span { color: var(--encre); font-weight: 600; }
 .bande-page .zone-bande-page .champ-bande { flex-direction: row; }
-.bande-page .zone-bande-page .case-bande input[type='checkbox'] { width: 18px; height: 18px; accent-color: #b45309; }
+.bande-page .zone-bande-page .case-bande input[type='checkbox'] { width: 18px; height: 18px; accent-color: #ea580c; }
 
 /* 0.327.0 : liste des plans calés : UNE ligne par plan (le fichier dans l'infobulle), actions dans un bouton « ⋮ » (fenêtre de choix). */
 .tableau-calage td { white-space: nowrap; }
@@ -15230,7 +15232,7 @@ body.appli-windows .bande-page .zone-bande-page .outil-ruban { min-height: 40px;
 .bande-page .zone-bande-page .outil-ruban span { white-space: nowrap; }
 .champ-bande select { max-width: 130px; padding: 4px 6px; border: 1px solid var(--bordure); border-radius: 6px; background: var(--surface); color: var(--encre); font: inherit; font-size: 0.85rem; }
 .bande-page .zone-bande-page .groupe-ruban { gap: 6px; padding: 0 8px; }
-.bande-page .zone-bande-page .bouton { background: var(--couleur-appli, #b45309); color: #ffffff; border: none; border-radius: 8px; padding: 0 16px; min-height: 40px; font-weight: 700; cursor: pointer; }
+.bande-page .zone-bande-page .bouton { background: var(--couleur-appli, #ea580c); color: #ffffff; border: none; border-radius: 8px; padding: 0 16px; min-height: 40px; font-weight: 700; cursor: pointer; }
 
 /* 0.331.0 : aperçu de la feuille zoomable : la toile défile, la page reste centrée quand elle est plus petite que la vue */
 .toile-feuille { display: block; overflow: auto; text-align: center; }
@@ -15300,7 +15302,7 @@ dialog.popup-feuille { position: fixed; inset: 130px 340px auto auto; width: 330
 .travail-chantier.panneau-replie .panneau-chantier { display: none; }
 .bouton-replier-panneau { position: absolute; top: 50%; right: 0; transform: translateY(-50%); z-index: 8; width: 22px; height: 56px; border: 1px solid var(--bordure); border-right: 0; border-radius: 8px 0 0 8px; background: var(--surface); color: var(--encre); font-weight: 800; cursor: pointer; box-shadow: var(--ombre); }
 .repli-elements > summary { cursor: pointer; font-weight: 800; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: #475569; padding: 6px 0; list-style: revert; }
-.repli-elements > summary::marker { color: #b45309; }
+.repli-elements > summary::marker { color: #ea580c; }
 .outils-entete .groupe-gabarit { display: inline-flex; align-items: center; gap: 4px; padding-right: 6px; border-right: 1px solid rgba(255, 255, 255, 0.25); }
 .outils-entete .groupe-gabarit select { max-width: 120px; }
 
@@ -15519,7 +15521,7 @@ html .bande-appli.bande-page .partie-appli { font-size: 15px; font-weight: 400; 
 /* 0.358.0 : réglages d'un élément en onglets (une partie à la fois : le bandeau ne grandit pas) */
 .page-chantier .ruban-element .onglets-bandeau { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 2px; margin-top: 3px; border-bottom: 1px solid var(--bordure, #cbd5e1); }
 .page-chantier .ruban-element .onglets-bandeau button { padding: 2px 10px; border: 1px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0; background: transparent; color: #475569; font: inherit; font-size: 0.78rem; cursor: pointer; }
-.page-chantier .ruban-element .onglets-bandeau button.actif { border-color: var(--bordure, #cbd5e1); background: var(--surface, #fff); color: #b45309; font-weight: 700; margin-bottom: -1px; }
+.page-chantier .ruban-element .onglets-bandeau button.actif { border-color: var(--bordure, #cbd5e1); background: var(--surface, #fff); color: #ea580c; font-weight: 700; margin-bottom: -1px; }
 .page-chantier .ruban-element .partie-onglet { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 10px; padding-top: 4px; }
 .page-chantier .ruban-element.bandeau-grue .partie-onglet .champ-calage { flex-direction: column; align-items: flex-start; gap: 1px; }
 
@@ -15582,14 +15584,14 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 .rang-couleurs { display: flex; flex-wrap: wrap; gap: 5px; min-height: 24px; align-items: center; }
 .rang-couleurs.grille { display: grid; grid-template-columns: repeat(8, 1fr); }
 .pastille-choix { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.35); cursor: pointer; }
-.pastille-choix:hover { outline: 2px solid #b45309; outline-offset: 1px; }
+.pastille-choix:hover { outline: 2px solid #ea580c; outline-offset: 1px; }
 .aucune-couleur { color: var(--gris); font-style: italic; }
 .autre-couleur { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; cursor: pointer; }
 .autre-couleur input[type='color'] { width: 40px; height: 22px; padding: 0 1px; }
 .style-cote > summary { cursor: pointer; font-size: 0.8rem; margin: 2px 0; }
 .styles-titre { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 4px; }
 .style-titre { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 4px; border: 1px solid var(--bordure); border-radius: 6px; background: var(--surface); cursor: pointer; font-size: 0.72rem; }
-.style-titre.actif { border-color: #b45309; box-shadow: 0 0 0 2px #b4530944; }
+.style-titre.actif { border-color: #ea580c; box-shadow: 0 0 0 2px #ea580c44; }
 .style-titre i { display: block; height: 14px; border-radius: 2px; }
 .mini-titre-simple { background: linear-gradient(#1b2b36, #1b2b36) center / 60% 3px no-repeat; }
 .mini-titre-bandeau { background: #f5c518; }
@@ -15602,7 +15604,7 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 .ligne-element-titre { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .places-titre { display: inline-flex; gap: 2px; }
 .places-titre button { min-width: 24px; min-height: 20px; padding: 0 4px; border: 1px solid var(--bordure); border-radius: 4px; background: var(--surface); cursor: pointer; font-size: 0.8rem; }
-.places-titre button.actif { background: #b45309; color: #ffffff; border-color: #b45309; }
+.places-titre button.actif { background: #ea580c; color: #ffffff; border-color: #ea580c; }
 
 /* ==========================================================================
    Fenêtre Coupe (0.368.0) : flottante sur PC (déplacée par sa barre, taille par le coin), plein écran sur tablette
@@ -15747,45 +15749,132 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 .tete-etape-utilisateur .bouton-lien { flex: none; min-width: 0; width: auto; padding: 2px 4px; min-height: 26px; }
 
 /* 0.376.0 : application Métré : tableau + plan à gauche, fiche à droite (l'un sous l'autre sur tablette / téléphone). */
-.page-metre { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 8px 12px 70px; border: none; background: var(--fond, #f1f5f9); box-sizing: border-box; display: flex; flex-direction: column; }
-.entete-metre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Métré (0.376.0 ; 0.377.0 : plein écran comme Plateformes, bouton Métré tout en bas, séparateurs à glisser, fiche serrée) */
+dialog.page-metre[open] {
+  position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
+  width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: none;
+  background: var(--fond, #f1f5f9); color: var(--encre); box-sizing: border-box;
+}
+.entete-metre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 10px; }
 .entete-metre h2 { margin: 0 8px 0 0; }
-.recherche-metre { flex: 1 1 200px; min-width: 140px; max-width: 360px; min-height: 36px; }
-.travail-metre { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 10px; margin-top: 8px; }
-.gauche-metre { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.tableau-metre { flex: 0 1 45%; overflow: auto; background: var(--fond-carte, #fff); border: 1px solid var(--bordure); border-radius: 8px; }
-.table-metre, .mesures-metre { width: 100%; border-collapse: collapse; font-size: 0.92em; }
-.table-metre th, .table-metre td, .mesures-metre th, .mesures-metre td { padding: 5px 6px; border-bottom: 1px solid var(--bordure); text-align: left; }
+.recherche-metre { flex: 1 1 200px; min-width: 140px; max-width: 360px; min-height: 32px; }
+.travail-metre { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 6px var(--largeur-fiche-metre, 360px); gap: 0; padding: 4px 8px; }
+.gauche-metre { display: grid; grid-template-rows: var(--part-tableau-metre, 40%) 6px minmax(0, 1fr); min-height: 0; min-width: 0; }
+.separateur-metre { background: transparent; touch-action: none; position: relative; }
+.separateur-metre::after { content: ''; position: absolute; border-radius: 3px; background: var(--bordure, #cbd5e1); }
+.separateur-metre:hover::after { background: #0e7490; }
+.separateur-v { cursor: col-resize; }
+.separateur-v::after { left: 2px; width: 2px; top: 30%; bottom: 30%; }
+.separateur-h { cursor: row-resize; }
+.separateur-h::after { top: 2px; height: 2px; left: 35%; right: 35%; }
+.tableau-metre { overflow: auto; min-height: 0; background: var(--fond-carte, #fff); border: 1px solid var(--bordure); border-radius: 8px; }
+.table-metre, .mesures-metre { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+.table-metre th, .table-metre td { padding: 3px 6px; border-bottom: 1px solid var(--bordure); text-align: left; }
+.mesures-metre th, .mesures-metre td { padding: 2px 3px; border-bottom: 1px solid var(--bordure); text-align: left; }
 .table-metre th { position: sticky; top: 0; background: var(--fond-doux, #f1f5f9); }
 .table-metre .nb, .mesures-metre .nb { text-align: right; white-space: nowrap; }
 .table-metre tbody tr { cursor: pointer; }
-.table-metre tr.choisi { background: #cffafe; }
-.ecart-ok { color: #15803d; } .ecart-plus { color: #b45309; } .ecart-moins { color: #1d4ed8; }
+.table-metre tr.choisi { background: #cffafe; font-weight: 700; }
 .pastille-metre { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
-.plan-metre { position: relative; flex: 1 1 55%; min-height: 220px; border: 1px solid var(--bordure); border-radius: 8px; overflow: hidden; background: #fff; }
+.plan-metre { position: relative; min-height: 160px; border: 1px solid var(--bordure); border-radius: 8px; overflow: hidden; background: #fff; }
 .plan-metre canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dessus-metre { touch-action: none; cursor: crosshair; }
-.consigne-metre { position: absolute; left: 8px; right: 8px; top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.95); box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+.plan-metre .plan-calques { top: 6px; left: 6px; pointer-events: none; }
+.plan-metre .plan-calques > * { pointer-events: auto; }
+.consigne-metre { position: absolute; left: 8px; right: 52px; bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; background: rgba(255,255,255,0.95); box-shadow: 0 2px 8px rgba(0,0,0,0.15); font-size: 0.85em; }
 .boutons-plan-metre { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 4px; }
-.fiche-metre { overflow: auto; min-height: 0; }
-.fiche-metre h3 { margin: 4px 0 8px; }
-.categorie-metre { border: 1px solid var(--bordure); border-radius: 8px; margin: 6px 0; overflow: hidden; }
-.categorie-metre > summary { padding: 8px 10px; background: var(--fond-doux, #f1f5f9); font-weight: 700; cursor: pointer; }
-.corps-categorie-metre { padding: 8px 10px; }
-.refs-metre { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+.fiche-metre { overflow-y: auto; min-height: 0; min-width: 0; padding: 6px 8px !important; font-size: 0.9em; }
+.fiche-metre h3 { margin: 0 0 4px; display: flex; align-items: center; gap: 6px; font-size: 1em; }
+.couleur-poste-metre { width: 28px; height: 24px; padding: 0; border: 1px solid var(--bordure); border-radius: 4px; flex: none; cursor: pointer; }
+.categorie-metre { border: 1px solid var(--bordure); border-radius: 6px; margin: 4px 0; overflow: hidden; }
+.categorie-metre > summary { margin: 0; padding: 4px 8px; background: var(--fond-doux, #f1f5f9); font-weight: 700; cursor: pointer; }
+.corps-categorie-metre { padding: 4px 8px; display: flex; flex-direction: column; gap: 3px; }
+.fiche-metre .champ-calage { margin: 0; gap: 1px; }
+.fiche-metre .champ-calage span { font-size: 0.85em; }
+.fiche-metre input, .fiche-metre select, .fiche-metre textarea { min-height: 26px; padding: 2px 6px; }
+.fiche-metre .resume-volume { margin: 2px 0; }
+.refs-metre { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .refs-metre input { min-width: 0; }
 .mesures-metre input { width: 100%; min-width: 0; box-sizing: border-box; }
-.mesures-metre input[type="date"] { min-width: 120px; }
-.boutons-metre { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.mesures-metre input[type="date"] { min-width: 112px; }
+.boutons-metre { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; align-items: center; }
 .fiche-metre textarea { width: 100%; box-sizing: border-box; }
 @media (max-width: 900px) {
   .travail-metre { grid-template-columns: 1fr; grid-template-rows: auto auto; overflow: auto; }
+  .separateur-v { display: none; }
   .gauche-metre { min-height: 70vh; }
 }
 .fiche-metre > * { flex: none; }
 .consigne-metre[hidden] { display: none; }
+/* Outils de construction communs (plan/outils-construction.js) dans la bande du bas */
+.groupe-construction { display: flex; align-items: center; gap: 2px; }
+.groupe-construction .outil-ruban { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 0.68rem; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--encre); cursor: pointer; }
+.groupe-construction .outil-ruban svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.groupe-construction .outil-ruban.actif { background: color-mix(in srgb, var(--couleur-appli, #0e7490) 14%, var(--surface)); border-color: var(--couleur-appli, #0e7490); color: var(--couleur-appli, #0e7490); }
+.champ-construction { display: inline-flex; align-items: center; gap: 2px; font-size: 0.75rem; }
+.champ-construction input[type="text"] { width: 42px; min-height: 28px; padding: 2px 4px; }
+.champ-construction input[type="color"] { width: 28px; height: 26px; padding: 0; border: 1px solid var(--bordure); border-radius: 4px; }
 
 /* 0.376.0 : la 3D sortie dans une fenêtre à part (2e écran) : elle prend toute la fenêtre. */
 body.corps-autre-fenetre-3d { margin: 0; background: #0f172a; overflow: hidden; }
 dialog.dans-autre-fenetre { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; border: none; border-radius: 0; display: flex; flex-direction: column; }
 dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
+
+/* 0.377.0 : fenêtre « Mise en page » commune des PDF */
+.fenetre-mise-en-page { width: min(560px, 96vw); }
+.fenetre-mise-en-page .apercu-cartouche-mp { display: block; width: 100%; border: 1px solid var(--bordure); border-radius: 6px; margin: 4px 0 6px; background: #fff; }
+.fenetre-mise-en-page .ligne-mp { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: flex-end; }
+.fenetre-mise-en-page .ligne-mp .champ-calage { flex: 1 1 120px; }
+.fenetre-mise-en-page .ligne-cases-mp { gap: 2px 12px; }
+.fenetre-mise-en-page .logo-mp { max-height: 34px; max-width: 140px; border: 1px solid var(--bordure); border-radius: 4px; background: #fff; }
+.fenetre-mise-en-page input[type='number'] { width: 70px; }
+.fenetre-mise-en-page textarea { width: 100%; box-sizing: border-box; }
+.bouton-mise-en-page { align-self: flex-end; }
+.ligne-mise-en-page { display: flex; justify-content: flex-end; margin: 4px 0; }
+/* 0.377.0 : Plateformes : une seule liste d'étapes, fiche de la plateforme en onglets, changements groupés */
+.panneau-plateformes .retour-etapes { display: block; margin: 0 0 4px; padding: 2px 0; text-align: left; font-weight: 600; }
+.titre-fiche-pf { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+.titre-fiche-pf i, .ligne-pf-etape i { flex: none; width: 12px; height: 12px; border-radius: 3px; }
+.onglets-fiche-pf { display: flex; gap: 2px; border-bottom: 1px solid var(--bordure); margin: 6px 0 8px; }
+.onglets-fiche-pf button { padding: 4px 10px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; background: none; color: var(--gris); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.onglets-fiche-pf button.actif { background: var(--surface); border-color: var(--bordure); color: #a21caf; margin-bottom: -1px; }
+.corps-fiche-pf { display: flex; flex-direction: column; gap: 6px; }
+.liste-pf-etapes { display: flex; flex-direction: column; gap: 3px; }
+.liste-pf-etapes .ligne-pf-etape { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 8px; width: 100%; text-align: left; }
+.liste-pf-etapes .ligne-pf-etape .dessous-pf-etape { grid-column: 2; color: var(--gris); }
+.liste-pf-etapes .ligne-pf-etape .vols-etape { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; font-size: 0.78rem; }
+.barre-groupe-pf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 2px 6px; font-size: 0.85rem; }
+.barre-groupe-pf span { display: inline-flex; align-items: center; gap: 4px; }
+.coche-groupe-pf { margin: 0 4px 0 0; vertical-align: middle; }
+.schema-structure { display: block; max-width: 360px; background: #fff; border: 1px solid var(--bordure); border-radius: 6px; }
+.fenetre-structures { width: min(560px, 96vw); }
+.fenetre-structures .liste-structures { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.fenetre-structures .liste-structures button.actif { outline: 2px solid #a21caf; }
+.fenetre-structures .schema-structure-cadre { margin: 8px 0; }
+/* 0.377.0 : outils de construction communs dans le ruban de Plateformes (en ligne, comme les autres groupes) */
+.zone-ruban-construction { display: contents; }
+.ruban-plateformes .groupe-construction { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; }
+.ruban-plateformes .groupe-construction .champ-construction { align-self: center; }
+.ruban-calage.ruban-plateformes { flex-wrap: wrap; overflow-x: visible; }
+.table-couches input[type='text']:not(.hv) { width: 100%; box-sizing: border-box; }
+.liste-pf-etapes .ligne-decapage { padding: 5px 8px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--surface); }
+.liste-pf-etapes .ligne-decapage .vols-etape { flex-direction: row; align-items: center; gap: 6px; }
+/* 0.377.0 : outils de construction dans la barre d'ajout de points (Édition Lever) */
+.barre-ajout .ligne-construction-ajout { flex-wrap: wrap; }
+.barre-ajout .groupe-construction { flex-wrap: wrap; }
+.barre-ajout .groupe-construction .outil-ruban { min-width: 40px; min-height: 40px; padding: 2px 4px; }
+.barre-ajout .ligne-construction-ajout { display: flex; flex-direction: row; align-items: center; }
+.barre-ajout .groupe-construction { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; gap: 2px; }
+.barre-ajout .groupe-construction .outil-ruban { color: #e2e8f0; border-color: transparent; background: transparent; }
+.barre-ajout .groupe-construction .outil-ruban.actif { color: #fde68a; border-color: #fde68a; background: rgba(253, 230, 138, 0.12); }
+.barre-ajout .champ-construction { color: #e2e8f0; }
+/* 0.377.0 : modifier un point depuis sa fiche (Expert) */
+.fiche-point .entete-encadre-annotation [data-action="modifier-fiche"] { margin-left: auto; }
+.edition-point input, .edition-point select { width: 100%; min-width: 0; box-sizing: border-box; min-height: 30px; }
+.edition-point .ligne-outils { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+/* 0.377.0 : choix de l'utilisateur à l'ouverture ; onglet Utilisateurs de Matériel */
+.fenetre-utilisateur { width: min(420px, 94vw); }
+.fenetre-utilisateur .grand-choix-utilisateur { width: 100%; min-height: 56px; font-size: 1.05rem; margin: 6px 0 10px; }
+.fenetre-utilisateur .liste-utilisateurs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tableau-utilisateurs td .case { display: inline-flex; margin-right: 10px; }
+.tableau-utilisateurs input[type='text'] { min-width: 140px; }

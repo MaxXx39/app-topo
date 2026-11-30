@@ -4,7 +4,8 @@
 // - fil d'eau d'un tuyau levé sur le dessus = altitude du dessus − Ø extérieur (mm ÷ 1000) ;
 // - radier d'une chambre = tampon − profondeur tapée ;
 // - cadre carré / rectangulaire : 3 coins pris dans n'importe quel ordre (chambreDepuisTroisCoins).
-// Altitude gardée d'un point (validé le 09.11) : le fil d'eau (ou le radier) quand on le connaît ;
+// Altitude gardée d'un point (validé le 09.11, changé le 30.11 pour les ouvrages) : le fil d'eau d'un tuyau levé dessus ;
+// pour un ouvrage levé au tampon, le Z du point = le tampon et le radier est gardé à côté ;
 // l'altitude réellement levée (dessus, tampon) est gardée à côté dans « altitudeLevee ».
 // Coordonnées MN95 Est, Nord, altitude (m) ; diamètres en mm.
 import { filDEauDepuisDessus, chambreDepuisTroisCoins } from './chambre.js';
@@ -127,8 +128,9 @@ export function altitudesDuPoint(levee, attributs) {
     return { altitude: filEau, altitudeLevee: levee, filEau, radier: null };
   }
   if (attributs.mode === 'tampon' && attributs.profondeur != null) {
+    // 0.377.0 (demande du 30.11) : le Z du point reste le tampon levé ; le radier est gardé à côté.
     const radier = levee - attributs.profondeur;
-    return { altitude: radier, altitudeLevee: levee, filEau: null, radier };
+    return { altitude: levee, altitudeLevee: levee, filEau: null, radier };
   }
   return { altitude: levee, altitudeLevee: levee, filEau: attributs.mode === 'fe' ? levee : null, radier: null };
 }
@@ -165,4 +167,32 @@ export function texteDuPoint(attributs, altitudes = {}) {
 export function calqueChantier(libelleNom, nature) {
   const net = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toUpperCase();
   return ['CHANT', net(libelleNom), net(nature)].filter(Boolean).join('_');
+}
+
+/**
+ * Modifier un point après coup (0.377.0, demande du 30.11, Expert) : saisie = { altitude (altitude LEVÉE : tampon, dessus ou
+ * FE), libelle, nature, mode, diametre, gaine, nombre, profondeur, materiau, remarque } (textes). Pour un point du levé
+ * chantier, les attributs sont relus (mêmes règles qu'à la prise) et le fil d'eau / radier recalculés. Renvoie
+ * { point } (copie modifiée) ou { erreur }. libelleDe(abréviation) donne le libellé.
+ */
+export function modifierPoint(point, saisie, libelleDe = null) {
+  const texte = String(saisie.altitude ?? '').trim().replace(',', '.');
+  const levee = texte === '' ? null : Number(texte);
+  if (texte !== '' && !Number.isFinite(levee)) return { erreur: 'altitude illisible (exemple : 412.350)' };
+  // Texte libre de l'étiquette (PDF, 0.377.0) : gardé pour tous les points ; vide = retiré.
+  const etiquette = String(saisie.etiquette ?? point.etiquette ?? '').trim().slice(0, 120);
+  const avecEtiquette = (p) => {
+    const r = { ...p };
+    if (etiquette) r.etiquette = etiquette;
+    else delete r.etiquette;
+    return r;
+  };
+  if (!point.chantier || !libelleDe) return { point: avecEtiquette({ ...point, altitude: levee }) };
+  const libelle = libelleDe(saisie.libelle ?? point.chantier.libelle);
+  const lu = lireAttributsChantier(libelle, { ...point.chantier, ...saisie, forme: point.chantier.forme === 'rect' ? 'rect' : saisie.forme ?? point.chantier.forme });
+  if (lu.erreur) return { erreur: lu.erreur };
+  const alt = altitudesDuPoint(levee, lu.attributs);
+  const chantier = { ...lu.attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier };
+  if (point.chantier.cadre) chantier.cadre = point.chantier.cadre;
+  return { point: avecEtiquette({ ...point, altitude: alt.altitude, chantier, modifieLe: new Date().toISOString() }) };
 }

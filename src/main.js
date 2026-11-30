@@ -33,6 +33,12 @@ import { creerEditeurSurfaces } from './surfaces/editeur.js';
 import { creerEcranVolumes, texteBase } from './volumes/ecran.js';
 import { preparerPhoto } from './photos/photo.js';
 import { creerEcranExport, telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
+import { definirMiseEnPage } from './export/feuille-commune.js';
+import { demanderUtilisateur } from './navigation/choix-utilisateur.js';
+import { creerOutilsConstruction } from './plan/outils-construction.js';
+import { versEcran as versEcranVue } from './plan/vue.js';
+import { ouvrirMiseEnPage } from './export/fenetre-mise-en-page.js';
+import { reglagesMiseEnPage } from './topo/mise-en-page.js';
 import { ouvrirFenetreExport } from './export/fenetre-export.js';
 import { FORMATS_POINTS, fichierPoints } from './export/points.js';
 import { creerEcranProjet, blocPartage, projetsReunis } from './projet/ecran.js';
@@ -96,7 +102,7 @@ import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './phot
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier } from './leve/libelles-chantier.js';
-import { lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND } from './topo/chantier.js';
+import { lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
 import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
@@ -175,7 +181,7 @@ import { messagePdf, messageMauvaisBouton } from './topo/messages-fichier.js';
 import { PREFIXE_IMPORT } from './topo/doublons.js';
 import { htmlAnnotation, htmlBandeauAnnotation, dateHeure, ICONES_SOURCE } from './annotation/ecran.js';
 import { htmlEncadreAnnotation } from './annotation/encadre.js';
-import { lignesFichePoint, htmlFichePoint } from './plan/fiche-point.js';
+import { lignesFichePoint, htmlFichePoint, htmlEditionPoint } from './plan/fiche-point.js';
 import { calqueSousLeDoigt, appliquerGelIsolement, reafficherTousLesCalques, lignesDuCalque } from './topo/calque-sous-doigt.js';
 import { ajouterAnnotation, trouverAnnotation, supprimerAnnotation, listesAnnotation, nettoyerRemarques, precisionSuffisante, estAnnotation, nomProposeAnnotation, dernierAnnotation, PRECISION_TABLETTE_DEPART } from './topo/annotation.js';
 import { applisDisponibles, appliCourante } from './navigation/applis.js';
@@ -1305,11 +1311,53 @@ function montrerFichePoint(point) {
   // 0.249.0 (Expert, demande du 16.11) : un point devient point de contrôle (copie : le point reste dans sa liste) depuis sa fiche, et l'inverse.
   const dejaControle = projet.pointsControle.find((p) => p.nom === point.nom && p.est === point.est && p.nord === point.nord);
   const controle = aAcces('expert') && !point.annotation ? (dejaControle ? 'retirer' : liste || point.nom ? 'ajouter' : null) : null;
-  boite.innerHTML = htmlFichePoint({ nom: point.nom, liste: liste?.nom ?? '', lignes: lignesFichePoint(point), controle });
+  // 0.377.0 (demande du 30.11, Expert) : « ✎ Modifier » un point d'une liste (altitude ; attributs du levé chantier).
+  const modifiable = aAcces('expert') && Boolean(liste) && !point.annotation;
+  boite.innerHTML = htmlFichePoint({ nom: point.nom, liste: liste?.nom ?? '', lignes: lignesFichePoint(point), controle, modifiable });
+  let edition = null; // saisie en cours (libellé changé = formulaire refait)
+  const montrerEdition = () => {
+    const libelles = lireLibellesChantier();
+    const libelle = point.chantier ? libelleChantier(edition?.libelle ?? point.chantier.libelle, libelles) : null;
+    const natures = libelle ? lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'] : [];
+    const vu = edition ? { ...point, etiquette: edition.etiquette ?? point.etiquette, chantier: { ...point.chantier, ...edition } } : point;
+    boite.innerHTML = htmlEditionPoint({ nom: point.nom, liste: liste?.nom ?? '', point: vu, libelle, libelles, natures });
+  };
+  const lireEdition = () => Object.fromEntries([...boite.querySelectorAll('[data-edition]')].map((c) => [c.dataset.edition, c.value]));
+  boite.addEventListener('change', (evenement) => {
+    if (evenement.target.dataset?.edition === 'libelle') {
+      edition = { ...lireEdition() };
+      montrerEdition();
+    }
+  });
   const zone = document.querySelector('.panneau-plan')?.getBoundingClientRect();
   boite.style.cssText = `position: fixed; z-index: 40; left: 8px; right: 8px; bottom: ${Math.max(8, window.innerHeight - (zone?.bottom ?? window.innerHeight) + 34)}px; display: flex; justify-content: center; pointer-events: none;`;
   boite.addEventListener('click', (evenement) => {
     if (evenement.target.closest('[data-action="fermer-fiche"]')) fermerFichePoint();
+    if (evenement.target.closest('[data-action="modifier-fiche"]')) {
+      if (refuserEnLectureSeule()) return;
+      edition = null;
+      montrerEdition();
+      return;
+    }
+    if (evenement.target.closest('[data-action="annuler-edition"]')) {
+      montrerFichePoint(point);
+      return;
+    }
+    if (evenement.target.closest('[data-action="enregistrer-edition"]')) {
+      if (refuserEnLectureSeule()) return;
+      const r = modifierPoint(point, lireEdition(), point.chantier ? (a) => libelleChantier(a) : null);
+      if (r.erreur) {
+        afficherMessage(`Modification refusée : ${r.erreur}`, 4000);
+        return;
+      }
+      const i = liste.points.indexOf(liste.points.find((p) => p.nom === point.nom && p.est === point.est && p.nord === point.nord));
+      if (i < 0) return;
+      liste.points[i] = r.point;
+      afficherMessage(`Point ${point.nom} modifié`, 2500, { ok: true });
+      modifie();
+      montrerFichePoint(r.point);
+      return;
+    }
     const bouton = evenement.target.closest('[data-action="controle-fiche"]');
     if (bouton) {
       if (refuserEnLectureSeule()) return;
@@ -2131,8 +2179,45 @@ function ouvrirPlateformes() {
     lectureSeule: () => lectureSeule(),
     quandRetour: () => navigation.ouvrirPage(),
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
+    outilsPlan, // 0.377.0 : Coupe et 3D communes, ouvertes dans la page
   });
 }
+
+// 0.377.0 : Coupe et 3D (fenêtres communes du plan) ouvertes depuis une page plein écran (Plateformes) : la fenêtre se met
+// dans la page (une page modale bloque ce qui est derrière), le tracé d'une coupe se fait sur le plan de la page, et les
+// surfaces montrées sont celles de la page. contexteOutils = { parent, commencerTrace, arreterTrace, traceEnCours, idsSurfaces }.
+let contexteOutils = null;
+const outilsPlan = {
+  entrer(contexte) {
+    contexteOutils = contexte;
+  },
+  sortir() {
+    if (fenetreCoupes?.estOuverte?.()) fenetreCoupes.fermer();
+    if (fenetre3d?.estOuverte?.()) fenetre3d.fermer();
+    contexteOutils = null;
+  },
+  ouvrirCoupe: (id) => fenetreCoupes.ouvrir(id),
+  ouvrir3d: () => fenetre3d.ouvrir(),
+  rafraichir: () => {
+    fenetreCoupes?.rafraichir?.();
+    fenetre3d?.rafraichir?.();
+  },
+};
+/** Surfaces des fenêtres Coupe et 3D : celles de la page (contexteOutils) ou celles montrées sur le plan. */
+function surfacesDesOutils() {
+  if (!contexteOutils?.idsSurfaces) return surfacesAffichees();
+  const ids = new Set(contexteOutils.idsSurfaces());
+  return projet.surfaces.filter((s) => ids.has(s.id));
+}
+
+// 0.377.0 : mise en page commune des PDF (cartouche, logos, Nord, barre d'échelle, titre) : réglage du projet ouvert,
+// lu par les PDF (export/feuille-commune.js) ; la fenêtre s'ouvre depuis tout bouton [data-ouvrir-mise-en-page].
+definirMiseEnPage(() => (projet ? reglagesMiseEnPage(projet) : null));
+document.addEventListener('click', (evenement) => {
+  if (!evenement.target.closest?.('[data-ouvrir-mise-en-page]')) return;
+  evenement.preventDefault();
+  ouvrirMiseEnPage({ projet: () => projet, modifie: () => modifie(), message: (t, d) => afficherMessage(t, d), lectureSeule: () => lectureSeule() });
+});
 
 /** Métré (0.376.0, Intermédiaire) : page plein écran à part (metre/appli.js) ; postes rangés dans projet.postesMetre (par affaire). */
 function ouvrirMetre() {
@@ -3188,7 +3273,7 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
           deltaLeve.z = '';
           deltaLeve.ouvert = false;
         }
-        const point = { est, nord, altitude, gnss: { ...gnss, prisLe: new Date().toISOString(), appareil: nomDeLAppareil() } };
+        const point = { est, nord, altitude, gnss: { ...gnss, prisLe: new Date().toISOString(), appareil: nomDeLAppareil() }, ...(appareilDuJournal().utilisateur ? { utilisateur: appareilDuJournal().utilisateur } : {}) }; // 0.377.0 : utilisateur
         // Levé chantier : attributs, altitude gardée (fil d'eau, radier) et cadre d'un ouvrage à 3 coins.
         if (chantier) {
           prendrePointChantier(leve, stock, nom, point, chantier.attributs);
@@ -3882,9 +3967,18 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       },
       annulerDernierPoint: () => {
         const leve = leveEnCours();
+        // 0.377.0 : un cadre à 3 coins en attente (coins pas encore devenus un point) : ↶ retire le dernier coin pris.
+        const enAttente = stockEnCours()?.cadres?.find((c) => !c.coins && c.coinsPris?.length > 0);
+        if (enAttente) {
+          enAttente.coinsPris.pop();
+          if (enAttente.coinsPris.length === 0) stockEnCours().cadres = stockEnCours().cadres.filter((c) => c !== enAttente);
+          afficherMessage('Dernier coin retiré');
+          modifie();
+          return;
+        }
         const dernier = leve?.points[leve.points.length - 1];
         if (!dernier || !confirm(`Effacer le dernier point (${dernier.nom}) ?`)) return;
-        for (const c of projet.autres) if (c.cadres) c.cadres = c.cadres.map((cadre) => ({ ...cadre, noms: cadre.noms.filter((n) => n !== dernier.nom) })).filter((cadre) => cadre.noms.length > 0);
+        for (const c of projet.autres) if (c.cadres) c.cadres = c.cadres.map((cadre) => ({ ...cadre, noms: cadre.noms.filter((n) => n !== dernier.nom) })).filter((cadre) => cadre.noms.length > 0 || cadre.coinsPris?.length > 0);
         annulerDernierPoint(leve, [...projet.surfaces, ...projet.autres]);
         retirerPointDesMesures(projet, dernier.nom); // le point sort aussi des mesures (Calculs › Mesures)
         afficherMessage(`Point ${dernier.nom} effacé`);
@@ -6781,7 +6875,10 @@ function envoyerPlansChantierAuPlan() {
   const { menu, dessin } = preparerPlansChantier(plans, lireChoixPlansChantier(projet.id));
   const seul = elementSeul();
   const charge = bibliothequeChargee() ? 'b' : '';
-  plan.afficherPlansChantier({ menu, dessin: seul ? [] : dessin.map((d) => ({ ...d, signature: d.signature + charge })) });
+  const liste = seul ? [] : dessin.map((d) => ({ ...d, signature: d.signature + charge }));
+  // 0.377.0 : lignes de construction du levé (Édition Lever), sur le même canvas
+  if ((projet.constructionsLeve ?? []).length || constructionsLeve.actif()) liste.push({ constructionsLeve: true, signature: JSON.stringify([projet.constructionsLeve ?? [], constructionsLeve.etat]) });
+  plan.afficherPlansChantier({ menu, dessin: liste });
 }
 
 function plansPourLePlan() {
@@ -7186,6 +7283,20 @@ function nomProposeAjout() {
   return '';
 }
 
+// 0.377.0 (demande du 30.11) : lignes de construction dans « Édition Lever » (ajout de points à la main, PC) : les mêmes
+// outils que Métré / Plateformes / Plans de chantier ; rangées dans le projet (projet.constructionsLeve), dessinées sur
+// le canvas des plans de chantier du plan principal, et utilisées par les accroches de l'ajout.
+const constructionsLeve = creerOutilsConstruction({
+  lignes: () => (projet.constructionsLeve ??= []),
+  nouvelId: () => nouvelIdentifiant(),
+  enregistrer: () => {
+    modifie();
+    envoyerPlansChantierAuPlan();
+  },
+  message: (t, d) => afficherMessage(t, d),
+  peutModifier: () => !refuserEnLectureSeule(),
+});
+
 function commencerAjout() {
   if (refuserEnLectureSeule()) return;
   if (!leveEnCours() || !stockEnCours()) {
@@ -7209,6 +7320,7 @@ function arreterAjout() {
   if (!ajoutLevee.actif) return;
   ajoutLevee.actif = false;
   ajoutLevee.choix = null;
+  constructionsLeve.arreter();
   document.querySelector('.barre-ajout')?.remove();
   envoyerImplantationAuPlan();
   plan.rafraichirImplantation();
@@ -7236,8 +7348,19 @@ function dessinerBarreAjout() {
         plan.rafraichirImplantation();
       } else if (action === 'fin-ajout') arreterAjout();
     });
+    barre.addEventListener('click', (evenement) => {
+      const bc = evenement.target.closest('button[data-construction]');
+      if (!bc) return;
+      constructionsLeve.basculer(bc.dataset.construction);
+      dessinerBarreAjout();
+      envoyerPlansChantierAuPlan();
+    });
+    barre.addEventListener('change', (evenement) => {
+      const c = evenement.target;
+      if (c.dataset.constructionChamp) constructionsLeve.changer(c.dataset.constructionChamp, c.value);
+    });
     barre.addEventListener('keydown', (evenement) => {
-      if (evenement.key === 'Enter') validerAjout();
+      if (evenement.key === 'Enter' && !evenement.target.dataset?.constructionChamp) validerAjout();
     });
     document.querySelector('#plan .plan-cadre').append(barre);
   }
@@ -7248,6 +7371,8 @@ function dessinerBarreAjout() {
       ${ACCROCHES_AJOUT.map(([cle, titre]) => `<button type="button" class="puce-choix ${ajoutLevee.accroche === cle ? 'actif' : ''}" data-action="accroche-ajout" data-valeur="${cle}">${titre}</button>`).join('')}
       <button type="button" class="bouton" data-action="fin-ajout">Terminé</button>
     </div>
+    <div class="ligne-barre-pointage ligne-construction-ajout">${constructionsLeve.htmlBoutons()}</div>
+    ${constructionsLeve.actif() ? `<p class="aide-pointage">${echapper(constructionsLeve.consigne() ?? '')}</p>` : ''}
     ${c ? `<div class="choix-pointage">
       <span class="coordonnees-pointage">E ${formaterNombre(c.est)} · N ${formaterNombre(c.nord)}</span>
       <label>Nom<input type="text" data-pointage="nom" value="${echapper(nomProposeAjout())}" autocomplete="off" autocapitalize="characters" /></label>
@@ -7262,6 +7387,15 @@ function toucherPourAjout(position, tolerance) {
   const sources = ajoutLevee.accroche === 'point'
     ? { lignes: [], cercles: [], points: pointsDuProjet() }
     : sourcesDesPlans(plansAccrochables(), position, tolerance);
+  // 0.377.0 : les lignes de construction servent aussi à l'accroche
+  if (ajoutLevee.accroche !== 'point') sources.lignes = [...(sources.lignes ?? []), ...constructionsLeve.sources()];
+  if (constructionsLeve.actif()) {
+    const trouve = accrocher(ajoutLevee.accroche, position, tolerance, avecToutesLesLignes(ajoutLevee.accroche, sources)) ?? position;
+    constructionsLeve.clic([trouve.est, trouve.nord], [position.est, position.nord], tolerance);
+    dessinerBarreAjout();
+    envoyerPlansChantierAuPlan();
+    return;
+  }
   const trouve = accrocher(ajoutLevee.accroche, position, tolerance, avecToutesLesLignes(ajoutLevee.accroche, sources));
   if (!trouve) {
     const quoi = { point: 'Aucun point du projet', sommet: 'Aucun sommet', milieu: 'Aucune ligne', ligne: 'Aucune ligne', croisement: 'Aucun croisement de lignes', centre: 'Aucun cercle' }[ajoutLevee.accroche];
@@ -7296,7 +7430,20 @@ async function validerAjout() {
     afficherMessage('Altitude manquante : tape-la dans « H » (seul le levé libre accepte un point sans altitude)', 5000);
     return;
   }
-  const point = { est: ajoutLevee.choix.est, nord: ajoutLevee.choix.nord, altitude, source: 'accroche', creeLe: new Date().toISOString(), creePar: nomDeLAppareil() };
+  const point = { est: ajoutLevee.choix.est, nord: ajoutLevee.choix.nord, altitude, source: 'accroche', creeLe: new Date().toISOString(), creePar: nomDeLAppareil(), ...(appareilDuJournal().utilisateur ? { utilisateur: appareilDuJournal().utilisateur } : {}) };
+  // 0.377.0 (demande du 30.11) : Levé chantier : le point tapé à la main prend les attributs choisis (libellé, nature, Ø,
+  // profondeur…), comme un point pris au GNSS (radier, 3 coins…).
+  if (stock.nature === 'chantier') {
+    const chantier = lireAttributsChantier(libelleChantier(terrain.chantier.libelle), terrain.chantier);
+    if (chantier.erreur) {
+      refuser(`Point refusé : ${chantier.erreur}`);
+      return;
+    }
+    ajoutLevee.choix = null;
+    prendrePointChantier(leve, stock, nomTape, point, chantier.attributs);
+    dessinerBarreAjout();
+    return;
+  }
   const role = await controlerPlacePoint(stock, leveDirect.role, point);
   if (!role) return;
   const nomVoulu = role === leveDirect.role ? nomTape : '';
@@ -7432,35 +7579,64 @@ function refuser(texte) {
  * Ouvrage en 3 coins : les 3 points sont des points isolés ; au 3e, le cadre (taille, direction) est calculé et gardé.
  */
 function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
-  const alt = altitudesDuPoint(point.altitude, attributs);
   const rect = attributs.forme === 'rect';
+  let pointFinal = point;
+  let cadre = null;
+  let mesures = null;
+  if (rect) {
+    // 0.377.0 (demande du 30.11) : les 3 coins ne font PAS 3 points ; ils sont gardés dans le cadre en attente,
+    // et au 3e coin un seul point est créé au centre, à l'altitude moyenne des 3 coins.
+    stock.cadres ??= [];
+    cadre = stock.cadres.find((c) => !c.coins && c.libelle === attributs.libelle);
+    if (!cadre) stock.cadres.push((cadre = { id: nouvelIdentifiant(), libelle: attributs.libelle, nature: attributs.nature, noms: [], coinsPris: [] }));
+    cadre.coinsPris ??= [];
+    cadre.coinsPris.push({ est: point.est, nord: point.nord, altitude: point.altitude, gnss: point.gnss });
+    noterJournal({ type: 'point', controleRecent: controleRecentIci() });
+    if (cadre.coinsPris.length < 3) {
+      vibrer(60);
+      sonValidation();
+      afficherMessage(`Coin ${cadre.coinsPris.length} sur 3 pris`, 2500, { ok: true });
+      modifie();
+      return;
+    }
+    try {
+      mesures = cadreDeTroisCoins(cadre.coinsPris);
+    } catch (erreur) {
+      cadre.coinsPris = [];
+      refuser(`Cadre impossible : ${erreur.message}. Recommence les 3 coins`);
+      modifie();
+      return;
+    }
+    pointFinal = { est: mesures.centre.est, nord: mesures.centre.nord, altitude: mesures.tampon, gnss: point.gnss, ...(point.utilisateur ? { utilisateur: point.utilisateur } : {}) };
+  }
+  const alt = altitudesDuPoint(pointFinal.altitude, attributs);
   const role = rect ? 'isole' : leveDirect.role;
   const finir = (roleFinal) => {
     const nom = (roleFinal === role && nomVoulu.trim()) || prochainNom(projet, stock, roleFinal, attributs.libelle);
     const resultat = ajouterPointDirect(leve, stock, roleFinal, {
-      ...point, nom, altitude: alt.altitude, chantier: { ...attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier },
+      ...pointFinal, nom, altitude: alt.altitude, chantier: { ...attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier },
     }, nomsDuProjet(projet));
-    if (resultat.erreur) return rangerPointPris(resultat);
-    if (rect) {
-      stock.cadres ??= [];
-      let cadre = stock.cadres.find((c) => c.noms.length < 3 && c.libelle === attributs.libelle);
-      if (!cadre) stock.cadres.push((cadre = { id: nouvelIdentifiant(), libelle: attributs.libelle, nature: attributs.nature, noms: [] }));
-      cadre.noms.push(nom);
+    if (resultat.erreur) {
+      if (cadre) cadre.coinsPris = [];
+      return rangerPointPris(resultat);
+    }
+    // 0.377.0 : la profondeur tapée ne sert qu'à CE point (remise à vide après chaque enregistrement).
+    terrain.chantier.profondeur = '';
+    retenirReglagesTerrain();
+    if (cadre) {
+      cadre.noms = [nom];
+      delete cadre.coinsPris;
+      Object.assign(cadre, { coins: mesures.coins, centre: mesures.centre, longueur: mesures.longueur, largeur: mesures.largeur, direction: mesures.direction, tampon: mesures.tampon, ecartAngleDroit: mesures.ecartAngleDroit });
       resultat.point.chantier.cadre = cadre.id;
-      if (cadre.noms.length === 3) {
-        try {
-          const c = cadreDeTroisCoins(cadre.noms.map((n) => leve.points.find((p) => p.nom === n)));
-          Object.assign(cadre, { coins: c.coins, centre: c.centre, longueur: c.longueur, largeur: c.largeur, direction: c.direction, tampon: c.tampon, ecartAngleDroit: c.ecartAngleDroit });
-          if (c.ecartAngleDroit > 3) afficherMessage(`Cadre fini, mais l'angle droit s'écarte de ${c.ecartAngleDroit.toFixed(1)}° : vérifie les coins`, 5000);
-        } catch (erreur) {
-          afficherMessage(`Cadre impossible : ${erreur.message}`, 5000);
-        }
-      }
+      if (mesures.ecartAngleDroit > 3) afficherMessage(`Cadre fini, mais l'angle droit s'écarte de ${mesures.ecartAngleDroit.toFixed(1)}° : vérifie les coins`, 5000);
     }
     rangerPointPris(resultat);
+    // 0.377.0 : ouvrage levé au tampon sans profondeur : point gardé, mais on prévient (radier inconnu).
+    if (attributs.mode === 'tampon' && attributs.profondeur == null) afficherMessage(`⚠ ${nom} pris sans profondeur : radier inconnu`, 5000);
   };
-  controlerPlacePoint(stock, role, point).then((roleFinal) => {
+  controlerPlacePoint(stock, role, pointFinal).then((roleFinal) => {
     if (roleFinal) finir(roleFinal);
+    else if (cadre) cadre.coinsPris = [];
   });
 }
 
@@ -7673,13 +7849,13 @@ function donneesChantier(stock) {
   const natures = libelle.libre ? [] : toutesNatures[libelle.reseau ? 'reseau' : 'bordure'];
   const nature = libelle.libre ? '' : natures.includes(terrain.chantier.nature) ? terrain.chantier.nature : natures[0];
   const mode = libelle.modes.includes(terrain.chantier.mode) ? terrain.chantier.mode : libelle.modes[0] ?? '';
-  const cadre = (stock.cadres ?? []).find((c) => c.noms.length < 3 && c.libelle === libelle.abreviation);
-  const dernier = (stock.cadres ?? []).filter((c) => c.noms.length === 3).at(-1);
+  const cadre = (stock.cadres ?? []).find((c) => !c.coins && c.libelle === libelle.abreviation);
+  const dernier = (stock.cadres ?? []).filter((c) => c.coins).at(-1);
   return {
     libelles, libelle, natures, nature, mode, couleursNatures: Object.fromEntries(natures.map((n) => [n, couleurNatureChantier(n, toutesNatures.couleurs)])), forme: libelle.ouvrage ? terrain.chantier.forme : 'ronde',
     diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, remarque: terrain.chantier.remarque,
-    coinsFaits: cadre?.noms.length ?? 0,
-    dernierCadre: dernier ? { nom: dernier.noms[0].replace(/-\d+$/, ''), longueur: dernier.longueur, largeur: dernier.largeur, direction: dernier.direction, ecart: dernier.ecartAngleDroit } : null,
+    coinsFaits: cadre?.coinsPris?.length ?? 0,
+    dernierCadre: dernier ? { nom: dernier.noms[0], longueur: dernier.longueur, largeur: dernier.largeur, direction: dernier.direction, ecart: dernier.ecartAngleDroit } : null,
   };
 }
 
@@ -8457,7 +8633,10 @@ const plan = creerPlan(document.querySelector('#plan'), {
     ecrireChoixPlanChantier(projet.id, id, changements);
     envoyerPlansChantierAuPlan();
   },
-  dessinerChantier: (ctx, vue, liste) => dessinerPlansChantierSurPlan(ctx, vue, liste, projet.symboles, envoyerPlansChantierAuPlan),
+  dessinerChantier: (ctx, vue, liste) => {
+    dessinerPlansChantierSurPlan(ctx, vue, liste.filter((d) => !d.constructionsLeve), projet.symboles, envoyerPlansChantierAuPlan);
+    if (liste.some((d) => d.constructionsLeve)) constructionsLeve.dessiner(ctx, (e, n) => versEcranVue(e, n, vue));
+  },
   // 0.262.0 : coupe en plan des maquettes IFC (choix de la tablette).
   lireCoupeIfc: () => ({ niveaux: niveauxDesIfc((projet.plansDxf ?? []).filter(estPlanIfc)), choix: lireChoixCoupeIfc(projet.id), altitude: altitudeIfcDeLaTablette().altitude }),
   quandChoisirCoupeIfc: (choix) => choisirCoupeIfc(choix),
@@ -8773,8 +8952,10 @@ fenetreCoupes = creerFenetreCoupes({
   obtenirProjet: () => projet,
   obtenirCartouche: () => cartoucheActif(projet),
   message: (texte) => afficherMessage(texte),
-  obtenirSurfaces: () => surfacesAffichees().map((s) => ({ id: s.id, nom: s.nom, nature: s.nature })),
-  obtenirProfil: (surfaceId, coupe) => profilSurface(trianglesDeSurface(surfaceId), coupe.debut, coupe.fin),
+  obtenirParent: () => contexteOutils?.parent ?? document.body,
+  // 0.377.0 : une page (Plateformes) peut ajouter des surfaces à elle (couches de la structure), avec leur couleur [r, v, b].
+  obtenirSurfaces: () => [...surfacesDesOutils().map((s) => ({ id: s.id, nom: s.nom, nature: s.nature })), ...(contexteOutils?.surfacesEnPlus?.() ?? []).map(({ id, nom, nature, couleur }) => ({ id, nom, nature, couleur }))],
+  obtenirProfil: (surfaceId, coupe) => profilSurface((contexteOutils?.surfacesEnPlus?.() ?? []).find((s) => s.id === surfaceId)?.triangles ?? trianglesDeSurface(surfaceId), coupe.debut, coupe.fin),
   obtenirPoints: () => pointsAffiches ?? [],
   altitudeReference: altitudeReferenceCoupe,
   // 0.369.0 : maquettes IFC et bâtiments 3D montrés, réseaux, limites du cadastre montré.
@@ -8783,17 +8964,18 @@ fenetreCoupes = creerFenetreCoupes({
   // 0.374.0 : même couleur que le cadastre sur le plan.
   obtenirLimites: () => (projet.plansDxf ?? []).filter((p) => p.cadastre && p.visible !== false)
     .flatMap((p) => lignesDesPlans([p]).map((l) => ({ ...l, couleur: couleurDuCadastre(p) }))),
-  commencerTrace,
-  arreterTrace,
-  traceEnCours: () => traceCoupe,
+  commencerTrace: (coupe) => (contexteOutils ? contexteOutils.commencerTrace(coupe) : commencerTrace(coupe)),
+  arreterTrace: () => (contexteOutils ? contexteOutils.arreterTrace() : arreterTrace()),
+  traceEnCours: () => (contexteOutils ? contexteOutils.traceEnCours() : traceCoupe),
   lectureSeule: () => refuserEnLectureSeule(),
   quandChange: () => modifie(),
 });
 
 // 0.371.0 : fenêtre 3D (bouton « 3D » du plan) : ce qui est montré sur le plan, en vraie 3D.
 fenetre3d = creerFenetre3d({
+  obtenirParent: () => contexteOutils?.parent ?? document.body,
   obtenirDonnees: () => ({
-    surfaces: surfacesAffichees().filter((s) => estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
+    surfaces: surfacesDesOutils().filter((s) => contexteOutils || estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
     maquettes: maquettesPourCoupe(projet.plansDxf),
     points: pointsAffiches ?? [],
     plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({ id: p.id, nom: p.nom, lignes: lignesDesPlans([p]) })),
@@ -10141,6 +10323,10 @@ async function demarrer() {
     const id = stockage.dernierProjet();
     const lu = (id && (await stockage.lireProjet(id))) || (resumes[0] && (await stockage.lireProjet(resumes[0].id)));
     await ouvrir(lu ? completerProjet(lu) : nouveauProjetSansNom(), { changerOnglet: false });
+    // 0.377.0 : « Qui utilise Topo ? » (s'il y a des utilisateurs dans Matériel) : continuer comme le dernier, ou changer.
+    await new Promise((ok) => {
+      if (!demanderUtilisateur(() => ok())) ok();
+    });
     // Premier lancement (aucun projet sur l'appareil) : rien à demander.
     const choix = lu ? await demanderChoix({
       titre: 'Que veux-tu faire ?',

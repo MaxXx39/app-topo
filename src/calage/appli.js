@@ -54,7 +54,7 @@ const enCouleur = (plan, couleur) => Object.assign(Object.create(plan), { couleu
 export function ouvrirCalage({ projet, simple = false, depart = null, controlerPlan = null, points = () => [], ajouterPlan, modifier = () => false, dossiers = () => [], dossierDepart = () => '', quandRetour = null, message = () => {} }) {
   const page = document.createElement('dialog');
   page.className = 'page-calage';
-  habillerPage(page, { couleur: '#1e40af', titre: 'Calage de plans' });
+  habillerPage(page, { couleur: '#4338ca', titre: 'Calage de plans' });
   document.body.append(page);
   page.showModal();
 

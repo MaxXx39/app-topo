@@ -29,6 +29,7 @@ import { centrePointLeger, cheminControle, cheminForme, formeEnTrait, marqueCent
 import { couleurFlecheEcart, placerFlecheEcart } from './fleche-ecart.js';
 import { ouvrirVue3d } from './vue3d.js';
 import { lignesDesPlans } from '../topo/drapage.js';
+import { batimentSousLePoint } from '../topo/batiment-sous-point.js';
 import { dessinerPlansDxf as dessinerCanvasDxf, COULEURS_PLANS, surImageChargee } from './dxf-canvas.js';
 import { creerLoupe } from './loupe.js';
 import { echapper } from '../outils/echapper.js';
@@ -303,6 +304,38 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     lireVue: () => vue,
     lirePlans: () => plansDxf,
     lireFond: () => (calques.fondSatellite ? { url: FONDS.satellite.url, opacite: 1 - (calquesChoisis.transparencePhoto ?? 0) / 100 } : null),
+  });
+  // 0.377.0 (demande du 30.11) : bâtiments swisstopo : les infos ne sont plus écrites sur le plan ; à la souris,
+  // rester 0,6 s sur un bâtiment montre une bulle (nom, altitudes bas / haut, hauteur). Voir topo/batiment-sous-point.js.
+  let minuteurBatiment = null;
+  const cacherBulleBatiment = () => {
+    clearTimeout(minuteurBatiment);
+    cadre.querySelector('.bulle-batiment')?.remove();
+  };
+  cadre.addEventListener('pointerleave', cacherBulleBatiment);
+  cadre.addEventListener('pointerdown', cacherBulleBatiment);
+  cadre.addEventListener('pointermove', (evenement) => {
+    cacherBulleBatiment();
+    if (evenement.pointerType === 'touch' || evenement.buttons || !vue) return;
+    const rectangle = cadre.getBoundingClientRect();
+    const x = evenement.clientX - rectangle.left;
+    const y = evenement.clientY - rectangle.top;
+    minuteurBatiment = setTimeout(() => {
+      const ici = versTerrain(x, y, vue);
+      let lignes = null;
+      for (const p of plansDxf) {
+        if (!p.batiments || p.visible === false || !p.contenu) continue;
+        lignes = batimentSousLePoint(p, ici.est, ici.nord);
+        if (lignes) break;
+      }
+      if (!lignes) return;
+      const bulle = document.createElement('div');
+      bulle.className = 'bulle-survol bulle-batiment';
+      bulle.innerHTML = `<b>${echapper(lignes[0])}</b>${lignes.slice(1).map((l) => `<small>${echapper(l)}</small>`).join('')}`;
+      bulle.style.left = `${Math.min(x + 14, rectangle.width - 180)}px`;
+      bulle.style.top = `${Math.min(y + 16, rectangle.height - 70)}px`;
+      cadre.append(bulle);
+    }, 600);
   });
   // Image d'un plan PDF scanné chargée : on redessine les plans (et la loupe).
   surImageChargee(() => {
@@ -3118,7 +3151,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       plansChantierMenu = menu;
       plansChantierDessin = dessin;
       remplirMenuPlans();
-      dessinerPlansChantier();
+      if (vue) dessinerPlansChantier(); // 0.377.0 : pas de vue encore (plan pas affiché) = rien à dessiner (erreur avant)
     },
     /** 0.374.0 : zoom actuel du plan (pixels par mètre), ou null sans vue. */
     echelleActuelle() {

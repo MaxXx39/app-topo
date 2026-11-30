@@ -666,8 +666,49 @@ export function altitudesAuto(sommets, auto, altDessous = null, altSurface = nul
       const z = altDessous ? altDessous(s.est, s.nord) : null;
       alt = z == null ? null : z + v;
     } else if (auto.mode === 'surface') alt = altSurface ? altSurface(s.est, s.nord) : null;
+    else if (auto.mode === 'epouse') { // 0.377.0 : la plateforme épouse une surface ± une épaisseur
+      const z = altSurface ? altSurface(s.est, s.nord) : null;
+      alt = z == null ? null : z + v;
+    }
     return { ...s, alt: r(alt), calc: true };
   });
+}
+
+/**
+ * « Épouser une surface » (0.377.0, demande du 30.11) : les sommets de la surface (triangles) qui sont DANS le contour de la
+ * plateforme (sommets [{ est, nord }], à plus de 5 cm de son bord) deviennent des points intérieurs, à l'altitude de la
+ * surface + decalage (m). Ainsi la plateforme suit toute la surface, pas seulement ses angles. Noms « S1 », « S2 »…
+ */
+export function pointsPourEpouser(triangles, sommets, decalage = 0) {
+  const poly = (sommets ?? []).map((p) => [p.est, p.nord]);
+  if (poly.length < 3) return [];
+  const dedans = (x, y) => {
+    let d = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i];
+      const [xj, yj] = poly[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) d = !d;
+    }
+    return d;
+  };
+  const presDuBord = (x, y) => poly.some(([ax, ay], i) => {
+    const [bx, by] = poly[(i + 1) % poly.length];
+    const l2 = (bx - ax) ** 2 + (by - ay) ** 2;
+    const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2)) : 0;
+    return Math.hypot(x - (ax + u * (bx - ax)), y - (ay + u * (by - ay))) < 0.05;
+  });
+  const vus = new Set();
+  const res = [];
+  for (const t of triangles ?? []) {
+    for (const p of t) {
+      const cle = `${p.est.toFixed(3)} ${p.nord.toFixed(3)}`;
+      if (vus.has(cle)) continue;
+      vus.add(cle);
+      if (!dedans(p.est, p.nord) || presDuBord(p.est, p.nord)) continue;
+      res.push({ nom: `S${res.length + 1}`, est: p.est, nord: p.nord, alt: Math.round((p.altitude + decalage) * 1000) / 1000, calc: true });
+    }
+  }
+  return res;
 }
 
 /** Aire signée d'une suite [[e, n]…] (> 0 dans le sens trigonométrique). */

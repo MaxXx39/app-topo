@@ -17,7 +17,7 @@ export const STRUCTURES_DEPART = [
 /** Couches lisibles d'une structure (épaisseurs ≥ 0, nom non vide). */
 export function couchesDe(structure) {
   return (structure?.couches ?? []).filter((c) => c && String(c.materiau ?? '').trim() && Number.isFinite(Number(c.epaisseur)) && Number(c.epaisseur) >= 0)
-    .map((c) => ({ materiau: String(c.materiau).trim(), epaisseur: Number(c.epaisseur) }));
+    .map((c) => ({ materiau: String(c.materiau).trim(), epaisseur: Number(c.epaisseur), ...(/^#[0-9a-f]{6}$/i.test(c.couleur ?? '') ? { couleur: c.couleur } : {}) }));
 }
 
 /** Épaisseur totale (m) : somme des couches. */
@@ -66,4 +66,45 @@ export function surfaceDuContour(sommets) {
  */
 export function bermeDeSurLargeur(largeur, pentes) {
   return largeur > 0 && pentes ? { hauteur: 0, largeur, p3: pentes } : null;
+}
+
+// 0.377.0 (demande du 30.11) : couleur de chaque matériau (schéma de principe, coupes) : celle choisie dans la bibliothèque,
+// sinon une couleur connue d'après le nom, sinon une couleur tirée du nom (toujours la même pour un même nom).
+const COULEURS_MATERIAUX = [
+  [/enrob|bitum|asphalt/i, '#374151'], [/b[ée]ton/i, '#9ca3af'], [/g[ée]otext/i, '#16a34a'], [/0\/16|0\/22|0\/32/i, '#d6b98c'],
+  [/0\/45|0\/63|grave|tout-venant|gravier/i, '#b08d57'], [/sable/i, '#fde68a'], [/terre|v[ée]g[ée]tal|humus/i, '#78350f'], [/pav[ée]|dall/i, '#a8a29e'],
+];
+const PALETTE_MATERIAUX = ['#0891b2', '#7c3aed', '#db2777', '#ea580c', '#65a30d', '#4338ca'];
+export function couleurMateriau(couche) {
+  if (/^#[0-9a-f]{6}$/i.test(couche?.couleur ?? '')) return couche.couleur;
+  const nom = String(couche?.materiau ?? '');
+  const connue = COULEURS_MATERIAUX.find(([r]) => r.test(nom));
+  if (connue) return connue[1];
+  let h = 0;
+  for (const c of nom) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return PALETTE_MATERIAUX[h % PALETTE_MATERIAUX.length];
+}
+
+/**
+ * Schéma de principe d'une structure (SVG, texte) : une bande par couche, de haut en bas, hauteur selon l'épaisseur
+ * (au moins 9 px ; une couche de 0 cm = trait), avec « 5 cm Enrobé » à droite ; sous la dernière : « fond de forme ».
+ */
+export function svgSchemaStructure(structure, largeur = 300) {
+  const couches = couchesDe(structure);
+  if (!couches.length) return '';
+  const total = couches.reduce((t, c) => t + c.epaisseur, 0) || 1;
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  let y = 4;
+  const morceaux = [];
+  for (const c of couches) {
+    const h = c.epaisseur > 0 ? Math.max(14, (c.epaisseur / total) * 110) : 12;
+    const coul = couleurMateriau(c);
+    morceaux.push(c.epaisseur > 0
+      ? `<rect x="4" y="${y.toFixed(1)}" width="120" height="${h.toFixed(1)}" fill="${coul}" stroke="#1b2b36" stroke-width="0.6"/>`
+      : `<line x1="4" y1="${(y + 1.5).toFixed(1)}" x2="124" y2="${(y + 1.5).toFixed(1)}" stroke="${coul}" stroke-width="2.5" stroke-dasharray="5 3"/>`);
+    morceaux.push(`<text x="132" y="${(y + h / 2 + 3.5).toFixed(1)}" font-size="10" fill="#1b2b36">${esc(c.epaisseur > 0 ? `${Math.round(c.epaisseur * 1000) / 10} cm ${c.materiau}` : c.materiau)}</text>`);
+    y += h;
+  }
+  morceaux.push(`<text x="4" y="${(y + 12).toFixed(1)}" font-size="9" fill="#5f6d77">fond de forme (−${(Math.round(total * 1000) / 1000).toFixed(3)} m)</text>`);
+  return `<svg class="schema-structure" viewBox="0 0 ${largeur} ${(y + 18).toFixed(0)}" width="100%" role="img" aria-label="Schéma de la structure">${morceaux.join('')}</svg>`;
 }

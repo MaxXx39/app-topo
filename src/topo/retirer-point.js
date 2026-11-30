@@ -64,7 +64,7 @@ export function retirerPointDuProjet(projet, leve, nom) {
       if (objet.contour) objet.contour = objet.contour.filter((n) => n !== nom);
       if (objet.points) objet.points = objet.points.filter((p) => nomDe(p) !== nom);
       for (const ligne of objet.lignesRupture ?? []) ligne.noms = ligne.noms.filter((n) => n !== nom);
-      if (objet.cadres) objet.cadres = objet.cadres.map((c) => ({ ...c, noms: c.noms.filter((n) => n !== nom) })).filter((c) => c.noms.length > 0);
+      if (objet.cadres) objet.cadres = objet.cadres.map((c) => ({ ...c, noms: c.noms.filter((n) => n !== nom) })).filter((c) => c.noms.length > 0 || c.coinsPris?.length > 0);
     }
   }
   for (const cle of AVEC_NOMS) {

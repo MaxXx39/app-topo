@@ -2,6 +2,25 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.377.0 — Lot 1 (début) des demandes du 30.11 : Levé chantier
+- **Champ « Prof. »** : plus large (112 px) et titre raccourci, le titre cachait ce qu'on tapait sur la tablette Windows.
+- **Profondeur remise à vide** après chaque point enregistré (`terrain.chantier.profondeur`).
+- **Ouvrage à 3 coins** : les 3 coins ne font plus 3 points ; ils sont gardés dans `cadre.coinsPris` (cadre en attente, sans `coins`), et au 3e coin UN seul point est créé au centre, altitude = moyenne des 3 coins (puis radier = tampon − profondeur si tapée). Le rectangle est dessiné sur les 3 coins (`cadre.coins`), `cadre.noms = [point central]`. ↶ retire le dernier coin pris. À essayer : pas de coin visible sur le plan avant le 3e.
+- **Ouvrage levé au tampon** (décision du 30.11) : le Z du point = le tampon levé ; le radier (tampon − profondeur) est gardé à côté (`chantier.radier`). Pas de profondeur : point gardé + message « radier inconnu ».
+- **Bâtiments swisstopo** : texte retiré du plan ; bulle au survol de la souris (nom, bas, haut, hauteur) : `topo/batiment-sous-point.js` (point dans l'emprise, texte dedans).
+- **Métré** : page plein écran (bouton ☰ Métré tout en bas), séparateurs à glisser (`topo-metre-tailles`), fiche resserrée, couleur libre pour chaque nouveau poste (`couleurLibre`) et carré de couleur à côté du nom, poste choisi en gras / autres à 28 %, pastilles Fond / Plan / Points (`projet.fondMetre` : photo, carte, cadastre, plans, points, noms, mesures des autres postes), validations par situations datées (`validations`, `totalValide`, `situationsCumulees`, colonne « Validé » du tableau, CSV), Ortho F8 et lignes de construction (`plan/outils-construction.js` + `topo/constructions.js`, rangées dans `projet.constructionsMetre`).
+- **Couleurs des applis** (validées le 30.11) : Test laser noir `#262626`, Matériel vert `#15803d`, Calage indigo `#4338ca`, Comparer bleu ciel `#0369a1`, Plans de chantier orange `#ea580c`, Plateformes fuchsia `#a21caf` (tuiles, habillage des pages, styles propres à ces applis).
+- **Mise en page commune des PDF** : `topo/mise-en-page.js` (réglages `projet.miseEnPage`), `export/crayon-pdf.js` (contexte canvas qui écrit en vrais traits jsPDF : chemins, arcs en 48 morceaux, textes WinAnsi, images png/jpeg, opacité par GState), `export/feuille-commune.js` (Nord, barre, cartouche, titre, cartouche en pied de page), `export/fenetre-mise-en-page.js`. Plans de chantier : `dessinerBarreEchelle` sortie de `dessinerPage`, `dessinerNord` exportée (même dessin).
+- **Plateformes** : voir CLAUDE.md § Plateformes 0.377.0 (liste unique + fiche, étape et Z terrain à la création, changements groupés, « épouse la surface », Coupe / 3D communes dans la page, découpe fine du terrain en 3D, sur-largeur et barbules, bibliothèque des structures avec schéma).
+- **Plateformes (suite)** : couches de structure en tableau, couches sur les coupes, décapage (`topo/decapage.js`).
+- **Édition Lever** : lignes de construction + point de levé chantier ajouté à la main avec ses attributs.
+- **Points** : « ✎ Modifier » (Expert), utilisateur et étiquette dans la fiche.
+- **Utilisateurs** : Matériel › Utilisateurs, choix au démarrage, dossiers par personne.
+- **PDF** : étiquettes des points réglables (mise en page commune).
+- **Paquet cadastre / Swisstopo / photo** : bâtiments DXF, choix de la surface Swisstopo.
+- **Plans de chantier** : palplanches, paroi berlinoise, pieux sécants vus de dessus.
+- Correction : `plan.afficherPlansChantier` sans vue (plan pas encore affiché) faisait une erreur.
+
 ## 0.376.0 — Lot 3 des demandes du 30.11 (Métré, survol interdit des grues, 3D sur un 2e écran)
 - **Métré** (Intermédiaire, site + APK, `metre/appli.js`, calculs `topo/metre.js`, `projet.postesMetre`, genre d'affaire `metre`) : tableau des postes (1 à 3 réf., désignation, unité, prévu, métré, écart vert à ±5 %, validé) ; fiche par catégories (Poste, Mesures, Totaux, Affichage, Validation, Note) ; mesures tapées ou dessinées sur le plan de la page (m = longueur à plat, m² = surface, pce = nombre de points ; accroche points levés + sommets des plans) ; plusieurs dates ; couleur / épaisseur par poste ; ⇩ CSV. **Pas encore** : photos des mesures, import d'un tableau de soumission, PDF, mesure sur le plan principal.
 - **Survol interdit (grue)** (`topo/survol-grue.js`) : genre de zone « Survol interdit (grue) » + marge (m, 0 au départ) ; pour chaque grue, directions testées tous les 1° (flèche = segment axe → portée) ; secteur interdit en rouge sur le rayon, limites tracées avec leur azimut ; dessiné dans `dessinerObjets` (écran, feuille, plan principal).

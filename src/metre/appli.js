@@ -10,9 +10,12 @@ import { bulle } from '../aide/bulles.js';
 import { dessinerPlansDxf } from '../plan/dxf-canvas.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
 import { accrocher, sourcesDesPlans } from '../topo/accroche.js';
+import { dessinerFondSwisstopo, PALEUR_ORTHO } from '../plans-chantier/tuiles.js';
+import { htmlPastilles, htmlMenuFond } from '../plans-chantier/pastilles.js';
+import { creerOutilsConstruction } from '../plan/outils-construction.js';
 import {
   UNITES_METRE, texteUnite, sorteDessinee, nouveauPoste, nouvelleMesure, texteReferences, quantiteMesure, totalPoste,
-  ecartPoste, trierPostes, csvMetre,
+  ecartPoste, trierPostes, csvMetre, couleurLibre, totalValide, situationsCumulees, validationsPoste,
 } from '../topo/metre.js';
 
 const COULEUR_APPLI = '#0e7490';
@@ -22,6 +25,15 @@ const nombre = (t) => {
   return String(t ?? '').trim() !== '' && Number.isFinite(v) ? v : null;
 };
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
+// 0.377.0 : tailles du tableau et de la fiche choisies en glissant les séparateurs (réglage de l'appareil).
+const CLE_TAILLES = 'topo-metre-tailles';
+const lireTailles = () => {
+  try {
+    return JSON.parse(localStorage.getItem(CLE_TAILLES) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+};
 const NOMS_SORTES = { tapee: 'tapée', longueur: 'longueur dessinée', surface: 'surface dessinée', nombre: 'nombre (points)' };
 
 /**
@@ -35,11 +47,25 @@ export function ouvrirMetre({
 }) {
   const page = document.createElement('dialog');
   page.className = 'page-metre';
-  habillerPage(page, { couleur: COULEUR_APPLI, titre: 'Métré' });
+  // 0.377.0 : lignes de construction (comme Plans de chantier), outils dans la bande du bas à côté du bouton Métré.
+  const constructions = creerOutilsConstruction({
+    lignes: () => (leProjet().constructionsMetre ??= []),
+    nouvelId: () => nouvelId(),
+    enregistrer: () => {
+      modifie();
+      dessinerPlan();
+    },
+    message: (t, d) => message(t, d),
+    peutModifier: () => peutModifier(),
+  });
+  habillerPage(page, { couleur: COULEUR_APPLI, titre: 'Métré', contenuBande: () => constructions.htmlBoutons() });
   document.body.append(page);
   page.showModal();
 
   const tous = () => (leProjet().postesMetre ??= []);
+  // 0.377.0 : pastilles Fond / Plan / Points comme les autres applis (rangé dans le projet, part sur Drive avec lui).
+  const fondM = () => (leProjet().fondMetre ??= { plansCaches: [], ortho: false, carte: false, cadastre: false, paleur: PALEUR_ORTHO, points: true, noms: false, autres: true });
+  const plansMontres = () => plans().filter((p) => p.visible !== false && !(fondM().plansCaches ?? []).includes(p.id));
   const postes = () => trierPostes(tous().filter((p) => dansAffaire(p)));
   const etat = { choisiId: null, recherche: '', dessin: null, vue: null, glisse: null, curseur: null };
   const choisi = () => tous().find((p) => p.id === etat.choisiId) ?? null;
@@ -66,19 +92,64 @@ export function ouvrirMetre({
       <input type="search" class="recherche-metre" data-champ="recherche" placeholder="Chercher (réf., désignation)" aria-label="Chercher un poste">
       <button type="button" class="bouton-secondaire" data-action="csv">⇩ CSV</button>
     </header>
-    <div class="travail-metre">
+    <div class="travail-metre" data-zone="travail">
       <div class="gauche-metre">
         <div class="tableau-metre" data-zone="tableau"></div>
+        <div class="separateur-metre separateur-h" data-separateur="tableau" role="separator" aria-orientation="horizontal" title="Glisser : hauteur du tableau"></div>
         <div class="plan-metre">
-          <canvas class="fond-metre" data-canvas="fond"></canvas><canvas class="dessus-metre" data-canvas="dessus"></canvas>
+          <canvas class="photo-metre" data-canvas="photo"></canvas><canvas class="fond-metre" data-canvas="fond"></canvas><canvas class="dessus-metre" data-canvas="dessus"></canvas>
+          <div class="plan-calques pastilles-chantier" data-zone="pastilles"></div>
           <div class="consigne-metre" data-zone="consigne"></div>
           <div class="boutons-plan-metre"><button type="button" class="bouton-secondaire petit" data-action="zoom-plus" aria-label="Zoomer">＋</button><button type="button" class="bouton-secondaire petit" data-action="zoom-moins" aria-label="Dézoomer">−</button><button type="button" class="bouton-secondaire petit" data-action="tout-voir" title="Tout voir">⛶</button></div>
         </div>
       </div>
+      <div class="separateur-metre separateur-v" data-separateur="fiche" role="separator" aria-orientation="vertical" title="Glisser : largeur de la fiche"></div>
       <aside class="fiche-metre carte-calage" data-zone="fiche"></aside>
     </div>`;
   const zonePlan = page.querySelector('.plan-metre');
   const fond = page.querySelector('[data-canvas="fond"]');
+  const photo = page.querySelector('[data-canvas="photo"]');
+  const travail = page.querySelector('[data-zone="travail"]');
+
+  // --- Séparateurs à glisser (0.377.0) : largeur de la fiche (px) et hauteur du tableau (% de la colonne) ---
+  function poserTailles() {
+    const t = lireTailles();
+    if (Number(t.fiche) > 0) travail.style.setProperty('--largeur-fiche-metre', `${t.fiche}px`);
+    if (Number(t.tableau) > 0) travail.style.setProperty('--part-tableau-metre', `${t.tableau}%`);
+  }
+  poserTailles();
+  page.querySelectorAll('[data-separateur]').forEach((sep) => {
+    sep.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      sep.setPointerCapture(ev.pointerId);
+      const sorte = sep.dataset.separateur;
+      const bouger = (e) => {
+        const t = lireTailles();
+        if (sorte === 'fiche') {
+          const r = travail.getBoundingClientRect();
+          t.fiche = Math.round(Math.min(r.width - 320, Math.max(260, r.right - e.clientX)));
+        } else {
+          const r = page.querySelector('.gauche-metre').getBoundingClientRect();
+          t.tableau = Math.round(Math.min(85, Math.max(12, ((e.clientY - r.top) / r.height) * 100)));
+        }
+        try {
+          localStorage.setItem(CLE_TAILLES, JSON.stringify(t));
+        } catch {
+          // stockage refusé : la taille reste seulement pour cette fois
+        }
+        poserTailles();
+      };
+      const finir = () => {
+        sep.removeEventListener('pointermove', bouger);
+        sep.removeEventListener('pointerup', finir);
+        sep.removeEventListener('pointercancel', finir);
+        dessinerPlan();
+      };
+      sep.addEventListener('pointermove', bouger);
+      sep.addEventListener('pointerup', finir);
+      sep.addEventListener('pointercancel', finir);
+    });
+  });
   const dessus = page.querySelector('[data-canvas="dessus"]');
 
   // --- Tableau ---
@@ -91,7 +162,7 @@ export function ouvrirMetre({
       z.innerHTML = `<p class="vide">${tous().length ? 'Aucun poste ne correspond.' : 'Aucun poste : « ＋ Poste ».'}</p>`;
       return;
     }
-    z.innerHTML = `<table class="table-metre"><thead><tr><th>Réf.</th><th>Désignation</th><th>Unité</th><th class="nb">Prévu</th><th class="nb">Métré</th><th class="nb">Écart</th><th title="Validé par le client">✓</th></tr></thead><tbody>
+    z.innerHTML = `<table class="table-metre"><thead><tr><th>Réf.</th><th>Désignation</th><th>Unité</th><th class="nb">Prévu</th><th class="nb">Métré</th><th class="nb">Écart</th><th class="nb" title="Quantité validée par le client (toutes les situations)">Validé</th></tr></thead><tbody>
       ${liste.map((p) => {
         const e = ecartPoste(p);
         const classe = !e ? '' : Math.abs(e.pourcent ?? 0) <= 5 ? 'ecart-ok' : e.valeur > 0 ? 'ecart-plus' : 'ecart-moins';
@@ -100,7 +171,7 @@ export function ouvrirMetre({
           <td>${echapper(p.designation || 'Sans désignation')}</td><td>${echapper(texteUnite(p.unite))}</td>
           <td class="nb">${f3(p.prevu)}</td><td class="nb">${f3(totalPoste(p))}</td>
           <td class="nb ${classe}">${e ? `${e.valeur > 0 ? '+' : ''}${f3(e.valeur)}${e.pourcent != null ? ` (${e.pourcent.toFixed(1)} %)` : ''}` : ''}</td>
-          <td>${p.valide?.oui ? '✓' : ''}</td></tr>`;
+          <td class="nb">${validationsPoste(p).length ? f3(totalValide(p)) : ''}</td></tr>`;
       }).join('')}</tbody></table>`;
   }
 
@@ -121,7 +192,9 @@ export function ouvrirMetre({
     const sorte = sorteDessinee(p.unite);
     const e = ecartPoste(p);
     const champ = (titre, html) => `<label class="champ-calage"><span>${titre}</span>${html}</label>`;
-    z.innerHTML = `<h3><i class="pastille-metre" style="background:${echapper(p.couleur)}"></i>${echapper(texteReferences(p) || 'Poste')} ${echapper(p.designation)}</h3>
+    const valide = totalValide(p);
+    const total = totalPoste(p);
+    z.innerHTML = `<h3><input type="color" class="couleur-poste-metre" data-poste-champ="couleur" value="${echapper(p.couleur ?? '#dc2626')}" title="Couleur du poste sur le plan" aria-label="Couleur du poste">${echapper(texteReferences(p) || 'Poste')} ${echapper(p.designation)}</h3>
       ${categorie('poste', 'Poste', `
         <div class="refs-metre">${[0, 1, 2].map((i) => `<input type="text" data-poste-champ="ref" data-i="${i}" value="${echapper(p.refs?.[i] ?? '')}" placeholder="Réf. ${i + 1}" aria-label="Référence ${i + 1}" maxlength="20">`).join('')}</div>
         ${champ('Désignation', `<input type="text" data-poste-champ="designation" value="${echapper(p.designation)}" maxlength="120">`)}
@@ -140,10 +213,17 @@ export function ouvrirMetre({
           ${sorte ? `<button type="button" class="bouton" data-action="dessiner">✎ Dessiner sur le plan (${NOMS_SORTES[sorte]})</button>` : '<span class="aide-calage">Unité sans dessin : quantité tapée.</span>'}</div>`)}
       ${categorie('totaux', 'Totaux', `<p class="resume-volume"><span class="chiffre">Métré ${f3(totalPoste(p))} ${echapper(texteUnite(p.unite))}</span>
         ${Number.isFinite(p.prevu) ? `<br>Prévu ${f3(p.prevu)} · écart ${e.valeur > 0 ? '+' : ''}${f3(e.valeur)}${e.pourcent != null ? ` (${e.pourcent.toFixed(1)} %)` : ''}` : '<br><span class="aide-calage">Pas de quantité prévue.</span>'}</p>`)}
-      ${categorie('affichage', 'Affichage sur le plan', `${champ('Couleur', `<input type="color" data-poste-champ="couleur" value="${echapper(p.couleur ?? '#dc2626')}">`)}
-        ${champ('Épaisseur du trait (px)', `<input type="number" min="1" max="12" step="1" data-poste-champ="epaisseur" value="${Number(p.epaisseur) || 3}">`)}`)}
-      ${categorie('validation', 'Validation du client', `<label class="case"><input type="checkbox" data-poste-champ="valide" ${p.valide?.oui ? 'checked' : ''}> Validé par le client</label>
-        ${p.valide?.oui ? champ('Le', `<input type="date" data-poste-champ="valideLe" value="${echapper(p.valide.le ?? '')}">`) : ''}`)}
+      ${categorie('affichage', 'Affichage sur le plan', `${champ('Épaisseur du trait (px)', `<input type="number" min="1" max="12" step="1" data-poste-champ="epaisseur" value="${Number(p.epaisseur) || 3}">`)}`)}
+      ${categorie('validation', `Validation du client (${situationsCumulees(p).length})`, `
+        ${situationsCumulees(p).length ? `<table class="mesures-metre"><thead><tr><th>Situation au</th><th class="nb">Validé</th><th class="nb">Cumul</th><th>Note</th><th></th></tr></thead><tbody>
+          ${situationsCumulees(p).map((v) => `<tr data-validation="${echapper(v.id)}">
+            <td><input type="date" data-validation-champ="date" value="${echapper(v.date ?? '')}" aria-label="Date de la situation"></td>
+            <td class="nb"><input type="text" inputmode="decimal" class="hv-large" data-validation-champ="quantite" value="${f3(v.quantite)}" aria-label="Quantité validée"></td>
+            <td class="nb">${f3(v.cumul)}</td>
+            <td><input type="text" data-validation-champ="note" value="${echapper(v.note ?? '')}" maxlength="120" aria-label="Note"></td>
+            <td><button type="button" class="bouton-lien" data-action="retirer-validation" data-id="${echapper(v.id)}" aria-label="Retirer la situation">✕</button></td></tr>`).join('')}</tbody></table>` : '<p class="aide-calage">Rien de validé.</p>'}
+        <p class="resume-volume">Validé ${f3(valide)} / métré ${f3(total)} ${echapper(texteUnite(p.unite))}${total ? ` (${((valide / total) * 100).toFixed(0)} %)` : ''} · reste ${f3(total - valide)}</p>
+        <div class="boutons-metre"><button type="button" class="bouton-secondaire" data-action="ajouter-validation">＋ Situation validée</button></div>`)}
       ${categorie('note', 'Note', `<textarea data-poste-champ="note" rows="4">${echapper(p.note ?? '')}</textarea>`)}
       <div class="boutons-metre"><button type="button" class="bouton-lien" data-action="supprimer-poste">Supprimer ce poste</button></div>`;
   }
@@ -168,26 +248,35 @@ export function ouvrirMetre({
     const { largeur, hauteur } = taille();
     etat.vue = { ...etat.vue, largeur, hauteur };
     const densite = Math.min(window.devicePixelRatio || 1, 2);
-    dessinerPlansDxf(fond, plans().filter((p) => p.visible !== false), etat.vue, densite);
+    dessinerPhoto(densite);
+    dessinerPlansDxf(fond, plansMontres(), etat.vue, densite);
     dessus.width = Math.round(largeur * densite);
     dessus.height = Math.round(hauteur * densite);
     const ctx = dessus.getContext('2d');
     ctx.setTransform(densite, 0, 0, densite, 0, 0);
     const ecran = (est, nord) => versEcran(est, nord, etat.vue);
-    // Points levés (petits ronds gris)
+    // Points levés (petits ronds gris), et leurs noms si demandé (pastille Points)
+    const f = fondM();
     ctx.fillStyle = '#475569';
-    for (const p of points()) {
+    ctx.font = '10px sans-serif';
+    for (const p of f.points === false ? [] : points()) {
       const q = ecran(p.est, p.nord);
       if (q.x < -5 || q.y < -5 || q.x > largeur + 5 || q.y > hauteur + 5) continue;
       ctx.beginPath();
       ctx.arc(q.x, q.y, 2.5, 0, 2 * Math.PI);
       ctx.fill();
+      if (f.noms && p.nom) ctx.fillText(p.nom, q.x + 4, q.y - 4);
     }
-    // Mesures dessinées de tous les postes (celles du poste choisi plus fortes)
+    constructions.dessiner(ctx, ecran);
+    // Mesures dessinées : 0.377.0 : le poste choisi en gras, les autres atténués (ou cachés : pastille Points).
+    const choisiId = etat.choisiId;
     for (const p of postes()) {
+      const estChoisi = p.id === choisiId;
+      if (!estChoisi && choisiId && f.autres === false) continue;
+      const ep = Number(p.epaisseur) || 3;
       for (const m of p.mesures) {
         if (m.sorte === 'tapee' || !(m.points ?? []).length) continue;
-        tracerMesure(ctx, m.sorte, m.points, p.couleur ?? '#dc2626', Number(p.epaisseur) || 3, p.id === etat.choisiId ? 1 : 0.45);
+        tracerMesure(ctx, m.sorte, m.points, p.couleur ?? '#dc2626', estChoisi ? ep + 2 : ep, !choisiId ? 0.85 : estChoisi ? 1 : 0.28);
       }
     }
     // Mesure en cours
@@ -198,6 +287,39 @@ export function ouvrirMetre({
       tracerMesure(ctx, d.sorte, pts, p?.couleur ?? '#dc2626', Number(p?.epaisseur) || 3, 1, true);
     }
     majConsigne();
+  }
+
+  /** Fond swisstopo (photo pâlie, carte, cadastre), redessiné quand une tuile arrive. */
+  let imagePhoto = 0;
+  function dessinerPhoto(densite) {
+    const { largeur, hauteur } = taille();
+    photo.width = Math.round(largeur * densite);
+    photo.height = Math.round(hauteur * densite);
+    const ctx = photo.getContext('2d');
+    ctx.setTransform(densite, 0, 0, densite, 0, 0);
+    const f = fondM();
+    if (!f.ortho && !f.carte && !f.cadastre) return;
+    dessinerFondSwisstopo(ctx, etat.vue, f, densite, () => {
+      cancelAnimationFrame(imagePhoto);
+      imagePhoto = requestAnimationFrame(() => etat.vue && page.isConnected && dessinerPhoto(densite));
+    });
+  }
+
+  // --- Pastilles Fond / Plan / Points (0.377.0) ---
+  let pastilleOuverte = null;
+  function majPastilles() {
+    const z = page.querySelector('[data-zone="pastilles"]');
+    const f = fondM();
+    const tousPlans = plans().filter((p) => p.visible !== false);
+    const caches = new Set(f.plansCaches ?? []);
+    const caseP = (attr, v, texte, coche) => `<label class="case ligne-menu-plan"><input type="checkbox" ${attr}="${echapper(v)}" ${coche ? 'checked' : ''}> ${texte}</label>`;
+    const menus = {
+      fond: htmlMenuFond({ ortho: f.ortho, carte: f.carte, cadastre: f.cadastre, surfaces: true }, { paleur: f.paleur, paleurCarte: f.paleurCarte }).replace(/<label[^>]*>\s*<input[^>]*data-pastille-fond="surfaces"[\s\S]*?<\/label>/, ''),
+      plan: tousPlans.length ? tousPlans.map((p) => caseP('data-pastille-plan', p.id, echapper(p.nom ?? p.id), !caches.has(p.id))).join('') : '<p class="aide-calage">Aucun plan affiché dans le projet.</p>',
+      points: `${caseP('data-pastille-points', 'points', 'Points levés', f.points !== false)}${caseP('data-pastille-points', 'noms', 'Noms des points', Boolean(f.noms))}${caseP('data-pastille-points', 'autres', 'Mesures des autres postes', f.autres !== false)}`,
+    };
+    const pales = { fond: !f.ortho && !f.carte && !f.cadastre, plan: tousPlans.length > 0 && tousPlans.every((p) => caches.has(p.id)), points: f.points === false };
+    z.innerHTML = htmlPastilles({ ouvert: pastilleOuverte, pales, menus });
   }
 
   function tracerMesure(ctx, sorte, pts, couleur, epaisseur, alpha, enCours = false) {
@@ -238,6 +360,12 @@ export function ouvrirMetre({
   function majConsigne() {
     const z = page.querySelector('[data-zone="consigne"]');
     const d = etat.dessin;
+    const texteConstruction = constructions.consigne();
+    if (texteConstruction) {
+      z.hidden = false;
+      z.innerHTML = `<b>${echapper(texteConstruction)}</b><button type="button" class="bouton-lien" data-action="arreter-construction">Arrêter (Échap)</button>`;
+      return;
+    }
     if (!d) {
       z.innerHTML = '';
       z.hidden = true;
@@ -261,7 +389,8 @@ export function ouvrirMetre({
       if (dd <= tol && (!meilleur || dd < meilleur.d)) meilleur = { d: dd, est: p.est, nord: p.nord };
     }
     if (meilleur) return [meilleur.est, meilleur.nord];
-    const src = sourcesDesPlans(plans().filter((p) => p.visible !== false), pos, tol);
+    const src = sourcesDesPlans(plansMontres(), pos, tol);
+    src.lignes = [...(src.lignes ?? []), ...constructions.sources()];
     for (const mode of ['sommet', 'croisement', 'milieu', 'ligne']) {
       const a = accrocher(mode, pos, tol, src);
       if (a) return [a.est, a.nord];
@@ -290,7 +419,11 @@ export function ouvrirMetre({
     etat.glisse = { x: ev.offsetX, y: ev.offsetY, depart: etat.vue, bouge: false };
   });
   dessus.addEventListener('pointermove', (ev) => {
-    if (etat.dessin) etat.curseur = (() => { const [est, nord] = pointAccroche(ev.offsetX, ev.offsetY); return { est, nord }; })();
+    if (constructions.actif()) {
+      constructions.apercu(pointAccroche(ev.offsetX, ev.offsetY));
+      if (!etat.glisse?.bouge) dessinerPlan();
+    }
+    if (etat.dessin) etat.curseur = (() => { const [est, nord] = constructions.ortho(etat.dessin.points.at(-1), pointAccroche(ev.offsetX, ev.offsetY)); return { est, nord }; })();
     const g = etat.glisse;
     if (g) {
       const [dx, dy] = [ev.offsetX - g.x, ev.offsetY - g.y];
@@ -302,9 +435,17 @@ export function ouvrirMetre({
   dessus.addEventListener('pointerup', (ev) => {
     const g = etat.glisse;
     etat.glisse = null;
-    if (!g || g.bouge || !etat.dessin) return;
-    const pt = pointAccroche(ev.offsetX, ev.offsetY);
+    if (!g || g.bouge) return;
+    if (constructions.actif()) {
+      const brut = versTerrain(ev.offsetX, ev.offsetY, etat.vue);
+      constructions.clic(pointAccroche(ev.offsetX, ev.offsetY), [brut.est, brut.nord], 10 / etat.vue.echelle);
+      page.majBandePage?.();
+      return dessinerPlan();
+    }
+    if (!etat.dessin) return;
     const dernier = etat.dessin.points.at(-1);
+    // 0.377.0 : Ortho (F8) : le point est mis à l'horizontale ou à la verticale du point d'avant.
+    const pt = constructions.ortho(dernier, pointAccroche(ev.offsetX, ev.offsetY));
     if (dernier && Math.hypot(pt[0] - dernier[0], pt[1] - dernier[1]) < 1e-6 && etat.dessin.sorte !== 'nombre') return finirDessin(); // 2e clic au même endroit = finir
     etat.dessin.points.push(pt);
     dessinerPlan();
@@ -329,9 +470,26 @@ export function ouvrirMetre({
       majFiche();
       return dessinerPlan();
     }
+    const bc = ev.target.closest('button[data-construction]');
+    if (bc) {
+      constructions.basculer(bc.dataset.construction);
+      if (constructions.actif()) etat.dessin = null;
+      page.majBandePage?.();
+      return dessinerPlan();
+    }
+    const bp = ev.target.closest('button[data-pastille]');
+    if (bp) {
+      pastilleOuverte = pastilleOuverte === bp.dataset.pastille ? null : bp.dataset.pastille;
+      return majPastilles();
+    }
     const b = ev.target.closest('button[data-action]');
     if (!b) return;
     const a = b.dataset.action;
+    if (a === 'arreter-construction') {
+      constructions.arreter();
+      page.majBandePage?.();
+      return dessinerPlan();
+    }
     const p = choisi();
     if (a === 'retour') return fermer();
     if (a === 'zoom-plus' || a === 'zoom-moins') {
@@ -347,7 +505,7 @@ export function ouvrirMetre({
     }
     if (a === 'ajouter') {
       if (!peutModifier()) return;
-      const poste = nouveauPoste(nouvelId());
+      const poste = nouveauPoste(nouvelId(), couleurLibre(tous()));
       tous().push(poste);
       etat.choisiId = poste.id;
       ouvertes.add('poste');
@@ -365,6 +523,8 @@ export function ouvrirMetre({
     }
     if (!p) return;
     if (a === 'dessiner') {
+      constructions.arreter();
+      page.majBandePage?.();
       etat.dessin = { sorte: sorteDessinee(p.unite), points: [] };
       if (!etat.vue) toutVoir();
       return dessinerPlan();
@@ -375,6 +535,26 @@ export function ouvrirMetre({
       ouvertes.add('mesures');
       enregistrerTout();
       return page.querySelector('[data-mesure-champ="quantite"]:last-of-type')?.focus();
+    }
+    if (a === 'ajouter-validation') {
+      if (!peutModifier()) return;
+      p.validations = validationsPoste(p).map((v) => ({ ...v }));
+      delete p.valide;
+      const reste = Math.round((totalPoste(p) - totalValide(p)) * 1000) / 1000;
+      p.validations.push({ id: nouvelId(), date: aujourdhui(), quantite: reste > 0 ? reste : 0, note: '' });
+      ouvertes.add('validation');
+      return enregistrerTout();
+    }
+    if (a === 'retirer-validation') {
+      if (b.dataset.confirmer !== 'oui') {
+        b.dataset.confirmer = 'oui';
+        b.textContent = 'Retirer ?';
+        return;
+      }
+      if (!peutModifier()) return;
+      p.validations = validationsPoste(p).filter((v) => v.id !== b.dataset.id);
+      delete p.valide;
+      return enregistrerTout();
     }
     if (a === 'retirer-mesure' || a === 'supprimer-poste') {
       // Un 2e toucher confirme (pas de fenêtre).
@@ -405,10 +585,59 @@ export function ouvrirMetre({
     }
   });
 
+  page.addEventListener('input', (ev) => {
+    const t = ev.target;
+    if (t.dataset.pastilleTrans) {
+      const f = fondM();
+      f[t.dataset.pastilleTrans === 'carte' ? 'paleurCarte' : 'paleur'] = Number(t.value);
+      const vivant = page.querySelector(`[data-vivant-trans="${t.dataset.pastilleTrans}"]`);
+      if (vivant) vivant.textContent = `${t.value} %`;
+      dessinerPlan();
+    }
+  });
   page.addEventListener('change', (ev) => {
     const c = ev.target;
+    if (c.dataset.constructionChamp) return constructions.changer(c.dataset.constructionChamp, c.value);
+    if (c.dataset.pastilleTrans) return modifie();
+    if (c.dataset.pastilleFond) {
+      const f = fondM();
+      f[c.dataset.pastilleFond] = c.checked;
+      if (c.dataset.pastilleFond === 'carte' && f.carte) f.ortho = false;
+      if (c.dataset.pastilleFond === 'ortho' && f.ortho) f.carte = false;
+      modifie();
+      majPastilles();
+      return dessinerPlan();
+    }
+    if (c.dataset.pastillePlan) {
+      const caches = new Set(fondM().plansCaches ?? []);
+      if (c.checked) caches.delete(c.dataset.pastillePlan);
+      else caches.add(c.dataset.pastillePlan);
+      fondM().plansCaches = [...caches];
+      modifie();
+      majPastilles();
+      return dessinerPlan();
+    }
+    if (c.dataset.pastillePoints) {
+      fondM()[c.dataset.pastillePoints] = c.checked;
+      modifie();
+      majPastilles();
+      return dessinerPlan();
+    }
     const p = choisi();
     if (!p) return;
+    if (c.dataset.validationChamp) {
+      if (!peutModifier()) return majFiche();
+      p.validations = validationsPoste(p).map((v) => ({ ...v }));
+      delete p.valide;
+      const v = p.validations.find((x) => x.id === c.closest('[data-validation]')?.dataset.validation);
+      if (!v) return majFiche();
+      if (c.dataset.validationChamp === 'quantite') {
+        const q = nombre(c.value);
+        if (q === null && c.value.trim()) return message('Quantité illisible (exemple : 100).', 3000);
+        v.quantite = q;
+      } else v[c.dataset.validationChamp] = c.value;
+      return enregistrerTout({ fiche: c.dataset.validationChamp !== 'note' });
+    }
     if (c.dataset.posteChamp) {
       if (!peutModifier()) return majFiche();
       const cle = c.dataset.posteChamp;
@@ -420,8 +649,6 @@ export function ouvrirMetre({
         if (v === null && c.value.trim()) return message('Quantité illisible (exemple : 125.5).', 3000);
         p.prevu = v;
       } else if (cle === 'epaisseur') p.epaisseur = Math.min(12, Math.max(1, Number(c.value) || 3));
-      else if (cle === 'valide') p.valide = c.checked ? { oui: true, le: aujourdhui() } : null;
-      else if (cle === 'valideLe') p.valide = { ...(p.valide ?? { oui: true }), le: c.value };
       else if (cle === 'unite') {
         if (p.mesures.some((m) => m.sorte !== 'tapee') && sorteDessinee(c.value) !== sorteDessinee(p.unite)) message('Attention : des mesures dessinées ne sont plus dans la même sorte que l\'unité.', 5000);
         p.unite = c.value;
@@ -441,7 +668,21 @@ export function ouvrirMetre({
   });
 
   page.addEventListener('keydown', (ev) => {
-    if (!etat.dessin || ev.target.matches?.('input, textarea, select')) return;
+    if (ev.target.matches?.('input, textarea, select')) return;
+    if (ev.key === 'F8') {
+      ev.preventDefault();
+      constructions.basculer('ortho');
+      page.majBandePage?.();
+      return dessinerPlan();
+    }
+    if (ev.key === 'Escape' && constructions.actif()) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      constructions.arreter();
+      page.majBandePage?.();
+      return dessinerPlan();
+    }
+    if (!etat.dessin) return;
     if (ev.key === 'Enter') {
       ev.preventDefault();
       finirDessin();
@@ -454,6 +695,11 @@ export function ouvrirMetre({
   });
   page.addEventListener('cancel', (ev) => {
     ev.preventDefault();
+    if (constructions.actif()) {
+      constructions.arreter();
+      page.majBandePage?.();
+      return dessinerPlan();
+    }
     if (etat.dessin) {
       etat.dessin = null;
       return dessinerPlan();
@@ -470,6 +716,7 @@ export function ouvrirMetre({
 
   majTableau();
   majFiche();
+  majPastilles();
   requestAnimationFrame(() => toutVoir());
   return { fermer };
 }

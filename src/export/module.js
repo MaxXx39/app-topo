@@ -9,6 +9,7 @@
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { aAcces } from '../reglages/reglages.js';
+import { BOUTON_MISE_EN_PAGE } from './mise-en-page.js';
 
 // [clé, titre, mode minimum (classe seulement-…), ou '' pour tous les modes].
 // 0.146.0 : Plan, Points et Contrôles en grosses tuiles ; le reste derrière « Autres ▾ ».
@@ -72,14 +73,14 @@ export function creerModuleExport(conteneur, actions) {
     else if (quoi === 'paquet') actions.exporterPaquet({ ...choixPaquet }, (texte) => { const zone = panneau('paquet').querySelector('[data-zone="message-paquet"]'); if (zone) zone.textContent = texte; });
   });
   // Choix du paquet (cases, marge, pixel), gardés quand le panneau est redessiné.
-  const choixPaquet = { cadastre: true, cadastrePoints: false, swisstopo: true, formatSurface: 'txt', photo: true, marge: 30, resolution: 0.1 };
+  const choixPaquet = { cadastre: true, cadastrePoints: false, swisstopo: true, surfaceId: '', batiments: true, formatSurface: 'txt', photo: true, marge: 30, resolution: 0.1 };
   conteneur.addEventListener('change', (evenement) => {
     const champ = evenement.target.closest('[data-paquet]');
     if (!champ) return;
     const cle = champ.dataset.paquet;
     if (champ.type === 'checkbox') choixPaquet[cle] = champ.checked;
     else if (cle === 'marge') choixPaquet.marge = Math.min(500, Math.max(0, Number(String(champ.value).replace(',', '.')) || 0));
-    else if (cle === 'formatSurface') choixPaquet.formatSurface = champ.value;
+    else if (cle === 'formatSurface' || cle === 'surfaceId') choixPaquet[cle] = champ.value;
     else choixPaquet[cle] = Number(champ.value);
   });
 
@@ -117,7 +118,7 @@ export function creerModuleExport(conteneur, actions) {
     const nbControles = projet.controles.length;
     panneau('controles').innerHTML = nbControles > 0
       ? `<p class="aide">${nbControles} contrôle(s) et refus notés dans le projet</p>
-        <div class="ligne-outils">${bouton('CSV', 'data-export="controles" data-format="csv"')}${bouton('PDF', 'data-export="controles" data-format="pdf"')}</div>`
+        <div class="ligne-outils">${bouton('CSV', 'data-export="controles" data-format="csv"')}${bouton('PDF', 'data-export="controles" data-format="pdf"')}</div><div class="ligne-mise-en-page">${BOUTON_MISE_EN_PAGE}</div>`
       : '<p class="vide">Aucun contrôle dans ce projet.</p>';
     const nbImplantations = projet.implantations.length;
     panneau('implantations').innerHTML = nbImplantations > 0
@@ -135,6 +136,9 @@ export function creerModuleExport(conteneur, actions) {
       ${case1('cadastre', `Cadastre importé : les lignes <span class="aide">(${nbCadastres})</span>`)}
       ${case1('cadastrePoints', 'Avec les points du cadastre')}
       ${case1('swisstopo', `Surface Swisstopo <span class="aide">(${nbSwisstopo})</span>`)}
+      ${nbSwisstopo > 1 ? `<div class="champs-export"><label>Laquelle
+          <select data-paquet="surfaceId"><option value="" ${choixPaquet.surfaceId ? '' : 'selected'}>Toutes (${nbSwisstopo})</option>${projet.surfaces.filter((x) => x.type === 'swisstopo').map((x) => `<option value="${echapper(x.id)}" ${x.id === choixPaquet.surfaceId ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}</select></label></div>` : ''}
+      ${case1('batiments', `Bâtiments swisstopo (DXF) <span class="aide">(${(projet.plansDxf ?? []).filter((p) => p.batiments && !p.contenu?.maquette).length})</span>`)}
       <div class="champs-export">
         <label>Surface Swisstopo en
           <select data-paquet="formatSurface">${[['txt', 'TXT (points)'], ['dxf', 'DXF (faces 3D)']].map(([v, t]) => `<option value="${v}" ${v === choixPaquet.formatSurface ? 'selected' : ''}>${t}</option>`).join('')}</select>

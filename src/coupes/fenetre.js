@@ -62,7 +62,7 @@ const CLE_POSITION = 'topo-fenetre-coupe'; // position et taille de la fenêtre 
  * Renvoie { ouvrir(idCoupe?), fermer(), rafraichir(), estOuverte(), reduire(), restaurer() }.
  */
 export function creerFenetreCoupes(options) {
-  const { obtenirCartouche, message, obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, obtenirMaquettes = () => [], obtenirReseaux = () => [], obtenirLimites = () => [], commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange } = options;
+  const { obtenirCartouche, message, obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, obtenirMaquettes = () => [], obtenirReseaux = () => [], obtenirLimites = () => [], commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange, obtenirParent = () => document.body } = options;
   let fenetre = null;
   let choisie = null; // id de la coupe réglée dans le panneau
   let reduite = false;
@@ -95,6 +95,12 @@ export function creerFenetreCoupes(options) {
     if (!fenetre) creer();
     if (idCoupe) choisie = idCoupe;
     reduite = false;
+    // 0.377.0 : la fenêtre peut s'ouvrir dans une page plein écran (Plateformes) : une page modale bloque ce qui est derrière.
+    const parent = obtenirParent() ?? document.body;
+    if (fenetre.parentElement !== parent) {
+      if (fenetre.open) fenetre.close();
+      parent.append(fenetre);
+    }
     if (!fenetre.open) fenetre.show(); // pas modale : le plan reste utilisable (tracé, glisser les bouts)
     afficher();
     // Aucune coupe : on commence la première tout de suite.
@@ -265,7 +271,7 @@ export function creerFenetreCoupes(options) {
       nord: coupe.debut.nord + (d / longueur) * (coupe.fin.nord - coupe.debut.nord),
     });
     const surfaces = obtenirSurfaces().filter((s) => !masques.has(s.id));
-    const profils = surfaces.map((s) => ({ nom: s.nom, nature: s.nature, lignes: obtenirProfil(s.id, coupe) }));
+    const profils = surfaces.map((s) => ({ nom: s.nom, nature: s.nature, couleur: s.couleur ?? null, lignes: obtenirProfil(s.id, coupe) }));
     const points = coupe.points === false
       ? []
       : pointsPresDeCoupe(obtenirPoints(), coupe.debut, coupe.fin, coupe.distancePoints ?? DISTANCE_POINTS_DEPART).map((p) => {
@@ -281,7 +287,7 @@ export function creerFenetreCoupes(options) {
     const arrieres = [];
     for (const l of lignesDeProfondeur(coupe.debut, coupe.fin, coupe.profondeur ?? 0)) {
       objets.unshift(...couper(l.debut, l.fin, true));
-      for (const s of surfaces) arrieres.push({ couleur: couleurCoupe(s.nature), lignes: obtenirProfil(s.id, l) });
+      for (const s of surfaces) arrieres.push({ couleur: s.couleur ?? couleurCoupe(s.nature), lignes: obtenirProfil(s.id, l) });
     }
     const reseaux = masques.has('reseaux') ? [] : obtenirReseaux();
     const terrainEn = (d) => {
@@ -448,7 +454,7 @@ export function creerFenetreCoupes(options) {
       <h4>Éléments</h4>
       ${surfaces.length === 0 ? '<p class="vide">Aucune surface montrée sur le plan.</p>' : surfaces.map((s) => `
         <label class="case"><input type="checkbox" data-champ="surface" data-id="${s.id}" ${masques.has(s.id) ? '' : 'checked'} />
-          <span class="carre-legende" style="background: rgb(${couleurCoupe(s.nature).join(',')})"></span>${echapper(s.nom)}</label>`).join('')}
+          <span class="carre-legende" style="background: rgb(${(s.couleur ?? couleurCoupe(s.nature)).join(',')})"></span>${echapper(s.nom)}</label>`).join('')}
       ${maquettes.map((m) => `
         <label class="case"><input type="checkbox" data-champ="surface" data-id="${m.id}" ${masques.has(m.id) ? '' : 'checked'} />
           <span class="carre-legende" style="background: ${m.batiments ? '#64748b' : '#a16207'}"></span>${echapper(m.nom)}</label>`).join('')}

@@ -8,12 +8,15 @@ import { txtPoints } from './points.js';
 import { emprisePhoto, fabriquerGeotiff, PIXELS_MAX } from './geotiff.js';
 import { planDuCadastre } from '../plan/listes-points.js';
 import { nomDeFichierProjet } from '../projet/projet.js';
+import { genererDxfPlan } from './dxf-recale.js';
 
 /** Ce que le projet peut donner : { cadastres: [{ leve, plan }], surfaces (swisstopo) }. */
 export function contenuDuPaquet(projet) {
   return {
     cadastres: projet.leves.filter((l) => l.cadastre).map((leve) => ({ leve, plan: planDuCadastre(projet, leve) })),
     surfaces: projet.surfaces.filter((s) => s.type === 'swisstopo'),
+    // 0.377.0 : bâtiments swisstopo (plans 2D « Bâtiment Swisstopo N », pas les maquettes 3D)
+    batiments: (projet.plansDxf ?? []).filter((p) => p.batiments && !p.contenu?.maquette && p.contenu),
   };
 }
 
@@ -23,10 +26,12 @@ export function contenuDuPaquet(projet) {
  * Renvoie { blob, nom } ou { erreur }.
  */
 export async function fabriquerPaquet(projet, options, { trianglesDe, pointsDe, dire = () => {} }) {
-  const { cadastres, surfaces } = contenuDuPaquet(projet);
+  const { cadastres, surfaces, batiments } = contenuDuPaquet(projet);
   const cadastresVoulus = options.cadastre ? cadastres : [];
-  const surfacesVoulues = options.swisstopo ? surfaces : [];
-  if (cadastresVoulus.length + surfacesVoulues.length === 0) return { erreur: 'Rien à exporter : coche le cadastre ou la surface Swisstopo (ou importe-les d\'abord).' };
+  // 0.377.0 (demande du 30.11) : plusieurs surfaces Swisstopo : celle choisie (options.surfaceId ; vide = toutes)
+  const surfacesVoulues = options.swisstopo ? surfaces.filter((s) => !options.surfaceId || s.id === options.surfaceId) : [];
+  const batimentsVoulus = options.batiments ? batiments : [];
+  if (cadastresVoulus.length + surfacesVoulues.length + batimentsVoulus.length === 0) return { erreur: 'Rien à exporter : coche le cadastre, la surface Swisstopo ou les bâtiments (ou importe-les d\'abord).' };
   const fichiers = [];
   const base = nomDeFichierProjet(projet);
   const nomPaquet = nomFichierExport(base, 'cadastre_swisstopo');
@@ -48,10 +53,13 @@ export async function fabriquerPaquet(projet, options, { trianglesDe, pointsDe, 
     const points = surfacesVoulues.flatMap((s) => pointsDe(s) ?? []);
     fichiers.push([`${base}_swisstopo_points.txt`, new TextEncoder().encode(txtPoints(points))]);
   }
+  // Bâtiments : un DXF par plan de bâtiments (emprises, nom, altitudes), en MN95.
+  for (const b of batimentsVoulus) fichiers.push([`${nomFichierExport(base, String(b.nom).replace(/\s+/g, '_'))}.dxf`, octetsDxf(genererDxfPlan(b))]);
   if (fichiers.length === 0) return { erreur: 'Rien à exporter : le cadastre n\'a pas de lignes (coche « Points du cadastre » si tu veux ses points).' };
   if (options.photo) {
     // La photo couvre tous les points exportés (cadastre et surface), avec la marge choisie.
-    const points = [...cadastresVoulus.flatMap(({ leve }) => leve.points), ...surfacesVoulues.flatMap((s) => pointsDe(s) ?? [])];
+    const points = [...cadastresVoulus.flatMap(({ leve }) => leve.points), ...surfacesVoulues.flatMap((s) => pointsDe(s) ?? []),
+      ...batimentsVoulus.flatMap((b) => (b.contenu?.traits ?? []).flatMap((t) => [0, 2].filter((i) => t.p.length > i).map((i) => ({ est: (b.origine?.est ?? 0) + t.p[i], nord: (b.origine?.nord ?? 0) + t.p[i + 1] }))))];
     const emprise = emprisePhoto(points, options.marge, options.resolution);
     if (!emprise) return { erreur: 'Photo aérienne : aucun point sur lequel la placer.' };
     if (emprise.largeur * emprise.hauteur > PIXELS_MAX) {

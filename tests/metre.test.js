@@ -28,3 +28,23 @@ describe('Métré', () => {
     expect(csv).toContain('"Fouille";"m³";10.000;0.000');
   });
 });
+
+describe('Métré 0.377.0 : couleurs et validations datées', async () => {
+  const m = await import('../src/topo/metre.js');
+  it('couleur libre pour un nouveau poste', () => {
+    expect(m.couleurLibre([])).toBe('#dc2626');
+    expect(m.couleurLibre([{ couleur: '#dc2626' }])).toBe('#2563eb');
+  });
+  it('situations qui s\'ajoutent', () => {
+    const p = { ...m.nouveauPoste('a'), mesures: [m.nouvelleMesure('x', '2027-01-01', { quantite: 200 })] };
+    p.validations = [{ id: '2', date: '2027-02-01', quantite: 100 }, { id: '1', date: '2027-01-01', quantite: 100 }];
+    expect(m.totalValide(p)).toBe(200);
+    expect(m.situationsCumulees(p).map((v) => v.cumul)).toEqual([100, 200]);
+    expect(m.csvMetre([p])).toContain('2027-01-01: 100.000 / 2027-02-01: 100.000');
+  });
+  it('ancien « validé » lu comme une validation de tout le métré', () => {
+    const p = { ...m.nouveauPoste('a'), mesures: [m.nouvelleMesure('x', '2027-01-01', { quantite: 50 })], valide: { oui: true, le: '2027-03-01' } };
+    delete p.validations;
+    expect(m.totalValide(p)).toBe(50);
+  });
+});

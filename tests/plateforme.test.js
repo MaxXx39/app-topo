@@ -397,3 +397,19 @@ describe('remblai contre un ouvrage (0.307.0)', () => {
     expect(bandeRemblai(bat, 3, i)).toEqual([[10, 0], [10, 8], [13, 8], [13, 0]]);
   });
 });
+
+describe('0.377.0 : plateforme qui épouse une surface', async () => {
+  const { pointsPourEpouser, altitudesAuto } = await import('../src/topo/plateforme.js');
+  const P = (est, nord, altitude) => ({ est, nord, altitude });
+  const tri = [[P(0, 0, 400), P(10, 0, 401), P(5, 5, 405)], [P(10, 0, 401), P(10, 10, 402), P(5, 5, 405)]];
+  const carre = [{ est: 1, nord: 1 }, { est: 9, nord: 1 }, { est: 9, nord: 9 }, { est: 1, nord: 9 }];
+  it('les sommets de la surface dans la plateforme deviennent des points intérieurs (+ épaisseur)', () => {
+    const r = pointsPourEpouser(tri, carre, -0.3);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ est: 5, nord: 5, alt: 404.7 });
+  });
+  it('angles : altitude de la surface + épaisseur', () => {
+    const a = altitudesAuto([{ nom: 'A', est: 5, nord: 5 }], { mode: 'epouse', valeur: 0.2 }, null, () => 405);
+    expect(a[0].alt).toBeCloseTo(405.2, 6);
+  });
+});

@@ -80,7 +80,7 @@ function signatureDe(d) {
  *   auteur() : nom de l'appareil ou de l'utilisateur (noté dans la vue)
  * Renvoie { ouvrir(), fermer(), rafraichir(), estOuverte() }.
  */
-export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCartouche = () => ({}), message = () => {}, obtenirProjet = () => null, lectureSeule = () => false, quandChange = () => {}, auteur = () => '' }) {
+export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDonnees, altitudeReference, obtenirCartouche = () => ({}), message = () => {}, obtenirProjet = () => null, lectureSeule = () => false, quandChange = () => {}, auteur = () => '' }) {
   let fenetre = null;
   let moteur = null; // scène three.js (moteur-3d.js)
   let elements = [];
@@ -139,6 +139,12 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
   async function ouvrir() {
     if (autreFenetre && !autreFenetre.closed) autreFenetre.focus();
     if (!fenetre) creer();
+    // 0.377.0 : la fenêtre peut s'ouvrir dans une page plein écran (Plateformes) : une page modale bloque ce qui est derrière.
+    const parent = obtenirParent() ?? document.body;
+    if (fenetre.ownerDocument === document && fenetre.parentElement !== parent) {
+      if (fenetre.open) fenetre.close();
+      parent.append(fenetre);
+    }
     if (!fenetre.open) fenetre.show(); // pas modale : le plan reste utilisable à côté (PC)
     preparerElements();
     afficherPanneau();

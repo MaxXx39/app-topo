@@ -54,3 +54,21 @@ describe('ZIP cadastre + swisstopo', () => {
     expect(r.erreur).toMatch(/Rien à exporter/);
   });
 });
+
+describe('0.377.0 : paquet avec bâtiments et une seule surface Swisstopo', () => {
+  const lire = async (r) => new TextDecoder('latin1').decode(new Uint8Array(await r.blob.arrayBuffer()));
+  const p2 = {
+    nom: 'Essai',
+    leves: [],
+    plansDxf: [{ nom: 'Bâtiment Swisstopo 1', batiments: true, origine: { est: 2500000, nord: 1100000 }, calques: [{ nom: 'BAT' }], contenu: { traits: [{ c: 0, p: [0, 0, 5, 0, 5, 5], f: true }], textes: [] } }],
+    surfaces: [{ id: 'a', type: 'swisstopo', nom: 'SW A', points: [{ nom: 'A-1', est: 1, nord: 1, altitude: 1 }] }, { id: 'b', type: 'swisstopo', nom: 'SW B', points: [{ nom: 'B-1', est: 1, nord: 1, altitude: 1 }] }],
+  };
+  const aides = { trianglesDe: () => [], pointsDe: (s) => s.points };
+  it('bâtiments en DXF, surface choisie seulement', async () => {
+    const r = await fabriquerPaquet(p2, { batiments: true, swisstopo: true, surfaceId: 'b', photo: false }, aides);
+    const t = await lire(r);
+    expect(t).toContain('timent_Swisstopo_1');
+    expect(t).toContain('B-1');
+    expect(t).not.toContain('A-1');
+  });
+});

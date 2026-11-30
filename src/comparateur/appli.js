@@ -40,7 +40,7 @@ export function ouvrirComparateur({ projet, modifie, qui = () => '', enregistrer
   projet.comparaisons ??= [];
   const page = document.createElement('dialog');
   page.className = 'page-comparateur';
-  habillerPage(page, { couleur: '#0e7490', titre: 'Comparer des PDF' });
+  habillerPage(page, { couleur: '#0369a1', titre: 'Comparer des PDF' });
   document.body.append(page);
   page.showModal();
 
