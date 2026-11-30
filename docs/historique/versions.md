@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.369.0 — Coupe : profondeur, maquettes IFC, bâtiments 3D, réseaux, cadastre, mesures (2e lot du 30.11)
+- **Éléments** cochables par coupe (`coupe.masques` : id de surface ou de maquette, `'reseaux'`, `'cadastre'`) : maquettes IFC et bâtiments swisstopo 3D coupés (`coupeVerticale`, `maquettesPourCoupe` de plan/coupe-ifc.js ; bâtiments en gris), réseaux (`tuyauxSurCoupe` : tuyau en ellipse posé sur le FE, tranchée en pointillé, terrain = surface de référence), limites du cadastre montré (`croisementsAvecLignes`, posées sur la surface de référence : règle du Z).
+- **Profondeur de vue** (« à tester ») : Aucune (départ), 1, 2, 5, 10 m, Libre (0 à 100 m) ; jusqu'à 10 lignes parallèles derrière la coupe, du côté du regard (`lignesDeProfondeur`) : surfaces et maquettes y sont coupées et dessinées estompées.
+- **📏 Mesurer** : 2 touchers sur le dessin de la coupe (accroche au sommet dessiné le plus proche, 2,5 mm) → horizontale, Δh, pente en % (`mesureDansCoupe`), gardées dans la coupe (`coupe.mesures`), retirées par ✕.
+- **Pas encore** : ces éléments ne sont pas dans le PDF du plan (0.370.0 : export PDF / DXF / image).
+
 ## 0.368.0 — Fenêtre Coupe (1er lot de la refonte Coupes / 3D, demandes du 30.11, Intermédiaire)
 - **Décisions du 30.11** : Coupe et 3D refaites en profondeur, sur tous les appareils, en **Intermédiaire** ; l'ancien écran des coupes de Calculs › Volumes est **remplacé** (coupes reprises) ; coupes en **nombre libre**, tracées sur le plan, **pas de coupe brisée** ; plusieurs coupes visibles ensemble ; sens du regard « Inverser » ; profondeur de vue (Aucune au départ ; 1, 2, 5, 10 m, libre : 0.369.0) ; points proches 0,5 / 1 / 2 / 5 m (1 m au départ) ; PC = fenêtre flottante, tablette / téléphone = plein écran + tiroir « ⚙ Réglages » ; **harmoniser toujours avec les autres applis**. 3D : three.js accepté ; vues enregistrées dans le projet (partagées par Drive) ; aérienne swisstopo sur les surfaces et les toits des bâtiments 3D ; l'Effet 3D de Plans de chantier ne change pas.
 - **Règle du Z (30.11)** : objet à moins de 50 m (±) du terrain de référence = dessiné à son Z ; objet à Z = 0 (ou plus loin) = posé sur la surface de référence (`topo/altitude-reference.js`, `altitudeAUtiliser`, `ECART_MAX_TERRAIN`). Dans la coupe : point posé = rond vide. Surface de référence de la coupe : la 1re surface terrain montrée, sinon la 1re surface montrée (`altitudeReferenceCoupe`, main.js).

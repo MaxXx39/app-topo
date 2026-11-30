@@ -5,7 +5,7 @@
 // Les longueurs sont à une échelle normalisée (1:200, 1:500...) ; les hauteurs à la même échelle
 // (×1) ou deux fois plus grandes (×2).
 import { ECHELLES } from '../export/echelle.js';
-import { cotesLongueur, cotesAltitude, longueurCoupe } from '../topo/coupe.js';
+import { cotesLongueur, cotesAltitude, longueurCoupe, mesureDansCoupe } from '../topo/coupe.js';
 import { formaterNombre } from '../topo/format.js';
 import { echapper as echapperSvg } from '../outils/echapper.js';
 
@@ -41,14 +41,26 @@ const MARGES = { gauche: 17, droite: 4, haut: 7, bas: 7 };
  *   courbes: [{ nom, couleur, lignes: [[{ x, y }]] }],
  *   cotesX: [{ x, texte }], cotesY: [{ y, texte }], extremites: [{ x, texte }] }
  */
-export function preparerDessinCoupe(coupe, profils, largeur, hauteur, { points = [] } = {}) {
+export function preparerDessinCoupe(coupe, profils, largeur, hauteur, { points = [], objets = [], tuyaux = [], limites = [], arrieres = [], mesures = [] } = {}) {
   const traverses = profils.filter((p) => p.lignes.length > 0);
   // 0.368.0 : points proches de la coupe [{ nom, distance, altitude, posee }] (posee : posé sur la surface, son Z n'est pas utilisé).
   const pointsVus = points.filter((p) => Number.isFinite(p.altitude));
-  if (traverses.length === 0 && pointsVus.length === 0) return null;
+  // 0.369.0 : objets coupés (maquettes IFC, bâtiments swisstopo : [{ points: [{ x (m), z }], ferme, couleur, pale }]),
+  // tuyaux des réseaux ([{ x, fe, diametre, etirement, couleur, forme }]), limites du cadastre ([{ distance, altitude }]),
+  // profils de la profondeur de vue ([{ couleur, lignes }], estompés), mesures ([{ a, b }] en { distance, altitude }).
+  const arrieresVus = arrieres.filter((p) => p.lignes.length > 0);
+  const limitesVues = limites.filter((l) => Number.isFinite(l.altitude));
+  if (traverses.length === 0 && pointsVus.length === 0 && objets.length === 0 && tuyaux.length === 0 && arrieresVus.length === 0) return null;
   const longueur = longueurCoupe(coupe.debut, coupe.fin);
   const exageration = EXAGERATIONS_COUPE.includes(coupe.exageration) ? coupe.exageration : 1;
-  const altitudes = [...traverses.flatMap((p) => p.lignes.flat().map((point) => point.altitude)), ...pointsVus.map((p) => p.altitude)];
+  const altitudes = [
+    ...traverses.flatMap((p) => p.lignes.flat().map((point) => point.altitude)),
+    ...arrieresVus.flatMap((p) => p.lignes.flat().map((point) => point.altitude)),
+    ...pointsVus.map((p) => p.altitude),
+    ...objets.flatMap((o) => o.points.map((p) => p.z)),
+    ...tuyaux.flatMap((t) => [t.fe, t.fe + (t.diametre ?? 0), ...(t.forme ?? []).map((p) => p.z)]),
+    ...limitesVues.map((l) => l.altitude),
+  ].filter(Number.isFinite);
   const altitudeMin = Math.min(...altitudes);
   // Coupe toute plate : on garde 1 m de hauteur pour l'échelle des hauteurs.
   const altitudeMax = Math.max(...altitudes) - altitudeMin < 0.01 ? altitudeMin + 1 : Math.max(...altitudes);
@@ -101,6 +113,30 @@ export function preparerDessinCoupe(coupe, profils, largeur, hauteur, { points =
     cotesX: cotesLongueur(longueur).map((distance) => ({ x: versX(distance), texte: formaterNombre(distance) })),
     cotesY,
     points: pointsVus.map((p) => ({ x: versX(p.distance), y: versY(p.altitude), nom: p.nom, posee: Boolean(p.posee) })),
+    arrieres: arrieresVus.map(({ couleur, lignes }) => ({ couleur, lignes: lignes.map((ligne) => ligne.map((p) => ({ x: versX(p.distance), y: versY(p.altitude) }))) })),
+    objets: objets.map((o) => ({ couleur: o.couleur, ferme: o.ferme, pale: Boolean(o.pale), points: o.points.map((p) => ({ x: versX(p.x), y: versY(p.z) })) })),
+    // Tuyau : ellipse (coupé de biais, il paraît plus large) posée sur le FE ; tranchée si elle est connue.
+    tuyaux: tuyaux.map((t) => {
+      const diametre = t.diametre ?? 0;
+      return {
+        couleur: t.couleur,
+        cx: versX(t.x),
+        cy: versY(t.fe + diametre / 2),
+        rx: Math.max(0.6, (diametre / 2) * (t.etirement ?? 1) * mmParMetre),
+        ry: Math.max(0.6, (diametre / 2) * mmParMetreHauteur),
+        forme: (t.forme ?? []).map((p) => ({ x: versX(p.x), y: versY(p.z) })),
+      };
+    }),
+    limites: limitesVues.map((l) => ({ x: versX(l.distance), y: versY(l.altitude) })),
+    mesures: mesures.map(({ a, b }) => {
+      const m = mesureDansCoupe(a, b);
+      const texte = `${formaterNombre(m.horizontale)} m · Δh ${formaterNombre(m.denivele)} m${m.pente == null ? '' : ` · ${m.pente.toFixed(1)} %`}`;
+      return { x1: versX(a.distance), y1: versY(a.altitude), x2: versX(b.distance), y2: versY(b.altitude), texte };
+    }),
+    // Retour du dessin vers la coupe (outil Mesurer) : distance (m) et altitude (m) d'un point du dessin (mm).
+    versDistance: (x) => (x - cadre.x) / mmParMetre,
+    versAltitude: (y) => altitudeMin + (yBas - y) / mmParMetreHauteur,
+    longueur,
     extremites: [
       { x: versX(0), texte: coupe.nom },
       { x: versX(longueur), texte: `${coupe.nom}'` },
@@ -133,6 +169,23 @@ export function coupeEnSvg(dessin, largeur) {
   for (const { x, texte } of dessin.extremites) {
     morceaux.push(`<text x="${x}" y="${cadre.y - 1.5}" text-anchor="middle" class="extremite">${texte}</text>`);
   }
+  // 0.369.0 : profondeur de vue (estompée, derrière), objets coupés, tranchées et tuyaux, limites du cadastre.
+  for (const { couleur, lignes } of dessin.arrieres ?? []) {
+    for (const ligne of lignes) morceaux.push(`<polyline points="${ligne.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')}" stroke="${rvb(couleur)}" class="profil arriere" />`);
+  }
+  for (const o of dessin.objets ?? []) {
+    const pts = o.points.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+    morceaux.push(o.ferme
+      ? `<polygon points="${pts}" class="${o.pale ? 'objet-coupe pale' : 'objet-coupe'}" style="stroke:${o.couleur};fill:${o.couleur}33" />`
+      : `<polyline points="${pts}" class="${o.pale ? 'objet-coupe pale' : 'objet-coupe'}" style="stroke:${o.couleur}" />`);
+  }
+  for (const t of dessin.tuyaux ?? []) {
+    if (t.forme.length > 1) morceaux.push(`<polyline points="${t.forme.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')}" class="tranchee-coupe" />`);
+    morceaux.push(`<ellipse cx="${t.cx.toFixed(2)}" cy="${t.cy.toFixed(2)}" rx="${t.rx.toFixed(2)}" ry="${t.ry.toFixed(2)}" class="tuyau-coupe" style="stroke:${t.couleur};fill:${t.couleur}55" />`);
+  }
+  for (const l of dessin.limites ?? []) {
+    morceaux.push(`<line x1="${l.x.toFixed(2)}" y1="${(l.y - 3).toFixed(2)}" x2="${l.x.toFixed(2)}" y2="${(l.y + 1).toFixed(2)}" class="limite-coupe" />`);
+  }
   // Profils des surfaces
   for (const { couleur, lignes } of dessin.courbes) {
     for (const ligne of lignes) {
@@ -143,6 +196,12 @@ export function coupeEnSvg(dessin, largeur) {
   for (const p of dessin.points ?? []) {
     morceaux.push(`<circle cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="0.9" class="${p.posee ? 'point-coupe pose' : 'point-coupe'}" />`);
     morceaux.push(`<text x="${p.x.toFixed(2)}" y="${(p.y - 1.5).toFixed(2)}" text-anchor="middle" class="nom-point-coupe">${echapperSvg(p.nom)}</text>`);
+  }
+  // Mesures (cote et pente) : trait pointillé entre les 2 points, texte au milieu.
+  for (const m of dessin.mesures ?? []) {
+    morceaux.push(`<line x1="${m.x1.toFixed(2)}" y1="${m.y1.toFixed(2)}" x2="${m.x2.toFixed(2)}" y2="${m.y2.toFixed(2)}" class="mesure-coupe" />`);
+    for (const [x, y] of [[m.x1, m.y1], [m.x2, m.y2]]) morceaux.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="0.7" class="bout-mesure-coupe" />`);
+    morceaux.push(`<text x="${((m.x1 + m.x2) / 2).toFixed(2)}" y="${(Math.min(m.y1, m.y2) - 1.5).toFixed(2)}" text-anchor="middle" class="texte-mesure-coupe">${echapperSvg(m.texte)}</text>`);
   }
   return `<svg class="dessin-coupe" viewBox="0 0 ${largeur} ${hauteur}" role="img" aria-label="${dessin.titre}">${morceaux.join('')}</svg>`;
 }

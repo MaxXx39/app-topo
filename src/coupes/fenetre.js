@@ -12,8 +12,10 @@
 import { formaterNombre } from '../topo/format.js';
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
-import { longueurCoupe, pointsPresDeCoupe } from '../topo/coupe.js';
-import { nouvelleCoupe, DISTANCES_POINTS, DISTANCE_POINTS_DEPART } from './donnees.js';
+import { longueurCoupe, pointsPresDeCoupe, croisementsAvecLignes, lignesDeProfondeur, mesureDansCoupe } from '../topo/coupe.js';
+import { coupeVerticale } from '../topo/ifc.js';
+import { tuyauxSurCoupe, couleurDuType } from '../topo/reseau.js';
+import { nouvelleCoupe, DISTANCES_POINTS, DISTANCE_POINTS_DEPART, PROFONDEURS } from './donnees.js';
 import { altitudeAUtiliser } from '../topo/altitude-reference.js';
 import { preparerDessinCoupe, coupeEnSvg, texteEchellesCoupe, couleurCoupe, EXAGERATIONS_COUPE } from './dessin.js';
 import { estDansAppliAndroid, estDansAppliWindows } from '../android/pont.js';
@@ -50,13 +52,15 @@ function ecrirePosition(position) {
  * - obtenirProfil(surfaceId, coupe) : lignes du profil de cette surface (voir profilSurface)
  * - obtenirPoints() : points montrés sur le plan [{ nom, est, nord, altitude }]
  * - altitudeReference(est, nord) : altitude de la surface de référence (m) ou null
+ * - obtenirMaquettes() : maquettes IFC et bâtiments swisstopo 3D montrés (voir maquettesPourCoupe)
+ * - obtenirReseaux() : réseaux du projet (projet.canalisations) ; obtenirLimites() : lignes du cadastre montré
  * - commencerTrace(coupe), arreterTrace(), traceEnCours() : tracé sur le plan (2 touchers)
  * - lectureSeule() : vrai si le projet ne peut pas être modifié (main Drive chez un autre) ; dit pourquoi
  * - quandChange() : après chaque modification
  * Renvoie { ouvrir(idCoupe?), fermer(), rafraichir(), estOuverte(), reduire(), restaurer() }.
  */
 export function creerFenetreCoupes(options) {
-  const { obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange } = options;
+  const { obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, obtenirMaquettes = () => [], obtenirReseaux = () => [], obtenirLimites = () => [], commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange } = options;
   let fenetre = null;
   let choisie = null; // id de la coupe réglée dans le panneau
   let reduite = false;
@@ -64,6 +68,8 @@ export function creerFenetreCoupes(options) {
   let panneauReplie = false;
   let prevu = false;
   let placeFlottante = null; // style de la fenêtre flottante pendant qu'elle est réduite
+  let mesure = null; // outil Mesurer : { id (coupe), a: { distance, altitude } ou null }
+  const dessins = new Map(); // dernier dessin de chaque coupe (pour l'outil Mesurer)
 
   const coupes = () => obtenirProjet()?.coupes ?? [];
   const coupeChoisie = () => coupes().find((c) => c.id === choisie) ?? coupes()[0] ?? null;
@@ -78,6 +84,7 @@ export function creerFenetreCoupes(options) {
       fermer();
     });
     fenetre.addEventListener('click', cliquer);
+    fenetre.addEventListener('pointerdown', toucherDessin);
     fenetre.addEventListener('change', changer);
     if (fenetre.classList.contains('flottante')) {
       const position = lirePosition();
@@ -217,6 +224,15 @@ export function creerFenetreCoupes(options) {
     if (action === 'ajouter') return ajouter();
     if (!coupe) return;
     if (action === 'retracer') return tracer(coupe);
+    if (action === 'mesurer') {
+      mesure = mesure?.id === coupe.id ? null : { id: coupe.id, a: null };
+      return afficher();
+    }
+    if (action === 'retirer-mesure') {
+      coupe.mesures = (coupe.mesures ?? []).filter((_, i) => i !== Number(cible.dataset.rang));
+      quandChange();
+      return afficher();
+    }
     if (action === 'inverser' && coupe.debut && coupe.fin) {
       // Regarder de l'autre côté = échanger le début et la fin (A reste à gauche du dessin).
       [coupe.debut, coupe.fin] = [coupe.fin, coupe.debut];
@@ -247,6 +263,14 @@ export function creerFenetreCoupes(options) {
     else if (champ === 'pdf') coupe.dansPdf = cible.checked;
     else if (champ === 'points') coupe.points = cible.checked;
     else if (champ === 'distance-points') coupe.distancePoints = Number(cible.value);
+    else if (champ === 'profondeur') {
+      // « libre » : la valeur tapée dans le champ à côté (m, 0 à 100).
+      coupe.profondeur = cible.value === 'libre' ? (coupe.profondeur > 0 && !PROFONDEURS.includes(coupe.profondeur) ? coupe.profondeur : 3) : Number(cible.value);
+    } else if (champ === 'profondeur-libre') {
+      const v = Number(cible.value.replace(',', '.'));
+      if (!(v >= 0 && v <= 100)) return afficher();
+      coupe.profondeur = v;
+    }
     else if (champ === 'surface') {
       const masques = new Set(coupe.masques ?? []);
       if (cible.checked) masques.delete(cible.dataset.id);
@@ -263,22 +287,94 @@ export function creerFenetreCoupes(options) {
     afficher();
   }
 
-  /** Dessin d'une coupe : surfaces cochées et points proches (posés sur la surface si leur Z n'est pas cru). */
+  /**
+   * Dessin d'une coupe : surfaces cochées, points proches (posés sur la surface si leur Z n'est pas cru), maquettes IFC et
+   * bâtiments coupés, tuyaux des réseaux, limites du cadastre (posées sur la surface), profondeur de vue (estompée), mesures.
+   */
   function dessinDe(coupe) {
     if (!coupe.debut || !coupe.fin) return null;
     const masques = new Set(coupe.masques ?? []);
-    const profils = obtenirSurfaces()
-      .filter((s) => !masques.has(s.id))
-      .map((s) => ({ nom: s.nom, nature: s.nature, lignes: obtenirProfil(s.id, coupe) }));
+    const longueur = longueurCoupe(coupe.debut, coupe.fin) || 1;
+    const position = (d) => ({
+      est: coupe.debut.est + (d / longueur) * (coupe.fin.est - coupe.debut.est),
+      nord: coupe.debut.nord + (d / longueur) * (coupe.fin.nord - coupe.debut.nord),
+    });
+    const surfaces = obtenirSurfaces().filter((s) => !masques.has(s.id));
+    const profils = surfaces.map((s) => ({ nom: s.nom, nature: s.nature, lignes: obtenirProfil(s.id, coupe) }));
     const points = coupe.points === false
       ? []
       : pointsPresDeCoupe(obtenirPoints(), coupe.debut, coupe.fin, coupe.distancePoints ?? DISTANCE_POINTS_DEPART).map((p) => {
-        const t = p.distance / (longueurCoupe(coupe.debut, coupe.fin) || 1);
-        const est = coupe.debut.est + t * (coupe.fin.est - coupe.debut.est);
-        const nord = coupe.debut.nord + t * (coupe.fin.nord - coupe.debut.nord);
-        return { ...p, ...altitudeAUtiliser(p.altitude, altitudeReference(est, nord)) };
+        const ici = position(p.distance);
+        return { ...p, ...altitudeAUtiliser(p.altitude, altitudeReference(ici.est, ici.nord)) };
       });
-    return preparerDessinCoupe(coupe, profils, DESSIN.largeur, DESSIN.hauteur, { points });
+    // Maquettes IFC et bâtiments swisstopo 3D : coupés par la ligne (et par les lignes de la profondeur, estompés).
+    const maquettes = obtenirMaquettes().filter((m) => !masques.has(m.id));
+    const couper = (debut, fin, pale) => maquettes.flatMap((m) => coupeVerticale(m.maquette, debut, fin)
+      .filter((o) => !m.cache.has(o.type))
+      .map((o) => ({ ...o, couleur: m.batiments ? '#64748b' : o.couleur, pale })));
+    const objets = couper(coupe.debut, coupe.fin, false);
+    const arrieres = [];
+    for (const l of lignesDeProfondeur(coupe.debut, coupe.fin, coupe.profondeur ?? 0)) {
+      objets.unshift(...couper(l.debut, l.fin, true));
+      for (const s of surfaces) arrieres.push({ couleur: couleurCoupe(s.nature), lignes: obtenirProfil(s.id, l) });
+    }
+    const reseaux = masques.has('reseaux') ? [] : obtenirReseaux();
+    const terrainEn = (d) => {
+      const ici = position(d);
+      return altitudeReference(ici.est, ici.nord);
+    };
+    const tuyaux = reseaux.length === 0 ? [] : tuyauxSurCoupe(reseaux, coupe.debut, coupe.fin, terrainEn)
+      .map((t) => ({ x: t.x, fe: t.fe, diametre: t.reseau.diametre, etirement: t.etirement, couleur: couleurDuType(t.reseau.type), forme: t.forme }));
+    // Limites du cadastre : à plat (Z 0) dans le plan, donc posées sur la surface de référence.
+    const limites = masques.has('cadastre') ? [] : croisementsAvecLignes(obtenirLimites(), coupe.debut, coupe.fin)
+      .map((d) => ({ distance: d, altitude: terrainEn(d) }));
+    const dessin = preparerDessinCoupe(coupe, profils, DESSIN.largeur, DESSIN.hauteur, { points, objets, tuyaux, limites, arrieres, mesures: coupe.mesures ?? [] });
+    dessins.set(coupe.id, dessin);
+    return dessin;
+  }
+
+  /**
+   * Outil Mesurer : 1er toucher sur le dessin de la coupe = début, 2e = fin ; la mesure (horizontale, Δh, pente) est
+   * gardée dans la coupe. Le point s'accroche au sommet dessiné le plus proche (2,5 mm de la feuille au plus).
+   */
+  function toucherDessin(evenement) {
+    if (!mesure) return;
+    const svg = evenement.target.closest('.bloc-coupe svg.dessin-coupe');
+    const bloc = evenement.target.closest('[data-coupe]');
+    if (!svg || bloc?.dataset.coupe !== mesure.id) return;
+    const coupe = coupes().find((c) => c.id === mesure.id);
+    const dessin = dessins.get(mesure.id);
+    if (!coupe || !dessin || lectureSeule()) return;
+    evenement.preventDefault();
+    const pt = svg.createSVGPoint();
+    [pt.x, pt.y] = [evenement.clientX, evenement.clientY];
+    const ici = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const sommets = [
+      ...dessin.courbes.flatMap((c) => c.lignes.flat()),
+      ...dessin.points,
+      ...dessin.objets.filter((o) => !o.pale).flatMap((o) => o.points),
+      ...dessin.tuyaux.map((t) => ({ x: t.cx, y: t.cy + t.ry })),
+      ...dessin.limites,
+    ];
+    let proche = null;
+    let meilleur = 2.5;
+    for (const p of sommets) {
+      const d = Math.hypot(p.x - ici.x, p.y - ici.y);
+      if (d < meilleur) [meilleur, proche] = [d, p];
+    }
+    const cible = proche ?? ici;
+    const point = { distance: Math.min(dessin.longueur, Math.max(0, dessin.versDistance(cible.x))), altitude: dessin.versAltitude(cible.y) };
+    point.distance = Math.round(point.distance * 1000) / 1000;
+    point.altitude = Math.round(point.altitude * 1000) / 1000;
+    if (!mesure.a) {
+      mesure.a = point;
+      afficher();
+      return;
+    }
+    coupe.mesures = [...(coupe.mesures ?? []), { a: mesure.a, b: point }];
+    mesure = { id: coupe.id, a: null }; // on peut enchaîner une autre mesure
+    quandChange();
+    afficher();
   }
 
   function htmlBlocCoupe(coupe, trace) {
@@ -293,7 +389,9 @@ export function creerFenetreCoupes(options) {
       </section>`;
     }
     const dessin = dessinDe(coupe);
-    return `<section class="bloc-coupe ${actif ? 'actif' : ''}" data-coupe="${coupe.id}" ${style}>
+    const enMesure = mesure?.id === coupe.id;
+    return `<section class="bloc-coupe ${actif ? 'actif' : ''} ${enMesure ? 'en-mesure' : ''}" data-coupe="${coupe.id}" ${style}>
+      ${enMesure ? `<p class="consigne-mesure">${mesure.a ? 'Touche le 2e point' : 'Touche le 1er point'} <button type="button" class="bouton-lien" data-action="mesurer">Terminer</button></p>` : ''}
       <h3><span class="nom-coupe">${nom} – ${nom}'</span> <span class="aide">${formaterNombre(longueurCoupe(coupe.debut, coupe.fin))} m${dessin ? ` · ${texteEchellesCoupe(dessin)}` : ''}</span></h3>
       ${dessin ? coupeEnSvg(dessin, DESSIN.largeur) : '<p class="avertissement">La coupe ne traverse aucune surface cochée ni aucun point proche.</p>'}
       ${dessin ? `<ul class="legende-coupe">${dessin.courbes.map(({ nom: n, couleur }) => `<li><span style="background: rgb(${couleur.join(',')})"></span>${echapper(n)}</li>`).join('')}${dessin.points.length ? `<li><span class="rond-legende"></span>${dessin.points.length} point${dessin.points.length > 1 ? 's' : ''}</li>` : ''}</ul>` : ''}
@@ -308,6 +406,9 @@ export function creerFenetreCoupes(options) {
     const champ = (bout, axe) => `<input type="text" inputmode="decimal" data-champ="coordonnee" data-bout="${bout}" data-axe="${axe}" value="${formaterNombre(coupe[bout][axe])}" aria-label="${axe === 'est' ? 'Est' : 'Nord'} ${bout === 'debut' ? 'du début' : 'de la fin'}" />`;
     const masques = new Set(coupe.masques ?? []);
     const surfaces = obtenirSurfaces();
+    const maquettes = obtenirMaquettes();
+    const profondeur = coupe.profondeur ?? 0;
+    const libre = profondeur > 0 && !PROFONDEURS.includes(profondeur);
     const choix = (valeurs, actuelle, champNom, texte) => `<select data-champ="${champNom}">${valeurs.map((v) => `<option value="${v}" ${v === actuelle ? 'selected' : ''}>${texte(v)}</option>`).join('')}</select>`;
     return `
       <h4 style="--couleur-coupe: ${echapper(coupe.couleur ?? '#f97316')}"><span class="nom-coupe">Coupe ${nom}</span></h4>
@@ -323,8 +424,25 @@ export function creerFenetreCoupes(options) {
       ${surfaces.length === 0 ? '<p class="vide">Aucune surface montrée sur le plan.</p>' : surfaces.map((s) => `
         <label class="case"><input type="checkbox" data-champ="surface" data-id="${s.id}" ${masques.has(s.id) ? '' : 'checked'} />
           <span class="carre-legende" style="background: rgb(${couleurCoupe(s.nature).join(',')})"></span>${echapper(s.nom)}</label>`).join('')}
+      ${maquettes.map((m) => `
+        <label class="case"><input type="checkbox" data-champ="surface" data-id="${m.id}" ${masques.has(m.id) ? '' : 'checked'} />
+          <span class="carre-legende" style="background: ${m.batiments ? '#64748b' : '#a16207'}"></span>${echapper(m.nom)}</label>`).join('')}
+      ${obtenirReseaux().length > 0 ? `<label class="case"><input type="checkbox" data-champ="surface" data-id="reseaux" ${masques.has('reseaux') ? '' : 'checked'} /><span class="carre-legende" style="background: #db2777"></span>Réseaux</label>` : ''}
+      ${obtenirLimites().length > 0 ? `<label class="case"><input type="checkbox" data-champ="surface" data-id="cadastre" ${masques.has('cadastre') ? '' : 'checked'} /><span class="carre-legende" style="background: #65a30d"></span>Cadastre (limites)</label>` : ''}
       <label class="case"><input type="checkbox" data-champ="points" ${coupe.points === false ? '' : 'checked'} /> Points levés</label>
       <div class="ligne-coupe"><span>Points à moins de</span>${choix(DISTANCES_POINTS, coupe.distancePoints ?? DISTANCE_POINTS_DEPART, 'distance-points', (v) => `${formaterNombre(v).replace(/\.?0+$/, '')} m`)}</div>
+      <div class="ligne-coupe"><span>Profondeur</span>
+        <select data-champ="profondeur">
+          ${[0, ...PROFONDEURS].map((v) => `<option value="${v}" ${!libre && v === profondeur ? 'selected' : ''}>${v === 0 ? 'Aucune' : `${v} m`}</option>`).join('')}
+          <option value="libre" ${libre ? 'selected' : ''}>Libre</option>
+        </select>
+        ${libre ? `<input type="text" inputmode="decimal" class="champ-court" data-champ="profondeur-libre" value="${formaterNombre(profondeur)}" aria-label="Profondeur (m)" />` : ''}</div>
+      <h4>Mesures</h4>
+      <div class="ligne-coupe"><button type="button" class="bouton-secondaire ${mesure?.id === id ? 'actif' : ''}" data-action="mesurer" aria-pressed="${mesure?.id === id}">📏 Mesurer</button></div>
+      ${(coupe.mesures ?? []).map((m, i) => {
+        const r = mesureDansCoupe(m.a, m.b);
+        return `<div class="ligne-coupe mesure-liste"><span>${formaterNombre(r.horizontale)} m · Δh ${formaterNombre(r.denivele)}${r.pente == null ? '' : ` · ${r.pente.toFixed(1)} %`}</span><button type="button" class="bouton-lien" data-action="retirer-mesure" data-rang="${i}" aria-label="Retirer la mesure">✕</button></div>`;
+      }).join('')}
       <h4>Affichage</h4>
       <div class="ligne-coupe"><span>Hauteurs</span>${choix(EXAGERATIONS_COUPE, EXAGERATIONS_COUPE.includes(coupe.exageration) ? coupe.exageration : 1, 'exageration', (v) => `×${v}`)}</div>
       <label class="case"><input type="checkbox" data-champ="pdf" ${coupe.dansPdf ? 'checked' : ''} /> Dans le PDF du plan</label>

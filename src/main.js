@@ -15,7 +15,7 @@ import { lectureAndroidDisponible, lireParAndroid } from './android/pont.js';
 import { lireDXF } from './topo/dxf-lecture.js';
 import { texteDuDxf, lirePlanDxf, estEnMn95 } from './topo/dxf-plan.js';
 import { bornesMaquette, couleurCalqueIfc } from './topo/ifc.js';
-import { estPlanIfc, lireChoixCoupeIfc, enregistrerChoixCoupeIfc, niveauxDesIfc, altitudeCoupeIfc, planIfcCoupe, arrondiRecepteur, objetsIfcSurCoupe, objetsIfcLeLong, signatureIfc, objetIfcEn } from './plan/coupe-ifc.js';
+import { estPlanIfc, lireChoixCoupeIfc, enregistrerChoixCoupeIfc, niveauxDesIfc, altitudeCoupeIfc, planIfcCoupe, arrondiRecepteur, objetsIfcSurCoupe, objetsIfcLeLong, signatureIfc, objetIfcEn, maquettesPourCoupe } from './plan/coupe-ifc.js';
 import { nuageDriveRouge } from './topo/etat-drive.js';
 import { dansAffaire, pastillesVisibles, affairesDe, aPlusieursAffaires, ajouterAffaire, modifierAffaire, retirerAffaire, affaireChoisie, definirAffaire, rangerNouveauxDansAffaire, definirPastilles, pastillesDe, fusionnerProjet, numeroDeLAffaire, cartoucheActif, elementsDesAffaires, retenirAffaire, lireAffaireRetenue, categoriesAffaires, enregistrerCategoriesAffaires, nettoyerCategories, PRINCIPALE } from './topo/affaires.js';
 import { lireSousDossiers, enregistrerSousDossiers, ajouterSousDossierProjet, changerCouleurSousDossierProjet, retirerSousDossierProjet, estDossierDuProjet, COULEURS_CHOIX, nettoyerSousDossiers, sousDossiersUtilises, typesVersSousDossiers, basculerSousDossier, sousDossierChoisi, definirSousDossier, texteSur, retenirChoix, lireChoix, dansSousDossier, SANS_SOUS_DOSSIER, elementsRangeables, idsHorsSousDossier, estMontre, estDansSousDossier, definirFiltreApplications, suffixeDossiers, sousDossiersEffectifs } from './topo/sous-dossiers.js';
@@ -39,6 +39,7 @@ import { creerEcranProjet, blocPartage, projetsReunis } from './projet/ecran.js'
 import { ouvrirCarteProjets } from './projet/carte.js';
 import { creerEcranImport } from './import/ecran.js';
 import { creerFenetreCoupes } from './coupes/fenetre.js';
+import { lignesDesPlans } from './topo/drapage.js';
 import { creerEcranMesures } from './mesures/ecran.js';
 import { creerEcranDessin } from './dessin/ecran.js';
 import { creerEcranTalusSurface } from './dessin/talus-surface.js';
@@ -8702,6 +8703,10 @@ fenetreCoupes = creerFenetreCoupes({
   obtenirProfil: (surfaceId, coupe) => profilSurface(trianglesDeSurface(surfaceId), coupe.debut, coupe.fin),
   obtenirPoints: () => pointsAffiches ?? [],
   altitudeReference: altitudeReferenceCoupe,
+  // 0.369.0 : maquettes IFC et bâtiments 3D montrés, réseaux, limites du cadastre montré.
+  obtenirMaquettes: () => maquettesPourCoupe(projet.plansDxf),
+  obtenirReseaux: () => projet.canalisations ?? [],
+  obtenirLimites: () => lignesDesPlans((projet.plansDxf ?? []).filter((p) => p.cadastre && p.visible !== false)),
   commencerTrace,
   arreterTrace,
   traceEnCours: () => traceCoupe,

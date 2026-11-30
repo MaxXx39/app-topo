@@ -156,3 +156,19 @@ export function objetIfcEn(plans, est, nord, altitudeCoupe) {
   }
   return null;
 }
+
+/**
+ * Maquettes affichées pour la fenêtre Coupe (0.369.0) : [{ id, nom, batiments (bâtiments swisstopo), maquette (à sa
+ * place), cache (calques décochés) }]. Les maquettes IFC et les bâtiments 3D se cochent à part dans la fenêtre.
+ */
+export function maquettesPourCoupe(plans) {
+  return (plans ?? [])
+    .filter((plan) => estPlanIfc(plan) && plan.visible !== false && plan.contenu?.maquette)
+    .map((plan) => ({
+      id: plan.id,
+      nom: plan.nom,
+      batiments: Boolean(plan.batiments),
+      maquette: maquetteEnPlace(plan.contenu.maquette, parametresDuPlan(plan)),
+      cache: new Set((plan.calques ?? []).filter((c) => c.visible === false).map((c) => c.nom)),
+    }));
+}

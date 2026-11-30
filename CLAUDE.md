@@ -92,7 +92,7 @@ Levé du 20/05/2026 (affaire 10 203), tolérance **0,5 %** : Stock 1 = 1636.197 
 - Mode des nouveautés décidé le 16.11 : liste d'implantation avec coches = Intermédiaire ; noms cachés de loin = tous ; « Contrôler » un plan = Intermédiaire (état visible dès Base) ; avertissements d'import = Expert.
 - **Code de sécurité** (`outils/code.js`, simple barrière, ne jamais l'écrire dans les bulles) : passer en Expert, nom de l'appareil, réglages NTRIP, roue ⚙ de Contrôle, prendre la main, listes partagées. Import de points de contrôle : sans code. « Relancer NTRIP » : sans code.
 
-## Fonctionnalités (état à la 0.368.0)
+## Fonctionnalités (état à la 0.369.0)
 Le détail version par version est dans `git log` ; ici seulement ce qui est en vigueur. Les noms entre `…` sont des repères pour `grep`.
 
 ### Navigation et en-tête
@@ -126,7 +126,8 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 ### Coupes et 3D (refonte décidée le 30.11, détail dans `docs/historique/versions.md` § 0.368.0)
 - **Coupe** (0.368.0, Intermédiaire, tous appareils) : bouton « Coupe » à côté de « 3D » sur le plan → fenêtre `coupes/fenetre.js` (PC flottante, tablette / téléphone plein écran + tiroir). Coupes en nombre libre (A, B… AA), couleur par coupe, droites seulement (pas de coupe brisée), glisser un bout ou le trait, flèche = sens du regard, ⇄ Inverser, surfaces à cocher, points à moins de 0,5 / 1 / 2 / 5 m (1 m), hauteurs ×1 à ×10, « Dans le PDF du plan ». L'ancien écran de Calculs › Volumes est retiré.
 - **Règle du Z** (`topo/altitude-reference.js`) : Z à moins de 50 m du terrain de référence = vrai Z ; Z = 0 ou plus loin = posé sur la surface de référence. À appliquer aussi dans la nouvelle 3D.
-- **À venir** : 0.369.0 profondeur de vue (Aucune / 1 / 2 / 5 / 10 m / libre, à tester), réseaux, IFC, bâtiments swisstopo, cadastre, cote / pente ; 0.370.0 export PDF / DXF / image + coupe sur une feuille de Plans de chantier ; 0.371.0 → 0.373.0 **nouvelle 3D avec three.js (accord du 30.11)** : orbite / déplacer / zoom / recentrer, éléments, transparence par élément, fond, grille, axes, aérienne swisstopo sur surfaces et toits des bâtiments 3D, **vues enregistrées dans le projet (partagées par Drive)**, export PNG / PDF / DXF 3D. Arbres / pylônes : place prévue, l'utilisateur les définira. L'Effet 3D de Plans de chantier ne change pas.
+- **0.369.0** : dans la coupe aussi maquettes IFC, bâtiments 3D, réseaux (tuyau + tranchée), limites du cadastre ; profondeur de vue (Aucune / 1 / 2 / 5 / 10 m / Libre, **à tester**) ; 📏 Mesurer (horizontale, Δh, pente %).
+- **À venir** : 0.370.0 export PDF / DXF / image + coupe sur une feuille de Plans de chantier ; 0.371.0 → 0.373.0 **nouvelle 3D avec three.js (accord du 30.11)** : orbite / déplacer / zoom / recentrer, éléments, transparence par élément, fond, grille, axes, aérienne swisstopo sur surfaces et toits des bâtiments 3D, **vues enregistrées dans le projet (partagées par Drive)**, export PNG / PDF / DXF 3D. Arbres / pylônes : place prévue, l'utilisateur les définira. L'Effet 3D de Plans de chantier ne change pas.
 
 ### Plan
 - **Fond** swisstopo coché au départ (`plan.remettreFond()`), carte nationale au-delà de 2 km (`FONDS.carte`, zoom ≤ 26), case « Carte nationale », cadastre ; loupe « Manuel » (`plan/loupe.js`).
