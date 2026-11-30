@@ -984,6 +984,27 @@ function dessinerTraitsCoupes(doc, coupes, versPapier) {
   }
 }
 
+/**
+ * PDF d'une vue 3D (0.373.0) : A4 paysage, l'image dans le cadre du plan (proportions gardées), à droite le titre
+ * (nom de la vue), la note « sans échelle » et le cartouche. image : data URL PNG ; largeur, hauteur : pixels de l'image.
+ */
+export function creerPdfVue3d({ image, largeur, hauteur, cartouche = {}, titre = 'Vue 3D', note = '' }) {
+  appliquerFormat('a4', 'paysage');
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  doc.setFont('helvetica', 'normal');
+  dessinerCadres(doc);
+  const k = Math.min((CADRE_PLAN.largeur - 4) / largeur, (CADRE_PLAN.hauteur - 4) / hauteur);
+  const [l, h] = [largeur * k, hauteur * k];
+  doc.addImage(image, 'PNG', CADRE_PLAN.x + (CADRE_PLAN.largeur - l) / 2, CADRE_PLAN.y + (CADRE_PLAN.hauteur - h) / 2, l, h);
+  const y = dessinerTitre(doc, doc.splitTextToSize(titre, COLONNE.largeur)[0]);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(...COULEURS.gris);
+  doc.text(doc.splitTextToSize(`Vue en perspective, sans échelle.${note ? ` ${note}` : ''} Coordonnées MN95, altitudes en m.`, COLONNE.largeur), COLONNE.x, y);
+  dessinerCartouche(doc, { ...cartouche, texteEchelle: 'sans échelle (3D)' });
+  return doc;
+}
+
 /** Coupes par feuille A4 (0.370.0). */
 export const COUPES_PAR_PAGE = 3;
 

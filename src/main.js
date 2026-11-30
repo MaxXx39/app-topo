@@ -8742,6 +8742,11 @@ fenetre3d = creerFenetre3d({
   altitudeReference: altitudeReferenceCoupe,
   obtenirCartouche: () => cartoucheActif(projet),
   message: (texte) => afficherMessage(texte),
+  // 0.373.0 : vues enregistrées, rangées dans le projet (partagées par Drive).
+  obtenirProjet: () => projet,
+  lectureSeule: () => refuserEnLectureSeule(),
+  quandChange: () => modifie(),
+  auteur: () => appareilDuJournal().utilisateur || appareilDuJournal().nom || '',
 });
 
 // --- Mesures (onglet Calculs › Mesures) : longueurs et aires, à part des surfaces et des volumes ---

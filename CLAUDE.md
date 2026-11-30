@@ -92,7 +92,7 @@ Levé du 20/05/2026 (affaire 10 203), tolérance **0,5 %** : Stock 1 = 1636.197 
 - Mode des nouveautés décidé le 16.11 : liste d'implantation avec coches = Intermédiaire ; noms cachés de loin = tous ; « Contrôler » un plan = Intermédiaire (état visible dès Base) ; avertissements d'import = Expert.
 - **Code de sécurité** (`outils/code.js`, simple barrière, ne jamais l'écrire dans les bulles) : passer en Expert, nom de l'appareil, réglages NTRIP, roue ⚙ de Contrôle, prendre la main, listes partagées. Import de points de contrôle : sans code. « Relancer NTRIP » : sans code.
 
-## Fonctionnalités (état à la 0.372.0)
+## Fonctionnalités (état à la 0.373.0)
 Le détail version par version est dans `git log` ; ici seulement ce qui est en vigueur. Les noms entre `…` sont des repères pour `grep`.
 
 ### Navigation et en-tête
@@ -130,7 +130,7 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **0.370.0** : Exporter… PDF (A4, 3 coupes par feuille) / DXF (`coupes/dxf-coupe.js`) / image PNG ; PDF du plan avec tout le contenu ; **Plans de chantier › Présentation › Détails › Coupe** = cadre « coupe du projet » (sorte `'coupe'` des cadres de détail, 2 au plus, `coupes/canvas.js`).
 - **0.371.0 3D** : fenêtre `vue3d/fenetre.js` + moteur three.js `vue3d/moteur-3d.js` (chargé à la 1re ouverture, cache `lecture-3d`) ; fenêtres d'outil communes : `outils/fenetre-flottante.js` ; éléments + transparence, fond, grille, axes, hauteurs, image PNG ; sans WebGL = ancienne vue (`plan/vue3d.js`).
 - **0.372.0** : onglet Images de la 3D : photo aérienne swisstopo sur une surface ou sur les toits d'une maquette (`vue3d/ortho.js`).
-- **À venir** : 0.373.0 : **vues enregistrées dans le projet (partagées par Drive)**, export PNG / PDF / DXF 3D. Arbres / pylônes : place prévue, l'utilisateur les définira. L'Effet 3D de Plans de chantier ne change pas.
+- **0.373.0** : onglet Vues de la 3D (`projet.vues3d`, `vue3d/vues.js` : caméra + tous les réglages, partagées par Drive) ; ⇩ Exporter : PNG, PDF (`creerPdfVue3d`), DXF 3D MN95 (`vue3d/dxf-3d.js`). **Les 6 lots de la refonte sont faits ; à essayer par l'utilisateur** (profondeur de vue à tester ; 3D sur tablette ; photo aérienne sur un vrai chantier). Arbres / pylônes : place prévue, l'utilisateur les définira. L'Effet 3D de Plans de chantier ne change pas.
 
 ### Plan
 - **Fond** swisstopo coché au départ (`plan.remettreFond()`), carte nationale au-delà de 2 km (`FONDS.carte`, zoom ≤ 26), case « Carte nationale », cadastre ; loupe « Manuel » (`plan/loupe.js`).

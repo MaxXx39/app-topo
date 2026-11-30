@@ -16,6 +16,9 @@ import { couleurCoupe } from '../coupes/dessin.js';
 import { ouvrirFenetreExport } from '../export/fenetre-export.js';
 import { enregistrer } from '../export/ecran.js';
 import { nomFichierExport } from '../outils/nom-fichier.js';
+import { demanderTexte } from '../outils/choix.js';
+import { genererDxf3d } from './dxf-3d.js';
+import { nouvelleVue3d, reglagesDeLaVue } from './vues.js';
 
 const CLE_POSITION = 'topo-fenetre-3d'; // place et taille de la fenêtre flottante (par appareil)
 const CLE_REGLAGES = 'topo-vue3d'; // fond, grille, axes, exagération, couleurs, éléments cachés, transparences (par appareil)
@@ -70,9 +73,12 @@ function signatureDe(d) {
  *   coupes (coupes tracées de la fenêtre Coupe) }
  * - altitudeReference(est, nord) : altitude de la surface de référence (m) ou null (règle du Z)
  * - obtenirCartouche() : nom des fichiers ; message(texte)
+ * - obtenirProjet() : projet ouvert (projet.vues3d : vues enregistrées, partagées par Drive avec le projet, 0.373.0) ;
+ *   lectureSeule() : vrai si le projet ne peut pas être modifié (dit pourquoi) ; quandChange() : après une modification ;
+ *   auteur() : nom de l'appareil ou de l'utilisateur (noté dans la vue)
  * Renvoie { ouvrir(), fermer(), rafraichir(), estOuverte() }.
  */
-export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCartouche = () => ({}), message = () => {} }) {
+export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCartouche = () => ({}), message = () => {}, obtenirProjet = () => null, lectureSeule = () => false, quandChange = () => {}, auteur = () => '' }) {
   let fenetre = null;
   let moteur = null; // scène three.js (moteur-3d.js)
   let elements = [];
@@ -103,7 +109,7 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
             <button type="button" class="bouton-barre" data-action="dessus" title="Vu de dessus" aria-label="Vu de dessus">⤓</button>
             <button type="button" class="bouton-barre" data-action="zoom-plus" aria-label="Zoomer">＋</button>
             <button type="button" class="bouton-barre" data-action="zoom-moins" aria-label="Dézoomer">−</button>
-            <button type="button" class="bouton-barre" data-action="image" title="Exporter l'image" aria-label="Exporter l'image">⇩</button>
+            <button type="button" class="bouton-barre" data-action="image" title="Exporter (image, PDF, DXF 3D)" aria-label="Exporter">⇩</button>
           </div>
           <p class="vide-3d" hidden></p>
         </div>
@@ -269,7 +275,67 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
     else if (action === 'dessus') moteur.dessus();
     else if (action === 'zoom-plus') moteur.zoomer(0.7);
     else if (action === 'zoom-moins') moteur.zoomer(1 / 0.7);
-    else if (action === 'image') exporterImage();
+    else if (action === 'image') exporter();
+    else if (action === 'vue-enregistrer') enregistrerVue();
+    else if (action === 'vue-aller') allerALaVue(cible.dataset.id);
+    else if (action === 'vue-renommer') renommerVue(cible.dataset.id);
+    else if (action === 'vue-supprimer') supprimerVue(cible);
+  }
+
+  const vues = () => obtenirProjet()?.vues3d ?? [];
+
+  /** « ＋ Enregistrer cette vue » : caméra et tous les réglages, rangés dans le projet (pour tout le monde, par Drive). */
+  async function enregistrerVue() {
+    if (lectureSeule()) return;
+    const camera = moteur.lireCamera();
+    if (!camera) return;
+    const nom = await demanderTexte({ titre: 'Nom de la vue', valeur: `Vue ${vues().length + 1}` });
+    if (!nom?.trim()) return;
+    const projet = obtenirProjet();
+    projet.vues3d = [...(projet.vues3d ?? []), nouvelleVue3d({ nom: nom.trim(), camera, reglages, auteur: auteur() })];
+    quandChange();
+    message(`Vue « ${nom.trim()} » enregistrée dans le projet`);
+    afficherPanneau();
+  }
+
+  /** Remet la vue : réglages (éléments, transparences, fond, images…) puis caméra. */
+  function allerALaVue(id) {
+    const vue = vues().find((v) => v.id === id);
+    if (!vue || !moteur) return;
+    const couleursAvant = reglages.couleurs;
+    reglages = reglagesDeLaVue(vue, reglages);
+    ecrireReglages(reglages);
+    if (reglages.couleurs !== couleursAvant) mettreDansLaScene();
+    else {
+      appliquerReglages();
+      poserImages();
+    }
+    moteur.ecrireCamera(vue.camera);
+    afficherPanneau();
+  }
+
+  async function renommerVue(id) {
+    const vue = vues().find((v) => v.id === id);
+    if (!vue || lectureSeule()) return;
+    const nom = await demanderTexte({ titre: 'Nouveau nom de la vue', valeur: vue.nom });
+    if (!nom?.trim()) return;
+    vue.nom = nom.trim();
+    quandChange();
+    afficherPanneau();
+  }
+
+  /** Supprimer : un 2e toucher confirme (pas de confirm()). */
+  function supprimerVue(bouton) {
+    if (lectureSeule()) return;
+    if (bouton.dataset.confirmer !== 'oui') {
+      bouton.dataset.confirmer = 'oui';
+      bouton.textContent = 'Supprimer ? Toucher encore';
+      return;
+    }
+    const projet = obtenirProjet();
+    projet.vues3d = (projet.vues3d ?? []).filter((v) => v.id !== bouton.dataset.id);
+    quandChange();
+    afficherPanneau();
   }
 
   function changer(evenement) {
@@ -319,7 +385,15 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
     const options = (liste, valeur) => liste.map(([v, t]) => `<option value="${v}" ${String(v) === String(valeur) ? 'selected' : ''}>${echapper(t)}</option>`).join('');
     const ongletBouton = (cle, texte) => `<button type="button" class="onglet-coupe ${onglet === cle ? 'actif' : ''}" data-action="onglet" data-onglet="${cle}" aria-selected="${onglet === cle}" role="tab">${texte}</button>`;
     const habillables = elements.filter((e) => e.sorte === 'surface' || e.sorte === 'maquette');
-    const contenu = onglet === 'images'
+    const contenu = onglet === 'vues'
+      ? `${vues().length === 0 ? '<p class="vide">Aucune vue enregistrée dans ce projet.</p>' : vues().map((v) => `
+        <div class="vue-enregistree">
+          <button type="button" class="bouton-secondaire" data-action="vue-aller" data-id="${echapper(v.id)}">▶ ${echapper(v.nom)}</button>
+          <button type="button" class="bouton-lien" data-action="vue-renommer" data-id="${echapper(v.id)}" aria-label="Renommer la vue">✎</button>
+          <button type="button" class="bouton-lien" data-action="vue-supprimer" data-id="${echapper(v.id)}" aria-label="Supprimer la vue">✕</button>
+        </div>`).join('')}
+        <div class="ligne-coupe"><button type="button" class="bouton" data-action="vue-enregistrer">＋ Enregistrer cette vue</button></div>`
+      : onglet === 'images'
       ? (habillables.length === 0 ? '<p class="vide">Aucune surface ni maquette.</p>' : habillables.map((e) => `
         <div class="ligne-coupe"><span>${echapper(e.nom)}${e.sorte === 'maquette' ? ' (toits)' : ''}</span>
           <select data-champ="image" data-id="${echapper(e.id)}">${options([['', 'Aucune'], ['ortho', 'Photo aérienne swisstopo']], reglages.images?.[e.id] ?? '')}</select></div>`).join(''))
@@ -338,17 +412,35 @@ export function creerFenetre3d({ obtenirDonnees, altitudeReference, obtenirCarto
         <div class="ligne-coupe"><span>Hauteurs</span><select data-champ="exageration">${options(EXAGERATIONS_3D.map((v) => [v, `×${v}`]), reglages.exageration)}</select></div>
         <div class="ligne-coupe"><span>Couleurs des surfaces</span><select data-champ="couleurs">${options([['altitude', 'Selon l\'altitude'], ['element', 'Par élément']], reglages.couleurs)}</select></div>`;
     fenetre.querySelector('.panneau-3d').innerHTML = `
-      <div class="onglets-coupes onglets-3d" role="tablist">${ongletBouton('elements', 'Éléments')}${ongletBouton('images', 'Images')}${ongletBouton('affichage', 'Affichage')}</div>
+      <div class="onglets-coupes onglets-3d" role="tablist">${ongletBouton('elements', 'Éléments')}${ongletBouton('images', 'Images')}${ongletBouton('affichage', 'Affichage')}${ongletBouton('vues', 'Vues')}</div>
       ${contenu}`;
   }
 
-  /** Image PNG de la vue (Enregistrer, mail…). */
-  function exporterImage() {
+  /** Exporter (0.373.0) : image PNG ou PDF de ce que l'on voit, ou DXF 3D (MN95) des éléments montrés. */
+  function exporter() {
+    const nomDe = (contenu, extension) => `${nomFichierExport(obtenirCartouche()?.affaire, contenu)}.${extension}`;
     ouvrirFenetreExport({
       titre: 'Vue 3D',
+      formats: [['png', 'Image', 'ce que l\'on voit'], ['pdf', 'PDF', 'l\'image + cartouche (A4)'], ['dxf', 'DXF 3D', 'éléments montrés, en MN95']],
       enregistrer,
       message,
-      fabriquer: async () => ({ blob: await moteur.imagePng(), nom: `${nomFichierExport(obtenirCartouche()?.affaire, 'vue_3d')}.png` }),
+      fabriquer: async (format) => {
+        if (format === 'dxf') {
+          const texte = genererDxf3d(elements, new Set(reglages.cachees));
+          return { blob: new Blob([texte], { type: 'application/dxf' }), nom: nomDe('vue_3d', 'dxf') };
+        }
+        const png = await moteur.imagePng();
+        if (format === 'png') return { blob: png, nom: nomDe('vue_3d', 'png') };
+        const image = await new Promise((resoudre) => {
+          const lecteur = new FileReader();
+          lecteur.onload = () => resoudre(lecteur.result);
+          lecteur.readAsDataURL(png);
+        });
+        const toile = fenetre.querySelector('.toile-vue3d');
+        const { creerPdfVue3d } = await import('../export/pdf.js');
+        const doc = creerPdfVue3d({ image, largeur: toile.width, hauteur: toile.height, cartouche: obtenirCartouche() ?? {}, titre: 'Vue 3D', note: reglages.exageration > 1 ? `Hauteurs ×${reglages.exageration}.` : '' });
+        return { blob: doc.output('blob'), nom: nomDe('vue_3d', 'pdf') };
+      },
     });
   }
 

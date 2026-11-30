@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.373.0 — 3D : vues enregistrées (partagées par Drive), exports PDF / DXF 3D (6e et dernier lot du 30.11)
+- Onglet **Vues** : « ＋ Enregistrer cette vue » (nom demandé, « Vue N » proposé) range dans le projet (`projet.vues3d`, `vue3d/vues.js`) la caméra (MN95) **et tous les réglages** (éléments cachés, transparences, images, fond, grille, axes, hauteurs, couleurs), avec la date et l'appareil ; donc partagée avec tous par Drive (décision du 30.11). ▶ remet la vue, ✎ renomme, ✕ supprime (2e toucher confirme). Lecture seule respectée.
+- **⇩ Exporter** : Image PNG, **PDF** (A4 paysage : l'image, « sans échelle », cartouche ; `creerPdfVue3d` de export/pdf.js), **DXF 3D** (`vue3d/dxf-3d.js` : MN95 vraies altitudes, 3DFACE des surfaces et maquettes, polylignes 3D des plans et réseaux, POINT + nom ; éléments cachés non exportés).
+- **Refonte Coupes / 3D du 30.11 : les 6 lots sont faits** (0.368.0 → 0.373.0). À essayer par l'utilisateur, surtout la profondeur de vue des coupes (« à tester »), la 3D sur tablette (doigts, mémoire), la photo aérienne sur un vrai chantier.
+
 ## 0.372.0 — 3D : photo aérienne swisstopo sur les surfaces et les toits (5e lot du 30.11)
 - Onglet **Images** de la fenêtre 3D : pour chaque surface et chaque maquette (bâtiments 3D, IFC) : « Aucune » ou « Photo aérienne swisstopo » (`reglages.images`, par appareil). Maquettes : seulement les **toits** (faces dont la pente est sous ~72°, groupe 1 du maillage) ; les murs restent gris.
 - `vue3d/ortho.js` : tuiles WMTS swissimage (MN95, comme le fond du plan) assemblées en une image (`mosaiqueOrtho`, 4096 px de côté au plus sur PC, 2048 sur tablette ; niveau `niveauPourMosaique`), (u, v) de chaque sommet = son Est / Nord dans l'image (`uvDe`) ; gardées en mémoire tant que l'appli est ouverte. Tuile manquante = gris (message) ; aucune tuile = message « pas de connexion ? ».
