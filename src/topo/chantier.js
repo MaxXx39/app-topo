@@ -4,7 +4,8 @@
 // - fil d'eau d'un tuyau levé sur le dessus = altitude du dessus − Ø extérieur (mm ÷ 1000) ;
 // - radier d'une chambre = tampon − profondeur tapée ;
 // - cadre carré / rectangulaire : 3 coins pris dans n'importe quel ordre (chambreDepuisTroisCoins).
-// Altitude gardée d'un point (validé le 09.11) : le fil d'eau (ou le radier) quand on le connaît ;
+// Altitude gardée d'un point (validé le 09.11, changé le 30.11 pour les ouvrages) : le fil d'eau d'un tuyau levé dessus ;
+// pour un ouvrage levé au tampon, le Z du point = le tampon et le radier est gardé à côté ;
 // l'altitude réellement levée (dessus, tampon) est gardée à côté dans « altitudeLevee ».
 // Coordonnées MN95 Est, Nord, altitude (m) ; diamètres en mm.
 import { filDEauDepuisDessus, chambreDepuisTroisCoins } from './chambre.js';
@@ -127,8 +128,9 @@ export function altitudesDuPoint(levee, attributs) {
     return { altitude: filEau, altitudeLevee: levee, filEau, radier: null };
   }
   if (attributs.mode === 'tampon' && attributs.profondeur != null) {
+    // 0.377.0 (demande du 30.11) : le Z du point reste le tampon levé ; le radier est gardé à côté.
     const radier = levee - attributs.profondeur;
-    return { altitude: radier, altitudeLevee: levee, filEau: null, radier };
+    return { altitude: levee, altitudeLevee: levee, filEau: null, radier };
   }
   return { altitude: levee, altitudeLevee: levee, filEau: attributs.mode === 'fe' ? levee : null, radier: null };
 }

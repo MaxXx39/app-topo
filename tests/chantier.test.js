@@ -42,10 +42,10 @@ describe('altitudesDuPoint', () => {
     expect(a.altitudeLevee).toBe(450.5);
     expect(a.filEau).toBeCloseTo(450.185, 9);
   });
-  it('tampon + profondeur : radier gardé', () => {
+  it('tampon + profondeur : radier calculé, Z du point = tampon (0.377.0)', () => {
     const a = altitudesDuPoint(433.1, { mode: 'tampon', profondeur: 2.4 });
     expect(a.radier).toBeCloseTo(430.7, 9);
-    expect(a.altitude).toBeCloseTo(430.7, 9);
+    expect(a.altitude).toBe(433.1);
   });
   it('tampon sans profondeur : altitude levée', () => {
     expect(altitudesDuPoint(433.1, { mode: 'tampon' }).altitude).toBe(433.1);

@@ -7493,6 +7493,8 @@ function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
       if (mesures.ecartAngleDroit > 3) afficherMessage(`Cadre fini, mais l'angle droit s'écarte de ${mesures.ecartAngleDroit.toFixed(1)}° : vérifie les coins`, 5000);
     }
     rangerPointPris(resultat);
+    // 0.377.0 : ouvrage levé au tampon sans profondeur : point gardé, mais on prévient (radier inconnu).
+    if (attributs.mode === 'tampon' && attributs.profondeur == null) afficherMessage(`⚠ ${nom} pris sans profondeur : radier inconnu`, 5000);
   };
   controlerPlacePoint(stock, role, pointFinal).then((roleFinal) => {
     if (roleFinal) finir(roleFinal);
