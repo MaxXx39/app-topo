@@ -450,3 +450,24 @@ export function arbreAProteger() {
   }
   return res;
 }
+
+/**
+ * Compacteur monocylindre de terrassement (0.382.0, demande du 01.12, d'après le Hamm HC 160i) : vue de dessus, avant (bille)
+ * vers +y. Longueur 5,90 m, largeur 2,30 m, bille de 2,14 m × Ø 1,52 m dans un cadre ; arrière : 2 pneus, capot, cabine.
+ * Dimensions approchées (À VALIDER).
+ */
+export function compacteurMonocylindre() {
+  const res = [];
+  const J = PERRIN_JAUNE, GF = '#3a3e43';
+  res.push(...piece('#8b9298', 'metal', rectArrondi(-1.07, 1.75, 1.07, 2.9, 0.05))); // bille (dépasse du cadre devant)
+  for (let x = -1.0; x <= 1.0; x += 0.25) res.push(trait([[x, 1.78], [x, 2.87]], false, '#6f767c'));
+  res.push(...piece(J, 'peinture', rectArrondi(-1.15, 1.6, -1.03, 2.95, 0.03)), ...piece(J, 'peinture', rectArrondi(1.03, 1.6, 1.15, 2.95, 0.03)));
+  res.push(...piece(J, 'peinture', rectArrondi(-1.15, 2.1, 1.15, 2.6, 0.05))); // traverse du cadre
+  res.push(...piece(GF, 'metal', rectArrondi(-0.4, 0.9, 0.4, 1.6, 0.05))); // articulation
+  for (const sx of [-1, 1]) res.push(...piece('#1b1f24', 'caoutchouc', rectArrondi(sx * 0.55 - 0.3, -2.2, sx * 0.55 + 0.3, -0.6, 0.12))); // pneus
+  res.push(...piece(J, 'peinture', rectArrondi(-0.6, -2.95, 0.6, 0.9, 0.12))); // châssis arrière, capot
+  for (let y = -2.6; y < -1.4; y += 0.18) res.push(trait([[-0.4, y], [0.4, y]], false, NOIR));
+  res.push(...piece(GF, 'peinture', rectArrondi(-0.7, -0.75, 0.7, 0.65, 0.12))); // toit de la cabine
+  res.push(plein('#bcd8ef', 'verre', rectArrondi(-0.55, 0.35, 0.55, 0.6, 0.05)));
+  return res;
+}

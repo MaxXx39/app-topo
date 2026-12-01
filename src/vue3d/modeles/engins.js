@@ -673,7 +673,240 @@ function grueMobile(o = {}) { // grue mobile tout-terrain : porteur 4 essieux, s
   const L = Math.max(15, Number(o.fleche) || 25), fl = new THREE.Group(); fl.position.set(-0.3, 1.5, 1.0); fl.rotation.x = Math.PI + 0.7; t.add(fl);
   for (let i = 0; i < 4; i++) boite(fl, 1.0 - i * 0.12, 1.1 - i * 0.12, L / 3.4, i ? peinture('#e4e6e8') : C, 0, 0, i * L / 4 + L / 6.8, 0.04);
   verin(t, [-0.3, 0.6, -0.5], [-0.3, 3.5, -3.0], 0.18);
-  barre(fl, [0, -0.3, L * 0.98], [0, -0.3 - 8, L * 0.98], 0.04, M.noir, true); boite(fl, 0.6, 0.8, 0.5, peinture('#c72b2b'), 0, -8.6, L * 0.98, 0.03);
+  // 0.382.0 : le crochet pend à la verticale sous le bout de la flèche (il était dans le repère penché de la flèche)
+  g.updateMatrixWorld(true);
+  const bout = g.worldToLocal(fl.localToWorld(new THREE.Vector3(0, -0.4, L * 0.98)));
+  const yC = Math.max(1.5, bout.y - 9);
+  barre(g, [bout.x - 0.08, bout.y, bout.z], [bout.x - 0.08, yC + 0.5, bout.z], 0.03, M.noir, true); barre(g, [bout.x + 0.08, bout.y, bout.z], [bout.x + 0.08, yC + 0.5, bout.z], 0.03, M.noir, true);
+  boite(g, 0.6, 0.8, 0.5, peinture('#c72b2b'), bout.x, yC, bout.z, 0.03);
+  ajouter(g, new THREE.TorusGeometry(0.16, 0.05, 8, 16, Math.PI * 1.5), M.acier, bout.x, yC - 0.6, bout.z);
+  return g;
+}
+
+
+// ================================================================== 3e lot (0.382.0) : d'après les photos du 01.12
+// (Hamm HD 90i VV, HD 80i, HP 180i, HC 160i ; Wacker Neuson DW50 ; Morooka MST-110CR ; Vögele Super 800 / 1900 ;
+// Wirtgen W 50 / W 100 / W 200 ; Iveco Daily plateau ; citadine / compacte type Clio / Mégane). Formes générales, sans logo.
+
+/** Cadre latéral d'une bille Hamm (plaque épaisse autour du bout de la bille, grand trou rond qui laisse voir le moyeu). */
+function cadreBille(parent, x, zc, R, J) {
+  const s = new THREE.Shape();
+  s.moveTo(zc - R - 0.12, 0.25); s.lineTo(zc - R - 0.12, R + 0.55); s.quadraticCurveTo(zc - R - 0.1, R * 2 + 0.25, zc - 0.2, R * 2 + 0.3);
+  s.lineTo(zc + R + 0.05, R * 2 + 0.3); s.lineTo(zc + R + 0.15, R + 0.4); s.lineTo(zc + R + 0.15, 0.25); s.closePath();
+  const trou = new THREE.Path(); trou.absarc(zc, R, R * 0.55, 0, Math.PI * 2, true); s.holes.push(trou);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 20 });
+  geo.translate(0, 0, -0.045); geo.rotateY(-Math.PI / 2);
+  ajouter(parent, geo, J, x, 0, 0);
+  cylindre(parent, R * 0.42, 0.12, M.acierSombre, 'x', x, R, zc, 22); // moteur de translation dans la bille
+}
+/** Bille lisse (cylindre acier) avec racloir. */
+function bille(parent, R, L, zc) { cylindre(parent, R, L, peinture('#8b9298', { metal: 0.8, rugosite: 0.35 }), 'x', 0, R, zc, 48); boite(parent, L, 0.05, 0.1, M.acierSombre, 0, R * 1.05, zc + (zc > 0 ? R * 0.95 : -R * 0.95), 0.01); }
+
+/** Compacteur Hamm articulé (2D 1,86 × 4,30) : avant (+z) = bille ; arrière = bille (tandem) ou 4 pneus (mixte). */
+function rouleauHamm({ arriere = 'bille', cabine = true } = {}) {
+  const g = new THREE.Group(), J = JAUNE(), G = peinture('#3a3e43', { rugosite: 0.5, vernis: 0.2 }), R = 0.6, Lb = 1.68, zb = 1.45;
+  bille(g, R, Lb, zb);
+  for (const sx of [-1, 1]) cadreBille(g, sx * 0.9, zb, R, J);
+  if (arriere === 'bille') { bille(g, R, Lb, -zb); for (const sx of [-1, 1]) cadreBille(g, sx * 0.9, -zb, R, J); }
+  else { for (let i = 0; i < 4; i++) roue(g, 0.55, 0.38, -0.6 + i * 0.4, -zb, { crampons: 'route' }); for (const sx of [-1, 1]) boite(g, 0.09, 0.95, 1.4, J, sx * 0.9, 0.85, -zb, 0.03); boite(g, 1.86, 0.08, 1.35, J, 0, 1.3, -zb, 0.03); }
+  // capots au-dessus des billes (gris foncé, inclinés vers l'extérieur) : réservoirs d'eau et moteur
+  profil(g, [[0.55, 1.1], [zb + R + 0.1, 1.1], [zb + R + 0.15, 1.3], [zb + 0.1, 1.55], [0.55, 1.6]], 1.72, G, 0, 0.1);
+  profil(g, [[-zb - R - 0.15, 1.1], [-0.55, 1.1], [-0.55, 1.65], [-zb, 1.6], [-zb - R - 0.15, 1.35]], 1.72, G, 0, 0.1);
+  for (let i = 0; i < 6; i++) boite(g, 1.0, 0.02, 0.05, M.noir, 0, 1.62 - i * 0.012, -0.8 - i * 0.14, 0.004);
+  // châssis central (articulation) et plate-forme
+  boite(g, 1.2, 0.55, 1.1, J, 0, 0.85, 0, 0.06); boite(g, 1.5, 0.1, 1.2, G, 0, 1.15, 0, 0.03);
+  for (const sx of [-1, 1]) { boite(g, 0.05, 0.4, 0.9, J, sx * 0.78, 0.85, 0, 0.02); boite(g, 0.03, 0.06, 0.6, M.noir, sx * 0.8, 0.95, 0, 0.005); }
+  // poste : cabine vitrée ou siège + arceau
+  if (cabine) { cabineEngin(g, 1.35, 1.55, 1.3, 0, 1.2, 0, { couleur: peinture('#e8eaec', { rugosite: 0.3 }) }); retroviseur(g, 0.7, 2.5, 0.6, 1); retroviseur(g, -0.7, 2.5, 0.6, -1); gyrophare(g, 0.4, 2.85, -0.4); }
+  else { boite(g, 0.45, 0.1, 0.45, M.noir, 0, 1.3, -0.15, 0.04); boite(g, 0.45, 0.45, 0.1, M.noir, 0, 1.55, -0.38, 0.04); boite(g, 0.25, 0.5, 0.25, G, 0, 1.45, 0.35, 0.04); cylindre(g, 0.15, 0.03, M.noir, 'z', 0, 1.75, 0.28, 18).rotation.x = -0.7; for (const sx of [-1, 1]) barre(g, [sx * 0.6, 1.2, -0.55], [sx * 0.6, 2.2, -0.55], 0.06, M.noir, true); barre(g, [-0.6, 2.2, -0.55], [0.6, 2.2, -0.55], 0.06, M.noir, true); gyrophare(g, 0, 2.23, -0.55); }
+  for (const sx of [-1, 1]) { boite(g, 0.16, 0.08, 0.04, M.phare, sx * 0.5, 1.45, zb + R + 0.17, 0.02); boite(g, 0.12, 0.06, 0.04, M.feuRouge, sx * 0.55, 1.35, -zb - R - 0.17, 0.01); }
+  return g;
+}
+/** Petit tandem 2 t sans cabine (2D 1,15 × 2,32) : billes de 1,0 m, poste ouvert, arceau rabattable. */
+function petitTandem() {
+  const g = new THREE.Group(), J = JAUNE(), G = peinture('#3a3e43', { rugosite: 0.5 }), R = 0.3, Lb = 1.0, zb = 0.82;
+  for (const z of [zb, -zb]) { bille(g, R, Lb, z); for (const sx of [-1, 1]) boite(g, 0.06, 0.55, 0.8, J, sx * 0.55, 0.45, z, 0.03); }
+  profil(g, [[-1.15, 0.6], [1.15, 0.6], [1.12, 0.78], [0.5, 0.95], [-0.5, 0.95], [-1.12, 0.8]], 1.12, J, 0, 0.08);
+  boite(g, 0.4, 0.1, 0.4, M.noir, 0, 1.0, -0.1, 0.04); boite(g, 0.4, 0.38, 0.08, M.noir, 0, 1.2, -0.3, 0.03);
+  boite(g, 0.2, 0.35, 0.2, G, 0, 1.12, 0.3, 0.03); cylindre(g, 0.13, 0.03, M.noir, 'z', 0, 1.33, 0.24, 16).rotation.x = -0.7;
+  for (const sx of [-1, 1]) barre(g, [sx * 0.5, 0.9, -0.45], [sx * 0.5, 1.8, -0.45], 0.05, M.noir, true);
+  barre(g, [-0.5, 1.8, -0.45], [0.5, 1.8, -0.45], 0.05, M.noir, true);
+  return g;
+}
+/** Compacteur à pneus Hamm HP 180i (2D 1,86 × 4,30) : caisson long, 4 pneus lisses devant et 4 derrière, cabine. */
+function compacteurPneus() {
+  const g = new THREE.Group(), J = JAUNE(), G = peinture('#3a3e43', { rugosite: 0.5 });
+  for (const z of [1.45, -1.45]) for (let i = 0; i < 4; i++) roue(g, 0.55, 0.38, -0.6 + i * 0.4 + (z > 0 ? -0.05 : 0.05), z, { crampons: 'route', jante: M.acierSombre });
+  profil(g, [[-2.1, 0.75], [2.1, 0.75], [2.15, 1.05], [1.9, 1.45], [-1.95, 1.5], [-2.15, 1.2]], 1.86, J, 0, 0.12); // caisson (lest et réservoirs)
+  for (const z of [2.05, -2.05]) boite(g, 1.9, 0.35, 0.25, G, 0, 0.75, z, 0.05); // pare-chocs gris
+  profil(g, [[0.6, 1.45], [1.95, 1.45], [2.0, 1.55], [0.7, 1.75]], 1.6, G, 0, 0.06); // capot avant gris
+  for (const sx of [-1, 1]) { boite(g, 0.04, 0.5, 1.0, JAUNE_SOMBRE(), sx * 0.94, 1.1, -0.8, 0.01); for (let i = 0; i < 3; i++) boite(g, 0.03, 0.03, 0.4, M.noir, sx * 0.95, 1.0 + i * 0.12, 0.8, 0.005); }
+  cabineEngin(g, 1.5, 1.55, 1.5, 0, 1.5, -0.35, { couleur: peinture('#e8eaec', { rugosite: 0.3 }) });
+  retroviseur(g, 0.8, 2.75, 0.3, 1); retroviseur(g, -0.8, 2.75, 0.3, -1); gyrophare(g, 0.45, 3.1, -0.8);
+  for (const sx of [-1, 1]) { boite(g, 0.18, 0.1, 0.04, M.phare, sx * 0.6, 1.25, 2.18, 0.02); boite(g, 0.14, 0.08, 0.04, M.feuRouge, sx * 0.65, 1.2, -2.18, 0.01); }
+  return g;
+}
+/** Compacteur monocylindre (terrassement) type Hamm HC 160i : bille de 2,14 m devant dans un cadre, articulation, arrière à 2 gros pneus. */
+export function compacteurMonocylindre() {
+  const g = new THREE.Group(), J = JAUNE(), G = peinture('#3a3e43', { rugosite: 0.5 }), R = 0.76, zb = 1.75;
+  bille(g, R, 2.14, zb);
+  for (const sx of [-1, 1]) { boite(g, 0.12, 1.1, 1.7, J, sx * 1.14, 0.95, zb, 0.04); cylindre(g, 0.35, 0.16, M.acierSombre, 'x', sx * 1.18, R, zb, 20); }
+  profil(g, [[zb - 0.95, 1.55], [zb + 0.9, 1.55], [zb + 0.95, 1.9], [zb - 0.85, 1.95]], 2.4, J, 0, 0.08); // traverse du cadre (capot de la bille)
+  plaqueTexte(g, 'HC', 0.4, 0.2, 1.21, 1.2, zb, Math.PI / 2, { fond: BASE, encre: '#1b1b1b' });
+  boite(g, 0.8, 0.6, 0.9, G, 0, 0.95, 0.55, 0.06); // articulation
+  // arrière : châssis, 2 pneus à gros crampons, capot moteur incliné vers l'arrière, cabine au-dessus de l'essieu avant
+  for (const sx of [-1, 1]) roue(g, 0.8, 0.6, sx * 0.85, -1.35, { crampons: 'chantier', cote: sx });
+  profil(g, [[-2.45, 0.7], [0.15, 0.7], [0.15, 1.55], [-1.6, 1.7], [-2.45, 1.45]], 1.15, J, 0, 0.1);
+  for (let i = 0; i < 6; i++) boite(g, 0.8, 0.02, 0.05, M.noir, 0, 1.68 - i * 0.03, -1.0 - i * 0.18, 0.005);
+  for (const sx of [-1, 1]) boite(g, 0.65, 0.08, 1.6, J, sx * 0.85, 1.65, -1.35, 0.03); // garde-boue
+  cabineEngin(g, 1.4, 1.65, 1.4, 0, 1.6, -0.2, { couleur: G });
+  retroviseur(g, 0.75, 2.9, 0.4, 1); retroviseur(g, -0.75, 2.9, 0.4, -1); gyrophare(g, 0.45, 3.3, -0.6);
+  for (const sx of [-1, 1]) boite(g, 0.14, 0.08, 0.04, M.feuRouge, sx * 0.45, 1.2, -2.48, 0.01);
+  return g;
+}
+// ------------------------------------------------------------------ Dumper sur pneus 5 t type Wacker Neuson DW50 (benne avant +z)
+function dumperDW50({ plein = true } = {}) {
+  const g = new THREE.Group(), J = JAUNE(), G = peinture('#3a3e43', { rugosite: 0.5 }), R = 0.62;
+  for (const sx of [-1, 1]) { roue(g, R, 0.48, sx * 0.79, 1.15, { crampons: 'chantier', cote: sx }); roue(g, R, 0.48, sx * 0.79, -1.2, { crampons: 'chantier', cote: sx }); }
+  boite(g, 0.9, 0.45, 1.8, G, 0, 0.8, 0.9, 0.06); boite(g, 0.6, 0.5, 0.5, G, 0, 0.85, -0.1, 0.05); boite(g, 1.0, 0.5, 1.7, G, 0, 0.85, -1.1, 0.06);
+  // benne frontale : fond arrondi, bord avant bas et renforcé, côtés hauts, protection au-dessus du poste
+  const b = new THREE.Group(); b.position.set(0, 1.08, 1.05); g.add(b);
+  { const s = new THREE.Shape(); s.moveTo(-0.95, 0.15); s.lineTo(0.55, 0.0); s.quadraticCurveTo(1.05, 0.05, 1.1, 0.6); s.lineTo(1.0, 0.72); s.lineTo(-0.85, 1.2); s.lineTo(-1.05, 1.1); s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 1.92, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2, curveSegments: 14 }); geo.translate(0, 0, -0.96); geo.rotateY(-Math.PI / 2); ajouter(b, geo, J); }
+  boite(b, 2.05, 0.1, 0.12, JAUNE_SOMBRE(), 0, 0.68, 1.05, 0.02);
+  for (const sx of [-1, 1]) for (const z of [-0.6, 0.0, 0.5]) boite(b, 0.04, 0.6, 0.08, JAUNE_SOMBRE(), sx * 1.0, 0.6 + (0.5 - z) * 0.25, z, 0.01);
+  if (plein) { const gr = peinture('#8a7d6e', { rugosite: 1, metal: 0, vernis: 0 }); for (let i = 0; i < 8; i++) { const t = ajouter(b, new THREE.SphereGeometry(0.48, 12, 8), gr, -0.55 + (i % 3) * 0.55, 0.95, -0.55 + Math.floor(i / 3) * 0.55); t.scale.y = 0.5; } }
+  verin(g, [0, 0.9, 0.3], [0, 1.4, 0.65], 0.07);
+  // arrière : capot moteur arrondi, poste de conduite face à la benne, arceau 2 montants
+  profil(g, [[-2.13, 0.95], [-0.45, 0.95], [-0.45, 1.4], [-1.2, 1.5], [-2.0, 1.45], [-2.15, 1.2]], 1.5, J, 0, 0.12);
+  for (const sx of [-1, 1]) { boite(g, 0.6, 0.06, 1.1, G, sx * 0.79, 1.3, -1.2, 0.02); boite(g, 0.1, 0.07, 0.04, M.feuRouge, sx * 0.55, 1.15, -2.16, 0.01); }
+  boite(g, 0.55, 0.12, 0.5, M.noir, 0, 1.55, -0.8, 0.05); boite(g, 0.55, 0.6, 0.14, M.noir, 0, 1.9, -1.08, 0.05);
+  boite(g, 0.45, 0.6, 0.3, G, 0, 1.55, -0.25, 0.04); cylindre(g, 0.18, 0.035, M.noir, 'z', 0, 1.95, -0.32, 22).rotation.x = -0.65;
+  for (const sx of [-1, 1]) barre(g, [sx * 0.68, 1.3, -1.3], [sx * 0.68, 2.65, -1.3], 0.1, G, true);
+  barre(g, [-0.68, 2.65, -1.3], [0.68, 2.65, -1.3], 0.1, G, true); gyrophare(g, 0.4, 2.7, -1.3);
+  for (const sx of [-1, 1]) boite(g, 0.14, 0.08, 0.05, M.phare, sx * 0.45, 2.5, -1.25, 0.02);
+  return g;
+}
+// ------------------------------------------------------------------ Dumper sur chenilles type Morooka MST-110CR (benne +z, cabine −z)
+function dumperMorooka() {
+  const g = new THREE.Group(), J = JAUNE(), G = peinture('#33373b', { rugosite: 0.6 }), e = new THREE.Group(); g.add(e);
+  // trains de chenilles caoutchouc avec bogies (6 galets doubles), barbotin avant, roue tendeur arrière
+  for (const sx of [-1, 1]) { chenille(e, sx * 1.05, 3.7, 0.42, 0.7, { souple: true, couleurChassis: G }); for (let i = 0; i < 4; i++) { const z = -1.4 + i * 0.95; boite(e, 0.12, 0.22, 0.45, G, sx * 1.05 + sx * 0.38, 0.35, z, 0.02); } }
+  boite(e, 1.4, 0.4, 4.2, G, 0, 1.1, 0, 0.05); cylindre(e, 0.9, 0.18, M.noir, 'y', 0, 1.38, 0, 28);
+  const h = new THREE.Group(); h.position.y = 1.47; e.add(h);
+  boite(h, 2.75, 0.2, 4.9, G, 0, 0.1, 0, 0.03); // plateau tournant
+  // benne à l'arrière (+z) : grande caisse ouverte, côtés en trapèze avec une arête, bord haut renforcé
+  { // benne ouverte : fond, 2 côtés en trapèze (avec une arête), paroi avant haute, arrière bas
+    const cote2 = [[0.1, 0.2], [2.4, 0.2], [2.45, 1.0], [0.0, 1.55], [-0.1, 1.45]];
+    for (const sx of [-1, 1]) profil(h, cote2, 0.06, J, sx * 1.35, 0.01);
+    boite(h, 2.75, 0.06, 2.35, J, 0, 0.23, 1.25, 0.01);
+    profil(h, [[-0.12, 0.2], [0.05, 0.2], [0.05, 1.55], [-0.12, 1.55]], 2.75, J, 0, 0.02);
+    boite(h, 2.75, 0.75, 0.06, J, 0, 0.6, 2.42, 0.01);
+    for (const sx of [-1, 1]) { boite(h, 0.04, 0.06, 2.4, JAUNE_SOMBRE(), sx * 1.39, 0.85, 1.25, 0.01); barre(h, [sx * 1.38, 1.55, 0.0], [sx * 1.38, 1.0, 2.45], 0.07, JAUNE_SOMBRE()); }
+    const gr = peinture('#8a6d4b', { rugosite: 1, metal: 0, vernis: 0 }); for (let i = 0; i < 6; i++) { const t = ajouter(h, new THREE.SphereGeometry(0.6, 12, 8), gr, -0.6 + (i % 3) * 0.6, 0.65, 0.7 + Math.floor(i / 3) * 0.9); t.scale.y = 0.55; }
+  }
+  // capot moteur au milieu (grilles), cabine à l'avant droite, échelle
+  boite(h, 1.6, 1.25, 1.6, J, -0.55, 0.82, -0.9, 0.06); for (let i = 0; i < 8; i++) boite(h, 0.02, 0.05, 0.9, M.noir, 0.26, 0.5 + i * 0.1, -0.9, 0.005);
+  boite(h, 0.03, 0.7, 0.55, peinture('#2b2f33', { rugosite: 0.5 }), 0.26, 0.85, -1.45, 0.01);
+  cylindre(h, 0.07, 0.4, M.acier, 'y', -0.9, 1.65, -0.5, 10);
+  const cab = cabineEngin(h, 1.05, 1.75, 1.3, 0.85, 0.2, -1.75, { couleur: J }); void cab;
+  for (let i = 0; i < 5; i++) boite(h, 0.35, 0.03, 0.04, J, 1.45, 0.0 - i * 0.25 + 0.9, -1.2, 0.005); // échelle
+  barre(h, [1.6, -0.4, -1.1], [1.6, 1.1, -1.1], 0.04, J, true); barre(h, [1.3, -0.4, -1.1], [1.3, 1.1, -1.1], 0.04, J, true);
+  retroviseur(h, 1.35, 1.6, -0.7, 1); gyrophare(h, 1.2, 2.1, -1.4); boite(h, 0.7, 0.08, 0.1, M.phare, 0.85, 2.0, -2.4, 0.02);
+  return tourner(g, VERS_X);
+}
+// ------------------------------------------------------------------ Finisseurs Vögele (trémie +y, table −y) : Super 800 ouvert, Super 1900 avec toit
+function finisseurVoegele({ grand = false } = {}) {
+  const g = new THREE.Group(), J = JAUNE(), G = peinture('#4a5056', { rugosite: 0.5 }), k = grand ? 1 : 0.8, e = new THREE.Group(); e.scale.setScalar(k); g.add(e);
+  for (const sx of [-1, 1]) chenille(e, sx * 1.0, 2.6, 0.3, 0.32, { souple: true, couleurChassis: G });
+  boite(e, 1.75, 0.5, 3.6, G, 0, 0.75, 0.1, 0.05);
+  // trémie à l'avant (+z) : fond, ailes rabattables inclinées, rouleaux de poussée
+  boite(e, 1.4, 0.15, 1.8, J, 0, 0.95, 2.05, 0.02);
+  for (const sx of [-1, 1]) { const a = boite(e, 0.9, 0.05, 1.8, J, sx * 1.05, 1.18, 2.05, 0.01); a.rotation.z = sx * -0.5; boite(e, 0.06, 0.55, 1.8, J, sx * 1.5, 1.25, 2.05, 0.01); boite(e, 0.85, 0.5, 0.06, J, sx * 1.12, 1.15, 2.95, 0.01); }
+  boite(e, 3.0, 0.3, 0.12, G, 0, 0.55, 3.05, 0.02); for (const sx of [-0.55, 0.55]) cylindre(e, 0.11, 0.35, M.noir, 'z', sx, 0.55, 3.15, 12);
+  // moteur et poste : capot gris au milieu, plate-forme, console(s), sièges
+  profil(e, [[-0.7, 1.0], [1.15, 1.0], [1.15, 1.75], [0.95, 1.95], [-0.5, 2.0]], 1.5, G, 0, 0.08);
+  for (const sx of [-1, 1]) boite(e, 0.15, 0.75, 1.6, J, sx * 0.85, 1.4, 0.2, 0.03); // flancs jaunes
+  boite(e, 2.6, 0.1, 1.25, G, 0, 1.25, -0.95, 0.03);
+  for (const sx of grand ? [-0.65, 0.65] : [0.45]) { boite(e, 0.5, 0.12, 0.5, M.noir, sx, 1.42, -1.05, 0.04); boite(e, 0.5, 0.5, 0.12, M.noir, sx, 1.72, -1.3, 0.04); boite(e, 0.55, 0.7, 0.3, G, sx, 1.6, -0.55, 0.04); }
+  for (const sx of [-1, 1]) { barre(e, [sx * 1.3, 1.3, -1.6], [sx * 1.3, 2.3, -1.6], 0.04, M.acier, true); barre(e, [sx * 1.3, 2.3, -1.6], [sx * 1.3, 2.3, -0.4], 0.04, M.acier, true); }
+  if (grand) { // toit (ErgoPlus) sur 4 montants, feux
+    for (const sx of [-1, 1]) for (const z of [-1.55, -0.25]) barre(e, [sx * 1.25, 1.3, z], [sx * 1.25, 3.4, z], 0.07, M.noir, true);
+    profil(e, [[-1.75, 3.4], [0.0, 3.4], [-0.1, 3.55], [-1.65, 3.55]], 2.7, J, 0, 0.04); gyrophare(e, 1.0, 3.58, -0.9); gyrophare(e, -1.0, 3.58, -0.9);
+  }
+  // table de répandage à l'arrière, vis répartitrices, marchepieds de la table
+  boite(e, 3.0, 0.55, 0.75, J, 0, 0.5, -2.1, 0.04); boite(e, 3.0, 0.1, 0.25, peinture('#4a5056', { metal: 0.6 }), 0, 0.1, -1.85, 0.01);
+  for (const sx of [-1, 1]) { boite(e, 0.06, 0.65, 0.7, J, sx * 1.53, 0.45, -2.1, 0.02); cylindre(e, 0.17, 1.2, M.acierSombre, 'x', sx * 0.75, 0.3, -1.6, 16); boite(e, 0.6, 0.5, 0.4, G, sx * 1.2, 1.0, -2.25, 0.03); }
+  boite(e, 3.0, 0.05, 0.35, M.acier, 0, 0.82, -2.55, 0.005);
+  return tourner(g, VERS_ARRIERE);
+}
+// ------------------------------------------------------------------ Fraiseuses Wirtgen (convoyeur à l'avant, vers +x) : W 50, W 100 (pneus), W 200 (chenilles, toit)
+function fraiseuse({ modele = 'w100', longueur = 11.45, largeur = 2.38 } = {}) {
+  const g = new THREE.Group(), C = JAUNE(), BL = peinture('#eef0f1', { rugosite: 0.35, vernis: 0.4 }), G = peinture('#4a5056', { rugosite: 0.5 }), e = new THREE.Group(); g.add(e);
+  const k = largeur / 2.38, grand = modele === 'w200', petit = modele === 'w50';
+  const L = grand ? 7.6 : petit ? 3.8 : 5.2; // machine sans le convoyeur (avant de la machine à +z)
+  // train : pneus (W50 : 2 devant + 1 derrière ; W100 : 4) ou 4 chenilles (W200)
+  if (grand) for (const z of [L * 0.33, -L * 0.36]) for (const sx of [-1, 1]) chenille(e, sx * 1.05 * k, 1.1, 0.3, 0.36, { souple: false });
+  else { for (const sx of [-1, 1]) roue(e, petit ? 0.32 : 0.38, 0.32, sx * 0.72 * k, L * 0.34, { crampons: 'route', cote: sx }); if (petit) roue(e, 0.42, 0.42, 0.55 * k, -L * 0.36, { crampons: 'route', cote: 1 }); else for (const sx of [-1, 1]) roue(e, 0.45, 0.4, sx * 0.85 * k, -L * 0.36, { crampons: 'route', cote: sx }); }
+  // caisse : châssis gris, carrosserie (couleur du bloc), grand capot moteur arrière avec grille, carter du rotor
+  boite(e, 2.0 * k, 0.6, L, G, 0, 0.9, 0, 0.05);
+  profil(e, [[-L / 2, 1.05], [L / 2 - 0.4, 1.05], [L / 2 - 0.2, 1.6], [L * 0.05, 1.75], [-L * 0.08, 2.55], [-L / 2 + 0.1, 2.55], [-L / 2, 2.3]], 2.25 * k, BL, 0, 0.12);
+  boite(e, 2.1 * k, 0.12, 0.1, C, 0, 1.95, -L * 0.25, 0.01); for (const sx of [-1, 1]) boite(e, 0.02, 0.12, L * 0.55, C, sx * 1.13 * k, 2.0, -L * 0.15, 0.003); // bandes de couleur
+  boite(e, 1.6 * k, 0.85, 0.04, G, 0, 1.85, -L / 2 - 0.01, 0.02); for (let i = 0; i < 7; i++) boite(e, 1.5 * k, 0.03, 0.03, M.noir, 0, 1.5 + i * 0.12, -L / 2 - 0.03, 0.003); // grille arrière
+  for (const sx of [-1, 1]) boite(e, 0.12, 0.2, 0.04, M.feuRouge, sx * 0.9 * k, 1.25, -L / 2 - 0.02, 0.01);
+  boite(e, (grand ? 2.4 : 2.2) * k, 0.85, 1.3, peinture('#3a3f44', { metal: 0.5 }), 0, 0.42, L * (petit ? -0.1 : 0.0), 0.03); // carter du rotor de fraisage
+  // poste de conduite à l'avant, toit / pare-soleil
+  boite(e, 1.9 * k, 0.12, 1.4, G, 0, 1.75, L * 0.3, 0.03); boite(e, 0.6, 0.8, 0.4, G, 0.3 * k, 2.2, L * 0.35, 0.04);
+  for (const sx of [-1, 1]) for (const z of [L * 0.2, L * 0.42]) barre(e, [sx * 0.9 * k, 1.8, z], [sx * 0.9 * k, 3.6, z], 0.06, M.noir, true);
+  profil(e, [[L * 0.15, 3.6], [L * 0.48, 3.6], [L * 0.46, 3.75], [L * 0.17, 3.75]], 2.0 * k, peinture('#3a3f44', { rugosite: 0.4 }), 0, 0.04);
+  gyrophare(e, 0.7 * k, 3.78, L * 0.3); retroviseur(e, 0.95 * k, 2.9, L * 0.45, 1);
+  // convoyeur de chargement replié / relevé à l'avant
+  const lc = longueur - L, cv = new THREE.Group(); cv.position.set(0, 1.4, L / 2 - 0.1); cv.rotation.x = -0.3; e.add(cv);
+  boite(cv, 0.85 * k, 0.45, lc, BL, 0, 0, lc / 2, 0.03); boite(cv, 0.65 * k, 0.05, lc - 0.2, M.caoutchouc, 0, 0.25, lc / 2, 0.01);
+  for (let i = 0; i < Math.floor(lc / 1.1); i++) boite(cv, 0.9 * k, 0.06, 0.06, G, 0, -0.25, i * 1.1 + 0.5, 0.005);
+  boite(cv, 0.9 * k, 0.6, 0.4, G, 0, 0.1, lc, 0.03);
+  return tourner(g, VERS_X);
+}
+// ------------------------------------------------------------------ Iveco Daily plateau (2D 2,69 × 5,63, avant −y = +z) : cabine blanche, plateau alu
+function ivecoPlateau() {
+  const g = new THREE.Group(), L = 5.63, BL = peinture('#f3f4f2', { rugosite: 0.2, vernis: 0.9 }), NOIRB = peinture('#22262a', { rugosite: 0.5 });
+  boite(g, 0.85, 0.2, L - 0.4, M.noir, 0, 0.62, -0.1, 0.02);
+  roue(g, 0.37, 0.24, 0.85, L / 2 - 0.85, { cote: 1, jante: M.jante }); roue(g, 0.37, 0.24, -0.85, L / 2 - 0.85, { cote: -1, jante: M.jante });
+  for (const sx of [-1, 1]) roue(g, 0.37, 0.2, sx * 0.78, -L / 2 + 1.35, { jumelee: true, cote: sx, jante: M.jante });
+  // cabine : capot court incliné, grand pare-brise couché, toit, pare-chocs noir, calandre, phares étirés
+  const c = new THREE.Group(); c.position.z = L / 2 + 0.05; g.add(c);
+  profil(c, [[-1.75, 0.55], [-0.02, 0.55], [0.0, 0.95], [-0.2, 1.22], [-0.55, 1.35], [-0.95, 2.25], [-1.1, 2.4], [-1.75, 2.42]], 2.0, BL, 0, 0.13);
+  vitre(c, 1.8, 0.85, 0, 1.82, -0.77, 'z+', 0.62);
+  for (const sx of [-1, 1]) { vitre(c, 0.75, 0.55, sx * 1.005, 1.9, -1.25, sx > 0 ? 'x+' : 'x-'); boite(c, 0.01, 1.1, 0.02, M.noir, sx * 1.005, 1.25, -1.65, 0.003); boite(c, 0.03, 0.03, 0.18, M.noir, sx * 1.01, 1.45, -1.5, 0.005); retroviseur(c, sx * 1.0, 1.75, -0.8, sx); boite(c, 0.42, 0.16, 0.06, M.phare, sx * 0.68, 1.12, -0.1, 0.04).rotation.y = sx * 0.2; boite(c, 0.04, 0.06, 0.35, NOIRB, sx * 1.0, 0.95, -0.35, 0.01); }
+  boite(c, 1.0, 0.28, 0.04, NOIRB, 0, 0.95, 0.0, 0.03); for (let i = 0; i < 3; i++) boite(c, 0.9, 0.025, 0.02, M.chrome, 0, 0.86 + i * 0.09, 0.02, 0.003);
+  boite(c, 2.08, 0.35, 0.18, NOIRB, 0, 0.66, 0.02, 0.05);
+  boite(c, 2.04, 0.08, 1.6, NOIRB, 0, 0.6, -0.9, 0.02); // bas de caisse noir
+  // plateau : plancher, ridelles alu basses, ridelle avant haute noire (protection), marquage
+  const p = new THREE.Group(); p.position.set(0, 0.85, -L / 2 + 0.05); g.add(p);
+  const ALU = peinture('#c9cdd1', { metal: 0.85, rugosite: 0.3 }), lp = 3.45;
+  boite(p, 2.1, 0.08, lp, ALU, 0, 0, lp / 2, 0.01);
+  for (const sx of [-1, 1]) { boite(p, 0.04, 0.38, lp, ALU, sx * 1.04, 0.22, lp / 2, 0.01); for (let i = 0; i < 3; i++) boite(p, 0.05, 0.05, 0.05, M.acierSombre, sx * 1.06, 0.3, 0.6 + i * 1.1, 0.005); }
+  boite(p, 2.1, 0.38, 0.04, ALU, 0, 0.22, 0.0, 0.01);
+  boite(p, 2.1, 1.25, 0.06, NOIRB, 0, 0.65, lp, 0.01); for (let i = 0; i < 5; i++) boite(p, 0.04, 1.15, 0.07, peinture('#3a3f44'), -0.9 + i * 0.45, 0.65, lp, 0.005);
+  for (const sx of [-1, 1]) boite(p, 0.16, 0.1, 0.04, M.feuRouge, sx * 0.85, -0.12, -0.03, 0.01);
+  return g;
+}
+// ------------------------------------------------------------------ Voiture type Clio / Mégane (avant +z) : caisse arrondie, vitrage continu, feux étirés
+function voitureCompacte() {
+  const g = new THREE.Group(), C = peinture(BASE, { rugosite: 0.15, vernis: 1, metal: 0.45 }), NOIRB = peinture('#1d2023', { rugosite: 0.5 }), L = 4.15, l = 1.78;
+  const cote = (larg, pts, mat, y0 = 0, bev = 0.12) => { const s = new THREE.Shape(); s.moveTo(...pts[0]); for (let i = 1; i < pts.length; i++) { const p = pts[i]; if (p.length === 4) s.quadraticCurveTo(p[0], p[1], p[2], p[3]); else s.lineTo(p[0], p[1]); } s.closePath(); const geo = new THREE.ExtrudeGeometry(s, { depth: larg - 2 * bev, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 5, curveSegments: 16 }); geo.translate(0, 0, -(larg - 2 * bev) / 2); geo.rotateY(-Math.PI / 2); return ajouter(g, geo, mat, 0, y0, 0); };
+  // caisse : capot plongeant, pare-chocs arrondis, hayon incliné (z vers l'avant)
+  cote(l, [[-L / 2 + 0.05, 0.34], [L / 2 - 0.1, 0.34], [L / 2 + 0.02, 0.42, L / 2 - 0.02, 0.62], [L / 2 - 0.35, 0.78, L / 2 - 1.15, 0.9], [-L / 2 + 0.35, 0.95], [-L / 2 - 0.02, 0.9, -L / 2 + 0.02, 0.5]], C, 0, 0.16);
+  // pavillon + vitrage (verre foncé continu, montants couleur caisse)
+  cote(l - 0.22, [[L / 2 - 1.15, 0.88], [L / 2 - 1.95, 1.4, L / 2 - 2.3, 1.43], [-L / 2 + 0.75, 1.42], [-L / 2 + 0.35, 1.35, -L / 2 + 0.22, 0.92]], peinture('#2a3238', { rugosite: 0.08, metal: 0.5, vernis: 1 }), 0, 0.1);
+  cote(l - 0.32, [[L / 2 - 2.2, 1.43], [-L / 2 + 0.8, 1.43], [-L / 2 + 0.7, 1.49], [L / 2 - 2.15, 1.49]], C, 0, 0.04); // toit
+  for (const sx of [-1, 1]) { boite(g, 0.03, 0.55, 0.06, C, sx * (l / 2 - 0.1), 1.15, -0.25, 0.01).rotation.x = 0.1; boite(g, 0.012, 0.42, 0.012, NOIRB, sx * (l / 2 + 0.005), 0.62, 0.45, 0.003); boite(g, 0.012, 0.42, 0.012, NOIRB, sx * (l / 2 + 0.005), 0.62, -0.62, 0.003); boite(g, 0.03, 0.03, 0.16, M.chrome, sx * (l / 2 + 0.015), 0.85, 0.15, 0.008); boite(g, 0.03, 0.03, 0.16, M.chrome, sx * (l / 2 + 0.015), 0.85, -0.9, 0.008); boite(g, 0.12, 0.09, 0.16, C, sx * (l / 2 + 0.04), 1.0, L / 2 - 1.25, 0.04); boite(g, 0.05, 0.1, 2.6, NOIRB, sx * (l / 2 + 0.01), 0.38, -0.05, 0.02); }
+  // passages de roues noirs + roues à jantes alu
+  for (const z of [L / 2 - 0.82, -L / 2 + 0.72]) for (const sx of [-1, 1]) { const a = ajouter(g, new THREE.TorusGeometry(0.36, 0.05, 6, 20, Math.PI), NOIRB, sx * (l / 2 + 0.01), 0.34, z); a.rotation.y = Math.PI / 2; roue(g, 0.32, 0.21, sx * 0.76, z, { cote: sx, crampons: 'route', jante: peinture('#c9ccd0', { metal: 0.85, rugosite: 0.25 }) }); }
+  // face avant : calandre, phares en virgule, sigle ; arrière : feux, plaque
+  for (const sx of [-1, 1]) { const p = boite(g, 0.42, 0.11, 0.06, M.phare, sx * 0.58, 0.7, L / 2 - 0.08, 0.04); p.rotation.y = sx * 0.35; p.rotation.z = sx * -0.12; const f = boite(g, 0.36, 0.12, 0.06, M.feuRouge, sx * 0.62, 0.88, -L / 2 + 0.08, 0.04); f.rotation.y = sx * -0.35; }
+  boite(g, 0.85, 0.18, 0.05, NOIRB, 0, 0.5, L / 2 + 0.01, 0.05); boite(g, 0.14, 0.14, 0.03, M.chrome, 0, 0.72, L / 2 + 0.01, 0.01).rotation.z = Math.PI / 4;
+  boite(g, 0.52, 0.12, 0.02, peinture('#f4f4f0'), 0, 0.55, -L / 2 - 0.01, 0.005); boite(g, 1.6, 0.14, 0.05, NOIRB, 0, 0.36, -L / 2 + 0.02, 0.04);
   return g;
 }
 
@@ -685,25 +918,26 @@ export const MODELES_3D = {
   'base:Pelle Chenille 5t': { creer: avecCouleur(minipelle) },
   'base:Pelle Pneu': { creer: avecCouleur(pellePneus) },
   'base:Chargeuse': { creer: avecCouleur(chargeuse) },
-  'base:Dumper plein': { creer: avecCouleur(() => dumper({ plein: true })) },
-  'base:Dumper Vide': { creer: avecCouleur(() => dumper({ plein: false })) },
-  'base:Dumper Chenille': { creer: avecCouleur(dumperChenilles) },
-  'base:Compact Tandem': { creer: avecCouleur(() => compacteurTandem()) },
-  'base:Compact Mixte': { creer: avecCouleur(() => compacteurTandem({ pneusArriere: true })) },
-  'base:Compact pneu': { creer: avecCouleur(() => compacteurTandem({ pneusAvant: true, pneusArriere: true })) },
-  'base:Compacteur 2t': { creer: avecCouleur(() => { const g = compacteurTandem(); g.scale.set(0.62, 0.78, 0.54); return g; }) },
+  'base:Dumper plein': { creer: avecCouleur(() => dumperDW50({ plein: true })) },
+  'base:Dumper Vide': { creer: avecCouleur(() => dumperDW50({ plein: false })) },
+  'base:Dumper Chenille': { creer: avecCouleur(dumperMorooka) },
+  'base:Compact Tandem': { creer: avecCouleur(() => rouleauHamm()) },
+  'base:Compact Mixte': { creer: avecCouleur(() => rouleauHamm({ arriere: 'pneus' })) },
+  'base:Compact pneu': { creer: avecCouleur(compacteurPneus) },
+  'base:Compacteur monocylindre (terrassement)': { creer: avecCouleur(compacteurMonocylindre) },
+  'base:Compacteur 2t': { creer: avecCouleur(petitTandem) },
   'base:Bétonnière': { creer: avecCouleur(betonniere) },
   'base:Compresseur': { creer: avecCouleur(compresseur) },
   'base:Élévateur à ciseaux': { creer: avecCouleur(elevateurCiseaux) },
-  'base:Finisseur': { creer: avecCouleur(() => finisseur()) },
-  'base:Finisseur Super 800': { creer: avecCouleur(() => finisseur({ petit: true })) },
+  'base:Finisseur': { creer: avecCouleur(() => finisseurVoegele({ grand: true })) },
+  'base:Finisseur Super 800': { creer: avecCouleur(() => finisseurVoegele()) },
   'base:Manuscop (télescopique rotatif)': { creer: avecCouleur(manuscop), couleurDu2D: true },
   'base:Nacelle articulée (déployée)': { creer: avecCouleur(() => nacelle({ deployee: true })), couleurDu2D: true },
   'base:Nacelle articulée (repliée)': { creer: avecCouleur(() => nacelle()), couleurDu2D: true },
   'base:Niveleuse': { creer: avecCouleur(niveleuse) },
-  'base:Raboteuse W200': { creer: avecCouleur(() => raboteuse({ longueur: 16, largeur: 3.0 })), couleurDu2D: true },
-  'base:Raboteuse W100': { creer: avecCouleur(() => raboteuse({ longueur: 11.45, largeur: 2.38 })), couleurDu2D: true },
-  'base:Raboteuse W50': { creer: avecCouleur(() => raboteuse({ longueur: 7.75, largeur: 1.68, petite: true })), couleurDu2D: true },
+  'base:Raboteuse W200': { creer: avecCouleur(() => fraiseuse({ modele: 'w200', longueur: 16, largeur: 3.0 })), couleurDu2D: true },
+  'base:Raboteuse W100': { creer: avecCouleur(() => fraiseuse({ modele: 'w100', longueur: 11.45, largeur: 2.38 })), couleurDu2D: true },
+  'base:Raboteuse W50': { creer: avecCouleur(() => fraiseuse({ modele: 'w50', longueur: 7.75, largeur: 1.68 })), couleurDu2D: true },
   'base:Camion Benne Plein': { creer: avecCouleur(() => camionBenne({ plein: true })), couleurDu2D: true },
   'base:Camion Benne Vide': { creer: avecCouleur(() => camionBenne({ plein: false })), couleurDu2D: true },
   'base:Camion Benne Enrobé': { creer: avecCouleur(() => camionBenne({ plein: true, contenu: '#2f3236' })), couleurDu2D: true },
@@ -714,12 +948,12 @@ export const MODELES_3D = {
   'base:Camion carburant': { creer: avecCouleur(() => camionCiterne({ genre: 'carburant', couleurCiterne: BASE })), couleurDu2D: true },
   'base:Camion bitume': { creer: avecCouleur(() => camionCiterne({ genre: 'bitume', couleurCiterne: '#2b2e32', L: 9.22 })), couleurDu2D: true },
   'base:Camion balai': { creer: avecCouleur(camionBalai), couleurDu2D: true },
-  'base:Fourgon benne': { creer: avecCouleur(fourgonBenne), couleurDu2D: true },
+  'base:Fourgon benne': { creer: avecCouleur(ivecoPlateau) },
   'base:Tracteur + benne': { creer: avecCouleur(tracteurBenne), couleurDu2D: true },
-  'base:Voiture Blanche': { creer: avecCouleur(voiture), couleurDefaut: '#eef0f2' }, // le blanc et le gris ne sont pas des couleurs « vives » du dessin
-  'base:Voiture Grise': { creer: avecCouleur(voiture), couleurDefaut: '#8a9096' },
-  'base:Voiture Rouge': { creer: avecCouleur(voiture), couleurDefaut: '#c23a48' },
-  'base:Voiture Verte': { creer: avecCouleur(voiture), couleurDefaut: '#3f7f6e' }, // les vitres bleues couvrent plus que la carrosserie dans le 2D
+  'base:Voiture Blanche': { creer: avecCouleur(voitureCompacte), couleurDefaut: '#eef0f2' }, // le blanc et le gris ne sont pas des couleurs « vives » du dessin
+  'base:Voiture Grise': { creer: avecCouleur(voitureCompacte), couleurDefaut: '#8a9096' },
+  'base:Voiture Rouge': { creer: avecCouleur(voitureCompacte), couleurDefaut: '#c23a48' },
+  'base:Voiture Verte': { creer: avecCouleur(voitureCompacte), couleurDefaut: '#3f7f6e' }, // les vitres bleues couvrent plus que la carrosserie dans le 2D
   'base:Benne à béton (grue)': { creer: avecCouleur(benneBeton) },
   'grue:tour': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: 30 })) },
   'grue:auto': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 28, hauteur: 20, contreFleche: 6, mat: 1.2, automontante: true })) },

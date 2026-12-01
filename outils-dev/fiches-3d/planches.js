@@ -10,9 +10,11 @@ import { modele3DBloc } from '../../src/vue3d/modeles/blocs.js';
 import { modeleLigne3D } from '../../src/vue3d/modeles/lignes.js';
 import '../../src/vue3d/modeles/familles.js';
 import '../../src/vue3d/modeles/lignes-modeles.js';
+import { tas3D } from '../../src/vue3d/modeles/tas.js';
 import base from '../../src/plans-chantier/symboles-base.json';
 
 const params = new URLSearchParams(location.search);
+const numeros = params.get('nums') ? new Set(params.get('nums').split(',').map(Number)) : null; // seulement ces numéros
 const depuis = Number(params.get('depuis') || 1), jusqua = Number(params.get('jusqua') || 9999);
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -23,9 +25,13 @@ const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).t
 const entrees = entreesBibliotheque(base.symboles).filter((e) => e.symbole);
 const ordreCat = ['Engins', 'Véhicules', 'Grues', 'Base-vie', 'Installations', 'Stockage', 'Sécurité', 'Signalisation', 'Arbres'];
 entrees.sort((a, b) => (ordreCat.indexOf(a.categorie) - ordreCat.indexOf(b.categorie)) || a.nom.localeCompare(b.nom, 'fr'));
-const liste = [...entrees.map((e) => ({ genre: 'bloc', e })), ...STYLES_LIGNE.map((s) => ({ genre: 'ligne', s }))];
+// 0.382.0 : les nouveautés vont à la fin, pour garder les numéros déjà donnés à l'utilisateur
+const NOUVEAUX = ['base:Compacteur monocylindre (terrassement)'];
+const liste = [...entrees.filter((e) => !NOUVEAUX.includes(e.cle)).map((e) => ({ genre: 'bloc', e })), ...STYLES_LIGNE.map((s) => ({ genre: 'ligne', s })),
+  ...entrees.filter((e) => NOUVEAUX.includes(e.cle)).map((e) => ({ genre: 'bloc', e })),
+  { genre: 'tas', o: { points: [[-6, -3], [6, -3], [7, 3], [-5, 4]], tasH: 3, tasTalus: 1, materiau: 'sable' }, nom: 'Tas de stock (sable, 3 m, talus 1/1)' }];
 liste.forEach((x, i) => { x.n = i + 1; });
-window.listeNumerotee = liste.map((x) => `${x.n}\t${x.genre === 'bloc' ? `${x.e.categorie}\t${x.e.nom}\t${x.e.cle}` : `Lignes\t${x.s.nom}\t${x.s.cle}`}`).join('\n');
+window.listeNumerotee = liste.map((x) => `${x.n}\t${x.genre === 'bloc' ? `${x.e.categorie}\t${x.e.nom}\t${x.e.cle}` : x.genre === 'tas' ? `Zones\t${x.nom}` : `Lignes\t${x.s.nom}\t${x.s.cle}`}`).join('\n');
 
 function boiteDe(sym) {
   if (Array.isArray(sym.boite)) return sym.boite;
@@ -37,6 +43,7 @@ function boiteDe(sym) {
 function deuxD(canvas, x) {
   const W = (canvas.width = canvas.clientWidth * 2), Hc = (canvas.height = canvas.clientHeight * 2), ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, Hc);
+  if (x.genre === 'tas') { const e = W / 16; ctx.fillStyle = '#d4b878'; ctx.strokeStyle = '#6b4a2f'; ctx.lineWidth = 3; ctx.beginPath(); x.o.points.forEach(([a, b], i) => (i ? ctx.lineTo(W / 2 + a * e, Hc / 2 - b * e) : ctx.moveTo(W / 2 + a * e, Hc / 2 - b * e))); ctx.closePath(); ctx.fill(); ctx.stroke(); return; }
   if (x.genre === 'ligne') {
     const pxM = W / 12, pts = [[W * 0.08, Hc / 2], [W * 0.92, Hc / 2]];
     dessinerLigne(ctx, pts, x.s, x.s.couleur, pxM * 0.2, {}, pxM);
@@ -69,20 +76,21 @@ function troisD(canvas, objet) {
 }
 
 const zone = document.getElementById('planches');
-const choisis = liste.filter((x) => x.n >= depuis && x.n <= jusqua);
+const choisis = liste.filter((x) => (numeros ? numeros.has(x.n) : x.n >= depuis && x.n <= jusqua));
 for (let p = 0; p < choisis.length; p += 6) {
   const pl = document.createElement('section'); pl.className = 'planche';
   const lot = choisis.slice(p, p + 6);
-  pl.innerHTML = `<h1>Planche ${Math.floor((lot[0].n - 1) / 6) + 1} · n° ${lot[0].n} à ${lot.at(-1).n} <small>Plans de chantier : blocs et lignes 2D / 3D à valider</small></h1><div class="grille"></div>`;
+  pl.innerHTML = `<h1>${numeros ? 'Corrections' : `Planche ${Math.floor((lot[0].n - 1) / 6) + 1}`} · n° ${numeros ? lot.map((x) => x.n).join(', ') : `${lot[0].n} à ${lot.at(-1).n}`} <small>Plans de chantier : blocs et lignes 2D / 3D à valider</small></h1><div class="grille"></div>`;
   zone.append(pl);
   for (const x of lot) {
     const d = document.createElement('div'); d.className = 'objet';
     let objet, provisoire = false;
     try {
       if (x.genre === 'bloc') ({ objet, provisoire } = modele3DBloc(x.e));
+      else if (x.genre === 'tas') objet = tas3D(x.o);
       else ({ objet, provisoire } = modeleLigne3D(x.s));
     } catch (err) { console.log('ERREUR 3D', x.n, err.message); objet = new THREE.Group(); provisoire = true; }
-    const nom = x.genre === 'bloc' ? x.e.nom : `Ligne : ${x.s.nom}`, cat = x.genre === 'bloc' ? x.e.categorie : 'Lignes';
+    const nom = x.genre === 'bloc' ? x.e.nom : x.genre === 'tas' ? x.nom : `Ligne : ${x.s.nom}`, cat = x.genre === 'bloc' ? x.e.categorie : x.genre === 'tas' ? 'Zones' : 'Lignes';
     d.innerHTML = `<header><b>${x.n}</b><span>${nom}</span><small>${cat}</small>${provisoire ? '<i>provisoire</i>' : ''}</header><div class="vues"><canvas data-v="2d"></canvas><canvas data-v="3d"></canvas></div>`;
     pl.querySelector('.grille').append(d);
     deuxD(d.querySelector('[data-v="2d"]'), x);

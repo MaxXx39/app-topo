@@ -19,7 +19,7 @@ export const CLOTURE_ARBRE = { couleur: '#dc2626', epaisseur: { depart: 0.5, min
 const PANNEAU = 3.5; // m, longueur d'un panneau (comme la barrière Heras)
 const memoire = new Map();
 
-/** Réglages valides d'un arbre posé : { genre, teinte, diametre, protege, marge (m, couronne → clôture), couleurCloture, epaisseurCloture (m) }. */
+/** Réglages valides d'un arbre posé : { genre, teinte, diametre, hauteur (m ou null), protege, marge (m, couronne → clôture), couleurCloture, epaisseurCloture (m) }. */
 export function reglagesArbre(o = {}) {
   const genre = DIAMETRE_ARBRE[o.genre] ? o.genre : 'feuillu';
   const lim = DIAMETRE_ARBRE[genre];
@@ -29,7 +29,9 @@ export function reglagesArbre(o = {}) {
   const marge = Math.min(c.marge.max, Math.max(c.marge.min, Number(o.marge) || c.marge.depart));
   const epaisseur = Math.min(c.epaisseur.max, Math.max(c.epaisseur.min, Number(o.epaisseurCloture) || c.epaisseur.depart));
   const couleurCloture = /^#[0-9a-f]{6}$/i.test(o.couleurCloture ?? '') ? o.couleurCloture : c.couleur;
-  return { genre, teinte, diametre: Math.round(diametre * 100) / 100, protege: Boolean(o.protege), marge: Math.round(marge * 100) / 100, couleurCloture, epaisseurCloture: Math.round(epaisseur * 100) / 100 };
+  // 0.382.0 : hauteur de l'arbre (m, 3D) tapée par l'utilisateur ; vide = d'après le diamètre
+  const h = Number(o.hauteur);
+  return { genre, teinte, diametre: Math.round(diametre * 100) / 100, hauteur: h > 0 ? Math.min(60, Math.round(h * 10) / 10) : null, protege: Boolean(o.protege), marge: Math.round(marge * 100) / 100, couleurCloture, epaisseurCloture: Math.round(epaisseur * 100) / 100 };
 }
 
 /** Couronne d'un arbre (primitives, centrée) : feuillu = lobes ronds, conifère = étoile à pointes, buisson = amas de boules. */

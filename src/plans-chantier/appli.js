@@ -3199,6 +3199,8 @@ export function ouvrirPlansChantier({
             ${champCase('Écrire la hauteur', 'prop-case', 'afficherHauteur', o.afficherHauteur)}
             ${aAcces('expert') ? champCase('Écrire le volume', 'prop-case', 'afficherVolume', o.afficherVolume) + texteVolumeTas(o) : ''}` : ''}</div>`,
         ligne: `${selectGenres('ligne', styleLigne(o.style).cle)}
+          ${styleLigne(o.style).cle === 'echafaudage' ? champNombre('Nombre d\'étages (3 m par étage, 3D)', 'prop', 'etages', o.etages ?? 3, 1, 20, 1, '') : ''}
+          ${['palplanches', 'berlinoise', 'pieux'].includes(styleLigne(o.style).cle) ? champNombre('Hauteur de la paroi (3D)', 'prop', 'hauteurParoi', o.hauteurParoi ?? 3, 0.5, 40, 0.5, 'm') : ''}
           ${styleLigne(o.style).motif?.largeurM ? champNombre('Largeur de la bande', 'prop', 'largeurM', o.largeurM ?? styleLigne(o.style).motif.largeurM, 0.1, 20, 0.1, 'm') : champNombre('Épaisseur', 'prop', 'epaisseurMm', epaisseurLigneMm(o), 0.05, 5, 0.05, 'mm')}
           ${champNombre('Échelle du motif', 'prop', 'echelleMotif', o.echelleMotif ?? 1, 0.3, 5, 0.1, '×')}
           <label class="champ-calage"><span>Texte le long de la ligne</span><input type="text" data-prop="texteLigne" maxlength="40" value="${echapper(o.texteLigne ?? styleLigne(o.style).texteDefaut ?? '')}" placeholder="aucun"></label>
@@ -3430,6 +3432,7 @@ export function ouvrirPlansChantier({
       return `<label class="champ-calage"><span>Genre</span><select data-prop="genre">${GENRES_ARBRE.map(([v, t]) => `<option value="${v}" ${r.genre === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="champ-calage"><span>Teinte</span><select data-prop="teinte">${TEINTES_ARBRE[r.genre].map(([v, t]) => `<option value="${v}" ${r.teinte === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         ${champNombre('Diamètre de la couronne', 'prop', 'diametre', r.diametre, lim.min, lim.max, 0.5, 'm')}
+        <label class="champ-calage"><span>Hauteur de l'arbre (3D, vide = auto)</span><input type="number" min="0.5" max="60" step="0.5" value="${r.hauteur ?? ''}" data-prop="hauteur"></label>
         ${champCase('Arbre à protéger (clôture ronde)', 'prop-case', 'protege', r.protege)}
         ${r.protege ? `${champNombre('Clôture : distance depuis la couronne', 'prop', 'marge', r.marge, c.marge.min, c.marge.max, 0.1, 'm')}
           ${champNombre('Clôture : épaisseur du trait', 'prop', 'epaisseurCloture', r.epaisseurCloture, c.epaisseur.min, c.epaisseur.max, 0.05, 'm')}
@@ -4324,6 +4327,12 @@ export function ouvrirPlansChantier({
         return majTout();
       }
       if (cle === 'texte' && !c.value.trim()) return majPanneau();
+      if (cle === 'hauteur' && !c.value.trim()) { // 0.382.0 : hauteur d'arbre effacée = automatique
+        if (o.hauteur === undefined || !avantChangement()) return;
+        delete o.hauteur;
+        enregistrer();
+        return majTout();
+      }
       let valeur = c.value.trim();
       if (c.type === 'number') {
         valeur = nombreDe(c);

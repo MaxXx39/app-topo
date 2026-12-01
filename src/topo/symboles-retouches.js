@@ -262,7 +262,7 @@ export function retoucherBibliotheque(symboles) {
     ['Finisseur Super 800', 'Engins', finisseur800()], ['Raboteuse W100', 'Engins', nv.raboteuse100()], ['Raboteuse W50', 'Engins', nv.raboteuse50()],
     ['Benne à béton (grue)', 'Engins', nv.bennePourGrue()], ['Ouvrier (vue de dessus)', 'Sécurité', nv.ouvrier()], ['Ouvrier à la raquette (vue de dessus)', 'Sécurité', nv.ouvrierRaquette()],
     ['Ouvrier (silhouette)', 'Sécurité', nv.ouvrierSilhouette()], ['Signaleur à la raquette (silhouette)', 'Sécurité', nv.signaleurRaquette()], ['Niveleuse', 'Engins', niveleuse()], ['Nacelle articulée (repliée)', 'Engins', nacelle(false)], ['Nacelle articulée (déployée)', 'Engins', nacelle(true), false],
-    ['Élévateur à ciseaux', 'Engins', elevateurCiseaux()], ['Compresseur', 'Engins', compresseur()], ['Bétonnière', 'Engins', betonniere()],
+    ['Élévateur à ciseaux', 'Engins', elevateurCiseaux()], ['Compresseur', 'Engins', compresseur()], ['Bétonnière', 'Engins', betonniere()], ['Compacteur monocylindre (terrassement)', 'Engins', divers.compacteurMonocylindre()], // 0.382.0
     // Installations
     ['Centrale à béton mobile', 'Installations', divers.centraleBeton()], ['Silo à ciment', 'Installations', divers.siloCiment()],
     ['Citerne à gasoil sur bac', 'Installations', divers.citerneGasoil()], ['Armoire électrique de chantier', 'Installations', divers.armoireElectrique()],

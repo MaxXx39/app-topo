@@ -9,6 +9,7 @@ import { panneauDepuis2D } from './depuis-2d.js';
 import { dessinerPrimitives } from '../../plans-chantier/dessin.js';
 import { reglagesArbre, TEINTES_ARBRE } from '../../topo/arbre-dynamique.js';
 import { reglagesPortail } from '../../topo/portail-dynamique.js';
+import { transformeEscalier, DECALAGE_ETAGE } from '../../topo/symboles.js';
 
 const boiteDu = (e) => {
   const b = e.symbole?.boite;
@@ -25,7 +26,7 @@ const rnd = () => ((alea = (alea * 16807) % 2147483647) / 2147483647);
 // ------------------------------------------------------------------ Conteneurs de base vie (bleus comme le 2D)
 /** Conteneur de chantier l × w (m), 2,6 m de haut : cadre, tôle ondulée, fenêtres, porte, plaque. */
 export function conteneur({ l = 6.06, w = 2.44, couleur = '#4f6f96', texte = '', fenetres = 2, portes = 'cote', h = 2.6 } = {}) {
-  const g = new THREE.Group(), C1 = peinture(couleur, { rugosite: 0.5, metal: 0.3 }), CADRE = peinture('#2b3440', { metal: 0.4 });
+  const g = new THREE.Group(), C1 = peinture(couleur, { rugosite: 0.5, metal: 0.3 }), CADRE = peinture('#' + new THREE.Color(couleur).multiplyScalar(0.72).getHexString(), { metal: 0.4 }); // 0.382.0 : plus de cadre noir
   boite(g, l - 0.1, h - 0.3, w - 0.12, C1, 0, h / 2, 0, 0.01);
   const n = Math.max(6, Math.round(l / 0.23)), ondes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, h - 0.34, 0.05), peinture('#' + new THREE.Color(couleur).multiplyScalar(0.82).getHexString(), { metal: 0.35 }), 2 * n);
   const m4 = new THREE.Matrix4(); let k = 0;
@@ -36,7 +37,7 @@ export function conteneur({ l = 6.06, w = 2.44, couleur = '#4f6f96', texte = '',
   boite(g, l - 0.1, 0.06, w - 0.1, peinture('#c8ced6', { metal: 0.5 }), 0, h - 0.09, 0, 0.01);
   const zF = w / 2 + 0.01; // façade : côté −y du symbole (+z)
   const xs = fenetres <= 0 ? [] : fenetres === 1 ? [l * 0.27] : fenetres === 2 ? [-l * 0.28, l * 0.27] : [-l * 0.35, -l * 0.05, l * 0.3];
-  for (const x of xs) { boite(g, 1.2, 1.05, 0.06, peinture('#f2f2f2'), x, 1.5, zF, 0.01); vitre(g, 1.05, 0.9, x, 1.5, zF + 0.035, 'z+'); boite(g, 1.2, 0.18, 0.12, peinture('#e5e7ea'), x, 2.12, zF + 0.02, 0.01); }
+  for (const x of xs) { boite(g, 1.2, 1.05, 0.06, peinture('#f2f2f2'), x, 1.5, zF, 0.01); boite(g, 1.05, 0.9, 0.02, peinture('#9fb8c8', { rugosite: 0.1, metal: 0.5, vernis: 1 }), x, 1.5, zF + 0.035, 0); /* vitre claire (reflet du ciel) */ boite(g, 1.2, 0.18, 0.12, peinture('#e5e7ea'), x, 2.12, zF + 0.02, 0.01); }
   if (portes === 'cote') { boite(g, 0.95, 2.1, 0.06, peinture('#e8ebee'), fenetres ? 0 : -l * 0.3, 1.2, zF, 0.01); boite(g, 0.04, 0.04, 0.12, M.acier, (fenetres ? 0 : -l * 0.3) + 0.33, 1.1, zF + 0.05, 0.01); }
   else { for (const s of [-1, 1]) boite(g, 0.04, h - 0.4, w / 2 - 0.15, peinture('#' + new THREE.Color(couleur).multiplyScalar(0.9).getHexString(), { metal: 0.35 }), l / 2 + 0.02, h / 2, s * (w / 4), 0.01); for (const s of [-0.12, 0.12]) barre(g, [l / 2 + 0.06, 0.2, s], [l / 2 + 0.06, h - 0.2, s], 0.04, M.acier, true); }
   if (texte) plaqueTexte(g, texte, Math.min(1.6, 0.18 * texte.length + 0.3), 0.3, (xs.length ? 0 : -l * 0.3), 2.35, zF + 0.05, 0, { fond: '#ffffff', encre: '#1b2b36' });
@@ -46,22 +47,45 @@ export function conteneur({ l = 6.06, w = 2.44, couleur = '#4f6f96', texte = '',
   return g;
 }
 const TEXTES_BV = [['Bureau CM', 'BUREAU CM'], ['Bureau DT', 'BUREAU DT'], ['double Ref Bur', 'RÉFECTOIRE · BUREAU'], ['double Vest Bur', 'VESTIAIRE · BUREAU'], ['double Vest Ref', 'VESTIAIRE · RÉFECTOIRE'], ['Bureau', 'BUREAU'], ['Refectoire', 'RÉFECTOIRE'], ['Vestiaire', 'VESTIAIRE'], ['Outils', 'OUTILS'], ['Douches', 'DOUCHES']];
-ajouterFamille((e) => /^Base Vie /.test(nom(e)) && !/Rassemblement/.test(nom(e)) || nom(e) === 'Douches' || e.cle === 'etage', (e, { couleur }) => {
+ajouterFamille((e) => /^Base Vie /.test(nom(e)) && !/Rassemblement/.test(nom(e)) || nom(e) === 'Douches' || e.cle === 'etage' || (e.cle === 'base:Base Vie Contenair' && (e.pose?.etage || e.etage)), (e, { couleur }) => {
   const { l, w } = dims(e);
   const t = (TEXTES_BV.find(([m]) => nom(e).includes(m)) ?? [null, ''])[1];
   const outils = /Outils|Contenair/.test(nom(e));
   const opts = { l, w, couleur: couleur || '#4f6f96', texte: t, fenetres: outils ? 0 : /double/.test(nom(e)) ? 3 : nom(e) === 'Douches' ? 1 : 2, portes: outils ? 'bout' : 'cote' };
-  if (e.cle !== 'etage') return conteneur(opts);
-  const g = new THREE.Group();
-  g.add(conteneur({ ...opts, texte: 'VESTIAIRE', fenetres: 2, portes: 'cote' }));
-  const haut = conteneur({ ...opts, texte: 'BUREAU', fenetres: 2, portes: 'cote' }); haut.position.y = 2.62; g.add(haut);
-  const GAL = peinture('#b9bec3', { metal: 0.75, rugosite: 0.35 }); // escalier extérieur et palier au bout +x
-  for (let i = 0; i < 13; i++) boite(g, 0.27, 0.04, 0.9, GAL, l / 2 + 0.3 + i * 0.2, 0.2 + i * 0.2, w / 2 - 0.55, 0.005);
-  for (const s of [-1, 1]) barre(g, [l / 2 + 0.2, 0, w / 2 - 0.55 + s * 0.47], [l / 2 + 2.9, 2.75, w / 2 - 0.55 + s * 0.47], 0.08, GAL);
-  boite(g, 1.2, 0.06, 1.0, GAL, l / 2 + 0.6, 2.8, w / 2 - 0.55, 0.01);
-  for (const s of [-1, 1]) barre(g, [l / 2 + 0.2, 1.0, w / 2 - 0.55 + s * 0.5], [l / 2 + 2.9, 3.75, w / 2 - 0.55 + s * 0.5], 0.04, GAL, true);
-  return g;
+  if (e.cle !== 'etage' && !(e.pose?.etage || e.etage)) return conteneur(opts);
+  return baseVieEtage(opts, e.pose?.etage?.pose ?? e.etage?.pose ?? 0);
 });
+
+/**
+ * Base-vie à étage (0.382.0, demande du 01.12 : « gérer l'escalier comme dessiné, suivant les 8 positions ») : 2 conteneurs,
+ * celui du haut décalé comme en 2D (DECALAGE_ETAGE), escalier extérieur droit + palier, posés exactement là où le bloc 2D
+ * les dessine. Dans la pose 0 (repère du bloc 2D centré) : volée le long du grand côté du bas, de x = 0 (pied) à x = −3,02
+ * (haut), sur y −2,02 à −1,235 ; palier le long du petit côté gauche, x −3,80 à −3,02, y −2,02 à 1,235 ; les autres poses
+ * sont obtenues par la même transformation que le 2D (transformeEscalier).
+ */
+function baseVieEtage(opts, pose) {
+  const g = new THREE.Group(), GAL = peinture('#b9bec3', { metal: 0.75, rugosite: 0.35 });
+  const L = 6.04, W = 2.47, cx = -L / 2, cy = -W / 2, H = 2.62;
+  g.add(conteneur({ ...opts, texte: 'VESTIAIRE', fenetres: 2, portes: 'cote' }));
+  const haut = conteneur({ ...opts, texte: 'BUREAU', fenetres: 2, portes: 'cote' }); haut.position.set(-DECALAGE_ETAGE, H, -DECALAGE_ETAGE); g.add(haut);
+  const f = transformeEscalier(pose, L, W);
+  /** Point (x, y) de la pose 0 (repère centré) → (x, y) de la pose voulue. */
+  const P = (x, y) => { const [u, v] = f(x - cx, y - cy); return [u + cx, v + cy]; };
+  /** Rectangle de la pose 0 → boîte posée (les transformations ne font que des échanges et des miroirs). */
+  const rect = (x0, y0, x1, y1, h, yBas, mat) => { const [a0, b0] = P(x0, y0), [a1, b1] = P(x1, y1); const l = Math.abs(a1 - a0), w = Math.abs(b1 - b0); return boite(g, l, h, w, mat, (a0 + a1) / 2, yBas + h / 2, -(b0 + b1) / 2, 0.005); };
+  const n = 13, xPied = 0, xHaut = -3.02, yA = -2.02, yB = -1.27;
+  for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n; rect(xPied + (xHaut - xPied) * t0, yA, xPied + (xHaut - xPied) * t1, yB, 0.04, H * t1 - 0.04, GAL); }
+  rect(-3.8, yA, xHaut, 1.235, 0.06, H, GAL); // palier
+  // limons, poteaux, garde-corps (points de la pose 0 transformés)
+  const V3 = (x, y, z) => { const [a, b] = P(x, y); return [a, z, -b]; };
+  for (const y of [yA, yB]) barre(g, V3(xPied, y, 0), V3(xHaut, y, H), 0.08, GAL);
+  barre(g, V3(xPied, yA, 1.0), V3(xHaut, yA, H + 1.0), 0.04, GAL, true);
+  for (const [x, y] of [[-3.8, yA], [-3.8, 1.235], [xHaut, yA], [-3.8, -0.4]]) barre(g, V3(x, y, 0), V3(x, y, H + 1.05), 0.07, GAL, true);
+  barre(g, V3(-3.8, yA, H + 1.05), V3(-3.8, 1.235, H + 1.05), 0.04, GAL, true);
+  barre(g, V3(-3.8, yA, H + 1.05), V3(xHaut, yA, H + 1.05), 0.04, GAL, true);
+  barre(g, V3(-3.8, yA, H + 0.5), V3(-3.8, 1.235, H + 0.5), 0.03, GAL, true);
+  return g;
+}
 
 // ------------------------------------------------------------------ Bennes (ouvertes, chargement selon le nom)
 function benne({ l = 1.75, w = 3.5, couleur = '#e08d0b', contenu = '#8a7d6e', texte = '', h = 1.3, grande = false } = {}) {
@@ -130,7 +154,17 @@ ajouterFamille((e) => nom(e) === 'Plaques de roulage', (e) => { const g = new TH
 ajouterFamille((e) => nom(e) === 'Regards préfabriqués', (e) => { const g = new THREE.Group(), { l } = dims(e), B = peinture('#b8b6ae', { rugosite: 0.95, vernis: 0 }); for (let i = 0; i < 4; i++) { const x = (i % 2 ? 1 : -1) * l * 0.25, z = (i < 2 ? 1 : -1) * l * 0.25; for (let k = 0; k < 2; k++) { const anneau = ajouter(g, new THREE.CylinderGeometry(0.55, 0.55, 0.5, 28, 1, true), new THREE.MeshStandardMaterial({ color: '#b8b6ae', side: THREE.DoubleSide, roughness: 0.95 }), x, 0.25 + k * 0.52, z); void anneau; } ajouter(g, new THREE.TorusGeometry(0.5, 0.06, 6, 28), B, x, 1.03, z).rotation.x = Math.PI / 2; } return g; });
 ajouterFamille((e) => nom(e) === "Stock d'armatures", (e) => { const g = new THREE.Group(), { l, w } = dims(e); for (const x of [-l * 0.36, 0, l * 0.36]) boite(g, 0.12, 0.12, w, BOIS(), x, 0.06, 0, 0.005); const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, l * 0.95, 5), peinture('#7a4b34', { metal: 0.5, rugosite: 0.6 }), 260), m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2); let k = 0; for (const b of [-0.35, 0, 0.35]) for (let i = 0; i < 86; i++) { m4.compose(new THREE.Vector3(0, 0.16 + (i % 6) * 0.03, b + (Math.floor(i / 6) - 7) * 0.018), q, new THREE.Vector3(1, 1, 1)); m.setMatrixAt(k++, m4); } m.castShadow = true; g.add(m); return g; });
 ajouterFamille((e) => nom(e) === 'Treillis soudés', (e) => { const g = new THREE.Group(), { l, w } = dims(e); for (const x of [-l * 0.4, 0, l * 0.4]) boite(g, 0.1, 0.1, w, BOIS(), x, 0.05, 0, 0.005); const c = document.createElement('canvas'); c.width = c.height = 128; const x2 = c.getContext('2d'); x2.strokeStyle = '#7a503a'; x2.lineWidth = 3; for (let i = 0; i <= 128; i += 16) { x2.beginPath(); x2.moveTo(i, 0); x2.lineTo(i, 128); x2.stroke(); x2.beginPath(); x2.moveTo(0, i); x2.lineTo(128, i); x2.stroke(); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(l * 1.25, w * 1.25); for (let i = 0; i < 14; i++) { const p = ajouter(g, new THREE.PlaneGeometry(l, w), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.5 }), 0, 0.12 + i * 0.025, 0); p.rotation.x = -Math.PI / 2; } return g; });
-ajouterFamille((e) => nom(e) === 'Banche avec lest', (e) => { const g = new THREE.Group(), { l, w } = dims(e); boite(g, l * 0.92, 2.7, 0.12, peinture('#c9a66b', { rugosite: 0.8 }), 0, 1.65, -w * 0.25, 0.01); for (let i = 0; i < 4; i++) boite(g, 0.1, 2.7, 0.15, peinture('#d8b02b', { metal: 0.4 }), -l * 0.4 + i * l * 0.27, 1.65, -w * 0.25 + 0.12, 0.01); for (const sx of [-1, 1]) barre(g, [sx * l * 0.3, 2.4, -w * 0.15], [sx * l * 0.3, 0.3, w * 0.35], 0.06, peinture('#d8b02b')); boite(g, l * 0.95, 0.3, w * 0.9, peinture('#9b9b96', { rugosite: 0.95 }), 0, 0.15, 0.05, 0.02); return g; });
+ajouterFamille((e) => nom(e) === 'Banche avec lest', (e) => { // banche métallique (peau acier + raidisseurs), étais tire-pousse, lest béton
+  const g = new THREE.Group(), { l, w } = dims(e), PEAU = peinture('#8e969d', { metal: 0.8, rugosite: 0.35 }), RAID = peinture('#3f6fa8', { metal: 0.5, rugosite: 0.4 });
+  const z0 = -w * 0.25, hb = 2.7, lb = l * 0.92;
+  boite(g, lb, hb, 0.05, PEAU, 0, 0.3 + hb / 2, z0, 0.005);
+  for (const y of [0.45, 1.2, 1.95, 2.7]) boite(g, lb, 0.1, 0.12, RAID, 0, 0.3 + y, z0 + 0.09, 0.005); // lisses
+  for (let i = 0; i < 4; i++) boite(g, 0.1, hb, 0.14, RAID, -lb / 2 + 0.05 + i * (lb - 0.1) / 3, 0.3 + hb / 2, z0 + 0.1, 0.005); // montants
+  boite(g, 0.08, 0.95, 1.0, RAID, lb / 2 - 0.1, 0.3 + hb + 0.45, z0 + 0.4, 0.005); // passerelle / garde-corps
+  for (const sx of [-1, 1]) { barre(g, [sx * lb * 0.3, 2.4, z0 + 0.15], [sx * lb * 0.3, 0.32, w * 0.4], 0.06, peinture('#d8b02b', { metal: 0.4 }), true); barre(g, [sx * lb * 0.3, 1.2, z0 + 0.15], [sx * lb * 0.3, 0.32, w * 0.2], 0.05, peinture('#d8b02b', { metal: 0.4 }), true); }
+  boite(g, l * 0.95, 0.3, w * 0.9, peinture('#9b9b96', { rugosite: 0.95 }), 0, 0.15, 0.05, 0.02);
+  return g;
+});
 
 // ------------------------------------------------------------------ Sécurité et signalisation : panneaux debout (dessin 2D sur le panneau)
 const PANNEAUX = /^Signal |^Panneau Travaux|^Panneau Chantier|^Casque|^Chaussures|^Interdiction de parquer|^Infir$|^TRI$|^Tri |^Flèche Double|^Balise|^Barrière suisse|^Feu de chantier/;
@@ -171,9 +205,9 @@ const herasRond = (g, R, couleur, ep) => { const n = Math.max(6, Math.round((2 *
 ajouterFamille((e) => e.cle?.startsWith('dyn:arbre'), (e, { couleur }) => {
   const r = reglagesArbre(e.pose ?? e), g = new THREE.Group(), [k1, k2] = TEINTES_ARBRE[r.genre].find(([c]) => c === r.teinte)[2], D = r.diametre;
   const V1 = peinture(couleur || k1, { rugosite: 0.95, vernis: 0 }), V2 = peinture(k2, { rugosite: 0.95, vernis: 0 });
-  if (r.genre === 'conifere') { const H = D * 2.2; cylindre(g, 0.15 + D * 0.02, H * 0.3, peinture('#4a3626'), 'y', 0, H * 0.15, 0, 8); for (let i = 0; i < 5; i++) ajouter(g, new THREE.ConeGeometry((D / 2) * (1 - i * 0.16), H * 0.32, 16), i % 2 ? V1 : V2, 0, H * (0.3 + i * 0.14), 0); }
-  else if (r.genre === 'buisson') { for (let i = 0; i < 7; i++) { const s = ajouter(g, new THREE.IcosahedronGeometry(D * (0.25 + rnd() * 0.12), 1), i % 2 ? V1 : V2, (rnd() - 0.5) * D * 0.5, D * 0.3 + rnd() * D * 0.15, (rnd() - 0.5) * D * 0.5); s.scale.y = 0.8; } }
-  else { const H = Math.max(3, D * 1.3); cylindre(g, 0.12 + D * 0.025, H * 0.5, peinture('#5a4330', { rugosite: 0.9 }), 'y', 0, H * 0.25, 0, 10); for (let i = 0; i < 14; i++) { const a = rnd() * 6.28, d = rnd() * D * 0.26; ajouter(g, new THREE.IcosahedronGeometry(D * (0.22 + rnd() * 0.12), 2), i % 3 ? V1 : V2, Math.cos(a) * d, H * 0.58 + rnd() * H * 0.3, Math.sin(a) * d); } }
+  if (r.genre === 'conifere') { const H = r.hauteur ?? D * 2.2; cylindre(g, 0.15 + D * 0.02, H * 0.3, peinture('#4a3626'), 'y', 0, H * 0.15, 0, 8); for (let i = 0; i < 5; i++) ajouter(g, new THREE.ConeGeometry((D / 2) * (1 - i * 0.16), H * 0.32, 16), i % 2 ? V1 : V2, 0, H * (0.3 + i * 0.14), 0); }
+  else if (r.genre === 'buisson') { const kh = (r.hauteur ?? D * 0.75) / (D * 0.75); for (let i = 0; i < 7; i++) { const s = ajouter(g, new THREE.IcosahedronGeometry(D * (0.25 + rnd() * 0.12), 1), i % 2 ? V1 : V2, (rnd() - 0.5) * D * 0.5, (D * 0.3 + rnd() * D * 0.15) * kh, (rnd() - 0.5) * D * 0.5); s.scale.y = 0.8 * kh; } }
+  else { const H = r.hauteur ?? Math.max(3, D * 1.3); cylindre(g, 0.12 + D * 0.025, H * 0.5, peinture('#5a4330', { rugosite: 0.9 }), 'y', 0, H * 0.25, 0, 10); for (let i = 0; i < 14; i++) { const a = rnd() * 6.28, d = rnd() * D * 0.26; ajouter(g, new THREE.IcosahedronGeometry(D * (0.22 + rnd() * 0.12), 2), i % 3 ? V1 : V2, Math.cos(a) * d, H * 0.58 + rnd() * H * 0.3, Math.sin(a) * d); } }
   if (r.protege) herasRond(g, D / 2 + r.marge, r.couleurCloture, r.epaisseurCloture);
   return g;
 });

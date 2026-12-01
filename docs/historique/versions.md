@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.382.0 — Corrections des planches 2D / 3D (retours du 01.12)
+- **Compacteurs d'après les photos Hamm** : tandem (HD 90i VV), mixte (bille + 4 pneus), à pneus (HP 180i) ; **nouveau bloc « Compacteur monocylindre (terrassement) »** (HC 160i, 2D + 3D, `symboles-divers.js`, ajouté à `symboles-base.json` par `mettre-a-jour-symboles.mjs`) ; 2 t **sans cabine**.
+- **Dumpers** : sur pneus type Wacker Neuson DW50 ; sur chenilles type Morooka MST-110CR (benne ouverte). **Finisseurs** Vögele Super 800 (ouvert) et Super 1900 (toit). **Fraiseuses** Wirtgen W 50 / W 100 / W 200. **Fourgon** = Iveco Daily plateau (photo). **Voitures** type Clio / Mégane. **Grue mobile** : crochet à la verticale sous le bout de la flèche.
+- **Base vie** : plus de cadre noir (couleur du conteneur plus foncée), vitres claires ; **base vie à étage : escalier et palier posés selon les 8 positions du 2D** (`baseVieEtage`, `transformeEscalier`). **Banche** métallique.
+- **Réglages 3D dans le panneau** : arbres « Hauteur (3D, vide = auto) » (`hauteur`) ; échafaudage « Nombre d'étages (3 m) » (`etages`) ; palplanches / berlinoise / pieux « Hauteur de la paroi » (`hauteurParoi`, 3 m au départ). **Clôture de chantier = panneaux Heras en 3D.** **Tas de stock en 3D** (`vue3d/modeles/tas.js` : hauteur, talus, matériau).
+- Photos des fabricants : hôtes wirtgen-group.com / wackerneuson ajoutés au réseau de l'environnement (01.12). Planches : `?nums=…` pour ne refaire que des numéros ; les nouveautés prennent les numéros suivants (166 compacteur monocylindre, 167 tas).
+- Compresseur (n° 7) : pas retouché (« oublie la 3D »).
+
 ## 0.381.0 — Modèles 3D de toute la bibliothèque (planches 2D / 3D numérotées, à valider)
 - **Couleur principale d'un bloc = la plus présente** (décision du 01.12) : `couleurPrincipale` (couleur vive qui couvre la plus grande surface, hors noir / gris / blanc / vitres) ; « Couleur de base » proposée sur tous les blocs qui ont une couleur vive ; la famille de teinte (± 22°) change en gardant les nuances.
 - **Couleurs 3D** : engins de base jaune Perrin ; camions, Manuscop, raboteuses, nacelles, tracteur : couleur du bloc 2D (`couleurDu2D`) ; toupies blanc et bleu ; voitures de 4 couleurs (`couleurDefaut`) ; conteneurs bleus.
