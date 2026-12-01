@@ -41,6 +41,7 @@ import { SENS_DEVIATION, CLE_DEVIATION } from '../topo/panneau-deviation.js';
 import { CLE_PARKING } from '../topo/parking-dynamique.js';
 import { CLE_PORTAIL, GENRES_PORTAIL, PASSAGE_PORTAIL, reglagesPortail } from '../topo/portail-dynamique.js';
 import { CLE_POMPE, LONGUEUR_POMPE } from '../topo/pompe-dynamique.js';
+import { CLE_ARBRE, GENRES_ARBRE, TEINTES_ARBRE, DIAMETRE_ARBRE, CLOTURE_ARBRE, reglagesArbre } from '../topo/arbre-dynamique.js';
 import { ouvrirGestionPhases } from './gestion-phases.js';
 import { ouvrirFenetrePhases } from './fenetre-phases.js';
 import { plansAvecCalques, gelIsolementChantier, reafficherCalquesChantier } from './gestion-calques.js';
@@ -3417,6 +3418,19 @@ export function ouvrirPlansChantier({
         ${r.genre === 'portillon' ? `<label class="champ-calage"><span>Charnière</span><select data-prop="charniere"><option value="gauche" ${r.charniere === 'gauche' ? 'selected' : ''}>À gauche</option><option value="droite" ${r.charniere === 'droite' ? 'selected' : ''}>À droite</option></select></label>` : ''}
         <label class="champ-calage"><span>Texte sous le portail</span><input type="text" maxlength="40" value="${echapper(o.texteSous ?? '')}" placeholder="ex. Accès chantier" data-prop="texteSous"></label>`;
     }
+    if (o.cle === CLE_ARBRE) { // 0.378.0 : arbres réglables (genre, teinte, taille) et clôture de protection rouge
+      const r = reglagesArbre(o);
+      const lim = DIAMETRE_ARBRE[r.genre];
+      const c = CLOTURE_ARBRE;
+      return `<label class="champ-calage"><span>Genre</span><select data-prop="genre">${GENRES_ARBRE.map(([v, t]) => `<option value="${v}" ${r.genre === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="champ-calage"><span>Teinte</span><select data-prop="teinte">${TEINTES_ARBRE[r.genre].map(([v, t]) => `<option value="${v}" ${r.teinte === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        ${champNombre('Diamètre de la couronne', 'prop', 'diametre', r.diametre, lim.min, lim.max, 0.5, 'm')}
+        ${champCase('Arbre à protéger (clôture ronde)', 'prop-case', 'protege', r.protege)}
+        ${r.protege ? `${champNombre('Clôture : distance depuis la couronne', 'prop', 'marge', r.marge, c.marge.min, c.marge.max, 0.1, 'm')}
+          ${champNombre('Clôture : épaisseur du trait', 'prop', 'epaisseurCloture', r.epaisseurCloture, c.epaisseur.min, c.epaisseur.max, 0.05, 'm')}
+          <label class="champ-calage"><span>Clôture : couleur</span><input type="color" value="${r.couleurCloture}" data-prop="couleurCloture"></label>` : ''}
+        <label class="champ-calage"><span>Texte sur l'arbre</span><input type="text" maxlength="40" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Chêne n°3" data-prop="etiquette"></label>`;
+    }
     if (o.cle === CLE_DEVIATION) {
       return `<label class="champ-calage"><span>Texte du panneau</span><input type="text" maxlength="30" value="${echapper(o.texte ?? 'Lugano')}" data-prop="texte"></label>
         <label class="champ-calage"><span>Sens</span><select data-prop="sens">${SENS_DEVIATION.map(([v, t]) => `<option value="${v}" ${(o.sens ?? 'droite') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
@@ -4325,6 +4339,7 @@ export function ouvrirPlansChantier({
           o.rayonCrochet = Math.min(Number(o.rayonCrochet) || porteeGrue(f), porteeGrue(f));
         }
       }
+      if (cle === 'genre' && o.cle === CLE_ARBRE) { o.diametre = DIAMETRE_ARBRE[valeur]?.depart ?? 8; o.teinte = TEINTES_ARBRE[valeur]?.[0]?.[0]; } // un autre genre repart de sa taille et de sa teinte
       if (cle === 'genre' && o.cle === CLE_PORTAIL) o.passage = PASSAGE_PORTAIL[valeur]?.depart ?? 5; // un autre genre repart de sa largeur habituelle
       if (cle === 'fondation') { // 0.358.0 : massifs OU radier sous la grue
         if (valeur === 'massifs') o.massifs = true; else delete o.massifs;
