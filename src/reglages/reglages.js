@@ -16,8 +16,10 @@
 import { echapper } from '../outils/echapper.js';
 import { anydeskDisponible, ouvrirAnydesk, estDansAppliWindows, estDansAppliBureau, installerMiseAJourWindows, boutonsTabletteDisponibles, apprendreBoutonTablette, etatBoutonsTablette, ecouterBoutonsTablette } from '../android/pont.js';
 import { demanderCode } from '../outils/code.js';
+import { demanderTexte } from '../outils/choix.js';
 import { CHOIX_AUTRE } from '../materiel/noms-tablette.js';
-import { lireListesPartagees } from './listes-partagees.js';
+import { lireListesPartagees, ecrireListesPartagees } from './listes-partagees.js';
+import { nettoyerUtilisateurs, separerNomPrenom, abreviationPour, nomComplet } from '../topo/utilisateurs.js';
 import { modifierLibellesDeSorte } from '../leve/fenetre-libelles.js';
 import { ouvrirFenetreListes } from './fenetre-listes.js';
 import { apkPublie, exePublie, exeBureauPublie, estPlusRecente } from '../outils/mise-a-jour.js';
@@ -153,10 +155,15 @@ export function appliquerReglages(reglages = lireReglages()) {
 const PAGES_REGLAGES = [
   ['affichage', 'Affichage', ''],
   ['libelles', 'Libellés', 'seulement-intermediaire'],
-  ['drive', 'Drive', ''],
+  ['drive', 'Utilisateur', ''], // 0.379.0 : « Drive » devient « Utilisateur » (même page : l'utilisateur, la liste, puis le Drive)
   ['recepteur', 'Récepteur', ''],
 ];
 let pageOuverte = 'affichage';
+
+/** « 41 utilisateur(s) » (liste partagée, la même que Matériel › Utilisateurs). */
+function compteUtilisateurs() {
+  return `${nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []).length} utilisateur(s)`;
+}
 
 /** « 2 adresse(s) mail · 1 réglage(s) swipos » (listes partagées). */
 function compteListes() {
@@ -229,6 +236,10 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
       </div>
       </div>
       <div class="page-reglages" data-page="drive">
+        <div class="case-reglage listes-reglages seulement-expert">
+          <span><strong>Liste des utilisateurs</strong><span class="aide" data-zone="compte-utilisateurs">${compteUtilisateurs()}</span></span>
+          <button type="button" class="bouton-secondaire" data-action="ajouter-utilisateur">＋ Ajouter</button>
+        </div>
         <div class="partage-reglages" data-zone="partage">${partage ? '' : '<p class="aide">Google Drive n\'est pas disponible ici.</p>'}</div>
         <p class="seulement-expert"><a class="bouton-lien bouton-lien-neutre" href="guide-github-google.html" target="_blank" rel="noopener">Guide : GitHub et Google (changer de compte)</a></p>
       </div>
@@ -357,6 +368,10 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
       fermerAppli();
       return;
     }
+    if (evenement.target.closest('[data-action="ajouter-utilisateur"]')) {
+      ajouterUnUtilisateur();
+      return;
+    }
     if (evenement.target.closest('[data-action="listes"]')) {
       modifierListes();
       return;
@@ -387,6 +402,19 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
     if (bouton?.dataset.action === 'modifierArticle') modifierArticleProtege();
     else if (bouton) partage?.actions[bouton.dataset.action]?.();
   });
+  /** Ajoute un utilisateur (NOM Prénom) à la liste partagée ; son abréviation est proposée, modifiable dans Matériel. */
+  async function ajouterUnUtilisateur() {
+    const texte = await demanderTexte({ titre: 'Nouvel utilisateur (NOM Prénom, ex. GAUSSET Quentin)' });
+    if (!texte) return;
+    const { nom, prenom } = separerNomPrenom(texte);
+    const liste = nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []);
+    if (!nom || liste.some((u) => nomComplet(u).toLowerCase() === nomComplet({ nom, prenom }).toLowerCase())) return;
+    ecrireListesPartagees({ ...lireListesPartagees(), utilisateurs: [...liste, { id: `util-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, nom, prenom, abreviation: abreviationPour(nom, prenom), dossiers: null, projets: [] }] });
+    const zone = fenetre.querySelector('[data-zone="compte-utilisateurs"]');
+    if (zone) zone.textContent = compteUtilisateurs();
+    partage?.actions.rafraichir?.();
+    fenetre.dispatchEvent(new CustomEvent('utilisateurs-changes'));
+  }
   /**
    * Mise à jour de l'APK (0.119.3) : compare la version installée à celle du dernier APK publié
    * sur GitHub ; si elle est plus récente, un lien télécharge Topo.apk (Android demande « Installer »).

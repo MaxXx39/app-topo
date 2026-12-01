@@ -15,6 +15,7 @@ import { titreSection } from '../outils/section.js';
 import { titreProjet } from './projet.js';
 import { verrouActif } from '../partage/synchro.js';
 import { lireDossiers, regrouperParDossier, dossierDuProjet, SANS_DOSSIER } from './dossiers.js';
+import { nomsUtilisateurs } from '../materiel/utilisateurs.js';
 import { groupesVisibles, utilisateurNomme, nettoyerUtilisateurs } from '../topo/utilisateurs.js';
 import { lireListesPartagees } from '../reglages/listes-partagees.js';
 import { appareil as appareilCourant } from '../partage/memoire.js';
@@ -359,7 +360,7 @@ export function blocPartage({ etat, appareil, noms = { articles: [], responsable
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m14 6 4 4" /></svg></button></p>`) : ''}
     ${appareil.nom ? (modifierUtilisateur
       ? champListe({ quoi: 'utilisateur', titre: 'Utilisateur', valeur: appareil.utilisateur, autre: autre.utilisateur, exemple: 'ex. Dupont',
-        options: (noms.responsables ?? []).map((r) => [r, r]) })
+        options: [...new Set([...nomsUtilisateurs(), ...(noms.responsables ?? [])])].map((r) => [r, r]) })
       : `<p class="nom-appareil-fixe"><span>Utilisateur</span><strong>${echapper(appareil.utilisateur || '—')}</strong>
           <button type="button" class="bouton-crayon-libelles" data-action="modifierUtilisateur" title="Changer l'utilisateur de la tablette" aria-label="Changer l'utilisateur de la tablette">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m14 6 4 4" /></svg></button></p>`) : ''}
