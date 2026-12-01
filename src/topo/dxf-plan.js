@@ -254,6 +254,44 @@ function pointsArc(cx, cy, r, debutDeg, finDeg) {
 }
 
 /**
+ * Réglages d'une hachure (0.378.0, demande du 01.12 : retrouver les hachures à l'export DXF) :
+ * { nom ('SOLID', 'ANSI31'…), plein (aplat), angle (°), echelle, motif: [{ a (°), bx, by, ox, oy, t: [tirets] }] }.
+ * Le motif est celui écrit dans le DXF (pour un motif connu d'AutoCAD, il est aussi redéfini là-bas par son nom).
+ * Les paires suivent le DXF : 2 (nom), 70 (1 = aplat), puis après les contours 76 (type), 52 (angle), 41 (échelle),
+ * 78 (nombre de lignes du motif) et pour chaque ligne 53, 43, 44, 45, 46, 79 et ses tirets (49).
+ */
+export function reglagesHachure(paires) {
+  const trouver = (code, depuis = 0) => paires.findIndex((p, i) => i >= depuis && p.code === code);
+  const iNom = trouver(2);
+  const nom = iNom >= 0 ? String(paires[iNom].valeur).trim().toUpperCase() || 'SOLID' : 'SOLID';
+  const i70 = trouver(70);
+  const plein = i70 >= 0 ? Number(paires[i70].valeur) === 1 : nom === 'SOLID';
+  const reglages = { nom, plein, angle: 0, echelle: 1, motif: [] };
+  const i91 = trouver(91);
+  const i75 = i91 >= 0 ? trouver(75, i91) : -1;
+  if (i75 < 0 || plein) return reglages;
+  const nombre = (code, depuis, defaut) => {
+    const i = trouver(code, depuis);
+    return i >= 0 ? Number(paires[i].valeur) || defaut : defaut;
+  };
+  reglages.angle = nombre(52, i75, 0);
+  reglages.echelle = nombre(41, i75, 1);
+  const i78 = trouver(78, i75);
+  if (i78 < 0) return reglages;
+  let i = i78 + 1;
+  const total = Number(paires[i78].valeur) || 0;
+  for (let n = 0; n < total && i < paires.length; n++) {
+    const ligne = { a: 0, bx: 0, by: 0, ox: 0, oy: 0, t: [] };
+    const lire = (code, cle) => { if (paires[i]?.code === code) ligne[cle] = Number(paires[i++].valeur) || 0; };
+    lire(53, 'a'); lire(43, 'bx'); lire(44, 'by'); lire(45, 'ox'); lire(46, 'oy');
+    const tirets = paires[i]?.code === 79 ? Number(paires[i++].valeur) || 0 : 0;
+    for (let k = 0; k < tirets && paires[i]?.code === 49; k++) ligne.t.push(Number(paires[i++].valeur) || 0);
+    reglages.motif.push(ligne);
+  }
+  return reglages;
+}
+
+/**
  * Contours d'une hachure (HATCH) : [[[x, y]…], …] dans le repère de l'entité. Les paires suivent
  * l'ordre du DXF : 91 (nombre de contours), puis pour chaque contour 92 (type : 2 = polyligne,
  * sinon des arêtes : 1 ligne, 2 arc, 3 ellipse, 4 courbe), ses sommets ou ses arêtes, 97 et les
@@ -656,7 +694,7 @@ function creerLecteur(calquesLus, { annotations = false, precision = 1000 } = {}
           break;
         }
         for (const contour of contours) trait(c, k, contour, true, null, 'HATCH');
-        brut.pleins.push({ c, k, points: contours.flat(), h: contours.map((contour) => contour.length), ...(sourceCourante ? { s: sourceCourante } : {}) });
+        brut.pleins.push({ c, k, points: contours.flat(), h: contours.map((contour) => contour.length), hach: reglagesHachure(entite.paires), ...(sourceCourante ? { s: sourceCourante } : {}) });
         break;
       }
       case 'POINT': {
@@ -762,7 +800,7 @@ function creerLecteur(calquesLus, { annotations = false, precision = 1000 } = {}
     const local = ([x, y]) => [mm(x - origine.est), mm(y - origine.nord)];
     const contenu = {
       traits: brut.traits.map(({ c, k, points, f, z, s }) => ({ c, k, p: points.flatMap(local), f, ...(z ? { z: z.map(mm) } : {}), ...(s ? { s } : {}) })),
-      pleins: brut.pleins.map(({ c, k, points, h, s }) => ({ c, k, p: points.flatMap(local), ...(h ? { h } : {}), ...(s ? { s } : {}) })),
+      pleins: brut.pleins.map(({ c, k, points, h, s, hach }) => ({ c, k, p: points.flatMap(local), ...(h ? { h } : {}), ...(hach ? { hach } : {}), ...(s ? { s } : {}) })),
       cercles: brut.cercles.map(({ c, k, x, y, r }) => ({ c, k, x: mm(x - origine.est), y: mm(y - origine.nord), r: mm(r) })),
       textes: brut.textes.map((texte) => ({ ...texte, x: mm(texte.x - origine.est), y: mm(texte.y - origine.nord), h: mm(texte.h), a: Math.round(texte.a * 100) / 100 })),
       points: brut.points.map(({ c, k, x, y, z }) => ({ c, k, x: mm(x - origine.est), y: mm(y - origine.nord), z: mm(z) })),
