@@ -59,7 +59,26 @@ export function creerBoutonRecepteur(nav, actions) {
   // Mot de passe d'un réglage swipos choisi dans la liste partagée (0.79.0), pas encore envoyé.
   const motDePasseChoisi = { 1: '', 2: '' };
 
-  bouton.addEventListener('click', ouvrir);
+  // 0.378.0 (demande du 01.12) : appui long (0,7 s) sur le bouton du récepteur = relancer la connexion swipos (NTRIP) ;
+  // sans réglages enregistrés, on ouvre la fenêtre pour les régler. Le clic qui suit l'appui long est ignoré.
+  let minuteurLong = null;
+  let appuiLongFait = false;
+  const finirAppui = () => { clearTimeout(minuteurLong); minuteurLong = null; };
+  bouton.addEventListener('pointerdown', () => {
+    appuiLongFait = false;
+    finirAppui();
+    minuteurLong = setTimeout(() => {
+      appuiLongFait = true;
+      if (actions.lireReglagesCorrections?.()?.hote) relancerCorrections(1);
+      else ouvrir();
+    }, 700);
+  });
+  for (const nom of ['pointerup', 'pointerleave', 'pointercancel']) bouton.addEventListener(nom, finirAppui);
+  bouton.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  bouton.addEventListener('click', (ev) => {
+    if (appuiLongFait) { appuiLongFait = false; ev.preventDefault(); return; }
+    ouvrir();
+  });
 
   /** Ouvre la fenêtre du récepteur. options.quandFerme : appelé à la fermeture (0.161.0 : retour au menu). */
   function ouvrir(options) {
