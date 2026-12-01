@@ -15889,3 +15889,20 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .fenetre-demarrage .tuile-utilisateur span { font-size: 0.75rem; text-align: center; }
 .fenetre-demarrage .grand-choix-utilisateur { width: 100%; margin-bottom: 8px; }
 .fenetre-demarrage [data-choix] { width: 100%; margin-top: 8px; }
+
+/* 0.378.0 : clavier de Topo (tablettes) : posé en bas de l'écran, dans la fenêtre ouverte s'il y en a une. */
+.clavier-topo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100000; margin: 0 auto; max-width: 900px; box-sizing: border-box; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); background: #1b2b36; border-radius: 14px 14px 0 0; box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.35); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.clavier-topo-saisie { display: flex; align-items: baseline; gap: 10px; padding: 2px 6px 8px; color: #cbd5e1; font-size: 0.85rem; min-height: 1.8em; }
+.clavier-topo-titre { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; }
+.clavier-topo-valeur { flex: 1; text-align: right; color: #fff; font-size: 1.5rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clavier-topo-pave .clavier-topo-valeur { font-size: 2rem; }
+.clavier-topo-valeur.selectionne { background: #1d4ed8; border-radius: 6px; padding: 0 8px; }
+.clavier-topo-ligne { display: flex; gap: 6px; margin-bottom: 6px; }
+.clavier-topo-touche { flex: 1; min-width: 0; height: 52px; font: inherit; font-size: 1.25rem; color: #fff; background: #3b4b57; border: 0; border-radius: 9px; cursor: pointer; padding: 0; }
+.clavier-topo-pave .clavier-topo-touche { height: 72px; font-size: 1.8rem; }
+.clavier-topo-touche:active { background: #5b7083; }
+.clavier-topo-touche.action { background: #2a3844; font-size: 1.05rem; }
+.clavier-topo-touche.actif { background: #1d4ed8; }
+.clavier-topo-touche.ok { background: #15803d; font-weight: 700; }
+body.clavier-topo-ouvert { padding-bottom: var(--hauteur-clavier-topo, 0); }
+@media (max-width: 500px) { .clavier-topo-touche { height: 44px; font-size: 1.1rem; } .clavier-topo-pave .clavier-topo-touche { height: 60px; } }

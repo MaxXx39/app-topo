@@ -16,6 +16,7 @@
 import { echapper } from '../outils/echapper.js';
 import { anydeskDisponible, ouvrirAnydesk, estDansAppliWindows, estDansAppliBureau, installerMiseAJourWindows, boutonsTabletteDisponibles, apprendreBoutonTablette, etatBoutonsTablette, ecouterBoutonsTablette } from '../android/pont.js';
 import { demanderCode } from '../outils/code.js';
+import { clavierTopoDisponible } from '../outils/clavier-tablette.js';
 import { demanderTexte } from '../outils/choix.js';
 import { CHOIX_AUTRE } from '../materiel/noms-tablette.js';
 import { lireListesPartagees, ecrireListesPartagees } from './listes-partagees.js';
@@ -25,7 +26,7 @@ import { ouvrirFenetreListes } from './fenetre-listes.js';
 import { apkPublie, exePublie, exeBureauPublie, estPlusRecente } from '../outils/mise-a-jour.js';
 
 const CLE = 'topo-reglages';
-const PAR_DEFAUT = { telephone: false, mode: 'intermediaire', tailleFormes: 'normale', tailleTexte: 'normal', theme: 'normal' };
+const PAR_DEFAUT = { telephone: false, mode: 'intermediaire', tailleFormes: 'normale', tailleTexte: 'normal', theme: 'normal', clavierTopo: true };
 // Affichage de l'appareil (0.114.0, tous les modes) : [clé, titre]. « Sombre » = fond foncé pour le soir ou les tunnels (classes theme-… sur la page).
 export const THEMES = [['normal', 'Normal'], ['sombre', 'Sombre']];
 // Tailles à choisir sur le plan (0.104.0, propres à chaque appareil, tous les modes) : [clé, titre, facteur].
@@ -218,6 +219,8 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
         ${TAILLES_TEXTE.map(([cle, titre]) => `<label class="puce-mode ${reglages.tailleTexte === cle ? 'actif' : ''}">
           <input type="radio" name="taille-texte" data-reglage="tailleTexte" value="${cle}" ${reglages.tailleTexte === cle ? 'checked' : ''} />${titre}</label>`).join('')}
       </div>
+ ${clavierTopoDisponible() ? `<label class="case-reglage"><input type="checkbox" data-reglage="clavierTopo" ${reglages.clavierTopo !== false ? 'checked' : ''} />
+        <span><strong>Clavier de Topo</strong><span class="aide">chiffres et lettres à nous, au lieu du clavier du système</span></span></label>` : ''}
       <label class="case-reglage"><input type="checkbox" data-reglage="aide" ${aideActive ? 'checked' : ''} />
         <span><strong>Bulles d'aide « ? »</strong></span></label>
       </div>
@@ -280,7 +283,10 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
   fenetre.addEventListener('change', (evenement) => {
     const champ = evenement.target.dataset.reglage;
     if (champ === 'mode') changerModeProtege(evenement.target);
-    else if (champ === 'telephone') {
+    else if (champ === 'clavierTopo') {
+      reglages.clavierTopo = evenement.target.checked;
+      ecrireReglages(reglages);
+    } else if (champ === 'telephone') {
       reglages.telephone = evenement.target.checked;
       ecrireReglages(reglages);
       appliquerReglages(reglages);

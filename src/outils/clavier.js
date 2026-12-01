@@ -34,7 +34,7 @@ export function suivreClavier() {
     const champ = document.activeElement;
     const hauteur = hauteurVisible();
     if (!estChampTexte(champ)) hauteurMax = Math.max(hauteurMax, hauteur);
-    const ouvert = estChampTexte(champ) && hauteur < hauteurMax * BAISSE_MIN;
+    const ouvert = (estChampTexte(champ) && hauteur < hauteurMax * BAISSE_MIN) || document.body.classList.contains('clavier-topo-ouvert'); // 0.378.0 : le clavier de Topo compte aussi
     const avant = document.body.classList.contains('clavier-ouvert');
     document.body.classList.toggle('clavier-ouvert', ouvert);
     if (ouvert && !avant) {

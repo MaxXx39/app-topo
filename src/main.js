@@ -92,6 +92,7 @@ import { creerEcranLeve, mettreAJourBandeaux, LONGUEURS_COUPE, EXAGERATIONS_COUP
 import { creerEncartPlan } from './plan/encart.js';
 import { creerBoutonImplanterPlan } from './plan/bouton-implanter.js';
 import { suivreClavier } from './outils/clavier.js';
+import { installerClavierTopo } from './outils/clavier-tablette.js';
 import { pointAvecDelta, deltaActif } from './topo/delta.js';
 import { ligneDecalee, rangerLigneDecalee } from './topo/ligne-decalee.js';
 import { pointsOutil, penteEngin } from './topo/outil.js';
@@ -10357,4 +10358,5 @@ async function demarrer() {
   }
 }
 suivreClavier();
+installerClavierTopo(); // 0.378.0 : clavier de Topo sur les tablettes (APK, Topo Tablette)
 demarrer();
