@@ -7,6 +7,8 @@
 // Gardées dans la mémoire du navigateur (« topo-listes-partagees ») et copiées dans le dossier
 // « App Topo » de Drive (voir partage/synchro.js) : la version la plus récente (modifieLe) gagne.
 
+import { nettoyerGabaritsMiseEnPage } from '../topo/gabarits-mise-en-page.js';
+
 const CLE = 'topo-listes-partagees';
 const VIDE = { adresses: [], swipos: [], modifieLe: null };
 let ecouteurs = [];
@@ -50,14 +52,16 @@ export function nettoyerListes(listes) {
   const structures = Array.isArray(listes?.structures) ? listes.structures.filter((x) => x && typeof x === 'object' && x.id && x.nom && Array.isArray(x.couches)) : undefined;
   // Utilisateurs et leurs dossiers (0.377.0, voir topo/utilisateurs.js) : [{ id, nom, dossiers }].
   const utilisateurs = Array.isArray(listes?.utilisateurs) ? listes.utilisateurs.filter((u) => u && typeof u === 'object' && u.id && u.nom) : undefined;
+  // Gabarits de mise en page des PDF pour tous les projets (0.378.0, voir topo/gabarits-mise-en-page.js).
+  const gabaritsMiseEnPage = Array.isArray(listes?.gabaritsMiseEnPage) ? nettoyerGabaritsMiseEnPage(listes.gabaritsMiseEnPage) : undefined;
   // Date de dernière modification de chaque partie (0.136.0) : sert à fusionner partie par partie.
   const dates = {};
   for (const [partie, date] of Object.entries(listes?.dates ?? {})) if (PARTIES.includes(partie) && date) dates[partie] = String(date);
-  return { adresses, swipos, ...(libelles ? { libelles } : {}), ...(chantier ? { chantier } : {}), ...(typesDxf ? { typesDxf } : {}), ...(dossiers ? { dossiers } : {}), ...(sousDossiers ? { sousDossiers } : {}), ...(categoriesAffaires ? { categoriesAffaires } : {}), ...(gabarits ? { gabarits } : {}), ...(structures ? { structures } : {}), ...(utilisateurs ? { utilisateurs } : {}), dates, modifieLe: listes?.modifieLe ?? null };
+  return { adresses, swipos, ...(libelles ? { libelles } : {}), ...(chantier ? { chantier } : {}), ...(typesDxf ? { typesDxf } : {}), ...(dossiers ? { dossiers } : {}), ...(sousDossiers ? { sousDossiers } : {}), ...(categoriesAffaires ? { categoriesAffaires } : {}), ...(gabarits ? { gabarits } : {}), ...(structures ? { structures } : {}), ...(utilisateurs ? { utilisateurs } : {}), ...(gabaritsMiseEnPage ? { gabaritsMiseEnPage } : {}), dates, modifieLe: listes?.modifieLe ?? null };
 }
 
 /** Les parties des listes, chacune avec sa propre date de modification (0.136.0). */
-export const PARTIES = ['adresses', 'swipos', 'libelles', 'chantier', 'dossiers', 'typesDxf', 'sousDossiers', 'categoriesAffaires', 'gabarits', 'structures', 'utilisateurs'];
+export const PARTIES = ['adresses', 'swipos', 'libelles', 'chantier', 'dossiers', 'typesDxf', 'sousDossiers', 'categoriesAffaires', 'gabarits', 'structures', 'utilisateurs', 'gabaritsMiseEnPage'];
 
 const existe = (listes, partie) => (Array.isArray(listes?.[partie]) ? listes[partie].length > 0 : listes?.[partie] !== undefined);
 

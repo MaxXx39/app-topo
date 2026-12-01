@@ -6,8 +6,12 @@ import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { CHAMPS_CARTOUCHE, COULEUR_TEXTE_CARTOUCHE, COULEURS_DEFAUT_CARTOUCHE, STYLES_NORD, STYLES_BARRE, STYLES_TITRE, ELEMENTS_TITRE } from '../topo/feuille-chantier.js';
 import { reglagesMiseEnPage, champsDuCartouche, CHAMPS_ETIQUETTE, STYLES_ETIQUETTE } from '../topo/mise-en-page.js';
+import { demanderChoix, demanderTexte } from '../outils/choix.js';
+import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
+import { gabaritsMiseEnPageDe, creerGabaritMiseEnPage, ajouterGabaritMiseEnPage, retirerGabaritMiseEnPage, appliquerGabaritMiseEnPage } from '../topo/gabarits-mise-en-page.js';
 import { dessinerApercuCartouche, chargerLogos, chargerImage, LOGOS_LIVRES } from '../plans-chantier/feuille.js';
 
+const gabaritsPartages = () => lireListesPartagees().gabaritsMiseEnPage ?? [];
 const NOMS_LOGOS = { perrin: 'Perrin', natalini: 'Natalini', ronchi: 'Ronchi' };
 
 /** Ouvre la fenêtre. projet() : le projet ouvert ; modifie() : à appeler après un changement ; message(texte, durée). */
@@ -41,6 +45,13 @@ export function ouvrirMiseEnPage({ projet, modifie, message = () => {}, lectureS
     fenetre.innerHTML = `<h2>Mise en page des PDF ${bulle('miseEnPage')}</h2>
       <p class="aide-calage">Pour tous les PDF de ce projet.</p>
       <canvas class="apercu-cartouche-mp" data-zone="apercu"></canvas>
+      ${section('gabarits', 'Gabarits', `<p class="aide-calage">Un gabarit = toute cette mise en page sous un nom, à remettre en un clic.</p>
+        <div class="ligne-mp"><select data-gabarit-mp aria-label="Gabarit"><option value="">— choisir —</option>
+          ${gabaritsMiseEnPageDe(projet()).length ? `<optgroup label="Ce projet">${gabaritsMiseEnPageDe(projet()).map((g) => `<option value="p:${echapper(g.id)}">${echapper(g.nom)}</option>`).join('')}</optgroup>` : ''}
+          ${gabaritsPartages().length ? `<optgroup label="Tous les projets (Drive)">${gabaritsPartages().map((g) => `<option value="d:${echapper(g.id)}">${echapper(g.nom)}</option>`).join('')}</optgroup>` : ''}</select>
+          <button type="button" class="bouton-secondaire" data-action-mp="gabarit-utiliser">Utiliser</button>
+          <button type="button" class="bouton-lien" data-action-mp="gabarit-supprimer">Supprimer</button></div>
+        <button type="button" class="bouton-secondaire" data-action-mp="gabarit-enregistrer">＋ Enregistrer cette mise en page comme gabarit</button>`)}
       ${section('cartouche', 'Cartouche', `${caseC('cartoucheActif', r.cartoucheActif, 'Cartouche sur la feuille')}
         ${champ('Affaire - désignation (vide = celle du projet)', `<input type="text" data-mp="chantier" value="${echapper(r.chantier)}" maxlength="120">`)}
         ${champ('Titre du plan (vide = celui de l\'export)', `<input type="text" data-mp="titre" value="${echapper(r.titre)}" maxlength="120">`)}
@@ -145,6 +156,45 @@ export function ouvrirMiseEnPage({ projet, modifie, message = () => {}, lectureS
         return;
       }
       return changer(() => { projet().miseEnPage = {}; });
+    }
+    if (a.startsWith('gabarit-')) {
+      const choisi = fenetre.querySelector('[data-gabarit-mp]')?.value ?? '';
+      const partage = choisi.startsWith('d:');
+      const id = choisi.slice(2);
+      if (a === 'gabarit-enregistrer') {
+        const ou = await demanderChoix({ titre: 'Gabarit pour…', boutons: [
+          { cle: 'projet', texte: 'Ce projet seulement', principal: true },
+          { cle: 'tous', texte: 'Tous les projets', detail: 'envoyé sur Drive ; les logos « image » ajoutés à la main ne suivent pas' },
+          { cle: 'non', texte: 'Annuler' }] });
+        if (!ou || ou === 'non') return;
+        const nom = await demanderTexte({ titre: 'Nom du gabarit', valeur: 'Gabarit' });
+        if (!nom) return;
+        if (ou === 'tous') {
+          const g = creerGabaritMiseEnPage(projet().miseEnPage ?? {}, nom, { sansImages: true });
+          ecrireListesPartagees({ ...lireListesPartagees(), gabaritsMiseEnPage: ajouterGabaritMiseEnPage(gabaritsPartages(), g) });
+          message(`Gabarit « ${g.nom} » enregistré pour tous les projets (envoyé sur Drive).`, 4000, { ok: true });
+        } else {
+          if (lectureSeule()) return message('Projet ouvert en lecture seule ici : rien n\'est modifié.', 4000);
+          const g = creerGabaritMiseEnPage(projet().miseEnPage ?? {}, nom);
+          projet().gabaritsMiseEnPage = ajouterGabaritMiseEnPage(gabaritsMiseEnPageDe(projet()), g);
+          modifie();
+          message(`Gabarit « ${g.nom} » enregistré pour ce projet.`, 3500, { ok: true });
+        }
+        return dessiner();
+      }
+      if (!choisi) return message('Choisissez d\'abord un gabarit dans la liste.', 3000);
+      if (a === 'gabarit-utiliser') {
+        const g = (partage ? gabaritsPartages() : gabaritsMiseEnPageDe(projet())).find((x) => x.id === id);
+        if (!g) return;
+        return changer(() => { appliquerGabaritMiseEnPage(projet(), g); message(`Mise en page « ${g.nom} » appliquée.`, 3000, { ok: true }); });
+      }
+      if (a === 'gabarit-supprimer') {
+        const r = await demanderChoix({ titre: 'Supprimer ce gabarit ?', texte: partage ? 'Il disparaît pour tous les projets et tous vos appareils.' : 'Il disparaît de ce projet.', boutons: [{ cle: 'non', texte: 'Garder', principal: true }, { cle: 'oui', texte: 'Supprimer' }] });
+        if (r !== 'oui') return;
+        if (partage) ecrireListesPartagees({ ...lireListesPartagees(), gabaritsMiseEnPage: retirerGabaritMiseEnPage(gabaritsPartages(), id) });
+        else if (!lectureSeule()) { projet().gabaritsMiseEnPage = retirerGabaritMiseEnPage(gabaritsMiseEnPageDe(projet()), id); modifie(); }
+        return dessiner();
+      }
     }
     if (a === 'retirer-logo') {
       const autres = reglagesMiseEnPage(projet()).logos.filter((l) => !LOGOS_LIVRES[l]);
