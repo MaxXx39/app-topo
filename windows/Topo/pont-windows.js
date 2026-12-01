@@ -75,6 +75,8 @@
     doc.addEventListener('pointerdown', function (e) { dernierPointeur = e.pointerType || 'mouse'; }, true);
     doc.addEventListener('focusin', function (e) {
       if (!estChampTexte(e.target) || dernierPointeur === 'mouse') return;
+      // 0.379.2 : le clavier de Topo est en service (Réglages › Affichage) : on ne sort pas celui de Windows en plus.
+      if ((e.target.getAttribute && e.target.getAttribute('inputmode') === 'none') || (typeof window.__clavierTopoActif === 'function' && window.__clavierTopoActif())) return;
       clavierDemande = true;
       envoyer('montrerClavier');
     }, true);
@@ -96,6 +98,8 @@
     // 0.277.0 : vrai dans Topo Bureau (PC) : pas de récepteur, l'appli web se comporte comme le site PC (src/android/pont.js).
     estBureau: Boolean(depart.bureau),
     versionWindows: depart.version || '',
+    // 0.379.2 : range le clavier de Windows (appelé quand le clavier de Topo s'ouvre).
+    cacherClavierWindows: function () { envoyer('cacherClavier'); },
 
     // --- Fichiers ---
     enregistrerFichier: function (nom, type, contenuBase64) { envoyer('enregistrerFichier', nom, type, contenuBase64); },

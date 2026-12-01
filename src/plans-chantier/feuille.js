@@ -54,7 +54,8 @@ export function preparerPage(donnees, page, pxParMm) {
   const { plan, bib } = donnees;
   const r = reglagesFeuille(plan);
   const objets = objetsDeLaPage(plan, page);
-  const nomSymbole = (cle) => bib.find((s) => s.cle === cle)?.nom ?? String(cle).replace(/^[a-z]+:/, '');
+  // 0.379.1 : un bloc réglable (arbre, portail…) prend le nom de son dessin (« Arbre à protéger 8.0 m »), pas « arbre ».
+  const nomSymbole = (cle, o) => (String(cle).startsWith('dyn:') && o ? symboleDeLObjet(bib, o)?.nom : null) ?? bib.find((s) => s.cle === cle)?.nom ?? String(cle).replace(/^[a-z]+:/, '');
   const legende = r.legende ? elementsLegende(objets, nomSymbole) : [];
   const mise = miseEnPageFeuille(r.format, r.orientation, legende.length, optionsMiseEnPage(r));
   const centre = r.centre ?? donnees.centre ?? [2500000, 1118000];
@@ -710,7 +711,7 @@ function dessinerEchantillon(ctx, d, el, b) {
     ctx.strokeRect(b.x, b.y - b.h / 2, b.l, b.h);
   } else if (el.type === 'ligne') {
     // Motif un peu réduit pour tenir dans la case.
-    dessinerLigne(ctx, [[b.x, b.y], [b.x + b.l, b.y]], { ...styleLigne(o.style), motif: styleLigne(o.style).motif && { ...styleLigne(o.style).motif, pasMm: (b.l / d.mm) * 0.9 } }, couleur, d.mm, { ...o, echelleMotif: 0.8 });
+    dessinerLigne(ctx, [[b.x, b.y], [b.x + b.l, b.y]], { ...styleLigne(o.style), motif: styleLigne(o.style).motif && { ...styleLigne(o.style).motif, pasMm: (b.l / d.mm) * 0.9 } }, couleur, d.mm, { ...o, echelleMotif: 0.8, largeurM: undefined }); // 0.379.1 : largeur propre de l'élément ignorée (une haie de 3 m débordait de la légende)
   } else if (el.type === 'piste') {
     ctx.fillStyle = couleur;
     ctx.globalAlpha = 0.45;

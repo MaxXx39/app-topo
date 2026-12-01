@@ -8,6 +8,7 @@ export const CATEGORIES_3D = [
   ['batiments', 'Bâtiments'],
   ['ifc', 'Maquettes IFC'],
   ['plans', 'Plans'],
+  ['chantier', 'Plans de chantier'],
   ['autres', 'Points, réseaux, coupes'],
 ];
 
@@ -18,6 +19,7 @@ export function categorie3d(e) {
   if (e.sorte === 'surface') return e.plateforme ? 'plateformes' : 'surfaces';
   if (e.sorte === 'maquette') return e.batiments ? 'batiments' : 'ifc';
   if (e.sorte === 'lignes') return 'plans';
+  if (e.sorte === 'chantier') return 'chantier'; // 0.383.0
   return 'autres';
 }
 

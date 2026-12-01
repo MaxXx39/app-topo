@@ -92,7 +92,7 @@ Levé du 20/05/2026 (affaire 10 203), tolérance **0,5 %** : Stock 1 = 1636.197 
 - Mode des nouveautés décidé le 16.11 : liste d'implantation avec coches = Intermédiaire ; noms cachés de loin = tous ; « Contrôler » un plan = Intermédiaire (état visible dès Base) ; avertissements d'import = Expert.
 - **Code de sécurité** (`outils/code.js`, simple barrière, ne jamais l'écrire dans les bulles) : passer en Expert, nom de l'appareil, réglages NTRIP, roue ⚙ de Contrôle, prendre la main, listes partagées. Import de points de contrôle : sans code. « Relancer NTRIP » : sans code.
 
-## Fonctionnalités (état à la 0.379.0)
+## Fonctionnalités (état à la 0.383.0)
 Le détail version par version est dans `git log` ; ici seulement ce qui est en vigueur. Les noms entre `…` sont des repères pour `grep`.
 
 ### Navigation et en-tête
@@ -162,6 +162,10 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **Windows** (`Topo.exe`, jamais lancé sur un vrai Windows) : sert l'appli web à `https://topo.appli/app-topo/` (ne jamais changer l'adresse) et glisse `pont-windows.js` ; port COM, NTRIP, Drive par identifiant « bureau » (secrets `GOOGLE_BUREAU_ID` / `GOOGLE_BUREAU_SECRET` à créer par l'utilisateur), fichiers dans Documents › Topo › Envois, mise à jour par la release `windows-derniere-version`. Pas fait : appareil photo, touche volume −, vibreur, batterie.
 
 ## Plans de chantier : état (28.11, 0.353.0)
+- **0.383.0** : **plans de chantier dans la fenêtre 3D commune** (Intermédiaire) : `vue3d/chantier-3d.js` (poses, groupes, sol = surface de référence) + `vue3d/chantier-scene.js` (modèles) ; catégorie « Plans de chantier » ; plan principal = plans de chantier montrés (phase du menu Plan) ; appli Plans de chantier = bouton « 3D » (Affichage), fenêtre dans la page. Pas en 3D : textes, cotes, flèches, pistes ; pas dans le DXF 3D.
+- **0.382.0** : corrections des planches (compacteurs Hamm + nouveau **compacteur monocylindre**, DW50, Morooka, Vögele, Wirtgen, Iveco plateau, voitures, base vie à étage selon les 8 poses, banche métal), réglages 3D (hauteur d'arbre, étages d'échafaudage, hauteur des parois), clôture = Heras en 3D, **tas de stock en 3D** (`vue3d/modeles/tas.js`).
+- **0.381.0** : **modèles 3D de toute la bibliothèque** (`src/vue3d/modeles/` : engins.js, familles.js, lignes-modeles.js, blocs.js) validés par **planches numérotées** (`outils-dev/fiches-3d/planches.html`, 165 objets) ; couleur principale = la plus présente (`couleurPrincipale`). Pas encore dans la fenêtre 3D.
+- **0.380.0** : **couleur de base d'un bloc** (`o.couleurBase`, `topo/couleur-bloc.js`, 2D + 3D) ; jaune Perrin `#f4b000` (à valider) ; **modèles 3D des engins** `src/vue3d/modeles/` (8 faits, à valider avec les fiches `outils-dev/fiches-3d/`, pas encore branchés dans la fenêtre 3D). Clavier : `pont-windows.js` ne sort plus le clavier Windows quand le clavier de Topo est actif (0.379.2).
 - **0.377.0** : lignes de **travaux spéciaux** vues de dessus (`STYLES_LIGNE` + `dessinerBande`) : Palplanches (créneaux, profil 0,60 m, creux 0,35 m), Paroi berlinoise (H 0,24 m tous les 2,00 m + bois), Pieux sécants (Ø 0,80 m tous les 0,60 m) ; dimensions **à valider** ; le DXF garde la ligne seule.
 - **0.376.0** : zone **« Survol interdit (grue) »** (`topo/survol-grue.js`) : marge tapée (0 au départ), secteur interdit du rayon en rouge, limites avec azimut.
 - **0.375.0** : grues génériques = « (générique) », onglets, fondation massifs / radier cotés (`fondationGenerique`), texte sur la flèche.
@@ -218,6 +222,7 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - Abandonnés : poignée du plan, noms sous les accroches, déblai / remblai en direct, mode des tablettes à distance, fusion des deux bandes de l'en-tête. En attente : double mesure de contrôle (HappySurvey), nom de la tablette à chaque ligne du journal.
 - À confirmer : « 80 / 92 » du chantier (Ø ext. = 2e valeur supposé), « retour » du bandeau Lever = ↶, « harmoniser » Annotation, nom de la liste Annotation si le nom libre change, plan d'Annotation 30–70 %, cercles 20 cm = 15 / 10 / 5.
 
+- **Couleurs des blocs (01.12)** : engins de base = **jaune Perrin** (`#f4b000`, à valider) ; **toupies blanc et bleu** (couleurs Perrin) ; **voitures** de couleurs différentes ; **conteneurs** bleus comme le 2D ; **Manuscop, raboteuses et camions** : couleurs du bloc 2D ; **tout bloc** : couleur principale modifiable (`couleurBase`, 2D + 3D). 3D : se rapprocher des vraies machines en gardant les proportions du 2D (dimensions approchées suffisent) ; camion benne d'après une photo de Scania série P 8×4 (01.12).
 - **Volume d'un tas de Plans de chantier (28.11)** : formule exacte du prismatoïde V = h / 6 × (A bas + 4 A milieu + A haut), base décalée de z × talus (talus 1/1 par défaut), `volumeDuTas` ; pas le tronc de pyramide.
 - **Plans de chantier (26.11)** : la présentation choisie se met à jour toute seule, et l'échelle fait partie de la présentation ; la barre d'échelle suit le cartouche ; glisser un angle de rectangle déplace le rectangle ; cote = poignée de distance ; rotation par alignement + poignée ; cadres de détail = autre endroit, échelle propre, repère sur le plan principal, bord et fond au choix, 2 au plus.
 - **Matériel (26.11)** : désignation = « Marque - Modèle - Autre - N° interne » (Marque et Modèle = listes qui grandissent avec le parc) ; logos par catégorie (famille A, trait simple) ; case « Logos » du PDF du mois seulement (pas dans l'Excel).

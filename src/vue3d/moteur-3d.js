@@ -7,6 +7,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { versScene, pasDeGrille } from './preparation.js';
 import { uvDe } from './ortho.js';
 import { couleurRVB } from '../plan/couleurs.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { groupeChantier } from './chantier-scene.js';
 
 const FONDS = {
   ciel: null, // dégradé (texture faite à la demande)
@@ -50,6 +52,17 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
   const soleil = new THREE.DirectionalLight(0xffffff, 1.4);
   soleil.position.set(-1, 2, 1.5);
   scene.add(soleil);
+  // 0.383.0 : reflets doux pour les modèles des plans de chantier (peintures, vitres) ; sans effet sur les surfaces.
+  try {
+    const pmrem = new THREE.PMREMGenerator(rendu);
+    const piece = new RoomEnvironment();
+    scene.environment = pmrem.fromScene(piece, 0.04).texture;
+    piece.dispose?.();
+    scene.environmentIntensity = 0.35;
+    pmrem.dispose();
+  } catch {
+    // pas de reflets : les modèles restent éclairés par le soleil
+  }
   // Tout ce qui vient du projet est dans "monde" (son échelle verticale = l'exagération des hauteurs).
   const monde = new THREE.Group();
   scene.add(monde);
@@ -245,8 +258,9 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
       vider(o);
     }
     objets.clear();
-    const nouveauCadre = !cadre || Math.abs(cadre.centre.est - cadreScene.centre.est) > 1e-6 || Math.abs(cadre.taille - cadreScene.taille) > 1e-6;
-    cadre = cadreScene;
+    // 0.383.0 : un petit changement du cadre (un engin déplacé au bord) ne fait plus sauter la vue : on garde le centre.
+    const nouveauCadre = !cadre || Math.hypot(cadre.centre.est - cadreScene.centre.est, cadre.centre.nord - cadreScene.centre.nord) > cadreScene.taille * 0.05 || Math.abs(cadre.taille - cadreScene.taille) > cadreScene.taille * 0.1;
+    cadre = nouveauCadre ? cadreScene : { ...cadreScene, centre: cadre.centre };
     const plage = { min: cadre.altMin, max: cadre.altMax };
     for (const e of elements) {
       let objet = null;
@@ -256,6 +270,7 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
       else if (e.sorte === 'lignes') objet = traits(e.lignes, e.couleur);
       else if (e.sorte === 'reseaux') objet = tuyaux(e.tubes);
       else if (e.sorte === 'coupes') objet = plansDeCoupe(e.coupes);
+      else if (e.sorte === 'chantier') objet = groupeChantier(e, cadre.centre); // 0.383.0 : plans de chantier
       if (!objet) continue;
       objet.userData.id = e.id;
       objets.set(e.id, objet);
@@ -381,6 +396,7 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
     for (const o of objets.values()) vider(o);
     vider(decor);
     ciel?.dispose();
+    scene.environment?.dispose();
     rendu.dispose();
   }
 

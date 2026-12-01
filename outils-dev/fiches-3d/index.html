@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Fiches objets 2D / 3D</title>
+<style>
+  body { margin: 0; background: #fff; font-family: system-ui, sans-serif; color: #1b2b36; }
+  .fiche { width: 1600px; height: 1000px; box-sizing: border-box; padding: 24px 28px; display: grid; grid-template-columns: 430px 1fr; grid-template-rows: auto 1fr 1fr; gap: 14px 20px; border-bottom: 1px solid #ccc; }
+  h1 { grid-column: 1 / 3; margin: 0; font-size: 28px; display: flex; justify-content: space-between; align-items: baseline; }
+  h1 small { font-size: 15px; color: #64748b; font-weight: 500; }
+  .case { border: 1px solid #d5dbe1; border-radius: 10px; position: relative; overflow: hidden; background: #f7f9fb; }
+  .case span { position: absolute; left: 10px; top: 8px; font-size: 13px; font-weight: 600; color: #475569; background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 5px; }
+  .deux-d { grid-row: 2 / 4; }
+  .vues { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; grid-row: 2 / 4; }
+  .vues .grand { grid-column: 1 / 3; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style></head>
+<body><div id="fiches"></div>
+<script type="module" src="./fiches.js"></script></body></html>

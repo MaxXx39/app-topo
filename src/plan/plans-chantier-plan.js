@@ -85,5 +85,19 @@ export function dessinerPlansChantierSurPlan(ctx, vue, liste, symbolesProjet, qu
   for (const { pc, objets } of liste) dessinerObjets({ ctx, vue, pc, bib, mm: vue.echelle * metresParMm(pc) }, objets);
 }
 
+/**
+ * 0.383.0 : symboles (livrés + du projet) pour la fenêtre 3D. Les symboles livrés sont chargés à la première fois :
+ * quandCharge() est alors appelé (la 3D se refait).
+ */
+export function bibliothequePlansChantier(symbolesProjet, quandCharge) {
+  if (!bibliotheque) {
+    chargement ??= chargerBibliothequeBase().then((b) => {
+      bibliotheque = b;
+    });
+    chargement.then(() => quandCharge?.());
+  }
+  return [...(bibliotheque ?? []), ...(symbolesProjet ?? [])];
+}
+
 /** Vrai quand les symboles livrés sont chargés (pour la signature du dessin). */
 export const bibliothequeChargee = () => Boolean(bibliotheque);

@@ -64,7 +64,7 @@ export function entreesBibliotheque(bib) {
     res.push({ cle: 'etage', nom: 'Base-vie à étage', categorie: 'Base-vie', largeur: conteneur.largeur, hauteur: conteneur.hauteur, detail: '8 poses de l\'escalier', pose: { type: 'symbole', cle: CLE_CONTENEUR, etage: { pose: 0, textes: ['1er', 'Rez'] } }, symbole: { ...conteneur, etageDemo: true } });
   }
   for (const s of bib) {
-    if (s.cache || s.nom === 'Portail' || s.nom === 'Portail coulissant') continue; // remplacés par le portail réglable
+    if (s.cache || s.nom === 'Portail' || s.nom === 'Portail coulissant' || s.nom === 'Arbre à protéger') continue; // remplacés par le portail réglable ; 0.381.0 : l'arbre fixe par les arbres réglables
     res.push({ cle: s.cle, nom: s.nom, categorie: s.categorie, largeur: s.largeur, hauteur: s.hauteur, pose: { type: 'symbole', cle: s.cle }, symbole: s, importe: s.cle.startsWith('projet:') });
   }
   return res;
