@@ -947,6 +947,7 @@ export function ouvrirPlansChantier({
       if (source) return { outil: 'ortho-repere', points: [], source, style: 'libre' };
     }
     const s = etat.saisie;
+    if (s?.outil === 'couper') return { outil: 'couper', points: [], marque: etat.marqueCoupe ?? null }; // 0.378.0 : repère du point de coupe
     // 0.301.0 : aperçu du rectangle (2 coins posés) et du rond (centre posé) qui suit la souris.
     if (s && etat.curseur && s.outil === 'rectangle' && s.points.length === 2) {
       const r = rectangleTroisPoints(s.points[0], s.points[1], etat.curseur);
@@ -1045,9 +1046,26 @@ export function ouvrirPlansChantier({
 
   /** 0.360.0 : pendant « Aligner » (bloc), la ligne qui sera prise est tracée en orange avant le clic. */
   // 0.361.0 : choix d'une ligne à modifier (Prolonger, Ajuster, Décaler) : curseur flèche + l'élément visé est mis en surbrillance avant le clic
-  const choixLigneEnCours = () => (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape !== 'cible') || (etat.outil === 'decaler' && !etat.saisie?.source);
+  const choixLigneEnCours = () => (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape !== 'cible') || (etat.outil === 'couper' && etat.saisie?.outil !== 'couper') || (etat.outil === 'decaler' && !etat.saisie?.source);
   const surbrillanceActive = () => etat.orienter?.mode === 'ligne' || (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape === 'cible') || (etat.outil === 'decaler' && !etat.saisie?.source);
   function majLigneSurvolee(p) {
+    if (etat.outil === 'couper') { // 0.378.0 (demande du 01.12) : la ligne qu'on va couper est en contour bleu, puis le point de coupe est montré avant le clic
+      const echelle = vue?.vue?.().echelle;
+      const choisie = etat.saisie?.outil === 'couper' ? plan().objets.find((x) => x.id === etat.saisie.id) : null;
+      let vise = choisie;
+      if (!vise) {
+        const sous = p && echelle ? objetSous(p, 10 / echelle) : null;
+        vise = sous && modifiable(sous) && !sous.verrou ? sous : null;
+      }
+      const coupe = choisie && p ? couperPolyligne(choisie.points, p) : null;
+      const marque = coupe ? coupe[0][coupe[0].length - 1] : null;
+      const change = (vise?.id ?? null) !== (etat.survolModif?.id ?? null) || (marque?.[0] ?? null) !== (etat.marqueCoupe?.[0] ?? null) || (marque?.[1] ?? null) !== (etat.marqueCoupe?.[1] ?? null);
+      etat.survolModif = vise;
+      etat.marqueCoupe = choisie ? marque : null;
+      if (change) vue?.redessinerDessus();
+      return;
+    }
+    if (etat.marqueCoupe) etat.marqueCoupe = null;
     if (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape !== 'cible') { // l'objet visé (à cliquer) en contour bleu
       const echelle = vue?.vue?.().echelle;
       const sous = p && echelle ? objetSous(p, 10 / echelle) : null;

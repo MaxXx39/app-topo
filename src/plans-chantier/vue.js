@@ -451,6 +451,20 @@ export function creerVueChantier(conteneur, options) {
 
   function dessinerSaisie(ctx, pc) {
     const s = saisie();
+    if (s?.outil === 'couper') {
+      // 0.378.0 : où la ligne sera coupée (croix rouge cerclée) avant de cliquer ; rien si le curseur est sur un bout
+      if (s.marque) {
+        const q = ecran(s.marque);
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 8, 0, Math.PI * 2);
+        ctx.moveTo(q.x - 12, q.y - 12); ctx.lineTo(q.x + 12, q.y + 12);
+        ctx.moveTo(q.x - 12, q.y + 12); ctx.lineTo(q.x + 12, q.y - 12);
+        ctx.stroke();
+      }
+      return;
+    }
     if (s?.source) {
       // Décalage : la ligne de départ (orange épais) et l'aperçu de la copie décalée.
       chemin(ctx, s.source, false);
