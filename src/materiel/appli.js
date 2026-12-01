@@ -355,7 +355,7 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
         <span data-zone="etat-drive"></span>
       </header>
       <main class="contenu-materiel">
-        ${enFiche ? htmlFiche() : { planning: () => planning.html(), parc: htmlParc, chantiers: htmlChantiers, categories: htmlCategories, utilisateurs: htmlUtilisateurs, sauvegarde: htmlSauvegarde }[partie]()}
+        ${enFiche ? htmlFiche() : { planning: () => planning.html(), parc: htmlParc, chantiers: htmlChantiers, categories: htmlCategories, utilisateurs: () => htmlUtilisateurs(dessiner), sauvegarde: htmlSauvegarde }[partie]()}
       </main>`;
     dessinerEtat();
     if (partie === 'parc' && !fiche) dessinerTableau();

@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.378.0 — Demandes du 01.12, lot 1 (début) : utilisateurs
+- **Utilisateur = nom + prénom + abréviation** (2 lettres du nom + 1 du prénom, en majuscules, modifiable ; `topo/utilisateurs.js` : `separerNomPrenom`, `abreviationPour`, `abreviationsEnDouble`, `nomComplet`). Accès : **dossiers ET projets** (`projets: [ids]`, `groupesVisibles`). Liste de départ de 41 personnes (`topo/utilisateurs-depart.js`, bouton « Ajouter la liste de départ », sans doublon). Onglet Matériel › Utilisateurs refait (`materiel/utilisateurs.js`).
+- **Décisions du 01.12** : Réglages = Affichage | Utilisateur (avec tout le Drive) | Récepteur ; tuile de l'abréviation à côté du nom du projet ; ouverture en 2 étapes (nom, puis Continuer / autre projet) ; modes : Utilisateur et tuile = tous, gabarits / hachures DXF / arbres / haie / zone de survol / Couper = Intermédiaire, liste d'utilisateurs modifiable = Expert, clavier = tablettes seulement ; zone de survol grue = disque entier du rayon d'action ; arbres : feuillu, conifère, buisson ; DXF : retrouver à l'export les hachures d'un DXF importé ; lot 2 = essai 3D (conteneur, pelle 20 t, grue sur MNT) en dernier.
+- **Reste du lot 1** : Matériel « Responsable » → Utilisateur ; Réglages Utilisateur ; tuile en haut ; ouverture en 2 étapes ; appui long récepteur ; gabarits dans la mise en page ; hachures DXF ; Plans de chantier (Couper surbrillance, zone grue, arbres, haie, sommet accrochable, aperçu des lignes) ; clavier tablette.
+
 ## 0.377.0 — Lot 1 (début) des demandes du 30.11 : Levé chantier
 - **Champ « Prof. »** : plus large (112 px) et titre raccourci, le titre cachait ce qu'on tapait sur la tablette Windows.
 - **Profondeur remise à vide** après chaque point enregistré (`terrain.chantier.profondeur`).
