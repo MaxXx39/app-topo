@@ -1105,6 +1105,21 @@ function dessinerBande(ctx, pts, m, couleur, epaisseur, ech, pxM, o) {
       ctx.lineWidth = Math.max(0.8, epaisseur);
       ctx.stroke();
     });
+  } else if (m.type === 'haie') {
+    // 0.378.0 : haie = touffes rondes qui se recouvrent le long de la ligne (3 verts en alternance), petit contour sombre.
+    const rayon = w / 2;
+    const verts = ['#4d8f3a', '#6fae4f', '#3a7a2e'];
+    const touffes = positionsLeLong(pts, Math.max(2.5, m.elementM * pxM * ech * Math.max(0.5, w / (m.largeurM * pxM * ech))), 0);
+    touffes.forEach((r, i) => {
+      const k = [1, 0.85, 0.95][i % 3];
+      ctx.beginPath();
+      ctx.arc(r.x + Math.cos(r.angle + Math.PI / 2) * rayon * 0.12 * (i % 2 ? 1 : -1), r.y + Math.sin(r.angle + Math.PI / 2) * rayon * 0.12 * (i % 2 ? 1 : -1), rayon * k, 0, 2 * Math.PI);
+      ctx.fillStyle = verts[i % 3];
+      ctx.fill();
+      ctx.strokeStyle = '#2f5e22';
+      ctx.lineWidth = Math.max(0.6, epaisseur * 0.5);
+      ctx.stroke();
+    });
   } else if (m.type === 'heras') {
     // Treillis : trait double fin ; pieds en béton perpendiculaires à chaque joint de panneau ; croisillon par panneau.
     tube(Math.max(2, w * 0.1), '#94a3b8');

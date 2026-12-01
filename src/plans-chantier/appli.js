@@ -997,7 +997,10 @@ export function ouvrirPlansChantier({
     }
     const sources = sourcesDesPlans(plansFond(), position, tolerance);
     // Pendant qu'on glisse un sommet, l'élément lui-même n'est pas une accroche (il bouge).
+    // 0.378.0 (demande du 01.12) : ses autres sommets restent accrochables (fermer une ligne après coup en ramenant un bout sur l'autre).
     const autres = etat.glisse ? plan().objets.filter((o) => o.id !== etat.choisi) : plan().objets;
+    const enCours = etat.glisse?.type === 'sommet' ? plan().objets.find((o) => o.id === etat.choisi) : null;
+    if (enCours?.points?.length > 1) autres.push({ ...enCours, points: enCours.points.filter((_, k) => k !== etat.glisse.i) });
     sources.lignes = [...sources.lignes, ...lignesPourAccroche(autres), ...lignesSymboles(autres)];
     for (const mode of ['sommet', 'milieu', 'croisement', 'perpendiculaire', 'ligne']) {
       if (!a.has(mode)) continue;
