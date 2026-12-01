@@ -716,10 +716,10 @@ export const MODELES_3D = {
   'base:Camion balai': { creer: avecCouleur(camionBalai), couleurDu2D: true },
   'base:Fourgon benne': { creer: avecCouleur(fourgonBenne), couleurDu2D: true },
   'base:Tracteur + benne': { creer: avecCouleur(tracteurBenne), couleurDu2D: true },
-  'base:Voiture Blanche': { creer: avecCouleur(voiture), couleurDu2D: true },
-  'base:Voiture Grise': { creer: avecCouleur(voiture), couleurDu2D: true },
-  'base:Voiture Rouge': { creer: avecCouleur(voiture), couleurDu2D: true },
-  'base:Voiture Verte': { creer: avecCouleur(voiture), couleurDu2D: true },
+  'base:Voiture Blanche': { creer: avecCouleur(voiture), couleurDefaut: '#eef0f2' }, // le blanc et le gris ne sont pas des couleurs « vives » du dessin
+  'base:Voiture Grise': { creer: avecCouleur(voiture), couleurDefaut: '#8a9096' },
+  'base:Voiture Rouge': { creer: avecCouleur(voiture), couleurDefaut: '#c23a48' },
+  'base:Voiture Verte': { creer: avecCouleur(voiture), couleurDefaut: '#3f7f6e' }, // les vitres bleues couvrent plus que la carrosserie dans le 2D
   'base:Benne à béton (grue)': { creer: avecCouleur(benneBeton) },
   'grue:tour': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: 30 })) },
   'grue:auto': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 28, hauteur: 20, contreFleche: 6, mat: 1.2, automontante: true })) },

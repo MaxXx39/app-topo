@@ -14,7 +14,7 @@ export const FAMILLES_3D = [];
 export function modele3DBloc(entree, { couleur } = {}) {
   const def = MODELES_3D[entree.cle];
   // 0.381.0 : couleurs du bloc 2D pour les camions, voitures, Manuscop, raboteuses… ; jaune Perrin pour les autres engins
-  if (def) return { objet: def.creer({ couleur: couleur || (def.couleurDu2D ? couleurPrincipale(entree.symbole?.primitives) : undefined) || undefined, pose: entree.pose ?? entree }), provisoire: false };
+  if (def) return { objet: def.creer({ couleur: couleur || def.couleurDefaut || (def.couleurDu2D ? couleurPrincipale(entree.symbole?.primitives) : undefined) || undefined, pose: entree.pose ?? entree }), provisoire: false };
   for (const famille of FAMILLES_3D) {
     const f = famille(entree);
     if (f) return { objet: f({ couleur: couleur || couleurPrincipale(entree.symbole?.primitives) || undefined }), provisoire: false };
