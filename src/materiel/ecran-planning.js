@@ -3,6 +3,7 @@
 // au doigt : glisser sur des jours vides = nouvelle affectation ; tirer un bord = allonger / raccourcir ;
 // glisser une barre = la déplacer ; toucher une barre = la modifier. Règles : planning.js.
 import { echapper } from '../outils/echapper.js';
+import { nomsUtilisateurs } from './utilisateurs.js';
 import { demanderChoix, demanderChamps, demanderCases } from '../outils/choix.js';
 import { texteSurCouleur, dateSuisse, chantiersTries, ajouterChantier, modifierChantier, normaliserNumeroChantier, articlesTries } from './donnees.js';
 import {
@@ -169,12 +170,12 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
     const chantier = parc.chantiers.find((c) => c.id === af.chantierId);
     const action = await demanderChoix({
       titre: `${article?.numero ?? '?'} · ${nomDuChantier(chantier)}`,
-      texte: `Du ${dateSuisse(af.debut)} au ${dateSuisse(af.fin)} (${nombreDeJours(af.debut, af.fin)} j) · ${responsableDe(parc, af) || 'sans responsable'}${af.remarque ? ` · ${af.remarque}` : ''}`,
+      texte: `Du ${dateSuisse(af.debut)} au ${dateSuisse(af.fin)} (${nombreDeJours(af.debut, af.fin)} j) · ${responsableDe(parc, af) || 'sans utilisateur'}${af.remarque ? ` · ${af.remarque}` : ''}`,
       boutons: [
-        { cle: 'modifier', texte: 'Modifier', detail: 'dates, chantier, responsable, remarque', principal: true },
+        { cle: 'modifier', texte: 'Modifier', detail: 'dates, chantier, utilisateur, remarque', principal: true },
         { cle: 'rendre', texte: 'Rendre au dépôt', detail: 'choisir le dernier jour sur le chantier' },
         { cle: 'changer', texte: 'Changer de chantier à partir du…' },
-        { cle: 'chantier', texte: 'Modifier le chantier…', detail: 'n°, nom, responsable, facturable, archivé : pour toutes ses barres' },
+        { cle: 'chantier', texte: 'Modifier le chantier…', detail: 'n°, nom, utilisateur, facturable, archivé : pour toutes ses barres' },
         { cle: 'couper', texte: 'Couper en deux' },
         { cle: 'supprimer', texte: 'Supprimer', classe: 'bouton-danger' },
         { cle: 'fermer', texte: 'Fermer' },
@@ -188,7 +189,7 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
           { cle: 'debut', titre: 'Du', valeur: dateSuisse(af.debut), exemple: 'JJ.MM.AAAA' },
           { cle: 'fin', titre: 'Au', valeur: dateSuisse(af.fin), exemple: 'JJ.MM.AAAA' },
           { cle: 'chantierId', titre: 'Chantier', valeur: af.chantierId, choix: choixChantiers(af.chantierId) },
-          { cle: 'responsable', titre: 'Responsable (vide = celui du chantier)', valeur: af.responsable, exemple: chantier?.responsable ?? '' },
+          { cle: 'responsable', titre: 'Utilisateur (vide = celui du chantier)', liste: nomsUtilisateurs(), valeur: af.responsable, exemple: chantier?.responsable ?? '' },
           { cle: 'remarque', titre: 'Remarque', valeur: af.remarque },
         ],
       });
@@ -202,7 +203,7 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
         champs: [
           { cle: 'jour', titre: 'À partir du', valeur: dateSuisse(demain(jour)), exemple: 'JJ.MM.AAAA' },
           { cle: 'chantierId', titre: 'Nouveau chantier', valeur: '', choix: [['', '— choisir —'], ...choixChantiers().filter(([c]) => c !== af.chantierId)] },
-          { cle: 'responsable', titre: 'Responsable (vide = celui du chantier)', valeur: '' },
+          { cle: 'responsable', titre: 'Utilisateur (vide = celui du chantier)', liste: nomsUtilisateurs(), valeur: '' },
         ],
       });
       if (champs && !champs.chantierId) message('Choisissez le nouveau chantier.', 4000);
@@ -218,7 +219,7 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
         champs: [
           { cle: 'numero', titre: 'N° de chantier', valeur: c.numero, exemple: 'ex. 10 203' },
           { cle: 'nom', titre: 'Nom', valeur: c.nom },
-          { cle: 'responsable', titre: 'Responsable', valeur: c.responsable },
+          { cle: 'responsable', titre: 'Utilisateur', liste: nomsUtilisateurs(), valeur: c.responsable },
           { cle: 'facturable', titre: 'Facturable', valeur: c.facturable ? 'oui' : 'non', choix: [['oui', 'Oui'], ['non', 'Non']] },
           { cle: 'archive', titre: 'Archivé (caché des listes de choix)', valeur: c.archive ? 'oui' : 'non', choix: [['non', 'Non'], ['oui', 'Oui']] },
           { cle: 'notes', titre: 'Notes', valeur: c.notes },
@@ -247,7 +248,7 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
         { cle: 'chantierId', titre: 'Chantier', valeur: '', choix: [['', '— choisir —'], ...choixChantiers()] },
         { cle: 'debut', titre: 'Du', valeur: dateSuisse(jour), exemple: 'JJ.MM.AAAA' },
         { cle: 'fin', titre: 'Au', valeur: dateSuisse(jour), exemple: 'JJ.MM.AAAA' },
-        { cle: 'responsable', titre: 'Responsable (vide = celui du chantier)', valeur: '' },
+        { cle: 'responsable', titre: 'Utilisateur (vide = celui du chantier)', liste: nomsUtilisateurs(), valeur: '' },
         { cle: 'remarque', titre: 'Remarque', valeur: '' },
       ],
     });

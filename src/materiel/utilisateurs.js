@@ -106,3 +106,8 @@ export function gesteUtilisateurs(evenement, redessiner, message = () => {}) {
   redessiner();
   return true;
 }
+
+/** Noms « NOM Prénom » des utilisateurs (liste partagée) : proposés à la place des anciens responsables tapés à la main. */
+export function nomsUtilisateurs() {
+  return lire().map(nomComplet).sort((a, b) => a.localeCompare(b, 'fr'));
+}
