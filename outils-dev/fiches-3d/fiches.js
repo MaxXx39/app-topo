@@ -20,6 +20,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMappingExposure = 0.95;
 const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const params0 = new URLSearchParams(location.search);
 
 function dessiner2D(canvas, sym) {
   const W = canvas.width = canvas.clientWidth * 2, Hc = canvas.height = canvas.clientHeight * 2, ctx = canvas.getContext('2d');
@@ -63,7 +64,8 @@ function vue3D(canvas, objet, mode) {
     cam.lookAt(centre.x, centre.y, centre.z);
   } else {
     cam = new THREE.PerspectiveCamera(30, W / Hc, 0.1, 200);
-    cam.position.set(centre.x + R * 0.95, centre.y + R * 0.55, centre.z + R * 1.2); cam.lookAt(centre.x, centre.y * 0.8, centre.z);
+    if (params.get('photo')) { cam.fov = 34; cam.updateProjectionMatrix(); cam.position.set(centre.x + R * 0.62, 1.7, centre.z + R * 0.9); cam.lookAt(centre.x + 0.3, 1.55, centre.z + 0.8); } // comme une photo prise à hauteur d'homme, 3/4 avant
+    else { cam.position.set(centre.x + R * 0.95, centre.y + R * 0.55, centre.z + R * 1.2); cam.lookAt(centre.x, centre.y * 0.8, centre.z); }
   }
   renderer.render(scene, cam);
   const ctx = canvas.getContext('2d'); ctx.drawImage(renderer.domElement, 0, 0);

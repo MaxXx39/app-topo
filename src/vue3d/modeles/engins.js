@@ -227,76 +227,97 @@ function dumper({ plein = true } = {}) {
 }
 
 // ------------------------------------------------------------------ Camion 8 × 4 (symbole 3,24 × 8,37 m avec les rétroviseurs ; cabine à −y = +z)
-// Cabine de camion de chantier « type Scania » (forme générale seulement, sans logo) : face avant haute et plate aux coins
-// arrondis, grand pare-brise, calandre noire à lamelles, pare-chocs acier noir avec les phares dans les coins, plaque de
-// protection sous le pare-chocs, pare-soleil, grands rétroviseurs, marches noires sous la porte. Avant de la cabine à z = 0.
+// D'après la photo d'un Scania série P 8 × 4 benne (reçue le 01.12) : cabine courte et haute, pare-brise presque vertical à
+// cadre noir, grande calandre noire sous le pare-brise, rampe de toit noire à 2 gyrophares, coins de cabine couleur carrosserie
+// jusqu'au pare-chocs, pare-chocs acier noir (phares rectangulaires aux coins, marche au milieu), gros rétroviseurs noirs,
+// entrée d'air noire derrière la cabine, réservoir alu et bac rouge (AdBlue) sur le châssis, jantes argent.
+// Le côté vu sur la photo (réservoir, entrée d'air) est le côté +x du modèle. Pas de logo (forme seulement).
 function cabineCamion(parent, couleur, avant) {
   const c = new THREE.Group(); c.position.z = avant; parent.add(c);
-  const CAB = peinture(couleur, { rugosite: 0.22, vernis: 0.85 }), NOIRB = peinture('#1e2124', { rugosite: 0.4, vernis: 0.4 }), L = 2.15, l = 2.5;
-  // caisse : profil de côté (face avant presque verticale, léger retrait en haut), coins très arrondis
-  profil(c, [[-L, 1.2], [-0.02, 1.2], [0, 2.05], [-0.07, 2.95], [-0.2, 3.1], [-L + 0.05, 3.12], [-L, 2.95]], l, CAB, 0, 0.16);
-  // face avant : pare-brise (cadre noir), calandre, bandeau sous le pare-brise
-  boite(c, 2.32, 0.94, 0.04, NOIRB, 0, 2.5, 0.1, 0.05); // joint / cadre du pare-brise
-  vitre(c, 2.22, 0.84, 0, 2.5, 0.125, 'z+', 0.05);
-  boite(c, 1.95, 0.62, 0.05, NOIRB, 0, 1.68, 0.13, 0.06); // calandre
-  for (let i = 0; i < 5; i++) boite(c, 1.85, 0.03, 0.03, peinture('#3a3f44', { metal: 0.6, rugosite: 0.3 }), 0, 1.44 + i * 0.12, 0.165, 0.005);
-  boite(c, 0.34, 0.08, 0.02, M.chrome, 0, 2.06, 0.165, 0.01); // emplacement du sigle (sans logo)
-  for (const sx of [-1, 1]) barre(c, [sx * 0.95, 2.1, 0.15], [sx * 0.15, 2.8, 0.12], 0.025, M.noir, true); // essuie-glaces
-  // pare-chocs acier (chantier) avec phares dans les coins, protection basse, crochet
-  boite(c, 2.52, 0.5, 0.3, NOIRB, 0, 0.98, 0.06, 0.04);
-  for (const sx of [-1, 1]) { boite(c, 0.42, 0.2, 0.04, M.phare, sx * 0.98, 1.06, 0.22, 0.03); boite(c, 0.14, 0.08, 0.04, M.clignotant, sx * 1.15, 0.88, 0.22, 0.02); boite(c, 0.12, 0.1, 0.04, M.phare, sx * 0.7, 0.86, 0.22, 0.02); }
-  boite(c, 1.6, 0.08, 0.6, M.acierSombre, 0, 0.7, -0.1, 0.02); // plaque de protection
-  cylindre(c, 0.05, 0.16, M.acier, 'z', 0, 0.98, 0.25, 10);
-  // pare-soleil teinté et feux de toit
-  boite(c, 2.35, 0.08, 0.38, peinture('#24323a', { rugosite: 0.2, vernis: 0.8 }), 0, 3.02, 0.02, 0.03);
-  for (let i = 0; i < 4; i++) boite(c, 0.18, 0.08, 0.06, M.clignotant, -0.6 + i * 0.4, 3.2, -0.25, 0.02);
-  // côtés : porte, vitre jusqu'à la ceinture, vitre de couchette, poignées, marches, rétroviseurs
+  const CAB = peinture(couleur, { rugosite: 0.22, vernis: 0.85 }), NOIRB = peinture('#1d2023', { rugosite: 0.45, vernis: 0.3 });
+  const l = 2.48, Lc = 1.95, yb = 1.18, yh = 3.05;
+  // caisse : face avant presque verticale (léger retrait vers le haut), toit plat, coins très arrondis
+  profil(c, [[-Lc, yb], [-0.1, yb], [-0.06, 1.9], [-0.14, yh - 0.12], [-0.3, yh], [-Lc + 0.05, yh], [-Lc, yh - 0.15]], l, CAB, 0, 0.17);
+  // pare-brise : cadre noir puis vitre, légèrement incliné
+  boite(c, 2.3, 0.92, 0.04, NOIRB, 0, 2.43, 0.12, 0.06).rotation.x = -0.08;
+  vitre(c, 2.2, 0.82, 0, 2.44, 0.15, 'z+', 0.08);
+  for (const sx of [-1, 1]) barre(c, [sx * 1.0, 2.02, 0.18], [sx * 0.15, 2.7, 0.14], 0.025, M.noir, true); // essuie-glaces
+  // calandre noire (toute la largeur entre les coins) avec lamelles et bandeau haut
+  boite(c, 2.05, 0.8, 0.06, NOIRB, 0, 1.58, 0.13, 0.05);
+  for (let i = 0; i < 6; i++) boite(c, 1.9, 0.025, 0.03, peinture('#33373b', { metal: 0.5, rugosite: 0.35 }), 0, 1.3 + i * 0.1, 0.17, 0.004);
+  boite(c, 1.1, 0.1, 0.02, peinture('#2a2e32', { metal: 0.6 }), 0, 1.9, 0.17, 0.01); // emplacement du nom (sans logo)
+  // coins de cabine couleur carrosserie qui descendent jusqu'au pare-chocs (devant les roues)
+  for (const sx of [-1, 1]) profil(c, [[-0.55, 0.95], [-0.06, 0.95], [-0.06, 1.85], [-0.4, 1.85], [-0.55, 1.5]], 0.25, CAB, sx * (l / 2 - 0.125), 0.06);
+  // pare-chocs acier noir : phares rectangulaires aux coins, antibrouillards, marche au milieu, crochet
+  boite(c, l + 0.04, 0.42, 0.32, NOIRB, 0, 0.78, 0.04, 0.04);
+  for (const sx of [-1, 1]) { boite(c, 0.5, 0.16, 0.04, M.phare, sx * 0.93, 0.86, 0.21, 0.03); boite(c, 0.16, 0.1, 0.04, M.phare, sx * 0.55, 0.7, 0.21, 0.02); boite(c, 0.1, 0.06, 0.04, M.clignotant, sx * 1.2, 0.72, 0.21, 0.01); }
+  boite(c, 0.55, 0.05, 0.22, M.acierSombre, 0, 0.99, 0.12, 0.01); // marche
+  boite(c, 1.7, 0.08, 0.55, M.acierSombre, 0, 0.55, -0.1, 0.02); // protection basse
+  cylindre(c, 0.045, 0.14, M.acier, 'z', 0, 0.72, 0.25, 10);
+  for (const sx of [-1, 1]) boite(c, 0.16, 0.12, 0.06, M.acierSombre, sx * 1.12, 0.5, 0.18, 0.01); // anneaux de remorquage
+  // rampe de toit noire : 2 gyrophares, feux de position, phare de travail
+  boite(c, 2.2, 0.08, 0.3, NOIRB, 0, yh + 0.06, -0.3, 0.02);
+  for (const sx of [-1, 1]) { gyrophare(c, sx * 0.85, yh + 0.1, -0.3); boite(c, 0.12, 0.05, 0.05, M.clignotant, sx * 0.3, yh + 0.12, -0.17, 0.01); }
+  boite(c, 0.35, 0.08, 0.04, M.phare, 0, yh + 0.12, -0.15, 0.01);
+  // côtés : porte, vitre, petite vitre de porte, poignées, marches noires, gros rétroviseurs
   for (const sx of [-1, 1]) {
     const x = sx * (l / 2 + 0.005);
-    vitre(c, 1.05, 0.72, x, 2.45, -0.62, sx > 0 ? 'x+' : 'x-');
-    boite(c, 0.01, 0.025, 1.12, M.noir, x, 2.06, -0.62, 0.003); boite(c, 0.01, 1.05, 0.025, M.noir, x, 1.6, -1.18, 0.003); // contour de porte
-    boite(c, 0.03, 0.035, 0.24, M.chrome, x + sx * 0.01, 1.92, -1.0, 0.01);
-    vitre(c, 0.42, 0.42, x, 2.55, -1.62, sx > 0 ? 'x+' : 'x-');
-    for (let i = 0; i < 3; i++) boite(c, 0.06, 0.05, 0.42, NOIRB, x - sx * 0.02, 0.48 + i * 0.3, -0.6, 0.01); // marches
-    barre(c, [x + sx * 0.02, 1.3, -0.15], [x + sx * 0.02, 2.4, -0.15], 0.04, M.noir, true); // poignée de montée
-    barre(c, [x, 2.55, -0.1], [x + sx * 0.32, 2.6, 0.15], 0.035, NOIRB, true); // bras de rétroviseur
-    boite(c, 0.06, 0.45, 0.22, NOIRB, x + sx * 0.36, 2.45, 0.18, 0.03); vitre(c, 0.18, 0.38, x + sx * 0.36, 2.45, 0.3, 'z+');
-    boite(c, 0.06, 0.2, 0.2, NOIRB, x + sx * 0.3, 2.95, 0.2, 0.03); // rétroviseur grand angle
-    boite(c, 0.06, 0.42, 0.75, NOIRB, x, 1.45, -1.75, 0.04); // déflecteur / habillage arrière bas
+    vitre(c, 0.95, 0.75, x, 2.45, -0.72, sx > 0 ? 'x+' : 'x-');
+    vitre(c, 0.3, 0.35, x, 1.62, -0.3, sx > 0 ? 'x+' : 'x-'); // vitre basse de porte (vue sur le trottoir)
+    boite(c, 0.01, 1.75, 0.025, M.noir, x, 2.05, -1.32, 0.003); boite(c, 0.01, 0.025, 1.2, M.noir, x, 1.2, -0.72, 0.003);
+    boite(c, 0.03, 0.035, 0.22, M.chrome, x + sx * 0.012, 1.9, -1.15, 0.01);
+    for (let i = 0; i < 2; i++) boite(c, 0.08, 0.05, 0.45, NOIRB, x - sx * 0.04, 0.55 + i * 0.32, -0.75, 0.01); // marches
+    barre(c, [x + sx * 0.03, 1.35, -0.05], [x + sx * 0.03, 2.35, -0.05], 0.04, M.noir, true); // poignée de montée
+    barre(c, [x, 2.85, -0.05], [x + sx * 0.3, 2.85, 0.12], 0.04, NOIRB, true); barre(c, [x, 2.0, -0.05], [x + sx * 0.3, 2.2, 0.12], 0.035, NOIRB, true);
+    boite(c, 0.12, 0.5, 0.26, NOIRB, x + sx * 0.33, 2.5, 0.12, 0.04); vitre(c, 0.2, 0.42, x + sx * 0.33, 2.5, 0.26, 'z+');
+    boite(c, 0.12, 0.24, 0.24, NOIRB, x + sx * 0.33, 2.08, 0.12, 0.04); // grand angle
   }
-  plaqueTexte(c, 'PERRIN', 0.7, 0.14, 0, 2.97, 0.25, 0, { fond: '#24323a', encre: '#f4b000' });
+  boite(c, 0.22, 0.2, 0.18, NOIRB, -1.05, yh - 0.05, 0.12, 0.03); // rétroviseur avant (côté passager)
+  // derrière la cabine : entrée d'air noire (côté +x), cache des réservoirs d'air
+  boite(c, 0.45, 1.3, 0.35, NOIRB, 0.95, 1.85, -Lc - 0.22, 0.06);
   return c;
 }
 function chassisCamion(g, L) {
-  boite(g, 0.95, 0.3, L - 0.5, M.noir, 0, 0.85, -0.15, 0.02);
-  const avant = L / 2;
-  const essieux = [avant - 1.3, avant - 2.95, avant - 6.05, avant - 7.4];
-  essieux.forEach((z, i) => { for (const s of [-1, 1]) roue(g, 0.53, i < 2 ? 0.38 : 0.34, s * (i < 2 ? 1.02 : 0.92), z, { jumelee: i >= 2, cote: s }); });
-  for (const z of [avant - 2.1, avant - 6.72]) for (const s of [-1, 1]) boite(g, 0.6, 0.06, z > 0 ? 2.4 : 2.0, M.noir, s * 1.0, 1.12, z, 0.02);
-  for (const s of [-1, 1]) { cylindre(g, 0.3, 0.9, peinture('#b8bec4', { metal: 0.8, rugosite: 0.3 }), 'z', s * 0.95, 0.85, avant - 3.9, 22); boite(g, 0.25, 0.45, 0.25, M.noir, s * 1.0, 0.85, avant - 4.6, 0.03); }
-  for (const s of [-1, 1]) { boite(g, 0.2, 0.12, 0.05, M.feuRouge, s * 1.0, 0.9, -L / 2 - 0.02, 0.02); }
+  boite(g, 0.95, 0.3, L - 0.4, M.noir, 0, 0.88, -0.1, 0.02);
+  const avant = L / 2, JANTE = peinture('#c8ccd0', { metal: 0.75, rugosite: 0.3 });
+  const essieux = [avant - 1.35, avant - 3.05, avant - 6.1, avant - 7.45];
+  essieux.forEach((z, i) => { for (const sx of [-1, 1]) roue(g, 0.54, i < 2 ? 0.38 : 0.34, sx * (i < 2 ? 1.02 : 0.92), z, { jumelee: i >= 2, cote: sx, jante: JANTE }); });
+  // garde-boue noirs des essieux avant 2 et arrière, avec bavettes
+  for (const sx of [-1, 1]) { profil(g, [[-0.6, 1.08], [0.6, 1.08], [0.45, 1.25], [-0.45, 1.25]], 0.42, M.noir, sx * 1.02, 0.02).position.z = avant - 3.05; boite(g, 0.62, 0.06, 2.0, M.noir, sx * 0.95, 1.18, avant - 6.78, 0.02); boite(g, 0.5, 0.4, 0.02, M.caoutchouc, sx * 0.95, 0.75, -L / 2 + 0.15, 0.005); }
+  // côté +x : réservoir alu entre les essieux 2 et 3, bac AdBlue rouge ; côté −x : batteries et réservoirs d'air
+  boite(g, 0.62, 0.62, 1.1, peinture('#d5d9dd', { metal: 0.85, rugosite: 0.25 }), 1.0, 0.95, avant - 4.4, 0.08);
+  for (let i = 0; i < 3; i++) boite(g, 0.64, 0.03, 0.03, M.acierSombre, 1.0, 0.95, avant - 4.0 - i * 0.4, 0.005);
+  boite(g, 0.45, 0.4, 0.4, peinture('#c41e24', { rugosite: 0.35, vernis: 0.5 }), 1.0, 1.2, avant - 3.65, 0.04);
+  boite(g, 0.5, 0.5, 0.8, M.noir, -1.0, 0.95, avant - 4.3, 0.04);
+  for (const z of [avant - 3.7, avant - 5.0]) cylindre(g, 0.13, 0.7, M.acierSombre, 'z', -0.75, 0.68, z, 14);
+  for (const sx of [-1, 1]) { boite(g, 0.22, 0.14, 0.05, M.feuRouge, sx * 1.0, 0.95, -L / 2 - 0.02, 0.02); boite(g, 0.2, 0.06, 0.08, M.noir, sx * 1.0, 0.85, -L / 2 + 0.05, 0.01); }
   return avant;
 }
 function camionBenne({ plein = true } = {}) {
   const g = new THREE.Group(), L = 8.37;
   const avant = chassisCamion(g, L);
   cabineCamion(g, BASE, avant);
-  // benne : z de avant − 2.55 à −L/2 + 0.05
-  const z1 = avant - 2.45, z0 = -L / 2 + 0.05, BEN = peinture(BASE, { rugosite: 0.35, vernis: 0.5 });
-  const b = new THREE.Group(); g.add(b);
-  boite(b, 2.5, 0.12, z1 - z0, BEN, 0, 1.12, (z0 + z1) / 2, 0.02);
-  for (const s of [-1, 1]) { boite(b, 0.07, 1.45, z1 - z0, BEN, s * 1.215, 1.85, (z0 + z1) / 2, 0.02); for (let i = 0; i < 8; i++) boite(b, 0.05, 1.3, 0.09, JAUNE_SOMBRE(), s * 1.26, 1.85, z0 + 0.3 + i * ((z1 - z0 - 0.6) / 7), 0.01); boite(b, 0.06, 0.1, z1 - z0, JAUNE_SOMBRE(), s * 1.26, 2.55, (z0 + z1) / 2, 0.01); }
-  boite(b, 2.5, 1.85, 0.08, BEN, 0, 2.05, z1, 0.02); boite(b, 2.5, 0.55, 0.85, BEN, 0, 2.7, z1 + 0.3, 0.04); // protection de cabine
-  boite(b, 2.5, 1.45, 0.08, BEN, 0, 1.85, z0, 0.02); for (const s of [-1, 1]) cylindre(b, 0.06, 0.12, M.acierSombre, 'x', s * 1.2, 2.55, z0, 10); // hayon
-  verin(g, [0, 0.95, z1 + 0.05], [0, 1.15, z1 - 0.4], 0.1);
-  cylindre(b, 0.07, 2.45, M.noir, 'x', 0, 2.62, z1 - 0.15, 12); // bâche roulée
-  if (plein) { const gr = peinture('#8d8173', { rugosite: 1, metal: 0, vernis: 0 }); for (let i = 0; i < 16; i++) { const s = ajouter(b, new THREE.SphereGeometry(0.85, 14, 9), gr, -0.6 + (i % 2) * 1.2, 2.25, z0 + 0.6 + Math.floor(i / 2) * ((z1 - z0 - 1.2) / 7)); s.scale.set(0.8, 0.42, 0.9); } }
+  // benne à fond arrondi : section extrudée sur la longueur ; paroi avant inclinée avec protection de cabine ; arrière ouvert
+  const BEN = peinture(BASE, { rugosite: 0.32, vernis: 0.6 }), z1 = avant - 2.45, z0 = -L / 2 + 0.05, longueur = z1 - z0;
+  const b = new THREE.Group(); b.position.z = z0; g.add(b);
+  const sec = new THREE.Shape(), demi = 1.25, h = 1.55, ep = 0.05;
+  sec.moveTo(-demi, h); sec.lineTo(-demi, 0.55); sec.quadraticCurveTo(-demi, 0, -0.55, 0); sec.lineTo(0.55, 0); sec.quadraticCurveTo(demi, 0, demi, 0.55); sec.lineTo(demi, h);
+  sec.lineTo(demi - ep, h); sec.lineTo(demi - ep, 0.55); sec.quadraticCurveTo(demi - ep, ep, 0.55, ep); sec.lineTo(-0.55, ep); sec.quadraticCurveTo(-demi + ep, ep, -demi + ep, 0.55); sec.lineTo(-demi + ep, h); sec.closePath();
+  const geo = new THREE.ExtrudeGeometry(sec, { depth: longueur, bevelEnabled: false, curveSegments: 14 });
+  ajouter(b, geo, BEN, 0, 1.12, 0);
+  for (const sx of [-1, 1]) { boite(b, 0.03, 0.06, longueur - 0.2, peinture('#9aa0a6', { metal: 0.6 }), sx * (demi + 0.005), 1.12 + 0.95, longueur / 2, 0.01); boite(b, 0.07, 0.07, longueur, JAUNE_SOMBRE(), sx * demi, 1.12 + h, longueur / 2, 0.02); }
+  // paroi avant (plus haute) + protection de cabine qui avance au-dessus du toit
+  profil(b, [[longueur - 0.12, 1.12], [longueur, 1.12], [longueur + 0.05, 2.95], [longueur + 0.95, 3.3], [longueur + 0.85, 3.38], [longueur - 0.12, 3.05]], 2.5, BEN, 0, 0.04);
+  // longerons de benne sur le châssis, vérin, articulation arrière
+  for (const sx of [-0.45, 0.45]) boite(b, 0.14, 0.14, longueur, M.noir, sx, 1.05, longueur / 2, 0.01);
+  verin(g, [0, 0.95, z1 + 0.1], [0, 1.25, z1 - 0.3], 0.11);
+  if (plein) { const gr = peinture('#8d8173', { rugosite: 1, metal: 0, vernis: 0 }); for (let i = 0; i < 14; i++) { const sph = ajouter(b, new THREE.SphereGeometry(0.85, 14, 9), gr, -0.55 + (i % 2) * 1.1, 1.12 + 1.3, 0.55 + Math.floor(i / 2) * ((longueur - 1.1) / 6)); sph.scale.set(0.82, 0.4, 0.95); } }
   return g;
 }
 function camionToupie() {
   const g = new THREE.Group(), L = 8.49;
   const avant = chassisCamion(g, L);
-  cabineCamion(g, BASE, avant);
+  cabineCamion(g, '#f1f2f0', avant); // toupies Perrin : blanc et bleu (demande du 01.12)
   const BL = peinture('#f3f4f2', { rugosite: 0.25, vernis: 0.7, metal: 0.2 }), BLEU = peinture('#2a55a8', { rugosite: 0.3, vernis: 0.6 });
   // tambour : profil tourné (lathe) incliné vers l'arrière, bandes et galets
   const pts = [[0.25, -2.4], [0.72, -2.25], [1.12, -1.4], [1.18, -0.6], [1.15, 0.3], [0.9, 1.4], [0.55, 2.1], [0.4, 2.25]].map(([r, y]) => new THREE.Vector2(r, y));

@@ -23,7 +23,7 @@ export const M = {
   get acierSombre() { return peinture('#4a5056', { rugosite: 0.5, metal: 0.6, vernis: 0 }); },
   get chrome() { return peinture('#e3e6e9', { rugosite: 0.12, metal: 1, vernis: 0 }); },
   get jante() { return peinture('#c9ccd0', { rugosite: 0.35, metal: 0.7, vernis: 0.2 }); },
-  get verre() { return new THREE.MeshPhysicalMaterial({ color: '#25343d', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.72, clearcoat: 1 }); },
+  get verre() { return new THREE.MeshPhysicalMaterial({ color: '#3f5562', roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0.68, clearcoat: 1 }); },
   get phare() { return peinture('#fffbe8', { rugosite: 0.1, metal: 0.1, vernis: 1, emissif: '#5a5540' }); },
   get clignotant() { return peinture('#ff9a1a', { rugosite: 0.2, vernis: 1, emissif: '#7a3d00' }); },
   get feuRouge() { return peinture('#d4141b', { rugosite: 0.2, vernis: 1, emissif: '#5a0000' }); },
