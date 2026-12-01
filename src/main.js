@@ -34,7 +34,7 @@ import { creerEcranVolumes, texteBase } from './volumes/ecran.js';
 import { preparerPhoto } from './photos/photo.js';
 import { creerEcranExport, telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
 import { definirMiseEnPage } from './export/feuille-commune.js';
-import { demanderUtilisateur } from './navigation/choix-utilisateur.js';
+import { demanderUtilisateur, demanderDemarrage, majTuileUtilisateur } from './navigation/choix-utilisateur.js';
 import { creerOutilsConstruction } from './plan/outils-construction.js';
 import { versEcran as versEcranVue } from './plan/vue.js';
 import { ouvrirMiseEnPage } from './export/fenetre-mise-en-page.js';
@@ -92,6 +92,7 @@ import { creerEcranLeve, mettreAJourBandeaux, LONGUEURS_COUPE, EXAGERATIONS_COUP
 import { creerEncartPlan } from './plan/encart.js';
 import { creerBoutonImplanterPlan } from './plan/bouton-implanter.js';
 import { suivreClavier } from './outils/clavier.js';
+import { installerClavierTopo } from './outils/clavier-tablette.js';
 import { pointAvecDelta, deltaActif } from './topo/delta.js';
 import { ligneDecalee, rangerLigneDecalee } from './topo/ligne-decalee.js';
 import { pointsOutil, penteEngin } from './topo/outil.js';
@@ -2280,6 +2281,7 @@ function ouvrirFenetreReglages(page = null) {
             },
             nommerUtilisateur: (nom) => {
               partage.nommerUtilisateur(nom);
+              majTuileUtilisateur();
               fenetreReglages?.rafraichir();
             },
             choisirArticle: (numero) => {
@@ -4160,7 +4162,7 @@ function exporterPlanRecale(id) {
     telecharger(new Blob([octetsDxf(dxf3dDesBatiments(choisi.contenu.maquette))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), nom.replace(/\s*\(3D[^)]*\)$/, '_3D'))}.dxf`);
     return;
   }
-  telecharger(new Blob([octetsDxf(genererDxfPlan(planRecale(choisi)))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), `${nom}${recale ? '_MN95' : ''}`)}.dxf`);
+  telecharger(new Blob([octetsDxf(genererDxfPlan(planRecale(choisi), { hachures: true }))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), `${nom}${recale ? '_MN95' : ''}`)}.dxf`);
 }
 
 /**
@@ -9972,6 +9974,9 @@ function mettreAJourEtatEntete() {
 }
 // 0.213.0 : toucher le nuage = réglages Drive (connecter Google, voir l'état). Le réseau qui part ou revient met le nuage à jour.
 document.querySelector('#etat-drive').addEventListener('click', () => ouvrirFenetreReglages('drive'));
+// 0.378.0 : tuile de l'utilisateur (à côté du nom du projet) : toucher = changer d'utilisateur.
+document.querySelector('#pastille-utilisateur').addEventListener('click', () => (demanderUtilisateur(() => majTuileUtilisateur(), { forcer: true }) || ouvrirFenetreReglages('drive')));
+majTuileUtilisateur();
 window.addEventListener('offline', () => mettreAJourEtatEntete());
 window.addEventListener('online', () => mettreAJourEtatEntete());
 // Main de l'en-tête (0.76.0) : rouge = prendre la main (Expert, code), grise = la reprendre,
@@ -10323,19 +10328,21 @@ async function demarrer() {
     const id = stockage.dernierProjet();
     const lu = (id && (await stockage.lireProjet(id))) || (resumes[0] && (await stockage.lireProjet(resumes[0].id)));
     await ouvrir(lu ? completerProjet(lu) : nouveauProjetSansNom(), { changerOnglet: false });
-    // 0.377.0 : « Qui utilise Topo ? » (s'il y a des utilisateurs dans Matériel) : continuer comme le dernier, ou changer.
-    await new Promise((ok) => {
-      if (!demanderUtilisateur(() => ok())) ok();
-    });
-    // Premier lancement (aucun projet sur l'appareil) : rien à demander.
-    const choix = lu ? await demanderChoix({
-      titre: 'Que veux-tu faire ?',
-      boutons: [
-        { cle: 'continuer', texte: `Continuer sur « ${titreProjet(projet)} »`, detail: 'le dernier projet ouvert sur cette tablette', principal: true },
-        { cle: 'ouvrir', texte: 'Ouvrir un projet', classe: 'choix-ouvrir-projet' },
-        ...(aAcces('intermediaire') ? [{ cle: 'nouveau', texte: 'Nouveau projet' }] : []),
-      ],
-    }) : 'continuer';
+    // 0.378.0 : une seule fenêtre en 2 étapes (1/2 « Qui utilise Topo ? », 2/2 « Continuer / Ouvrir / Nouveau ») s'il y a des
+    // utilisateurs dans Matériel ; sinon comme avant (seulement la question « Que veux-tu faire ? »).
+    majTuileUtilisateur();
+    let choix = await demanderDemarrage({ titreProjet: lu ? titreProjet(projet) : '', nouveau: aAcces('intermediaire') });
+    if (choix === null) {
+      // Premier lancement (aucun projet sur l'appareil) : rien à demander.
+      choix = lu ? await demanderChoix({
+        titre: 'Que veux-tu faire ?',
+        boutons: [
+          { cle: 'continuer', texte: `Continuer sur « ${titreProjet(projet)} »`, detail: 'le dernier projet ouvert sur cette tablette', principal: true },
+          { cle: 'ouvrir', texte: 'Ouvrir un projet', classe: 'choix-ouvrir-projet' },
+          ...(aAcces('intermediaire') ? [{ cle: 'nouveau', texte: 'Nouveau projet' }] : []),
+        ],
+      }) : 'continuer';
+    }
     // Partage : on se reconnecte à Drive si on l'était (le projet ouvert est alors comparé à Drive).
     partage.demarrer({ choixEnAttente: choix !== 'continuer' });
     // 0.157.0 : la page Applications est le menu de départ.
@@ -10351,4 +10358,5 @@ async function demarrer() {
   }
 }
 suivreClavier();
+installerClavierTopo(); // 0.378.0 : clavier de Topo sur les tablettes (APK, Topo Tablette)
 demarrer();

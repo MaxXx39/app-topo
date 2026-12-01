@@ -28,3 +28,18 @@ describe('survol interdit des grues', () => {
     expect(azimutDe(90)).toBe(0);
   });
 });
+
+import { centreDansDisque } from '../src/topo/survol-grue.js';
+describe('centre de la zone dans le disque de la grue (0.378.0)', () => {
+  const zone = [[10, -5], [30, -5], [30, 5], [10, 5]];
+  it('zone coupée par le disque : centre dans la partie commune', () => {
+    const c = centreDansDisque(zone, [0, 0], 20);
+    expect(c[0]).toBeGreaterThan(10);
+    expect(c[0]).toBeLessThan(20);
+    expect(Math.abs(c[1])).toBeLessThan(0.3);
+  });
+  it('zone hors du disque : rien', () => {
+    expect(centreDansDisque(zone, [0, 0], 5)).toBeNull();
+    expect(centreDansDisque(zone, [0, 0], 0)).toBeNull();
+  });
+});

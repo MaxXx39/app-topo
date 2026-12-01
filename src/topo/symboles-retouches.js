@@ -162,7 +162,7 @@ export function pneusNoirs(prims) {
 }
 export const PIVOT_PELLE_PNEU = { depuis: 36, centre: [2.14, 0.02] };
 export const PIVOT_PELLE_5T = { indices: [0, 1, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 62], centre: [0, 1.4] };
-const CACHES_DESSINES = ['Place de parking réservée', 'Camion pompe à béton (plié)', 'Camion pompe à béton (déplié)'];
+const CACHES_DESSINES = ['Arbre à protéger', 'Place de parking réservée', 'Camion pompe à béton (plié)', 'Camion pompe à béton (déplié)'];
 
 /** Camion toupie goulotte dépliée : le camion du DXF et sa goulotte de déversement à 3 éléments articulés derrière. */
 function toupieDeployee(base) {

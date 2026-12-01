@@ -6,7 +6,7 @@
 // [x, y, x, y…] ; voir blocs-dxf.js pour leur forme.
 import { bornesPrimitives, deplacerPrimitives } from './blocs-dxf.js';
 
-export const CATEGORIES_SYMBOLES = ['Base-vie', 'Installations', 'Stockage', 'Engins', 'Grues', 'Véhicules', 'Sécurité', 'Signalisation']; // Signalisation : 0.291.0 ; Installations, Stockage : 0.292.0
+export const CATEGORIES_SYMBOLES = ['Base-vie', 'Installations', 'Stockage', 'Engins', 'Grues', 'Véhicules', 'Sécurité', 'Signalisation', 'Arbres']; // Signalisation : 0.291.0 ; Installations, Stockage : 0.292.0 ; Arbres : 0.378.0
 
 // Matériaux d'après la couleur d'origine (décidé le 23.11) et leur couleur modernisée.
 const MATERIAUX = {

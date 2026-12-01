@@ -51,6 +51,18 @@ export function apercuLigne(style, couleur = style.couleur) {
   } else if (m?.type === 'pieton') {
     marques += `<rect x="2" y="${y - 5}" width="${L - 4}" height="10" fill="#22c55e" fill-opacity="0.28" stroke="${couleur}" stroke-width="1"/>`;
     for (let x = 20; x < L - 8; x += 30) marques += `<g stroke="${couleur}" stroke-width="1.1" fill="${couleur}" stroke-linecap="round"><circle cx="${x}" cy="${y - 3.2}" r="1.3"/><path d="M${x} ${y - 1.8}V${y + 0.8}M${x} ${y - 1.2}L${x + 2} ${y + 0.4}M${x} ${y - 1.2}L${x - 1.8} ${y + 0.4}M${x} ${y + 0.8}L${x + 2} ${y + 3.6}M${x} ${y + 0.8}L${x - 1.6} ${y + 3.6}" fill="none"/></g>`;
+  } else if (m?.type === 'haie') {
+    const vert = ['#4d8f3a', '#6fae4f', '#3a7a2e'];
+    for (let x = 6, i = 0; x < L - 2; x += 8, i++) marques += `<circle cx="${x}" cy="${y + (i % 2 ? 1 : -1)}" r="${[6, 5.2, 5.7][i % 3]}" fill="${vert[i % 3]}" stroke="#2f5e22" stroke-width="0.6"/>`;
+  } else if (m?.type === 'palplanches') {
+    let d = `M2 ${y - 3}`;
+    for (let x = 2; x < L - 6; x += 14) d += `H${x + 5}L${x + 7} ${y + 3}H${x + 12}L${x + 14} ${y - 3}`;
+    marques += `<path d="${d}" fill="none" stroke="${couleur}" stroke-width="1.6" stroke-linejoin="miter"/>`;
+  } else if (m?.type === 'berlinoise') {
+    marques += `<rect x="2" y="${y - 2.5}" width="${L - 4}" height="5" fill="#b88955" stroke="#475569" stroke-width="0.6"/>`;
+    for (let x = 8; x < L - 4; x += 22) marques += `<path d="M${x - 2.5} ${y - 5}H${x + 2.5}M${x - 2.5} ${y + 5}H${x + 2.5}M${x} ${y - 5}V${y + 5}" stroke="${couleur}" stroke-width="1.6" fill="none"/>`;
+  } else if (m?.type === 'pieux') {
+    for (let x = 7, i = 0; x < L - 2; x += 9, i++) marques += `<circle cx="${x}" cy="${y}" r="6" fill="${i % 2 ? 'rgba(148,163,184,0.55)' : 'rgba(71,85,105,0.55)'}" stroke="${couleur}" stroke-width="0.8"/>`;
   } else if (m?.type === 'heras') {
     for (let x = 10; x < L; x += 36) marques += `<line x1="${x}" y1="${y - 5}" x2="${x}" y2="${y + 5}" stroke="#334155" stroke-width="2.4"/><circle cx="${x}" cy="${y}" r="1.8" fill="#cbd5e1"/>`;
   } else if (m?.type === 'texte') {

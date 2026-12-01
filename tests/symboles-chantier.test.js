@@ -432,7 +432,7 @@ describe('0.292.0 : texte unique, échelle d\'un bloc, tas de stock, nouvelles l
     expect(MATERIAUX_TAS.map((m) => m.cle)).toContain('gravier');
   });
   it('nouvelles lignes en bande : GBA, échafaudage, filet, Heras', () => {
-    for (const c of ['gba', 'echafaudage', 'filet', 'heras']) expect(styleLigne(c).motif.largeurM).toBeGreaterThan(0);
+    for (const c of ['gba', 'echafaudage', 'filet', 'heras', 'haie']) expect(styleLigne(c).motif.largeurM).toBeGreaterThan(0);
     expect(styleLigne('gba').nom).toBe('Glissière béton (GBA)');
   });
   it('anciens symboles retouchés : benne recyclage jaune avec logo vert, bennes de tri, dumper vide de la couleur des côtés', () => {

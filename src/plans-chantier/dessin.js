@@ -14,7 +14,7 @@ import { textureMateriau } from './textures.js';
 import { grueDeLObjet, symboleDeLObjetPose } from '../topo/grue-mobile.js';
 import { nuance, primitivesEtage, chassisLibre, boiteSymbole, echelleDeLObjet, coteChassis } from '../topo/symboles.js';
 import { fondationGenerique } from '../topo/grue-fiche.js';
-import { secteursInterdits, azimutDe } from '../topo/survol-grue.js';
+import { secteursInterdits, azimutDe, centreDansDisque } from '../topo/survol-grue.js';
 
 const ecranDe = (d) => ([e, n]) => versEcran(e, n, d.vue);
 
@@ -214,7 +214,11 @@ function dessinerTas(d, o, couleur) {
 export function dessinerObjets(d, objets) {
   const groupes = new Map();
   const normaux = [];
+  // 0.378.0 : une zone « Survol interdit (grue) » se dessine par grue, dans son disque d'action (dessinerSurvolsGrues) ;
+  // sans grue sur le plan, elle se dessine comme avant.
+  const zonesParGrue = objets.some((o) => o.type === 'grue' && o.point && (Number(grueDeLObjet(d.bib, o)?.fleche) || 0) > 0);
   for (const o of objets) {
+    if (zonesParGrue && o.type === 'zone' && o.categorie === 'survol') continue;
     if (!o.rendu) normaux.push(o);
     else {
       const cle = `${o.rendu.mode}|${o.rendu.opacite}|${o.rendu.couleur}|${o.rendu.estompe ? 1 : 0}`;
@@ -254,10 +258,37 @@ function dessinerSurvolsGrues(d, objets) {
   const ecran = ([e, n]) => versEcran(e, n, vue);
   ctx.save();
   ctx.setLineDash([]);
-  for (const z of zones) {
-    const [ce, cn] = centreZone(z.points);
-    const q = ecran([ce, cn]);
-    plaque(ctx, `SURVOL INTERDIT${Number(z.marge) > 0 ? ` (marge ${Number(z.marge).toFixed(2)} m)` : ''}`, q.x, q.y, Math.max(9, 2.5 * d.mm), 800, '#b91c1c');
+  // 0.378.0 (demande du 01.12) : pour chaque grue, la zone est dessinée dans son disque d'action seulement (disque entier
+  // du rayon de la flèche, contour en tirets), avec le style de la zone (couleur, opacité, hachures, contour) et son texte
+  // (« Zone de non survol grue » si rien n'est tapé).
+  for (const o of objets) {
+    if (o.type !== 'grue' || o.rendu || !o.point) continue;
+    const R = Number(grueDeLObjet(d.bib, o)?.fleche) || 0;
+    if (!(R > 0)) continue;
+    const c = ecran(o.point);
+    const rEcran = R * vue.echelle;
+    for (const z of zones) {
+      const couleurZone = couleurObjet(d.pc, z);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, rEcran, 0, Math.PI * 2);
+      ctx.clip();
+      dessinerObjet(d, { ...z, etiquette: '', afficherSurface: false });
+      ctx.restore();
+      ctx.save();
+      ctx.strokeStyle = couleurZone;
+      ctx.lineWidth = Math.max(1, 0.3 * d.mm);
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, rEcran, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      const milieu = centreDansDisque(z.points, o.point, R);
+      if (!milieu) continue;
+      const q = ecran(milieu);
+      const texte = (z.etiquette ?? '').trim() || 'Zone de non survol grue';
+      plaque(ctx, `${texte}${Number(z.marge) > 0 ? ` (marge ${Number(z.marge).toFixed(2)} m)` : ''}`, q.x, q.y, Math.max(9, 2.5 * d.mm), 800, couleurZone);
+    }
   }
   const donnees = zones.map((z) => ({ points: z.points, marge: Number(z.marge) || 0 }));
   for (const o of objets) {
@@ -1072,6 +1103,21 @@ function dessinerBande(ctx, pts, m, couleur, epaisseur, ech, pxM, o) {
       ctx.fill();
       ctx.strokeStyle = couleur;
       ctx.lineWidth = Math.max(0.8, epaisseur);
+      ctx.stroke();
+    });
+  } else if (m.type === 'haie') {
+    // 0.378.0 : haie = touffes rondes qui se recouvrent le long de la ligne (3 verts en alternance), petit contour sombre.
+    const rayon = w / 2;
+    const verts = ['#4d8f3a', '#6fae4f', '#3a7a2e'];
+    const touffes = positionsLeLong(pts, Math.max(2.5, m.elementM * pxM * ech * Math.max(0.5, w / (m.largeurM * pxM * ech))), 0);
+    touffes.forEach((r, i) => {
+      const k = [1, 0.85, 0.95][i % 3];
+      ctx.beginPath();
+      ctx.arc(r.x + Math.cos(r.angle + Math.PI / 2) * rayon * 0.12 * (i % 2 ? 1 : -1), r.y + Math.sin(r.angle + Math.PI / 2) * rayon * 0.12 * (i % 2 ? 1 : -1), rayon * k, 0, 2 * Math.PI);
+      ctx.fillStyle = verts[i % 3];
+      ctx.fill();
+      ctx.strokeStyle = '#2f5e22';
+      ctx.lineWidth = Math.max(0.6, epaisseur * 0.5);
       ctx.stroke();
     });
   } else if (m.type === 'heras') {

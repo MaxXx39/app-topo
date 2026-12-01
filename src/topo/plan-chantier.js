@@ -62,6 +62,8 @@ export const STYLES_LIGNE = [
   { cle: 'palplanches', nom: 'Palplanches', couleur: '#475569', tirets: [], epaisseurMm: 0.4, motif: { type: 'palplanches', largeurM: 0.35, elementM: 0.6 } },
   { cle: 'berlinoise', nom: 'Paroi berlinoise (poteaux H + bois)', couleur: '#334155', tirets: [], epaisseurMm: 0.3, motif: { type: 'berlinoise', largeurM: 0.24, elementM: 2 } },
   { cle: 'pieux', nom: 'Pieux sécants', couleur: '#64748b', tirets: [], epaisseurMm: 0.3, motif: { type: 'pieux', largeurM: 0.8, elementM: 0.6 } },
+  // 0.378.0 (demande du 01.12) : haie vue de dessus : bande de touffes rondes vertes (largeur 1,0 m, réglable par élément).
+  { cle: 'haie', nom: 'Haie', couleur: '#3f8a3a', tirets: [], epaisseurMm: 0.3, motif: { type: 'haie', largeurM: 1, elementM: 0.55 } },
   { cle: 'conduite', nom: 'Conduite provisoire', couleur: '#2563eb', tirets: [7, 2.5], epaisseurMm: 0.4 },
   { cle: 'signalisation', nom: 'Signalisation', couleur: '#f97316', tirets: [1.5, 1.5], epaisseurMm: 0.6 },
   // 0.292.0 : lignes « en bande » (largeur réelle en m, qui suit l'échelle du plan) et barrière Heras.

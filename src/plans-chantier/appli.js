@@ -41,6 +41,7 @@ import { SENS_DEVIATION, CLE_DEVIATION } from '../topo/panneau-deviation.js';
 import { CLE_PARKING } from '../topo/parking-dynamique.js';
 import { CLE_PORTAIL, GENRES_PORTAIL, PASSAGE_PORTAIL, reglagesPortail } from '../topo/portail-dynamique.js';
 import { CLE_POMPE, LONGUEUR_POMPE } from '../topo/pompe-dynamique.js';
+import { CLE_ARBRE, GENRES_ARBRE, TEINTES_ARBRE, DIAMETRE_ARBRE, CLOTURE_ARBRE, reglagesArbre } from '../topo/arbre-dynamique.js';
 import { ouvrirGestionPhases } from './gestion-phases.js';
 import { ouvrirFenetrePhases } from './fenetre-phases.js';
 import { plansAvecCalques, gelIsolementChantier, reafficherCalquesChantier } from './gestion-calques.js';
@@ -947,6 +948,7 @@ export function ouvrirPlansChantier({
       if (source) return { outil: 'ortho-repere', points: [], source, style: 'libre' };
     }
     const s = etat.saisie;
+    if (s?.outil === 'couper') return { outil: 'couper', points: [], marque: etat.marqueCoupe ?? null }; // 0.378.0 : repère du point de coupe
     // 0.301.0 : aperçu du rectangle (2 coins posés) et du rond (centre posé) qui suit la souris.
     if (s && etat.curseur && s.outil === 'rectangle' && s.points.length === 2) {
       const r = rectangleTroisPoints(s.points[0], s.points[1], etat.curseur);
@@ -995,7 +997,10 @@ export function ouvrirPlansChantier({
     }
     const sources = sourcesDesPlans(plansFond(), position, tolerance);
     // Pendant qu'on glisse un sommet, l'élément lui-même n'est pas une accroche (il bouge).
+    // 0.378.0 (demande du 01.12) : ses autres sommets restent accrochables (fermer une ligne après coup en ramenant un bout sur l'autre).
     const autres = etat.glisse ? plan().objets.filter((o) => o.id !== etat.choisi) : plan().objets;
+    const enCours = etat.glisse?.type === 'sommet' ? plan().objets.find((o) => o.id === etat.choisi) : null;
+    if (enCours?.points?.length > 1) autres.push({ ...enCours, points: enCours.points.filter((_, k) => k !== etat.glisse.i) });
     sources.lignes = [...sources.lignes, ...lignesPourAccroche(autres), ...lignesSymboles(autres)];
     for (const mode of ['sommet', 'milieu', 'croisement', 'perpendiculaire', 'ligne']) {
       if (!a.has(mode)) continue;
@@ -1045,9 +1050,26 @@ export function ouvrirPlansChantier({
 
   /** 0.360.0 : pendant « Aligner » (bloc), la ligne qui sera prise est tracée en orange avant le clic. */
   // 0.361.0 : choix d'une ligne à modifier (Prolonger, Ajuster, Décaler) : curseur flèche + l'élément visé est mis en surbrillance avant le clic
-  const choixLigneEnCours = () => (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape !== 'cible') || (etat.outil === 'decaler' && !etat.saisie?.source);
+  const choixLigneEnCours = () => (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape !== 'cible') || (etat.outil === 'couper' && etat.saisie?.outil !== 'couper') || (etat.outil === 'decaler' && !etat.saisie?.source);
   const surbrillanceActive = () => etat.orienter?.mode === 'ligne' || (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape === 'cible') || (etat.outil === 'decaler' && !etat.saisie?.source);
   function majLigneSurvolee(p) {
+    if (etat.outil === 'couper') { // 0.378.0 (demande du 01.12) : la ligne qu'on va couper est en contour bleu, puis le point de coupe est montré avant le clic
+      const echelle = vue?.vue?.().echelle;
+      const choisie = etat.saisie?.outil === 'couper' ? plan().objets.find((x) => x.id === etat.saisie.id) : null;
+      let vise = choisie;
+      if (!vise) {
+        const sous = p && echelle ? objetSous(p, 10 / echelle) : null;
+        vise = sous && modifiable(sous) && !sous.verrou ? sous : null;
+      }
+      const coupe = choisie && p ? couperPolyligne(choisie.points, p) : null;
+      const marque = coupe ? coupe[0][coupe[0].length - 1] : null;
+      const change = (vise?.id ?? null) !== (etat.survolModif?.id ?? null) || (marque?.[0] ?? null) !== (etat.marqueCoupe?.[0] ?? null) || (marque?.[1] ?? null) !== (etat.marqueCoupe?.[1] ?? null);
+      etat.survolModif = vise;
+      etat.marqueCoupe = choisie ? marque : null;
+      if (change) vue?.redessinerDessus();
+      return;
+    }
+    if (etat.marqueCoupe) etat.marqueCoupe = null;
     if (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape !== 'cible') { // l'objet visé (à cliquer) en contour bleu
       const echelle = vue?.vue?.().echelle;
       const sous = p && echelle ? objetSous(p, 10 / echelle) : null;
@@ -3161,7 +3183,7 @@ export function ouvrirPlansChantier({
           ${o.categorie === 'survol' ? champNombre('Marge de sécurité (m)', 'prop', 'marge', Number(o.marge) || 0, 0, 100, 0.1, 'm') : ''}
           ${o.categorie === 'batiment' ? `<label class="champ-calage" title="Z du bas et du haut du bâtiment, visibles sur la vue de côté"><span>Z bas</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zBas ?? ''}" data-prop="zBas"></label>
           <label class="champ-calage"><span>Z haut</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zHaut ?? ''}" data-prop="zHaut"></label>` : ''}
-          <label class="champ-calage"><span>Texte de la zone (au centre)</span><input type="text" maxlength="60" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Stock de sable" data-prop="etiquette"></label>
+          <label class="champ-calage"><span>Texte de la zone (au centre)</span><input type="text" maxlength="60" value="${echapper(o.etiquette ?? '')}" placeholder="${o.categorie === 'survol' ? 'Zone de non survol grue' : 'ex. Stock de sable'}" data-prop="etiquette"></label>
           ${champCase('Afficher la surface (m²)', 'prop-case', 'afficherSurface', o.afficherSurface)}</div>
           <div class="groupe-grue"><b>Aspect</b>${champCurseur('Transparence du fond (opacité)', 'prop', 'opacite', o.opacite ?? OPACITE_ZONE)}
           ${champNombre('Épaisseur du contour', 'prop', 'contourMm', contourZoneMm(o), 0.05, 5, 0.05, 'mm')}
@@ -3398,6 +3420,19 @@ export function ouvrirPlansChantier({
         ${champNombre('Largeur de passage (entre les poteaux)', 'prop', 'passage', r.passage, lim.min, lim.max, 0.05, 'm')}
         ${r.genre === 'portillon' ? `<label class="champ-calage"><span>Charnière</span><select data-prop="charniere"><option value="gauche" ${r.charniere === 'gauche' ? 'selected' : ''}>À gauche</option><option value="droite" ${r.charniere === 'droite' ? 'selected' : ''}>À droite</option></select></label>` : ''}
         <label class="champ-calage"><span>Texte sous le portail</span><input type="text" maxlength="40" value="${echapper(o.texteSous ?? '')}" placeholder="ex. Accès chantier" data-prop="texteSous"></label>`;
+    }
+    if (o.cle === CLE_ARBRE) { // 0.378.0 : arbres réglables (genre, teinte, taille) et clôture de protection rouge
+      const r = reglagesArbre(o);
+      const lim = DIAMETRE_ARBRE[r.genre];
+      const c = CLOTURE_ARBRE;
+      return `<label class="champ-calage"><span>Genre</span><select data-prop="genre">${GENRES_ARBRE.map(([v, t]) => `<option value="${v}" ${r.genre === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="champ-calage"><span>Teinte</span><select data-prop="teinte">${TEINTES_ARBRE[r.genre].map(([v, t]) => `<option value="${v}" ${r.teinte === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        ${champNombre('Diamètre de la couronne', 'prop', 'diametre', r.diametre, lim.min, lim.max, 0.5, 'm')}
+        ${champCase('Arbre à protéger (clôture ronde)', 'prop-case', 'protege', r.protege)}
+        ${r.protege ? `${champNombre('Clôture : distance depuis la couronne', 'prop', 'marge', r.marge, c.marge.min, c.marge.max, 0.1, 'm')}
+          ${champNombre('Clôture : épaisseur du trait', 'prop', 'epaisseurCloture', r.epaisseurCloture, c.epaisseur.min, c.epaisseur.max, 0.05, 'm')}
+          <label class="champ-calage"><span>Clôture : couleur</span><input type="color" value="${r.couleurCloture}" data-prop="couleurCloture"></label>` : ''}
+        <label class="champ-calage"><span>Texte sur l'arbre</span><input type="text" maxlength="40" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Chêne n°3" data-prop="etiquette"></label>`;
     }
     if (o.cle === CLE_DEVIATION) {
       return `<label class="champ-calage"><span>Texte du panneau</span><input type="text" maxlength="30" value="${echapper(o.texte ?? 'Lugano')}" data-prop="texte"></label>
@@ -4307,6 +4342,7 @@ export function ouvrirPlansChantier({
           o.rayonCrochet = Math.min(Number(o.rayonCrochet) || porteeGrue(f), porteeGrue(f));
         }
       }
+      if (cle === 'genre' && o.cle === CLE_ARBRE) { o.diametre = DIAMETRE_ARBRE[valeur]?.depart ?? 8; o.teinte = TEINTES_ARBRE[valeur]?.[0]?.[0]; } // un autre genre repart de sa taille et de sa teinte
       if (cle === 'genre' && o.cle === CLE_PORTAIL) o.passage = PASSAGE_PORTAIL[valeur]?.depart ?? 5; // un autre genre repart de sa largeur habituelle
       if (cle === 'fondation') { // 0.358.0 : massifs OU radier sous la grue
         if (valeur === 'massifs') o.massifs = true; else delete o.massifs;

@@ -28,7 +28,7 @@ import { creerXlsx } from '../recap/xlsx.js';
 import { reunirJournaux } from './comparaison.js';
 import { lireJournal } from '../recap/journal.js';
 import { appareil as appareilDuJournal } from '../partage/memoire.js';
-import { htmlUtilisateurs, gesteUtilisateurs } from './utilisateurs.js';
+import { htmlUtilisateurs, gesteUtilisateurs, nomsUtilisateurs } from './utilisateurs.js';
 
 const PAGES = [['planning', 'Planning'], ['parc', 'Parc'], ['chantiers', 'Chantiers'], ['categories', 'Catégories'], ['utilisateurs', 'Utilisateurs'], ['sauvegarde', 'Sauvegarde']];
 const TAILLE_MAX_FICHIER = 5 * 1024 * 1024; // limite d'un envoi sur Drive
@@ -355,7 +355,7 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
         <span data-zone="etat-drive"></span>
       </header>
       <main class="contenu-materiel">
-        ${enFiche ? htmlFiche() : { planning: () => planning.html(), parc: htmlParc, chantiers: htmlChantiers, categories: htmlCategories, utilisateurs: htmlUtilisateurs, sauvegarde: htmlSauvegarde }[partie]()}
+        ${enFiche ? htmlFiche() : { planning: () => planning.html(), parc: htmlParc, chantiers: htmlChantiers, categories: htmlCategories, utilisateurs: () => htmlUtilisateurs(dessiner), sauvegarde: htmlSauvegarde }[partie]()}
       </main>`;
     dessinerEtat();
     if (partie === 'parc' && !fiche) dessinerTableau();
@@ -592,8 +592,8 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
         <fieldset><legend>${c ? `Chantier ${echapper(c.numero || c.nom)}` : 'Nouveau chantier'}</legend>
           <label class="champ-materiel"><span>N° de chantier</span><input name="numero" value="${echapper(v.numero)}" placeholder="ex. 10 203" /></label>
           <label class="champ-materiel large"><span>Nom *</span><input name="nom" value="${echapper(v.nom)}" required placeholder="ex. OFROU PAB" /></label>
-          <label class="champ-materiel"><span>Responsable</span><input name="responsable" value="${echapper(v.responsable)}" list="liste-responsables" /></label>
-          <datalist id="liste-responsables">${responsables(parc).map((r) => `<option value="${echapper(r)}"></option>`).join('')}</datalist>
+          <label class="champ-materiel"><span>Utilisateur</span><input name="responsable" value="${echapper(v.responsable)}" list="liste-responsables" /></label>
+          <datalist id="liste-responsables">${[...new Set([...nomsUtilisateurs(), ...responsables(parc)])].map((r) => `<option value="${echapper(r)}"></option>`).join('')}</datalist>
           <label class="case-materiel"><input type="checkbox" name="facturable" ${v.facturable ? 'checked' : ''} /> Facturable</label>
           <label class="case-materiel"><input type="checkbox" name="archive" ${v.archive ? 'checked' : ''} /> Archivé</label>
           <label class="champ-materiel large"><span>Notes</span><textarea name="notes" rows="2">${echapper(v.notes)}</textarea></label>
@@ -605,7 +605,7 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
         </div>
       </form>` : ''}
       ${montres.length ? `<div class="cadre-tableau-materiel"><table class="tableau-materiel">
-        <thead><tr><th>N°</th><th>Nom</th><th>Responsable</th><th>Facturable</th><th>Dernier jour</th><th>Projet de Topo</th><th><span class="sr">Archiver</span></th></tr></thead>
+        <thead><tr><th>N°</th><th>Nom</th><th>Utilisateur</th><th>Facturable</th><th>Dernier jour</th><th>Projet de Topo</th><th><span class="sr">Archiver</span></th></tr></thead>
         <tbody>${montres.map((ch) => `<tr data-chantier="${echapper(ch.id)}" class="${ch.archive ? 'ligne-archivee' : ''}">
           <td>${echapper(ch.numero)}</td><td>${echapper(ch.nom)}${ch.archive ? ' <span class="aide">(archivé)</span>' : ''}</td><td>${echapper(ch.responsable)}</td>
           <td>${ch.facturable ? '✓' : '—'}</td><td>${echapper(dateSuisse(dernierJourDuChantier(parc, ch.id)) || '—')}</td><td>${projetDe(ch) ? `✓ ${echapper(projetDe(ch))}` : '<span class="aide">—</span>'}</td>
@@ -777,7 +777,7 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
   function excelAffectations() {
     const nomCategorie = new Map(parc.categories.map((c) => [c.id, c.nom]));
     const rang = new Map(articlesTries(parc).map((a, i) => [a.id, i]));
-    const entetes = ['N° interne', 'Catégorie', 'Code compta', 'N° chantier', 'Chantier', 'Responsable', 'Facturable', 'Du', 'Au', 'Nombre de jours', 'Remarque'];
+    const entetes = ['N° interne', 'Catégorie', 'Code compta', 'N° chantier', 'Chantier', 'Utilisateur', 'Facturable', 'Du', 'Au', 'Nombre de jours', 'Remarque'];
     const lignes = [...parc.affectations].sort((x, y) => x.debut.localeCompare(y.debut) || (rang.get(x.articleId) ?? 0) - (rang.get(y.articleId) ?? 0)).map((af) => {
       const a = parc.articles.find((x) => x.id === af.articleId);
       const c = parc.chantiers.find((x) => x.id === af.chantierId);

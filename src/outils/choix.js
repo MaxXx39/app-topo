@@ -106,7 +106,7 @@ export function demanderChamps({ titre, champs, note = null }) {
         : c.type === 'color'
         // 0.374.0 : champ couleur (ex. nouvelle plateforme)
         ? `<label ${attributsSi(c)}>${echapper(c.titre)}<input type="color" data-champ="${echapper(c.cle)}" value="${echapper(c.valeur ?? '#6d28d9')}" /></label>`
-        : `<label ${attributsSi(c)}>${echapper(c.titre)}<input type="text" data-champ="${echapper(c.cle)}" value="${echapper(c.valeur ?? '')}" placeholder="${echapper(c.exemple ?? '')}" /></label>`)).join('')}
+        : `<label ${attributsSi(c)}>${echapper(c.titre)}<input type="text" data-champ="${echapper(c.cle)}" value="${echapper(c.valeur ?? '')}" placeholder="${echapper(c.exemple ?? '')}"${Array.isArray(c.liste) ? ` list="liste-champ-${echapper(c.cle)}"` : ''} />${Array.isArray(c.liste) ? `<datalist id="liste-champ-${echapper(c.cle)}">${c.liste.map((v) => `<option value="${echapper(v)}"></option>`).join('')}</datalist>` : ''}</label>`)).join('')}
       <div class="boutons-choix">
         <button type="button" class="bouton" data-cle="ok"><strong>OK</strong></button>
       </div>`;

@@ -8,6 +8,7 @@ import { panneauDeviation, CLE_DEVIATION } from '../topo/panneau-deviation.js';
 import { parkingDynamique, CLE_PARKING } from '../topo/parking-dynamique.js';
 import { portailDynamique, CLE_PORTAIL, PASSAGE_PORTAIL } from '../topo/portail-dynamique.js';
 import { pompeDynamique, CLE_POMPE } from '../topo/pompe-dynamique.js';
+import { arbreDynamique, CLE_ARBRE, GENRES_ARBRE, TEINTES_ARBRE, DIAMETRE_ARBRE } from '../topo/arbre-dynamique.js';
 import { grueFiche } from '../topo/grue-fiche.js';
 import { tousLesModeles } from '../topo/grue-modele.js';
 import { texteDuDxf } from '../topo/dxf-plan.js';
@@ -51,6 +52,13 @@ export function entreesBibliotheque(bib) {
   res.push({ cle: 'dyn:portillon', nom: 'Portillon (1 vantail)', categorie: 'Sécurité', largeur: null, hauteur: null, detail: 'une porte, passage au choix', pose: { type: 'symbole', cle: CLE_PORTAIL, genre: 'portillon', passage: PASSAGE_PORTAIL.portillon.depart }, symbole: portailDynamique({ genre: 'portillon', passage: 1 }) });
   // 0.305.0 : camion pompe à béton réglable (mât plié / déplié, longueur, rotation du mât).
   res.push({ cle: CLE_POMPE, nom: 'Camion pompe à béton (mât réglable)', categorie: 'Véhicules', largeur: null, hauteur: null, detail: 'mât plié / déplié, longueur et rotation', pose: { type: 'symbole', cle: CLE_POMPE, deploye: true, longueur: 28, tourelle: 0 }, symbole: pompeDynamique({ deploye: true, longueur: 28 }) });
+  // 0.378.0 : groupe « Arbres » : chaque genre en plusieurs teintes, et les arbres à protéger (clôture rouge) ; tout se règle une fois posé.
+  for (const [genre, nomGenre] of GENRES_ARBRE) {
+    for (const [teinte, nomTeinte] of TEINTES_ARBRE[genre]) {
+      res.push({ cle: `${CLE_ARBRE}:${genre}:${teinte}`, nom: `${nomGenre.replace(/ \/.*/, '')} (${nomTeinte.toLowerCase()})`, categorie: 'Arbres', largeur: null, hauteur: null, detail: 'taille de la couronne au choix', pose: { type: 'symbole', cle: CLE_ARBRE, genre, teinte, diametre: DIAMETRE_ARBRE[genre].depart }, symbole: arbreDynamique({ genre, teinte }) });
+    }
+    res.push({ cle: `${CLE_ARBRE}:protege:${genre}`, nom: `Arbre à protéger (${nomGenre.replace(/ \/.*/, '').toLowerCase()})`, categorie: 'Arbres', largeur: null, hauteur: null, detail: 'clôture ronde rouge : distance, épaisseur et couleur au choix', pose: { type: 'symbole', cle: CLE_ARBRE, genre, teinte: TEINTES_ARBRE[genre][0][0], diametre: DIAMETRE_ARBRE[genre].depart, protege: true }, symbole: arbreDynamique({ genre, protege: true }) });
+  }
   const conteneur = bib.find((x) => x.cle === CLE_CONTENEUR);
   if (conteneur && bib.some((x) => x.cle === CLE_ESCALIER)) {
     res.push({ cle: 'etage', nom: 'Base-vie à étage', categorie: 'Base-vie', largeur: conteneur.largeur, hauteur: conteneur.hauteur, detail: '8 poses de l\'escalier', pose: { type: 'symbole', cle: CLE_CONTENEUR, etage: { pose: 0, textes: ['1er', 'Rez'] } }, symbole: { ...conteneur, etageDemo: true } });
