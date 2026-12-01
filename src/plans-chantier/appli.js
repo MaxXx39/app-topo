@@ -3179,7 +3179,7 @@ export function ouvrirPlansChantier({
           ${o.categorie === 'survol' ? champNombre('Marge de sécurité (m)', 'prop', 'marge', Number(o.marge) || 0, 0, 100, 0.1, 'm') : ''}
           ${o.categorie === 'batiment' ? `<label class="champ-calage" title="Z du bas et du haut du bâtiment, visibles sur la vue de côté"><span>Z bas</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zBas ?? ''}" data-prop="zBas"></label>
           <label class="champ-calage"><span>Z haut</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zHaut ?? ''}" data-prop="zHaut"></label>` : ''}
-          <label class="champ-calage"><span>Texte de la zone (au centre)</span><input type="text" maxlength="60" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Stock de sable" data-prop="etiquette"></label>
+          <label class="champ-calage"><span>Texte de la zone (au centre)</span><input type="text" maxlength="60" value="${echapper(o.etiquette ?? '')}" placeholder="${o.categorie === 'survol' ? 'Zone de non survol grue' : 'ex. Stock de sable'}" data-prop="etiquette"></label>
           ${champCase('Afficher la surface (m²)', 'prop-case', 'afficherSurface', o.afficherSurface)}</div>
           <div class="groupe-grue"><b>Aspect</b>${champCurseur('Transparence du fond (opacité)', 'prop', 'opacite', o.opacite ?? OPACITE_ZONE)}
           ${champNombre('Épaisseur du contour', 'prop', 'contourMm', contourZoneMm(o), 0.05, 5, 0.05, 'mm')}

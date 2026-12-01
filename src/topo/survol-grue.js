@@ -76,3 +76,25 @@ export function secteursInterdits(centre, rayon, zones) {
 
 /** Azimut (gisement, degrés depuis le Nord, sens des aiguilles) d'un angle du plan (depuis l'Est, sens inverse). */
 export const azimutDe = (angle) => (((90 - angle) % 360) + 360) % 360;
+
+/**
+ * Centre de la partie d'une zone (polygone) qui est dans le disque d'une grue (centre, rayon) : moyenne de points d'une
+ * grille régulière qui sont dans les deux. null si la zone et le disque ne se touchent pas (rien à écrire).
+ */
+export function centreDansDisque(poly, centre, rayon) {
+  if (!(poly?.length >= 3) || !(rayon > 0)) return null;
+  const xs = poly.map((p) => p[0]);
+  const ys = poly.map((p) => p[1]);
+  const [x0, x1] = [Math.max(Math.min(...xs), centre[0] - rayon), Math.min(Math.max(...xs), centre[0] + rayon)];
+  const [y0, y1] = [Math.max(Math.min(...ys), centre[1] - rayon), Math.min(Math.max(...ys), centre[1] + rayon)];
+  if (x0 > x1 || y0 > y1) return null;
+  const N = 30;
+  let [sx, sy, n] = [0, 0, 0];
+  for (let i = 0; i <= N; i++) {
+    for (let j = 0; j <= N; j++) {
+      const p = [x0 + ((x1 - x0) * i) / N, y0 + ((y1 - y0) * j) / N];
+      if (Math.hypot(p[0] - centre[0], p[1] - centre[1]) <= rayon && dansPolygone(p, poly)) { sx += p[0]; sy += p[1]; n++; }
+    }
+  }
+  return n ? [sx / n, sy / n] : null;
+}
