@@ -21,3 +21,16 @@ describe('seuil de précision 3,5 cm', () => {
     expect(appliquerSeuilPrecision(auto)).toBe(auto);
   });
 });
+
+import { etatPourGuidage } from '../src/topo/seuil-precision.js';
+describe('Guidage : pas d\'AUTONOME au-delà de 3,5 cm (0.384.0)', () => {
+  it('garde FIXE et marque la précision', () => {
+    const e = etatPourGuidage({ qualite: 4, precisionH: 0.08, precisionV: 0.02 });
+    expect(e.qualite).toBe(4);
+    expect(e.precisionAuDela).toBe(true);
+  });
+  it('précision bonne : rien ne change', () => {
+    const etat = { qualite: 4, precisionH: 0.01, precisionV: 0.02 };
+    expect(etatPourGuidage(etat)).toBe(etat);
+  });
+});

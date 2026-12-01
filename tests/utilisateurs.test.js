@@ -6,8 +6,8 @@ describe('utilisateurs', () => {
   const liste = nettoyerUtilisateurs([{ id: 'a', nom: ' Maxime ', dossiers: ['d1'] }, { id: 'b', nom: 'maxime' }, { id: 'c', nom: 'Germain' }, { id: '', nom: 'X' }]);
   it('liste propre', () => {
     expect(liste).toEqual([
-      { id: 'a', nom: 'Maxime', prenom: '', abreviation: '', dossiers: ['d1'], projets: [] },
-      { id: 'c', nom: 'Germain', prenom: '', abreviation: '', dossiers: null, projets: [] },
+      { id: 'a', nom: 'Maxime', prenom: '', abreviation: '', dossiers: ['d1'], projets: [], sansDossier: true },
+      { id: 'c', nom: 'Germain', prenom: '', abreviation: '', dossiers: null, projets: [], sansDossier: true },
     ]);
     expect(utilisateurNomme(liste, 'GERMAIN').id).toBe('c');
   });
@@ -39,5 +39,42 @@ describe('utilisateurs', () => {
     expect(ajouterDepart([{ id: 'x', nom: 'GAUSSET', prenom: 'Quentin' }])).toHaveLength(41);
     expect(abreviationsEnDouble(dep)).toEqual({});
     expect(Object.keys(abreviationsEnDouble([{ abreviation: 'AB', nom: 'A' }, { abreviation: 'AB', nom: 'B' }]))).toEqual(['AB']);
+  });
+});
+
+import { utilisateursTries, etatProjetsVisibles, cocherTout, cocherDossier, cocherProjet, resumeProjetsVisibles } from '../src/topo/utilisateurs.js';
+describe('utilisateurs : tri et projets visibles (0.384.0)', () => {
+  it('tri par nom puis prénom', () => {
+    const l = utilisateursTries([{ nom: 'FAVRE', prenom: 'Luc' }, { nom: 'DUPONT', prenom: 'Marc' }, { nom: 'Dupont', prenom: 'Anne' }]);
+    expect(l.map((u) => u.prenom)).toEqual(['Anne', 'Marc', 'Luc']);
+  });
+  const groupes = [{ id: 'd1', projets: [{ id: 'p1' }, { id: 'p2' }] }, { id: 'd2', projets: [{ id: 'p3' }] }, { id: '', projets: [{ id: 'p4' }] }];
+  const vus = (u) => groupesVisibles(groupes, u).flatMap((g) => g.projets.map((p) => p.id));
+  it('tout, rien', () => {
+    const u = { id: 'a', nom: 'X', dossiers: null, projets: [] };
+    expect(etatProjetsVisibles(u, groupes).tout).toBe(true);
+    const rien = cocherTout(u, false);
+    expect(vus(rien)).toEqual([]);
+    expect(resumeProjetsVisibles(rien)).toBe('Aucun');
+    expect(vus(cocherTout(rien, true))).toEqual(['p1', 'p2', 'p3', 'p4']);
+  });
+  it('décocher un dossier depuis « tout », puis un projet d\'un dossier entier', () => {
+    let u = cocherDossier({ id: 'a', nom: 'X', dossiers: null, projets: [] }, groupes, 'd2', false);
+    expect(vus(u)).toEqual(['p1', 'p2', 'p4']);
+    u = cocherProjet(u, groupes, 'd1', 'p2', false);
+    expect(vus(u)).toEqual(['p1', 'p4']);
+    expect(etatProjetsVisibles(u, groupes).dossiers).toEqual({ d1: 'partiel', d2: 'rien', '': 'tout' });
+    expect(u.dossiers).not.toContain('d1'); // les futurs projets de d1 ne seront plus ajoutés
+    u = cocherProjet(u, groupes, 'd1', 'p2', true); // tout re-coché = dossier entier
+    expect(u.dossiers).toContain('d1');
+    expect(u.projets).toEqual([]);
+  });
+  it('un seul projet, « Sans dossier » décochable', () => {
+    let u = cocherTout({ id: 'a', nom: 'X' }, false);
+    u = cocherProjet(u, groupes, 'd1', 'p1', true);
+    expect(vus(u)).toEqual(['p1']);
+    u = cocherDossier(u, groupes, '', true);
+    expect(vus(u)).toEqual(['p1', 'p4']);
+    expect(resumeProjetsVisibles(u)).toBe('1 dossier · 1 projet');
   });
 });

@@ -4,7 +4,7 @@
 import { nouvelIdentifiant } from '../topo/surface.js';
 
 /** Réglages gardés dans une vue (et seulement eux). */
-const CLES = ['fond', 'grille', 'axes', 'exageration', 'couleurs', 'cachees', 'opacites', 'images'];
+const CLES = ['fond', 'grille', 'axes', 'exageration', 'couleurs', 'cachees', 'opacites', 'images', 'etiquettes']; // 0.384.0 : étiquettes montrées ou non
 
 /** Nouvelle vue : { id, nom, camera: { position, cible }, reglages, creeLe, creePar }. */
 export function nouvelleVue3d({ nom, camera, reglages, auteur = '', maintenant = new Date() }) {

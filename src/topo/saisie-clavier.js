@@ -1,6 +1,8 @@
 // Clavier de Topo pour les tablettes (0.378.0, demande du 01.12) : calculs de la saisie et dispositions des touches.
 // Rien ici ne touche à la page (voir outils/clavier-tablette.js) : de petites fonctions faciles à tester.
 
+const touches = (texte) => [...texte].map((c) => ({ t: c, v: c }));
+
 /** Nombre de caractères au plus dans un champ de nombre. */
 const LONGUEUR_MAX = 14;
 
@@ -34,33 +36,74 @@ export function tamponFinal(tampon) {
   return tamponComplet(sansPoint) ? sansPoint : '';
 }
 
-/** Pavé de chiffres : lignes de touches { t: texte affiché, v: valeur ou action, l: largeur (1 par défaut) }. */
+/**
+ * Pavé de chiffres : lignes de touches { t: texte affiché, v: valeur ou action, l: largeur (1 par défaut), a: action }.
+ * 0.384.0 : touche « Calc » (calculatrice, le résultat va dans le champ).
+ */
 export const PAVE = [
   [{ t: '7', v: '7' }, { t: '8', v: '8' }, { t: '9', v: '9' }, { t: '⌫', v: 'retour', a: true }],
   [{ t: '4', v: '4' }, { t: '5', v: '5' }, { t: '6', v: '6' }, { t: '±', v: '-', a: true }],
-  [{ t: '1', v: '1' }, { t: '2', v: '2' }, { t: '3', v: '3' }, { t: '.', v: '.' }],
-  [{ t: '0', v: '0', l: 2 }, { t: 'OK', v: 'ok', l: 2, a: true }],
+  [{ t: '1', v: '1' }, { t: '2', v: '2' }, { t: '3', v: '3' }, { t: 'Calc', v: 'calc', a: true }],
+  [{ t: '0', v: '0', l: 2 }, { t: '.', v: '.' }, { t: 'OK', v: 'ok', a: true }],
 ];
 
-const touches = (texte) => [...texte].map((c) => ({ t: c, v: c }));
+/** Pavé des numéros (affaire, n° de chantier… 0.384.0) : chiffres, espace, tiret et point ; le texte va tel quel dans le champ. */
+export const PAVE_NUMERO = [
+  [{ t: '7', v: '7' }, { t: '8', v: '8' }, { t: '9', v: '9' }, { t: '⌫', v: 'retour', a: true }],
+  [{ t: '4', v: '4' }, { t: '5', v: '5' }, { t: '6', v: '6' }, { t: '-', v: '-' }],
+  [{ t: '1', v: '1' }, { t: '2', v: '2' }, { t: '3', v: '3' }, { t: 'espace', v: ' ', a: true }],
+  [{ t: '0', v: '0', l: 2 }, { t: '.', v: '.' }, { t: 'OK', v: 'ok', a: true }],
+];
 
-/** Dispositions du clavier de texte (AZERTY suisse) : lettres (minuscules), majuscules (via ⇧) et symboles. */
+/** Pavé de chiffres à droite du clavier de texte (0.384.0 : séparé des lettres, dans un cadre d'une autre couleur). */
+export const PAVE_TEXTE = [touches('789'), touches('456'), touches('123'), touches('0.-')];
+
+/**
+ * Dispositions du clavier de texte (AZERTY suisse), partie lettres (le pavé de chiffres est à côté : PAVE_TEXTE) :
+ * lettres (minuscules ; ⇧ = majuscule, deux appuis = verrouillé) et symboles. ◀ ▶ (curseur) et ✕ sont dans le bandeau.
+ */
 export const COUCHES_TEXTE = {
   lettres: [
-    touches('1234567890'),
     touches('azertyuiop'),
     touches('qsdfghjklm'),
-    [{ t: '⇧', v: 'maj', l: 1.5, a: true }, ...touches('wxcvbn'), { t: '⌫', v: 'retour', l: 1.5, a: true }],
-    [{ t: '?123', v: 'symboles', l: 1.5, a: true }, ...touches('éèàçù'), { t: 'espace', v: ' ', l: 3 }, { t: '◀', v: 'gauche', a: true }, { t: '▶', v: 'droite', a: true }, { t: 'OK', v: 'ok', l: 1.5, a: true }],
+    [{ t: '⇧', v: 'maj', l: 1.5, a: true }, ...touches('wxcvbn'), { t: '\'', v: '\'' }, { t: '⌫', v: 'retour', l: 1.5, a: true }],
+    [{ t: '?123', v: 'symboles', l: 1.5, a: true }, ...touches('éèàç'), { t: 'Ø', v: 'Ø' }, { t: 'espace', v: ' ', l: 2.5 }, { t: 'OK', v: 'ok', l: 1.5, a: true }],
   ],
   symboles: [
-    touches('1234567890'),
-    touches('@#€%&*-+()'),
-    touches('!?"\':;/\\_='),
-    [{ t: 'ABC', v: 'lettres', l: 1.5, a: true }, ...touches('.,²°êâôîû'), { t: '⌫', v: 'retour', l: 1.5, a: true }],
-    [{ t: 'espace', v: ' ', l: 6 }, { t: '◀', v: 'gauche', a: true }, { t: '▶', v: 'droite', a: true }, { t: 'OK', v: 'ok', l: 1.5, a: true }],
+    touches('@#€%&*+()='),
+    touches('!?"\':;/\\_~'),
+    [...touches(',²°êâôîû'), { t: 'Ø', v: 'Ø' }, { t: '⌫', v: 'retour', l: 1.5, a: true }],
+    [{ t: 'ABC', v: 'lettres', l: 1.5, a: true }, { t: 'espace', v: ' ', l: 6 }, { t: 'OK', v: 'ok', l: 1.5, a: true }],
   ],
 };
+
+/** Délai (ms) entre deux appuis sur ⇧ pour verrouiller les majuscules. */
+export const DOUBLE_APPUI_MS = 450;
+
+/**
+ * Touche ⇧ : majuscules 'non' → 'une' (la prochaine lettre) ; deux appuis rapides → 'verrou' (toutes les lettres) ;
+ * un appui quand c'est verrouillé → 'non'. ecart = temps depuis l'appui d'avant sur ⇧ (ms).
+ */
+export function toucheMaj(etat, ecart = Infinity) {
+  if (etat === 'verrou') return 'non';
+  if (etat === 'une') return ecart <= DOUBLE_APPUI_MS ? 'verrou' : 'non';
+  return 'une';
+}
+
+/** Majuscules après une lettre tapée : 'une' s'arrête, 'verrou' reste. */
+export const majApresLettre = (etat) => (etat === 'une' ? 'non' : etat);
+
+/**
+ * Quel clavier pour ce champ ? 'pave' (nombre : pavé + calculatrice), 'numero' (chiffres seuls mais texte libre : numéro
+ * d'affaire, n° de chantier…) ou 'texte'. marque = attribut data-clavier du champ ('chiffres' | 'numero' | 'texte'),
+ * qui passe avant le type du champ.
+ */
+export function typeDeClavier(type, inputmode, marque = '') {
+  if (marque === 'chiffres') return 'pave';
+  if (marque === 'numero') return 'numero';
+  if (marque === 'texte') return 'texte';
+  return veutDesChiffres(type, inputmode) ? 'pave' : 'texte';
+}
 
 /** Le champ veut-il des chiffres ? (type number / tel, ou inputmode numeric / decimal). */
 export function veutDesChiffres(type, inputmode) {

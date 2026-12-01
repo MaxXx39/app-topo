@@ -217,7 +217,7 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
       const champs = await demanderChamps({
         titre: `Chantier ${nomDuChantier(c)}`,
         champs: [
-          { cle: 'numero', titre: 'N° de chantier', valeur: c.numero, exemple: 'ex. 10 203' },
+          { cle: 'numero', titre: 'N° de chantier', valeur: c.numero, exemple: 'ex. 10 203', clavier: 'numero' },
           { cle: 'nom', titre: 'Nom', valeur: c.nom },
           { cle: 'responsable', titre: 'Utilisateur', liste: nomsUtilisateurs(), valeur: c.responsable },
           { cle: 'facturable', titre: 'Facturable', valeur: c.facturable ? 'oui' : 'non', choix: [['oui', 'Oui'], ['non', 'Non']] },

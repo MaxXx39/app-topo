@@ -21,13 +21,36 @@ const panneauGrille = (g, l, h, y, texture, rep, opts = {}) => { const t = textu
 
 // --- Barrière Heras : panneaux 3,5 × 2,0 m, treillis, plots béton
 const TREILLIS = grille(8, 1.6, 'rgba(160,166,172,1)');
-LIGNES_3D.heras = (points, style) => {
+// 0.384.0 (demande du 01.12) : clôture opaque au choix (o.cloture3d) : 'ajouree' (Heras, au départ), 'bachee' (Heras +
+// bâche pleine) ou 'palissade' (panneaux pleins bois / tôle, 2 m) ; couleur de la bâche ou de la palissade : o.couleurOpaque.
+export const CLOTURES_3D = [['ajouree', 'Heras ajourée'], ['bachee', 'Heras bâchée (opaque)'], ['palissade', 'Palissade pleine (opaque)']];
+export const COULEUR_OPAQUE = { bachee: '#2f6b3a', palissade: '#8a6a45' };
+LIGNES_3D.heras = (points, style, o = {}) => {
+  if (o.cloture3d === 'palissade') return palissade(points, o.couleurOpaque || COULEUR_OPAQUE.palissade);
   const g = new THREE.Group(), CADRE = peinture(style.couleur === '#475569' ? '#aeb4ba' : style.couleur, { metal: 0.6, rugosite: 0.4 });
-  for (const m of morceaux(points, 3.5)) { const p = poser(g, m); for (const y of [0.12, 2.0]) boite(p, m.l - 0.05, 0.04, 0.04, CADRE, 0, y, 0, 0.005); for (const s of [-1, 1]) boite(p, 0.045, 1.9, 0.045, CADRE, s * (m.l / 2 - 0.05), 1.07, 0, 0.005); panneauGrille(p, m.l - 0.1, 1.86, 1.07, TREILLIS, 4); boite(p, 0.25, 0.14, 0.62, peinture('#3c3f42', { rugosite: 0.9 }), -m.l / 2, 0.07, 0, 0.02); }
+  const BACHE = o.cloture3d === 'bachee' ? peinture(o.couleurOpaque || COULEUR_OPAQUE.bachee, { rugosite: 0.85, vernis: 0 }) : null;
+  for (const m of morceaux(points, 3.5)) {
+    const p = poser(g, m);
+    for (const y of [0.12, 2.0]) boite(p, m.l - 0.05, 0.04, 0.04, CADRE, 0, y, 0, 0.005);
+    for (const s of [-1, 1]) boite(p, 0.045, 1.9, 0.045, CADRE, s * (m.l / 2 - 0.05), 1.07, 0, 0.005);
+    panneauGrille(p, m.l - 0.1, 1.86, 1.07, TREILLIS, 4);
+    if (BACHE) boite(p, m.l - 0.1, 1.8, 0.01, BACHE, 0, 1.07, 0.03, 0); // bâche tendue côté extérieur
+    boite(p, 0.25, 0.14, 0.62, peinture('#3c3f42', { rugosite: 0.9 }), -m.l / 2, 0.07, 0, 0.02);
+  }
   return g;
 };
-// --- Clôture de chantier : en 3D, des panneaux Heras (demande du 01.12)
-LIGNES_3D.cloture = (points, style) => LIGNES_3D.heras(points, { ...style, couleur: '#475569' });
+/** Palissade pleine : poteaux tous les 2,5 m, panneaux pleins de 2 m de haut. */
+function palissade(points, couleur) {
+  const g = new THREE.Group(), P = peinture(couleur, { rugosite: 0.8, vernis: 0 }), POTEAU = peinture('#5b4a38', { rugosite: 0.9 });
+  for (const m of morceaux(points, 2.5)) {
+    const p = poser(g, m);
+    boite(p, m.l - 0.02, 2.0, 0.03, P, 0, 1.05, 0, 0);
+    boite(p, 0.1, 2.15, 0.1, POTEAU, -m.l / 2, 1.075, -0.07, 0.01);
+  }
+  return g;
+}
+// --- Clôture de chantier : en 3D, des panneaux Heras (demande du 01.12), ajourés, bâchés ou palissade
+LIGNES_3D.cloture = (points, style, o) => LIGNES_3D.heras(points, { ...style, couleur: '#475569' }, o);
 // --- Filet de protection (vert, poteaux)
 const FILET = grille(6, 1.2, 'rgba(47,158,85,1)');
 LIGNES_3D.filet = (points) => { const g = new THREE.Group(); for (const m of morceaux(points, 3)) { const p = poser(g, m); panneauGrille(p, m.l, 1.6, 0.85, FILET, 5, { metalness: 0 }); cylindre(p, 0.03, 1.8, M.acier, 'y', -m.l / 2, 0.9, 0, 8); } return g; };

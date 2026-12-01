@@ -3219,6 +3219,8 @@ export function ouvrirPlansChantier({
         ligne: `${selectGenres('ligne', styleLigne(o.style).cle)}
           ${styleLigne(o.style).cle === 'echafaudage' ? champNombre('Nombre d\'étages (3 m par étage, 3D)', 'prop', 'etages', o.etages ?? 3, 1, 20, 1, '') : ''}
           ${['palplanches', 'berlinoise', 'pieux'].includes(styleLigne(o.style).cle) ? champNombre('Hauteur de la paroi (3D)', 'prop', 'hauteurParoi', o.hauteurParoi ?? 3, 0.5, 40, 0.5, 'm') : ''}
+          ${['cloture', 'heras'].includes(styleLigne(o.style).cle) ? `<label class="champ-calage"><span>Clôture en 3D</span><select data-prop="cloture3d">${[['ajouree', 'Heras ajourée'], ['bachee', 'Heras bâchée (opaque)'], ['palissade', 'Palissade pleine (opaque)']].map(([v, t]) => `<option value="${v}" ${(o.cloture3d ?? 'ajouree') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+            ${o.cloture3d === 'bachee' || o.cloture3d === 'palissade' ? `<label class="champ-calage"><span>Couleur ${o.cloture3d === 'bachee' ? 'de la bâche' : 'de la palissade'} (3D)</span><input type="color" value="${echapper(o.couleurOpaque || (o.cloture3d === 'bachee' ? '#2f6b3a' : '#8a6a45'))}" data-prop="couleurOpaque"></label>` : ''}` : ''}
           ${styleLigne(o.style).motif?.largeurM ? champNombre('Largeur de la bande', 'prop', 'largeurM', o.largeurM ?? styleLigne(o.style).motif.largeurM, 0.1, 20, 0.1, 'm') : champNombre('Épaisseur', 'prop', 'epaisseurMm', epaisseurLigneMm(o), 0.05, 5, 0.05, 'mm')}
           ${champNombre('Échelle du motif', 'prop', 'echelleMotif', o.echelleMotif ?? 1, 0.3, 5, 0.1, '×')}
           <label class="champ-calage"><span>Texte le long de la ligne</span><input type="text" data-prop="texteLigne" maxlength="40" value="${echapper(o.texteLigne ?? styleLigne(o.style).texteDefaut ?? '')}" placeholder="aucun"></label>
@@ -3381,6 +3383,7 @@ export function ouvrirPlansChantier({
         ${champCase('Z HSC', 'prop-case', 'afficherZHsc', g.afficherZHsc)}
         ${champCase('Z haut grue', 'prop-case', 'afficherZHaut', g.afficherZHaut)}
         ${champCase('Rayon d\'action', 'prop-case', 'rayon', o.rayon !== false)}
+        ${champCase('Angles du survol interdit (°)', 'prop-case', 'anglesSurvol', Boolean(o.anglesSurvol))}
         <label class="champ-calage" title="Écrit avant le nom du modèle et « Flèche … m » sur la flèche"><span>Texte avant la flèche</span><input type="text" maxlength="60" value="${echapper(g.texteFleche)}" placeholder="ex. Grue G1" data-prop="texteFleche"></label>
         <label class="champ-calage"><span>Couleur des textes</span><input type="color" value="${g.couleurTexte}" data-prop="couleurTexte"></label>`);
     }
@@ -3391,7 +3394,8 @@ export function ouvrirPlansChantier({
         ${champNombre('Rotation de la tourelle (par rapport au porteur)', 'prop', 'tourelle', o.tourelle ?? 0, -360, 360, 1, '°')}
         ${champNombre('Longueur de la flèche', 'prop', 'fleche', sy?.fleche ?? o.fleche ?? 20, FLECHE_MOBILE_MIN, a.fleche, 0.5, 'm')}
         ${champCase('Stabilisateurs sortis', 'prop-case', 'stabilisateurs', o.stabilisateurs !== false)}
-        ${champCase('Repliée (sur la route)', 'prop-case', 'repliee', Boolean(o.repliee))}`;
+        ${champCase('Repliée (sur la route)', 'prop-case', 'repliee', Boolean(o.repliee))}
+        ${champCase('Angles du survol interdit (°)', 'prop-case', 'anglesSurvol', Boolean(o.anglesSurvol))}`;
     }
     if (o.type === 'grue') {
       // 0.290.0 : longueur de flèche et côté du châssis tapés librement (les longueurs du DXF sont proposées).
@@ -3415,6 +3419,7 @@ export function ouvrirPlansChantier({
         ${massifs ? champNombre('Côté du massif', 'prop', 'massifL', Number(o.massifL) || 2, 0.1, 30, 0.1, 'm') : ''}
         ${o.radier ? `${champNombre('Radier : longueur', 'prop', 'radierL', Number(o.radierL) || 5, 0.5, 60, 0.1, 'm')}${champNombre('Radier : largeur', 'prop', 'radierB', Number(o.radierB) || 5, 0.5, 60, 0.1, 'm')}` : ''}`)
         + bloc('Affichage', `${champCase('Rayon d\'action', 'prop-case', 'rayon', o.rayon !== false)}
+        ${champCase('Angles du survol interdit (°)', 'prop-case', 'anglesSurvol', Boolean(o.anglesSurvol))}
         <label class="champ-calage" title="Écrit le long de la flèche"><span>Texte sur la flèche</span><input type="text" maxlength="60" value="${echapper(o.texteFleche ?? '')}" placeholder="ex. Grue G1" data-prop="texteFleche"></label>`);
     }
     if (o.etage) {
@@ -4271,7 +4276,7 @@ export function ouvrirPlansChantier({
         majPanneau();
         return vue?.redessinerDessus();
       }
-      if (cle === 'stabilisateurs' || cle === 'repliee' || cle === 'deploye' || cle === 'afficherCharge' || cle === 'afficherHsc' || cle === 'afficherModele' || cle === 'afficherZPied' || cle === 'afficherZHsc' || cle === 'afficherZHaut' || cle === 'afficherCrochet' || cle === 'sansTexte') {
+      if (cle === 'stabilisateurs' || cle === 'repliee' || cle === 'deploye' || cle === 'afficherCharge' || cle === 'afficherHsc' || cle === 'afficherModele' || cle === 'afficherZPied' || cle === 'afficherZHsc' || cle === 'afficherZHaut' || cle === 'afficherCrochet' || cle === 'sansTexte' || cle === 'anglesSurvol') {
         if (!avantChangement()) return;
         o[cle] = c.checked;
         enregistrer();
@@ -4400,6 +4405,7 @@ export function ouvrirPlansChantier({
       if (cle === 'texteSous' && !valeur) delete o.texteSous; // 0.320.6 : texte aligné sous le portail
       if (cle === 'abaqueTexte' && !valeur) delete o.abaqueTexte;
       if (cle === 'materiau' && !valeur) delete o.materiau;
+      if (cle === 'cloture3d') { if (valeur === 'ajouree') delete o.cloture3d; delete o.couleurOpaque; } // 0.384.0 : clôture opaque en 3D (lignes-modeles.js)
       if (cle === 'tonnes') o.tonnes = Number(valeur);
       if (cle === 'chassis') o.chassis = Number(valeur).toFixed(2); // côté libre (m), gardé en texte comme « 4.50 »
       enregistrer();

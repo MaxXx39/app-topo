@@ -10819,6 +10819,8 @@ body.avec-recepteur .entete { padding-bottom: 38px; }
 .bandeaux-recepteur [data-bandeau='inclinaison'] { flex-grow: 1.3; }
 .bandeaux-recepteur .case-recepteur.info { background: #1e293b; }
 .bandeaux-recepteur .case-recepteur.info-canne { background: #334155; }
+/* 0.384.0 : Guidage, précision H / V au-delà de 3,5 cm (rien n'est bloqué) */
+.bandeaux-recepteur .case-recepteur.precision-au-dela small { color: #fdba74; font-weight: 700; }
 .bandeaux-recepteur .case-recepteur.ok { background: var(--succes); }
 .bandeaux-recepteur .case-recepteur.pas-ok { background: var(--rouge); }
 .bandeaux-recepteur .case-recepteur.attente { background: var(--gris); }
@@ -15714,6 +15716,8 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 .vue-enregistree { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
 .vue-enregistree .bouton-secondaire { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .onglets-3d .onglet-coupe { padding: 0 8px; font-size: 0.85rem; }
+/* 0.384.0 : 5 onglets (Étiquettes en plus) : ils passent à la ligne plutôt que de se cacher */
+.onglets-3d { flex-wrap: wrap; row-gap: 4px; overflow-x: visible; }
 
 /* 0.374.0 : menu « Plan » rangé par type (Importés, PDF, IFC, Cadastre, Bâtiments, Plans de chantier) : même allure que « Points ». */
 .menu-plans-dxf:not(.menu-listes-points) .categorie-affichage { border: 1px solid #cbd5e1; border-radius: 10px; margin: 6px 0; overflow: hidden; background: #fff; }
@@ -15906,3 +15910,58 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .clavier-topo-touche.ok { background: #15803d; font-weight: 700; }
 body.clavier-topo-ouvert { padding-bottom: var(--hauteur-clavier-topo, 0); }
 @media (max-width: 500px) { .clavier-topo-touche { height: 44px; font-size: 1.1rem; } .clavier-topo-pave .clavier-topo-touche { height: 60px; } }
+/* 0.384.0 : bandeau (titre du champ, ◀ ▶, ✕), lettres à gauche et pavé de chiffres à droite dans un cadre, ⇧ verrouillé, calculatrice */
+.clavier-topo-saisie { align-items: center; }
+.clavier-topo-titre { max-width: 45%; font-weight: 700; color: #fde68a; opacity: 1; }
+.clavier-topo-apercu { flex: none; color: #86efac; font-size: 1.2rem; font-weight: 700; }
+.clavier-topo-erreur { color: #fca5a5; font-size: 0.95rem; }
+.clavier-topo-bandeau-bouton { flex: none; width: 46px; height: 38px; border: 0; border-radius: 8px; background: #2a3844; color: #fff; font: inherit; font-size: 1.1rem; cursor: pointer; padding: 0; }
+.clavier-topo-fermer { background: #7f1d1d; font-weight: 700; }
+.clavier-topo-colonnes { display: flex; gap: 10px; align-items: stretch; }
+.clavier-topo-lettres { flex: 10; min-width: 0; }
+.clavier-topo-chiffres { flex: 3.4; min-width: 0; padding: 6px 6px 0; margin: -6px 0 0; background: #0f3b4f; border: 2px solid #38bdf8; border-radius: 10px; }
+.clavier-topo-chiffres .clavier-topo-touche { background: #1e5a74; font-weight: 700; }
+.clavier-topo-chiffres .clavier-topo-touche:active { background: #2b7699; }
+.clavier-topo-touche.verrou { background: #1d4ed8; box-shadow: inset 0 -4px 0 #93c5fd; }
+.clavier-topo-calc .clavier-topo-touche { height: 60px; font-size: 1.5rem; }
+.clavier-topo-calc .clavier-topo-touche.action { font-size: 1.2rem; }
+.clavier-topo-pave .clavier-topo-touche[data-touche="calc"] { background: #7c3aed; font-size: 1.3rem; }
+@media (max-width: 500px) { .clavier-topo-colonnes { gap: 5px; } .clavier-topo-chiffres { padding: 4px 4px 0; } .clavier-topo-bandeau-bouton { width: 38px; } .clavier-topo-calc .clavier-topo-touche { height: 48px; } }
+
+/* 0.384.0 : Matériel › Utilisateurs, fenêtre « Projets visibles » (dossiers et projets à cocher) */
+.fenetre-projets-visibles { width: min(560px, calc(100vw - 32px)); max-height: 85vh; overflow: auto; }
+.fenetre-projets-visibles h2 { margin-top: 0; font-size: 1.1rem; }
+.fenetre-projets-visibles ul { list-style: none; margin: 0; padding: 0; }
+.fenetre-projets-visibles .pv-tout { display: block; padding: 6px 0 10px; border-bottom: 1px solid var(--bordure, #cbd5e1); margin-bottom: 6px; }
+.fenetre-projets-visibles .pv-ligne-dossier { display: flex; align-items: center; gap: 4px; padding: 3px 0; }
+.fenetre-projets-visibles .pv-ouvrir { width: 32px; height: 32px; border: 0; background: transparent; font-size: 1.1rem; cursor: pointer; color: inherit; }
+.fenetre-projets-visibles .pv-ouvrir:disabled { opacity: 0.3; cursor: default; }
+.fenetre-projets-visibles .pv-projets { padding-left: 40px; }
+.fenetre-projets-visibles .pv-projets li { padding: 2px 0; }
+.fenetre-projets-visibles .boutons-fenetre { display: flex; justify-content: flex-end; margin-top: 12px; }
+.tableau-utilisateurs .resume-projets-visibles { margin-right: 6px; }
+
+/* 0.384.0 : Implanter › Ligne, bouton « Inverser » plus parlant : drapeau du début ⇄ damier de la fin */
+.entete-guidage .bouton-inverser-ligne { width: auto; min-width: 76px; border-radius: 18px; padding: 0 8px; gap: 3px; display: inline-flex; align-items: center; justify-content: center; background: #fff7d6; border: 2px solid #eab308; }
+.entete-guidage .bouton-inverser-ligne .icone-drapeau { width: 20px; height: 24px; }
+.entete-guidage .bouton-inverser-ligne .fleches-inverser { font-size: 1.3rem; font-weight: 800; color: #1b2b36; line-height: 1; }
+body.mode-telephone .entete-guidage .bouton-inverser-ligne { width: auto; min-width: 60px; height: 32px; padding: 0 4px; }
+body.mode-telephone .entete-guidage .bouton-inverser-ligne .icone-drapeau { width: 16px; height: 20px; }
+
+/* 0.384.0 : application Calculatrice (fenêtre, barre de titre sombre comme les autres) */
+.fenetre-calculatrice { width: min(380px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 14px; background: #1b2b36; color: #fff; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
+.fenetre-calculatrice::backdrop { background: rgba(0, 0, 0, 0.35); }
+.barre-titre-calculatrice { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 14px; background: #0f1b24; border-radius: 14px 14px 0 0; }
+.calc-fermer { width: 38px; height: 34px; border: 0; border-radius: 8px; background: #7f1d1d; color: #fff; font-size: 1.1rem; cursor: pointer; }
+.calc-ecran { margin: 10px; padding: 8px 12px; background: #0b141b; border-radius: 10px; text-align: right; min-height: 72px; }
+.calc-calcul { font-size: 1.6rem; font-weight: 600; word-break: break-all; }
+.calc-apercu { font-size: 1.15rem; color: #86efac; font-weight: 700; }
+.calc-erreur { color: #fca5a5; font-size: 0.95rem; }
+.calc-touches { padding: 0 10px 10px; }
+.calc-ligne { display: flex; gap: 6px; margin-bottom: 6px; }
+.calc-touche { flex: 1; height: 56px; border: 0; border-radius: 10px; background: #3b4b57; color: #fff; font: inherit; font-size: 1.4rem; cursor: pointer; }
+.calc-touche:active { background: #5b7083; }
+.calc-touche.action { background: #2a3844; font-size: 1.15rem; }
+.calc-touche.egal { background: #15803d; font-weight: 800; }
+.calc-historique { list-style: none; margin: 0; padding: 0 10px 10px; max-height: 160px; overflow: auto; }
+.calc-historique button { width: 100%; text-align: right; background: transparent; border: 0; border-top: 1px solid #334155; color: #cbd5e1; font: inherit; padding: 5px 4px; cursor: pointer; }

@@ -617,7 +617,7 @@ export function creerEcranLeve(conteneur, actions) {
   /** Delta Z de la surface (0.152.0, dès Intermédiaire) : champ (m, + = plus haut) et bouton « 0 ». */
   function champDeltaSurface(delta) {
     return `<div class="ligne-choix seulement-intermediaire ligne-delta-surface">
-        <label>Δ Z surface <input type="text" inputmode="text" data-champ="delta-surface" value="${delta ? Number(delta).toFixed(3) : ''}" placeholder="0.000" /> m</label>
+        <label>Δ Z surface <input data-clavier="chiffres" type="text" inputmode="text" data-champ="delta-surface" value="${delta ? Number(delta).toFixed(3) : ''}" placeholder="0.000" /> m</label>
         <button type="button" class="bouton-secondaire" data-action="deltaSurfaceZero" ${delta ? '' : 'disabled'}>0</button>
         <span class="aide">+ plus haut</span>
       </div>`;
@@ -901,7 +901,7 @@ export function creerEcranLeve(conteneur, actions) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg></button>
         ${!ligne && !autocontrole && imp.precedent && !imp.plusProche ? `<button type="button" class="bouton-suivant" data-action="implanterPrecedent" title="Implanter le point précédent : ${echapper(imp.precedent)}" aria-label="Point précédent : ${echapper(imp.precedent)}">◀ ${echapper(imp.precedent)}</button>` : ''}
         <p class="titre-vue-guidage">${titre}</p>
-        ${ligne ? '<button type="button" class="bouton-retour" data-action="inverserLigne" title="Inverser le sens" aria-label="Inverser le sens">⇄</button>' : ''}
+        ${ligne ? `<button type="button" class="bouton-retour bouton-inverser-ligne" data-action="inverserLigne" title="Inverser le sens : le début devient la fin" aria-label="Inverser le sens de la ligne">${iconeDrapeau('debut')}<span class="fleches-inverser">⇄</span>${iconeDrapeau('fin')}</button>` : ''}
         ${!ligne && !autocontrole ? `<button type="button" class="bouton-suivant bouton-plus-proche seulement-expert ${imp.plusProche ? 'actif' : ''}" data-action="basculerPlusProche" aria-pressed="${imp.plusProche}" title="Le plus proche : la cible suit le point du plan le plus proche">${ICONES_LIGNE.viseur} Proche</button>` : ''}
         ${!ligne && !autocontrole && imp.suivant && !imp.plusProche ? `<button type="button" class="bouton-suivant" data-action="implanterSuivant" title="Implanter le point suivant : ${echapper(imp.suivant)}" aria-label="Point suivant : ${echapper(imp.suivant)}">${echapper(imp.suivant)} ▶</button>` : ''}
         <button type="button" class="bouton-retour ${ouverts ? 'actif' : ''}" data-action="basculerReglagesGuidage" title="Réglages de l'implantation" aria-label="Réglages de l'implantation" aria-expanded="${ouverts}">
@@ -1028,7 +1028,7 @@ export function creerEcranLeve(conteneur, actions) {
     return `<div class="reglages-guidage">
       <div class="ligne-choix"><span>Guidage</span>${boutonsChoix('choisirGuidage', GUIDAGES, reglages.guidage)}</div>
       ${ligne ? altitudesDesBouts() : ''}
-      ${ligne ? `<label class="champ-decalage">Décalage parallèle (m)<input type="text" inputmode="text" data-reglage-ligne="decalage" value="${l.decalage ? l.decalage.toFixed(3) : ''}" placeholder="+ à droite, − à gauche" /></label>` : ''}
+      ${ligne ? `<label class="champ-decalage">Décalage parallèle (m)<input data-clavier="chiffres" type="text" inputmode="text" data-reglage-ligne="decalage" value="${l.decalage ? l.decalage.toFixed(3) : ''}" placeholder="+ à droite, − à gauche" /></label>` : ''}
       <p class="aide" data-vivant="orientation"></p>
     </div>`;
   }
@@ -1154,7 +1154,7 @@ export function creerEcranLeve(conteneur, actions) {
           <label class="champ-delta">dist.<input type="text" inputmode="decimal" data-delta="distance" value="${echapper(d.distance)}" placeholder="0.000" autocomplete="off" /></label>
         </div>
         <div class="rang-delta rang-z">
-          <label class="champ-delta">Z ±<input type="text" inputmode="text" data-delta="z" value="${echapper(d.z)}" placeholder="0.000" autocomplete="off" /></label>
+          <label class="champ-delta">Z ±<input data-clavier="chiffres" type="text" inputmode="text" data-delta="z" value="${echapper(d.z)}" placeholder="0.000" autocomplete="off" /></label>
         </div>
         <button type="button" class="bouton-fermer-delta" data-action="reglerDelta" data-champ-delta="effacer" title="Fermer le delta (remis à zéro)" aria-label="Fermer le delta (remis à zéro)">×</button>
       </div>`;
@@ -1757,7 +1757,7 @@ export function mettreAJourBandeaux(etat, tablette = null, hauteurCanne = null) 
     // Z = altitude du bout de la canne envoyée par le GNSS (position compensée), comme partout dans l'appli.
     const z = etat.position?.altitude;
     const precision = etat.precisionH != null || etat.precisionV != null ? `H ${formaterNombre(etat.precisionH)} V ${formaterNombre(etat.precisionV)}` : '';
-    remplir('z', `Z ${z != null ? formaterNombre(z) : '—'}`, precision, 'info');
+    remplir('z', `Z ${z != null ? formaterNombre(z) : '—'}`, precision, etat.precisionAuDela ? 'info precision-au-dela' : 'info');
   }
   // Hauteur de canne (0.107.1) : seulement montrée, pour contrôle (tapée en Expert dans la fenêtre du récepteur).
   remplir('canne', canne ?? '—', 'canne', 'info-canne');

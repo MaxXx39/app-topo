@@ -67,6 +67,7 @@ export function creerProjet(nom = '') {
     calculs: [],
     coupes: [],
     vues3d: [],                     // vues enregistrées de la 3D (0.373.0, voir vue3d/vues.js), partagées par Drive
+    etiquettes3d: [],               // étiquettes libres de la 3D (0.384.0, voir vue3d/etiquettes.js), partagées par Drive
     mesures: [],
     cartouche: { affaire: '', lieu: '', dessinePar: '', date: '' },
     plansDxf: [],
@@ -192,6 +193,7 @@ export function completerProjet(projet) {
   retirerMetreEtRecollement(complet);
   complet.coupes ??= [];
   complet.vues3d ??= []; // 0.373.0 : vues enregistrées de la 3D
+  complet.etiquettes3d ??= []; // 0.384.0 : étiquettes libres de la 3D
   completerCoupes(complet); // 0.368.0 : couleur et réglages des coupes de la fenêtre Coupe
   complet.autres ??= [];
   complet.listesCachees ??= []; // listes de points décochées dans le menu « Points » du plan

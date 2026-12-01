@@ -212,7 +212,7 @@ export function creerAppliLaser({ conteneur, lireEtat, message, enregistrerPoint
 
   function champ(action, valeur, titre, unite, indice = '') {
     return `<label class="champ-laser"><span>${titre}</span>
-      <input type="text" inputmode="text" data-champ="${action}" ${indice !== '' ? `data-indice="${indice}"` : ''} value="${echapper(valeur)}" placeholder="0.000" /> ${unite}</label>`;
+      <input data-clavier="chiffres" type="text" inputmode="text" data-champ="${action}" ${indice !== '' ? `data-indice="${indice}"` : ''} value="${echapper(valeur)}" placeholder="0.000" /> ${unite}</label>`;
   }
 
   function htmlResultat(p, titre = 'Point visé') {
