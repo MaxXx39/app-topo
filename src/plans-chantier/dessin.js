@@ -321,7 +321,8 @@ function dessinerSurvolsGrues(d, objets) {
         ctx.moveTo(centre.x, centre.y);
         ctx.lineTo(p.x, p.y);
         ctx.stroke();
-        plaque(ctx, `${azimutDe(a).toFixed(0)}°`, p.x, p.y, Math.max(8, 2 * d.mm), 700, '#b91c1c');
+        // 0.384.0 : angles écrits seulement si la case « Angles du survol interdit » de la grue est cochée (décochée au départ)
+        if (o.anglesSurvol) plaque(ctx, `${azimutDe(a).toFixed(0)}°`, p.x, p.y, Math.max(8, 2 * d.mm), 700, '#b91c1c');
       }
     }
     ctx.setLineDash([]);

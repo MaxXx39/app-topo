@@ -22,6 +22,7 @@ import { nouvelleVue3d, reglagesDeLaVue } from './vues.js';
 import { rangerParCategorie, parEtape, REPLIEE_AU_DELA } from './categories.js';
 import { trianglesHorsEmprise } from '../topo/emprise-3d.js';
 import { elementsChantier } from './chantier-3d.js';
+import { nouvelleEtiquette3d, etiquettesValables } from './etiquettes.js';
 
 const CLE_POSITION = 'topo-fenetre-3d'; // place et taille de la fenêtre flottante (par appareil)
 const CLE_REGLAGES = 'topo-vue3d'; // fond, grille, axes, exagération, couleurs, éléments cachés, transparences (par appareil)
@@ -94,6 +95,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
   let panneauReplie = false;
   let prevu = false;
   let signature = '';
+  let poseEtiquette = false; // 0.384.0 : le prochain toucher sur la 3D pose une étiquette
 
   function creer() {
     fenetre = document.createElement('dialog');
@@ -137,6 +139,63 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
       if (cle) categoriesOuvertes.set(cle, evenement.target.open);
     }, true);
     if (fenetre.classList.contains('flottante')) installerFenetreFlottante(fenetre, { cle: CLE_POSITION, selecteurBarre: '.barre-coupe' });
+    // 0.384.0 : poser une étiquette = un toucher (sans glisser) sur la 3D quand « ＋ Poser une étiquette » est allumé.
+    const toile = fenetre.querySelector('.toile-vue3d');
+    let depart = null;
+    toile.addEventListener('pointerdown', (ev) => { depart = { x: ev.clientX, y: ev.clientY }; });
+    toile.addEventListener('pointerup', (ev) => {
+      if (!poseEtiquette || !depart || Math.hypot(ev.clientX - depart.x, ev.clientY - depart.y) > 6) return;
+      depart = null;
+      poserEtiquette(ev.clientX, ev.clientY);
+    });
+  }
+
+  const etiquettes = () => etiquettesValables(obtenirProjet()?.etiquettes3d);
+  function montrerEtiquettes() {
+    moteur?.etiquettes(etiquettes(), reglages.etiquettes !== false);
+  }
+
+  /** Étiquette au point touché : on demande le texte, puis elle est rangée dans le projet (partagée par Drive). */
+  async function poserEtiquette(x, y) {
+    if (!moteur || lectureSeule()) return;
+    const point = moteur.pointSous(x, y);
+    if (!point) return message('Touchez une surface, un bâtiment ou un objet pour y poser l\'étiquette.');
+    poseEtiquette = false;
+    afficherPanneau();
+    const texte = await demanderTexte({ titre: 'Texte de l\'étiquette' });
+    const e = nouvelleEtiquette3d({ texte, point, auteur: auteur() });
+    if (!e) return;
+    const projet = obtenirProjet();
+    projet.etiquettes3d = [...(projet.etiquettes3d ?? []), e];
+    if (reglages.etiquettes === false) { reglages.etiquettes = true; ecrireReglages(reglages); }
+    quandChange();
+    montrerEtiquettes();
+    afficherPanneau();
+  }
+
+  async function renommerEtiquette(id) {
+    const e = (obtenirProjet()?.etiquettes3d ?? []).find((x) => x.id === id);
+    if (!e || lectureSeule()) return;
+    const texte = await demanderTexte({ titre: 'Texte de l\'étiquette', valeur: e.texte });
+    if (!texte?.trim()) return;
+    e.texte = texte.trim().slice(0, 80);
+    quandChange();
+    montrerEtiquettes();
+    afficherPanneau();
+  }
+
+  function supprimerEtiquette(bouton) {
+    if (lectureSeule()) return;
+    if (bouton.dataset.confirmer !== 'oui') {
+      bouton.dataset.confirmer = 'oui';
+      bouton.textContent = 'Supprimer ? Toucher encore';
+      return;
+    }
+    const projet = obtenirProjet();
+    projet.etiquettes3d = (projet.etiquettes3d ?? []).filter((x) => x.id !== bouton.dataset.id);
+    quandChange();
+    montrerEtiquettes();
+    afficherPanneau();
   }
 
   async function ouvrir() {
@@ -293,6 +352,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     moteur.mettre(elements, elements.cadre, { couleurs: reglages.couleurs });
     appliquerReglages();
     poserImages();
+    montrerEtiquettes();
   }
 
   /**
@@ -358,6 +418,13 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     else if (action === 'vue-aller') allerALaVue(cible.dataset.id);
     else if (action === 'vue-renommer') renommerVue(cible.dataset.id);
     else if (action === 'vue-supprimer') supprimerVue(cible);
+    else if (action === 'etiquette-poser') {
+      if (lectureSeule()) return;
+      poseEtiquette = !poseEtiquette;
+      if (poseEtiquette) message('Touchez l\'endroit de la 3D où poser l\'étiquette.');
+      afficherPanneau();
+    } else if (action === 'etiquette-renommer') renommerEtiquette(cible.dataset.id);
+    else if (action === 'etiquette-supprimer') supprimerEtiquette(cible);
   }
 
   const vues = () => obtenirProjet()?.vues3d ?? [];
@@ -465,6 +532,11 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
       return afficherPanneau(); // la case « tout » de la catégorie suit
     } else if (champ === 'fond') reglages.fond = c.value;
     else if (champ === 'grille' || champ === 'axes') reglages[champ] = c.checked;
+    else if (champ === 'etiquettes') {
+      reglages.etiquettes = c.checked;
+      ecrireReglages(reglages);
+      return montrerEtiquettes();
+    }
     else if (champ === 'exageration') reglages.exageration = Number(c.value);
     else if (champ === 'image') {
       reglages.images = { ...reglages.images, [c.dataset.id]: c.value };
@@ -521,7 +593,16 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     const options = (liste, valeur) => liste.map(([v, t]) => `<option value="${v}" ${String(v) === String(valeur) ? 'selected' : ''}>${echapper(t)}</option>`).join('');
     const ongletBouton = (cle, texte) => `<button type="button" class="onglet-coupe ${onglet === cle ? 'actif' : ''}" data-action="onglet" data-onglet="${cle}" aria-selected="${onglet === cle}" role="tab">${texte}</button>`;
     const habillables = elements.filter((e) => e.sorte === 'surface' || e.sorte === 'maquette');
-    const contenu = onglet === 'vues'
+    const contenu = onglet === 'etiquettes'
+      ? `<label class="case"><input type="checkbox" data-champ="etiquettes" ${reglages.etiquettes !== false ? 'checked' : ''} /> Montrer les étiquettes</label>
+        <div class="ligne-coupe"><button type="button" class="${poseEtiquette ? 'bouton actif' : 'bouton'}" data-action="etiquette-poser" aria-pressed="${poseEtiquette}">${poseEtiquette ? 'Touchez la 3D… (toucher ici pour arrêter)' : '＋ Poser une étiquette'}</button></div>
+        ${etiquettes().length === 0 ? '<p class="vide">Aucune étiquette dans ce projet.</p>' : etiquettes().map((e) => `
+        <div class="vue-enregistree">
+          <span class="texte-etiquette-3d">${echapper(e.texte)}</span>
+          <button type="button" class="bouton-lien" data-action="etiquette-renommer" data-id="${echapper(e.id)}" aria-label="Changer le texte">✎</button>
+          <button type="button" class="bouton-lien" data-action="etiquette-supprimer" data-id="${echapper(e.id)}" aria-label="Supprimer l'étiquette">✕</button>
+        </div>`).join('')}`
+      : onglet === 'vues'
       ? `${vues().length === 0 ? '<p class="vide">Aucune vue enregistrée dans ce projet.</p>' : vues().map((v) => `
         <div class="vue-enregistree">
           <button type="button" class="bouton-secondaire" data-action="vue-aller" data-id="${echapper(v.id)}">▶ ${echapper(v.nom)}</button>
@@ -554,7 +635,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
         <div class="ligne-coupe"><span>Hauteurs</span><select data-champ="exageration">${options(EXAGERATIONS_3D.map((v) => [v, `×${v}`]), reglages.exageration)}</select></div>
         <div class="ligne-coupe"><span>Couleurs des surfaces</span><select data-champ="couleurs">${options([['altitude', 'Selon l\'altitude'], ['element', 'Par élément']], reglages.couleurs)}</select></div>`;
     fenetre.querySelector('.panneau-3d').innerHTML = `
-      <div class="onglets-coupes onglets-3d" role="tablist">${ongletBouton('elements', 'Éléments')}${ongletBouton('images', 'Images')}${ongletBouton('affichage', 'Affichage')}${ongletBouton('vues', 'Vues')}</div>
+      <div class="onglets-coupes onglets-3d" role="tablist">${ongletBouton('elements', 'Éléments')}${ongletBouton('images', 'Images')}${ongletBouton('affichage', 'Affichage')}${ongletBouton('etiquettes', 'Étiquettes')}${ongletBouton('vues', 'Vues')}</div>
       ${contenu}`;
     for (const c of fenetre.querySelectorAll('[data-partiel="oui"]')) c.indeterminate = true;
   }

@@ -4,34 +4,99 @@
 import { echapper } from '../outils/echapper.js';
 import { aAcces } from '../reglages/reglages.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
-import { lireDossiers, dossiersTries } from '../projet/dossiers.js';
-import { nettoyerUtilisateurs, separerNomPrenom, abreviationPour, abreviationsEnDouble, nomComplet } from '../topo/utilisateurs.js';
+import { lireDossiers, regrouperParDossier } from '../projet/dossiers.js';
+import { nettoyerUtilisateurs, separerNomPrenom, abreviationPour, abreviationsEnDouble, nomComplet, utilisateursTries, etatProjetsVisibles, cocherTout, cocherDossier, cocherProjet, resumeProjetsVisibles } from '../topo/utilisateurs.js';
 import { ajouterDepart } from '../topo/utilisateurs-depart.js';
 import { listerProjets } from '../projet/stockage.js';
+import { titreProjet } from '../projet/projet.js';
 
 const lire = () => nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []);
 const ecrire = (liste) => ecrireListesPartagees({ ...lireListesPartagees(), utilisateurs: nettoyerUtilisateurs(liste) });
 
-// Projets de cet appareil (id + nom), lus une fois à l'ouverture de l'onglet pour les cases « projets visibles ».
+// Projets de cet appareil, lus une fois à l'ouverture de l'onglet pour la fenêtre « Projets visibles ». Un projet à
+// plusieurs affaires donne une entrée par affaire (chacune a son dossier), mais la case coche le projet entier (son id).
 let projetsConnus = null;
-const ouverts = new Set(); // personnes dont la liste « dossiers et projets » est ouverte (reste ouverte après une case cochée)
 function chargerProjets(redessiner) {
   if (projetsConnus) return;
   projetsConnus = [];
   listerProjets().then((l) => {
-    projetsConnus = (l ?? []).map((p) => ({ id: p.id, nom: p.nom || p.id })).sort((x, y) => x.nom.localeCompare(y.nom, 'fr'));
+    projetsConnus = (l ?? []).flatMap((p) => {
+      const affaires = Array.isArray(p.affaires) ? p.affaires : [];
+      const lieu = String(p.cartouche?.lieu ?? '').trim();
+      let nom;
+      try { nom = titreProjet(p); } catch { nom = p.nom || p.id; }
+      return affaires.length > 1
+        ? affaires.map((a) => ({ id: p.id, cleDossier: `${p.id}#${a.id}`, nom: [a.numero, lieu].filter(Boolean).join(' - ') || nom }))
+        : [{ id: p.id, nom }];
+    }).sort((x, y) => x.nom.localeCompare(y.nom, 'fr', { numeric: true }));
     redessiner?.();
   }).catch(() => { projetsConnus = []; });
+}
+
+/** Dossiers et leurs projets (un projet une seule fois par dossier) pour la fenêtre. */
+function groupesDeProjets() {
+  return regrouperParDossier(projetsConnus ?? [], lireDossiers()).map((g) => {
+    const vus = new Set();
+    return { ...g, projets: g.projets.filter((p) => (vus.has(p.id) ? false : vus.add(p.id))) };
+  });
+}
+
+/**
+ * Fenêtre « Projets visibles » (0.384.0, demande du 01.12) : tous les dossiers avec leurs projets ; on coche tout, rien,
+ * un dossier entier (ses futurs projets compris) ou des projets un par un. Chaque case est enregistrée tout de suite.
+ */
+function ouvrirProjetsVisibles(id, redessiner) {
+  const fenetre = document.createElement('dialog');
+  fenetre.className = 'fenetre-choix fenetre-projets-visibles';
+  const ouverts = new Set();
+  const dessiner = () => {
+    const u = lire().find((x) => x.id === id);
+    if (!u) { fenetre.close(); return; }
+    const groupes = groupesDeProjets();
+    const etat = etatProjetsVisibles(u, groupes);
+    fenetre.innerHTML = `<h2>Projets visibles · ${echapper(nomComplet(u))}</h2>
+      <label class="case pv-tout"><input type="checkbox" data-pv-tout ${etat.tout ? 'checked' : ''}> <strong>Tout</strong> (aussi les futurs dossiers)</label>
+      <ul class="pv-dossiers">${groupes.map((g) => `<li>
+        <div class="pv-ligne-dossier"><button type="button" class="pv-ouvrir" data-pv-ouvrir="${echapper(g.id)}" aria-expanded="${ouverts.has(g.id)}" aria-label="${ouverts.has(g.id) ? 'Replier' : 'Déplier'} ${echapper(g.nom)}" ${g.projets.length ? '' : 'disabled'}>${ouverts.has(g.id) ? '▾' : '▸'}</button>
+          <label class="case"><input type="checkbox" data-pv-dossier="${echapper(g.id)}" ${etat.dossiers[g.id] === 'tout' ? 'checked' : ''} ${etat.dossiers[g.id] === 'partiel' ? 'data-partiel' : ''}> 📁 ${echapper(g.nom)} <span class="aide">(${g.projets.length})</span></label></div>
+        ${ouverts.has(g.id) ? `<ul class="pv-projets">${g.projets.map((p) => `<li><label class="case"><input type="checkbox" data-pv-projet="${echapper(p.id)}" data-pv-dans="${echapper(g.id)}" ${etat.projets.has(p.id) ? 'checked' : ''}> ${echapper(p.nom)}</label></li>`).join('')}</ul>` : ''}
+      </li>`).join('') || '<li class="aide">Aucun projet sur cet appareil.</li>'}</ul>
+      <div class="boutons-fenetre"><button type="button" class="bouton" data-pv-fermer>Fermer</button></div>`;
+    for (const c of fenetre.querySelectorAll('[data-partiel]')) c.indeterminate = true;
+  };
+  const changer = (fn) => {
+    const liste = lire();
+    const i = liste.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    liste[i] = fn(liste[i], groupesDeProjets());
+    ecrire(liste);
+    dessiner();
+    redessiner();
+  };
+  fenetre.addEventListener('click', (e) => {
+    const o = e.target.closest('[data-pv-ouvrir]');
+    if (o) { const g = o.dataset.pvOuvrir; if (ouverts.has(g)) ouverts.delete(g); else ouverts.add(g); dessiner(); return; }
+    if (e.target.closest('[data-pv-fermer]')) fenetre.close();
+  });
+  fenetre.addEventListener('change', (e) => {
+    const c = e.target;
+    if (c.dataset.pvTout !== undefined) changer((u) => cocherTout(u, c.checked));
+    else if (c.dataset.pvDossier !== undefined) changer((u, g) => cocherDossier(u, g, c.dataset.pvDossier, c.checked));
+    else if (c.dataset.pvProjet) changer((u, g) => cocherProjet(u, g, c.dataset.pvDans, c.dataset.pvProjet, c.checked));
+  });
+  fenetre.addEventListener('close', () => fenetre.remove());
+  // Hors de la page Matériel (elle est redessinée à chaque case) ; ouverte en modale, elle passe au-dessus d'elle.
+  document.body.append(fenetre);
+  dessiner();
+  fenetre.showModal();
 }
 
 /** HTML de l'onglet. */
 export function htmlUtilisateurs(redessiner) {
   chargerProjets(redessiner);
-  const liste = lire();
-  const dossiers = dossiersTries(lireDossiers());
+  const liste = utilisateursTries(lire()); // 0.384.0 : par nom de famille, puis prénom
   const expert = aAcces('expert');
   const doubles = abreviationsEnDouble(liste);
-  const projets = projetsConnus ?? [];
   const champ = (cle, valeur, etiquette, largeur = '') => (expert
     ? `<input type="text" data-utilisateur-${cle} value="${echapper(valeur)}" maxlength="40" aria-label="${etiquette}" ${largeur}>`
     : echapper(valeur));
@@ -43,11 +108,8 @@ export function htmlUtilisateurs(redessiner) {
         <td>${champ('nom', u.nom, 'Nom')}</td>
         <td>${champ('prenom', u.prenom, 'Prénom')}</td>
         <td>${champ('abreviation', u.abreviation, 'Abréviation', 'size="5" maxlength="5" style="text-transform:uppercase"')}</td>
-        <td><label class="case"><input type="checkbox" data-utilisateur-tous ${u.dossiers === null ? 'checked' : ''} ${expert ? '' : 'disabled'}> Tous</label>
-          ${u.dossiers !== null ? `<details ${ouverts.has(u.id) ? 'open' : ''}><summary>Dossiers (${u.dossiers.length}) et projets (${u.projets.length})</summary>
-            ${dossiers.map((d) => `<label class="case"><input type="checkbox" data-utilisateur-dossier="${echapper(d.id)}" ${u.dossiers.includes(d.id) ? 'checked' : ''} ${expert ? '' : 'disabled'}> 📁 ${echapper(d.nom)}</label>`).join('') || '<span class="aide">aucun dossier de projets</span>'}
-            ${projets.map((p) => `<label class="case"><input type="checkbox" data-utilisateur-projet="${echapper(p.id)}" ${u.projets.includes(p.id) ? 'checked' : ''} ${expert ? '' : 'disabled'}> ${echapper(p.nom)}</label>`).join('')}
-          </details>` : ''}</td>
+        <td><span class="resume-projets-visibles">${echapper(resumeProjetsVisibles(u))}</span>
+          ${expert ? `<button type="button" class="bouton-secondaire" data-action="utilisateur-projets" data-id="${echapper(u.id)}">Choisir…</button>` : ''}</td>
         <td>${expert ? `<button type="button" class="bouton-lien" data-action="utilisateur-retirer" data-id="${echapper(u.id)}" aria-label="Retirer ${echapper(nomComplet(u))}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table>`
     : '<p class="vide">Aucun utilisateur : sans liste, Topo ne demande pas qui l\'utilise.</p>'}
   </div>`;
@@ -61,12 +123,6 @@ export function gesteUtilisateurs(evenement, redessiner, message = () => {}) {
   const ligne = c.closest('[data-utilisateur]');
   const u = ligne ? liste.find((x) => x.id === ligne.dataset.utilisateur) : null;
   if (evenement.type === 'click') {
-    const resume = c.closest('summary');
-    if (resume && ligne) { // le navigateur ouvre / ferme tout seul : on note l'état d'après
-      if (ouverts.has(ligne.dataset.utilisateur)) ouverts.delete(ligne.dataset.utilisateur);
-      else ouverts.add(ligne.dataset.utilisateur);
-      return false;
-    }
     const b = c.closest('button[data-action]');
     if (!b) return false;
     if (b.dataset.action === 'utilisateur-ajouter') {
@@ -80,6 +136,7 @@ export function gesteUtilisateurs(evenement, redessiner, message = () => {}) {
       ecrire(apres);
       message(`${apres.length - liste.length} utilisateur(s) ajouté(s).`, 3000);
     } else if (b.dataset.action === 'utilisateur-retirer') ecrire(liste.filter((x) => x.id !== b.dataset.id));
+    else if (b.dataset.action === 'utilisateur-projets') { ouvrirProjetsVisibles(b.dataset.id, redessiner); return true; }
     else return false;
     redessiner();
     return true;
@@ -90,18 +147,7 @@ export function gesteUtilisateurs(evenement, redessiner, message = () => {}) {
     const prenom = c.dataset.utilisateurPrenom !== undefined ? c.value.trim() : u.prenom;
     if (nom && !liste.some((x) => x !== u && nomComplet(x).toLowerCase() === nomComplet({ nom, prenom }).toLowerCase())) { u.nom = nom; u.prenom = prenom; } else message('Nom vide ou déjà pris.', 3000);
   } else if (c.dataset.utilisateurAbreviation !== undefined) u.abreviation = c.value;
-  else if (c.dataset.utilisateurProjet) {
-    const ids = new Set(u.projets ?? []);
-    if (c.checked) ids.add(c.dataset.utilisateurProjet);
-    else ids.delete(c.dataset.utilisateurProjet);
-    u.projets = [...ids];
-  } else if (c.dataset.utilisateurTous !== undefined) u.dossiers = c.checked ? null : [];
-  else if (c.dataset.utilisateurDossier) {
-    const ids = new Set(u.dossiers ?? []);
-    if (c.checked) ids.add(c.dataset.utilisateurDossier);
-    else ids.delete(c.dataset.utilisateurDossier);
-    u.dossiers = [...ids];
-  } else return false;
+  else return false;
   ecrire(liste);
   redessiner();
   return true;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { touchePave, tamponComplet, tamponFinal, PAVE, COUCHES_TEXTE, veutDesChiffres, champSaisissable } from '../src/topo/saisie-clavier.js';
+import { touchePave, tamponComplet, tamponFinal, PAVE, PAVE_NUMERO, PAVE_TEXTE, COUCHES_TEXTE, veutDesChiffres, champSaisissable, typeDeClavier, toucheMaj, majApresLettre } from '../src/topo/saisie-clavier.js';
 
 describe('clavier de Topo : pavé de chiffres', () => {
   const taper = (touches, depart = '', remplace = false) => touches.reduce((s, t) => touchePave(s.tampon, t, s.remplace), { tampon: depart, remplace });
@@ -32,7 +32,7 @@ describe('clavier de Topo : pavé de chiffres', () => {
 
 describe('clavier de Topo : dispositions', () => {
   it('chaque touche a un texte et une valeur', () => {
-    for (const ligne of [...PAVE, ...COUCHES_TEXTE.lettres, ...COUCHES_TEXTE.symboles]) for (const k of ligne) { expect(k.t).toBeTruthy(); expect(k.v).toBeTruthy(); }
+    for (const ligne of [...PAVE, ...PAVE_NUMERO, ...PAVE_TEXTE, ...COUCHES_TEXTE.lettres, ...COUCHES_TEXTE.symboles]) for (const k of ligne) { expect(k.t).toBeTruthy(); expect(k.v).toBeTruthy(); }
   });
   it('AZERTY : les 26 lettres, une seule fois', () => {
     const lettres = COUCHES_TEXTE.lettres.flat().map((k) => k.v).filter((v) => /^[a-z]$/.test(v));
@@ -48,5 +48,29 @@ describe('clavier de Topo : dispositions', () => {
     expect(champSaisissable({ tagName: 'INPUT', type: 'text', readOnly: true })).toBe(false);
     expect(champSaisissable({ tagName: 'TEXTAREA' })).toBe(true);
     expect(champSaisissable({ tagName: 'DIV' })).toBe(false);
+  });
+});
+
+describe('clavier de Topo : 0.384.0', () => {
+  it('chiffres à part (pavé à droite), Ø, Calc', () => {
+    expect(COUCHES_TEXTE.lettres.flat().some((k) => /^[0-9]$/.test(k.v))).toBe(false);
+    expect(PAVE_TEXTE.flat().map((k) => k.v).filter((v) => /^[0-9]$/.test(v))).toHaveLength(10);
+    expect(COUCHES_TEXTE.lettres.flat().some((k) => k.v === 'Ø')).toBe(true);
+    expect(PAVE.flat().some((k) => k.v === 'calc')).toBe(true);
+    expect(PAVE_NUMERO.flat().some((k) => k.v === 'calc')).toBe(false);
+  });
+  it('quel clavier', () => {
+    expect(typeDeClavier('text', '', 'numero')).toBe('numero');
+    expect(typeDeClavier('text', 'text', 'chiffres')).toBe('pave');
+    expect(typeDeClavier('number', '', '')).toBe('pave');
+    expect(typeDeClavier('text', '', '')).toBe('texte');
+  });
+  it('⇧ : une fois, verrouillé par deux appuis rapides', () => {
+    expect(toucheMaj('non')).toBe('une');
+    expect(toucheMaj('une', 200)).toBe('verrou');
+    expect(toucheMaj('une', 2000)).toBe('non');
+    expect(toucheMaj('verrou', 100)).toBe('non');
+    expect(majApresLettre('une')).toBe('non');
+    expect(majApresLettre('verrou')).toBe('verrou');
   });
 });

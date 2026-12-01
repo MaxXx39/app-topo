@@ -4,7 +4,7 @@
 // écrites en Kotlin (android/app/src/main/java/ch/apptopo/PontAndroid.kt).
 // Dans un navigateur normal, cet objet n'existe pas et rien ne change.
 // Plus tard, c'est aussi par ici que passera la position du récepteur Emlid (Bluetooth).
-import { appliquerSeuilPrecision } from '../topo/seuil-precision.js';
+import { appliquerSeuilPrecision, etatPourGuidage } from '../topo/seuil-precision.js';
 import { correctionsTropAnciennes, LIMITE_AGE_CORRECTIONS_S } from '../topo/age-corrections.js';
 
 /** Vrai si la page tourne dans l'APK Android. */
@@ -70,9 +70,10 @@ export function recepteurDisponible() {
  * precisionH, precisionV (m, message GST du RX2, ou null), pdop (message GSA, 0.220.0, ou null),
  * erreurConversion, autorise, raison }.
  */
-export function ecouterRecepteur(fonction) {
-  // 0.322.0 : précision H ou V > 3,5 cm = AUTONOME (partout : affichage et refus de la prise de point).
-  window.recevoirEtatRecepteur = (etat) => fonction(appliquerSeuilPrecision(etat));
+export function ecouterRecepteur(fonction, enGuidage = () => false) {
+  // 0.322.0 : précision H ou V > 3,5 cm = AUTONOME (affichage et refus de la prise de point).
+  // 0.384.0 : sauf en Guidage (l'engin bouge) : l'état reste celui du récepteur, précision en orange (etatPourGuidage).
+  window.recevoirEtatRecepteur = (etat) => fonction(enGuidage() ? etatPourGuidage(etat) : appliquerSeuilPrecision(etat));
 }
 
 export const choisirRecepteur = () => window.AppliAndroid.choisirRecepteur();

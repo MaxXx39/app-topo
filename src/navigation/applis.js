@@ -169,6 +169,15 @@ export const APPLIS = [
     icone: '<path d="M2 19 9 7l4 6 2-3 7 9z" />',
   },
   {
+    // 0.384.0 (demande du 01.12) : calculatrice simple (+ − × ÷, %, √, x²), tous les modes.
+    cle: 'calculatrice',
+    titre: 'Calculatrice',
+    couleur: '#a3e635',
+    texte: '#1b2b36',
+    site: true,
+    icone: '<rect x="5" y="2" width="14" height="20" rx="2" /><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2" />',
+  },
+  {
     cle: 'plan',
     titre: 'Plan',
     couleur: '#475569',

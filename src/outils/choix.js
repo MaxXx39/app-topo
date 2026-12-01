@@ -43,7 +43,7 @@ export function demanderChoix({ titre, texte = '', boutons, signal = null }) {
  * prefixe (0.104.0, ex. « LV- ») : début du nom, montré à gauche du champ, qu'on ne peut ni modifier
  * ni effacer ; on ne tape que la suite, et le texte rendu commence toujours par le préfixe (« » si la suite est vide).
  */
-export function demanderTexte({ titre, valeur = '', prefixe = '' }) {
+export function demanderTexte({ titre, valeur = '', prefixe = '', clavier = '' }) {
   return new Promise((resoudre) => {
     const fenetre = document.createElement('dialog');
     fenetre.className = 'fenetre-choix';
@@ -51,7 +51,7 @@ export function demanderTexte({ titre, valeur = '', prefixe = '' }) {
       <h2>${echapper(titre)}</h2>
       <div class="champ-prefixe">
         ${prefixe ? `<span class="prefixe-nom">${echapper(prefixe)}</span>` : ''}
-        <input type="text" data-champ="texte" value="${echapper(prefixe ? sansPrefixe(valeur, prefixe) : valeur)}" aria-label="${echapper(titre)}" />
+        <input type="text" data-champ="texte" ${clavier ? `data-clavier="${echapper(clavier)}"` : ''} value="${echapper(prefixe ? sansPrefixe(valeur, prefixe) : valeur)}" aria-label="${echapper(titre)}" />
       </div>
       <div class="boutons-choix">
         <button type="button" class="bouton" data-cle="ok"><strong>OK</strong></button>
@@ -106,7 +106,7 @@ export function demanderChamps({ titre, champs, note = null }) {
         : c.type === 'color'
         // 0.374.0 : champ couleur (ex. nouvelle plateforme)
         ? `<label ${attributsSi(c)}>${echapper(c.titre)}<input type="color" data-champ="${echapper(c.cle)}" value="${echapper(c.valeur ?? '#6d28d9')}" /></label>`
-        : `<label ${attributsSi(c)}>${echapper(c.titre)}<input type="text" data-champ="${echapper(c.cle)}" value="${echapper(c.valeur ?? '')}" placeholder="${echapper(c.exemple ?? '')}"${Array.isArray(c.liste) ? ` list="liste-champ-${echapper(c.cle)}"` : ''} />${Array.isArray(c.liste) ? `<datalist id="liste-champ-${echapper(c.cle)}">${c.liste.map((v) => `<option value="${echapper(v)}"></option>`).join('')}</datalist>` : ''}</label>`)).join('')}
+        : `<label ${attributsSi(c)}>${echapper(c.titre)}<input type="text" data-champ="${echapper(c.cle)}" ${c.clavier ? `data-clavier="${echapper(c.clavier)}"` : ''} value="${echapper(c.valeur ?? '')}" placeholder="${echapper(c.exemple ?? '')}"${Array.isArray(c.liste) ? ` list="liste-champ-${echapper(c.cle)}"` : ''} />${Array.isArray(c.liste) ? `<datalist id="liste-champ-${echapper(c.cle)}">${c.liste.map((v) => `<option value="${echapper(v)}"></option>`).join('')}</datalist>` : ''}</label>`)).join('')}
       <div class="boutons-choix">
         <button type="button" class="bouton" data-cle="ok"><strong>OK</strong></button>
       </div>`;

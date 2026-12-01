@@ -5,7 +5,8 @@
 // Les calculs sont dans topo/saisie-clavier.js. Les champs reçoivent inputmode="none" : le clavier du système ne s'ouvre plus.
 import { estDansAppliAndroid, estDansAppliBureau } from '../android/pont.js';
 import { lireReglages } from '../reglages/reglages.js';
-import { PAVE, COUCHES_TEXTE, veutDesChiffres, champSaisissable, touchePave, tamponComplet, tamponFinal } from '../topo/saisie-clavier.js';
+import { PAVE, PAVE_NUMERO, PAVE_TEXTE, COUCHES_TEXTE, typeDeClavier, champSaisissable, touchePave, tamponComplet, tamponFinal, toucheMaj, majApresLettre } from '../topo/saisie-clavier.js';
+import { calculer, formaterResultat, toucheCalcul, changerSigne, TOUCHES_CALCUL } from '../topo/calculatrice.js';
 import { echapper } from './echapper.js';
 
 /** Vrai sur une tablette (APK ou Topo Tablette ; pas sur le site PC ni Topo Bureau). */
@@ -15,31 +16,67 @@ export const clavierTopoActif = () => clavierTopoDisponible() && lireReglages().
 
 let clavier = null; // élément du clavier
 let champ = null; // champ en cours de saisie
-let couche = 'lettres'; // 'lettres' | 'symboles' | 'pave'
-let majuscule = false; // ⇧ : la prochaine lettre en majuscule
+let couche = 'lettres'; // 'lettres' | 'symboles' | 'pave' | 'numero' | 'calc'
+let majuscule = 'non'; // ⇧ : 'non' | 'une' (la prochaine lettre) | 'verrou' (0.384.0 : deux appuis rapides)
+let dernierMaj = 0; // heure du dernier appui sur ⇧ (ms)
 let tampon = ''; // champs de nombre : ce qui est tapé (un nombre à moitié tapé comme « 1. » n'est pas valable dans le champ)
 let remplace = false; // champs de nombre : le 1er chiffre remplace la valeur d'avant
+let calcul = ''; // calculatrice (0.384.0) : le calcul tapé
+let dernierResultat = null; // « Ans »
+let erreurCalcul = '';
 
 /** Prévient l'appli qu'un champ a changé (comme une vraie frappe). */
 const signaler = (type) => champ?.dispatchEvent(new Event(type, { bubbles: true }));
 
+/** Texte d'un libellé sans le texte des champs qu'il contient. */
+const texteSeul = (el) => [...(el?.childNodes ?? [])].filter((n) => n.nodeType === 3 || (n.nodeType === 1 && !n.matches('input, select, textarea, button, datalist, .bulle-aide'))).map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+
+/** Titre du champ tapé (0.384.0 : rappelé en haut du clavier) : étiquette, libellé, en-tête de ligne ou de colonne, sinon l'exemple. */
 function titreDuChamp() {
-  const lib = champ?.getAttribute('aria-label') || champ?.closest('label')?.querySelector('span')?.textContent || champ?.placeholder || champ?.name || '';
-  return String(lib).trim().slice(0, 60);
+  if (!champ) return '';
+  const lab = champ.closest('label');
+  const pour = champ.id ? document.querySelector(`label[for="${CSS.escape(champ.id)}"]`) : null;
+  const cellule = champ.closest('td');
+  const tete = cellule ? cellule.closest('table')?.querySelector(`thead th:nth-child(${cellule.cellIndex + 1})`) : null;
+  const lib = champ.getAttribute('aria-label') || texteSeul(pour) || lab?.querySelector('span')?.textContent || texteSeul(lab)
+    || champ.closest('tr')?.querySelector('th')?.textContent || tete?.textContent || champ.title || champ.placeholder || '';
+  return String(lib).replace(/\s+/g, ' ').trim().slice(0, 60);
 }
+
+const touche = (k, texte, classes = '') => `<button type="button" tabindex="-1" class="clavier-topo-touche${k.a ? ' action' : ''}${classes}${k.v === 'ok' ? ' ok' : ''}" data-touche="${echapper(k.v)}" style="flex: ${k.l ?? 1}">${echapper(texte ?? k.t)}</button>`;
+const lignesDe = (lignes, f = (k) => touche(k)) => lignes.map((ligne) => `<div class="clavier-topo-ligne">${ligne.map(f).join('')}</div>`).join('');
 
 function dessiner() {
   if (!clavier || !champ) return;
-  const chiffres = couche === 'pave';
-  const lignes = chiffres ? PAVE : COUCHES_TEXTE[couche];
-  const affiche = chiffres ? tampon : champ.value;
-  clavier.className = `clavier-topo ${chiffres ? 'clavier-topo-pave' : 'clavier-topo-texte'}`;
-  clavier.innerHTML = `<div class="clavier-topo-saisie"><span class="clavier-topo-titre">${echapper(titreDuChamp())}</span>
-      <span class="clavier-topo-valeur${remplace ? ' selectionne' : ''}">${echapper(affiche || '')}</span></div>
-    ${lignes.map((ligne) => `<div class="clavier-topo-ligne">${ligne.map((k) => {
-      const texte = !chiffres && couche === 'lettres' && majuscule && k.v.length === 1 && /[a-zéèàçù]/.test(k.v) ? k.t.toUpperCase() : k.t;
-      return `<button type="button" tabindex="-1" class="clavier-topo-touche${k.a ? ' action' : ''}${k.v === 'maj' && majuscule ? ' actif' : ''}${k.v === 'ok' ? ' ok' : ''}" data-touche="${echapper(k.v)}" style="flex: ${k.l ?? 1}">${echapper(texte)}</button>`;
-    }).join('')}</div>`).join('')}`;
+  const pave = couche === 'pave' || couche === 'numero';
+  const texte = couche === 'lettres' || couche === 'symboles';
+  let affiche = couche === 'pave' ? tampon : champ.value;
+  let apercu = '';
+  if (couche === 'calc') {
+    affiche = calcul;
+    const r = calcul ? calculer(calcul, dernierResultat) : null;
+    apercu = erreurCalcul ? `<span class="clavier-topo-erreur">${echapper(erreurCalcul)}</span>` : r?.ok ? `= ${echapper(formaterResultat(r.valeur))}` : '';
+  }
+  clavier.className = `clavier-topo ${pave ? 'clavier-topo-pave' : couche === 'calc' ? 'clavier-topo-calc' : 'clavier-topo-texte'}`;
+  const fleches = texte ? '<button type="button" tabindex="-1" class="clavier-topo-bandeau-bouton" data-touche="gauche" aria-label="Curseur à gauche">◀</button><button type="button" tabindex="-1" class="clavier-topo-bandeau-bouton" data-touche="droite" aria-label="Curseur à droite">▶</button>' : '';
+  const bandeau = `<div class="clavier-topo-saisie"><span class="clavier-topo-titre">${couche === 'calc' ? 'Calculatrice · ' : ''}${echapper(titreDuChamp() || 'Saisie')}</span>
+      <span class="clavier-topo-valeur${remplace && couche === 'pave' ? ' selectionne' : ''}">${echapper(affiche || '')}</span>${apercu ? `<span class="clavier-topo-apercu">${apercu}</span>` : ''}
+      ${fleches}<button type="button" tabindex="-1" class="clavier-topo-bandeau-bouton clavier-topo-fermer" data-touche="fermer" aria-label="Fermer le clavier">✕</button></div>`;
+  let corps;
+  if (couche === 'calc') {
+    corps = `${lignesDe(TOUCHES_CALCUL)}<div class="clavier-topo-ligne">${touche({ t: '← Pavé', v: 'pave', a: true })}${touche({ t: 'Valider dans le champ', v: 'valider-calc', l: 3, a: true }, null, ' ok')}</div>`;
+  } else if (pave) {
+    corps = lignesDe(couche === 'numero' ? PAVE_NUMERO : PAVE);
+  } else {
+    const lettre = (k) => {
+      const estLettre = couche === 'lettres' && k.v.length === 1 && /[a-zéèàçù]/.test(k.v);
+      const maj = k.v === 'maj' ? (majuscule === 'verrou' ? ' actif verrou' : majuscule === 'une' ? ' actif' : '') : '';
+      return touche(k, k.v === 'maj' && majuscule === 'verrou' ? '⇪' : estLettre && majuscule !== 'non' ? k.t.toUpperCase() : k.t, maj);
+    };
+    corps = `<div class="clavier-topo-colonnes"><div class="clavier-topo-lettres">${lignesDe(COUCHES_TEXTE[couche], lettre)}</div>
+      <div class="clavier-topo-chiffres">${lignesDe(PAVE_TEXTE)}</div></div>`;
+  }
+  clavier.innerHTML = bandeau + corps;
 }
 
 /** Insère du texte à la place de la sélection d'un champ de texte. */
@@ -66,42 +103,77 @@ function majNombre() {
   }
 }
 
-function valider() {
+/** Range le clavier en gardant ce qui est tapé (✕, 0.384.0) ; avec entree, valide aussi le champ (OK : comme la touche Entrée). */
+function valider(entree = true) {
   const cible = champ;
   if (couche === 'pave' && cible) { tampon = tamponFinal(tampon); cible.value = tampon; signaler('input'); }
   signaler('change');
-  cible?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true, cancelable: true }));
+  if (entree) cible?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true, cancelable: true }));
   fermer();
   cible?.blur();
 }
 
+/** Calculatrice du clavier (0.384.0) : une touche. */
+function toucherCalcul(valeur) {
+  erreurCalcul = '';
+  if (valeur === 'pave') { couche = 'pave'; return dessiner(); }
+  if (valeur === '=' || valeur === 'valider-calc') {
+    const r = calculer(calcul, dernierResultat);
+    if (!r.ok) { erreurCalcul = r.erreur; return dessiner(); }
+    dernierResultat = r.valeur;
+    calcul = formaterResultat(r.valeur);
+    if (valeur === '=') return dessiner();
+    tampon = calcul; // le résultat va dans le champ, puis le champ est validé (comme OK)
+    couche = 'pave';
+    return valider();
+  }
+  calcul = valeur === '±' ? changerSigne(calcul) : toucheCalcul(calcul, valeur);
+  return dessiner();
+}
+
 function toucher(valeur) {
   if (!champ) return;
+  if (valeur === 'fermer') return valider(false);
+  if (couche === 'calc') return toucherCalcul(valeur);
   if (valeur === 'ok') return valider();
   if (couche === 'pave') {
+    if (valeur === 'calc') {
+      couche = 'calc';
+      calcul = tamponComplet(tampon) ? tampon : ''; // on part de la valeur du champ (ex. 412.35 + 0.5)
+      erreurCalcul = '';
+      return dessiner();
+    }
     if (valeur === 'retour') ({ tampon, remplace } = touchePave(tampon, '⌫', remplace));
     else ({ tampon, remplace } = touchePave(tampon, valeur, remplace));
     majNombre();
     return dessiner();
   }
-  if (valeur === 'maj') { majuscule = !majuscule; return dessiner(); }
+  if (valeur === 'maj') {
+    const maintenant = Date.now();
+    majuscule = toucheMaj(majuscule, maintenant - dernierMaj);
+    dernierMaj = maintenant;
+    return dessiner();
+  }
   if (valeur === 'symboles' || valeur === 'lettres') { couche = valeur; return dessiner(); }
   if (valeur === 'retour') effacer();
   else if (valeur === 'gauche' || valeur === 'droite') {
     const p = (champ.selectionStart ?? 0) + (valeur === 'gauche' ? -1 : 1);
     champ.setSelectionRange(Math.max(0, Math.min(champ.value.length, p)), Math.max(0, Math.min(champ.value.length, p)));
   } else {
-    inserer(majuscule && couche === 'lettres' ? valeur.toUpperCase() : valeur);
-    if (majuscule) majuscule = false;
+    const lettre = couche === 'lettres' && /^[a-zéèàçù]$/.test(valeur);
+    inserer(lettre && majuscule !== 'non' ? valeur.toUpperCase() : valeur);
+    if (lettre) majuscule = majApresLettre(majuscule);
   }
   dessiner();
 }
 
 function ouvrir(nouveau) {
   champ = nouveau;
-  const chiffres = veutDesChiffres(champ.type, champ.getAttribute('inputmode') === 'none' ? champ.dataset.modeChamp ?? '' : champ.getAttribute('inputmode') ?? '');
-  couche = chiffres ? 'pave' : 'lettres';
-  majuscule = false;
+  const sorte = typeDeClavier(champ.type, champ.getAttribute('inputmode') === 'none' ? champ.dataset.modeChamp ?? '' : champ.getAttribute('inputmode') ?? '', champ.dataset.clavier ?? '');
+  const chiffres = sorte === 'pave';
+  couche = sorte === 'texte' ? 'lettres' : sorte;
+  majuscule = 'non';
+  erreurCalcul = '';
   tampon = chiffres ? String(champ.value ?? '') : '';
   remplace = chiffres && tampon !== '';
   if (!clavier) {

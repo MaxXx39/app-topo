@@ -175,6 +175,7 @@ import { rangerMesureRapide } from './topo/mesure-rapide-levee.js';
 import { htmlMesureRapide, nombreDePages } from './mesure-rapide/ecran.js';
 import { creerReseaux } from './reseaux/reseaux.js';
 import { creerAppliLaser } from './laser/appli.js';
+import { ouvrirCalculatrice } from './calculatrice/appli.js';
 import { rangerPointLaser, csvTestLaser } from './topo/laser-levee.js';
 import { avertissementHorsZone } from './topo/zone-ge-vd.js';
 import { nomFichierExport } from './outils/nom-fichier.js';
@@ -1788,6 +1789,7 @@ function ouvrirAppli(cle, sous = null, depuisMenu = false) {
   else if (cle === 'plans-chantier') ouvrirPlansChantier();
   else if (cle === 'plateformes') ouvrirPlateformes();
   else if (cle === 'metre') ouvrirMetre();
+  else if (cle === 'calculatrice') ouvrirCalculatrice();
   else if (cle === 'recepteur') document.dispatchEvent(new CustomEvent('ouvrir-recepteur', { detail: { retourMenu: depuisMenu } }));
   if (sous && cle !== 'calculs') {
     // L'écran vient d'être dessiné : on touche sa sous-application (au besoin à l'image suivante).
@@ -4963,7 +4965,7 @@ function ouvrirTalusSurface(valeur) {
   }
   const mm = (x) => Math.round(x * 1000) / 1000;
   const sommets = troncon.sommets.map((p) => ({ est: mm(p.est), nord: mm(p.nord), altitude: p.altitude != null ? mm(p.altitude) : null, ...(p.nom ? { nom: p.nom } : {}) }));
-  implanter.ligne = nouvelleLigneAImplanter(`${surface.nom} · ${texteCotes(troncon.cotes)}`, sommets, null);
+  implanter.ligne = nouvelleLigneAImplanter(`${surface.nom} · ${texteCotes(troncon.cotes)}`, sommets, null, { parSegment: false });
   implanter.ligneAValider = false;
   implanter.pointsLigne = [];
   implanter.talusId = null;
@@ -5786,9 +5788,13 @@ function enTalus() {
   return Boolean(ecranLeve) && terrain.mode === 'controler' && terrain.implantation === 'talus';
 }
 
-/** Nouvelle ligne à implanter (toute la ligne, dans le sens des sommets, sans décalage). */
-function nouvelleLigneAImplanter(nom, sommets, segmentTouche) {
-  return { nom, sommets, segmentTouche, segment: null, inverse: false, decalage: 0, altitudes: { debut: null, fin: null } };
+/**
+ * Nouvelle ligne à implanter (dans le sens des sommets, sans décalage). 0.384.0 (demande du 01.12) : segment par segment
+ * au départ (le segment touché, sinon le 1er) ; « Toute » reste au choix. Talus et Réseaux : toute la ligne (parSegment false).
+ */
+function nouvelleLigneAImplanter(nom, sommets, segmentTouche, { parSegment = true } = {}) {
+  const segment = parSegment && sommets.length > 2 ? Math.max(0, Math.min(sommets.length - 2, segmentTouche ?? 0)) : null;
+  return { nom, sommets, segmentTouche, segment, inverse: false, decalage: 0, altitudes: { debut: null, fin: null } };
 }
 
 /** Sommets de la ligne à implanter : toute la ligne ou le segment choisi, dans le sens choisi. */
@@ -8036,7 +8042,7 @@ function implanterUnReseau({ nom, sommets, decalage, reseauId }) {
     afficherMessage('Implanter : seulement dans l\'appli Android, avec le GNSS', 4000);
     return;
   }
-  const ligne = nouvelleLigneAImplanter(nom, sommets, null);
+  const ligne = nouvelleLigneAImplanter(nom, sommets, null, { parSegment: false });
   ligne.decalage = decalage;
   ligne.reseauId = reseauId;
   implanter.ligne = ligne;
@@ -8251,7 +8257,7 @@ if (recepteurDisponible()) {
     const tablette = !etat.connecte && positionTablette ? { est: positionTablette.est, nord: positionTablette.nord, prete: false, tablette: true, precision: positionTablette.precision, azimut: null } : null;
     suivreCoupeIfcAuRecepteur();
     plan.afficherPosition(position ? { est: position.est, nord: position.nord, prete: Boolean(etat.inclinaisonPrete), azimut: orientation.azimut, coupes: traits, vers, cotesLigne: cotes, delta: decale } : tablette);
-  });
+  }, () => terrain.mode === 'lame'); // 0.384.0 : en Guidage, pas d'AUTONOME au-delà de 3,5 cm (voir etatPourGuidage)
   // GPS de la tablette : gardé ici, montré avec l'état suivant du RX2 (5 fois par seconde).
   ecouterPositionTablette((position) => {
     positionTablette = position && Number.isFinite(position.est) && Number.isFinite(position.nord) ? position : null;
@@ -8295,7 +8301,7 @@ function creerNouveauProjet() {
   const avecDossiers = lireDossiers().liste.length > 0 || aAcces('expert');
   const zone = document.querySelector('#nouveau-projet');
   zone.innerHTML = `
-    <label>Affaire<input type="text" data-champ="affaire" placeholder="ex. 10 203" /></label>
+    <label>Affaire<input type="text" data-clavier="numero" data-champ="affaire" placeholder="ex. 10 203" /></label>
     <label>Désignation<input type="text" data-champ="lieu" placeholder="ex. Gland, plateforme Migros" /></label>
     ${avecDossiers ? `<label>Dossier<select data-champ="dossier">${choixDeDossiers().map(([v, t]) => `<option value="${echapper(v)}" ${v === dossierDuProjet(lireDossiers(), projet.id) ? 'selected' : ''}>${echapper(t)}</option>`).join('')}</select></label>` : ''}
     <button type="button" class="bouton" data-action="creer-projet"><strong>Créer le projet</strong></button>`;
@@ -8386,7 +8392,7 @@ const actionsProjet = {
     const valeurs = await demanderChamps({
       titre: 'Renommer le projet',
       champs: [
-        { cle: 'affaire', titre: 'Affaire', exemple: 'ex. 10 203', valeur: projet.cartouche.affaire ?? '' },
+        { cle: 'affaire', titre: 'Affaire', exemple: 'ex. 10 203', valeur: projet.cartouche.affaire ?? '', clavier: 'numero' },
         { cle: 'lieu', titre: 'Désignation', exemple: 'ex. Gland, plateforme Migros', valeur: projet.cartouche.lieu ?? '' },
       ],
     });
@@ -9672,7 +9678,7 @@ async function ouvrirMenuAffaires() {
         if (!c0) return;
         modifierAffaire(projet, PRINCIPALE, principale.numero, c0);
       }
-      const numero = await demanderTexte({ titre: 'Numéro de la nouvelle affaire (ex. 10 203)' });
+      const numero = await demanderTexte({ titre: 'Numéro de la nouvelle affaire (ex. 10 203)', clavier: 'numero' });
       if (!numero) return;
       const categorie = await choisirCategorie('Catégorie de la nouvelle affaire');
       if (!categorie) return;
@@ -9683,7 +9689,7 @@ async function ouvrirMenuAffaires() {
       const id = await choisirUne('Quelle affaire ?');
       if (!id) return;
       const actuelle = affairesDe(projet).find((x) => x.id === id);
-      const numero = await demanderTexte({ titre: 'Numéro d\'affaire', valeur: actuelle.numero });
+      const numero = await demanderTexte({ titre: 'Numéro d\'affaire', valeur: actuelle.numero, clavier: 'numero' });
       if (!numero) return;
       const categorie = await choisirCategorie('Catégorie de l\'affaire', id);
       if (!categorie) return;
@@ -9717,7 +9723,7 @@ async function ouvrirMenuAffaires() {
         if (!c0) return;
         modifierAffaire(projet, PRINCIPALE, principale.numero, c0);
       }
-      const numero = await demanderTexte({ titre: 'Numéro d\'affaire du projet fusionné', valeur: String(source.cartouche?.affaire ?? '').trim() });
+      const numero = await demanderTexte({ titre: 'Numéro d\'affaire du projet fusionné', valeur: String(source.cartouche?.affaire ?? '').trim(), clavier: 'numero' });
       if (!numero) return;
       const categorie = await choisirCategorie('Catégorie de l\'affaire fusionnée');
       if (!categorie) return;

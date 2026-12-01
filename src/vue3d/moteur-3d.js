@@ -91,6 +91,7 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
     rendu.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    if (etiquettesDonnees?.length) refaireEtiquettes(); // taille fixe à l'écran
     dessiner();
   });
   taille.observe(toile);
@@ -277,6 +278,7 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
       monde.add(objet);
     }
     refaireDecor();
+    refaireEtiquettes();
     if (nouveauCadre) recentrer();
     dessiner();
   }
@@ -328,6 +330,7 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
     monde.scale.y = exageration;
     reglagesDecor = { grille, axes };
     refaireDecor();
+    refaireEtiquettes(); // leur altitude suit l'exagération
     dessiner();
   }
 
@@ -384,6 +387,100 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
     dessiner();
   }
 
+  // --- Étiquettes libres (0.384.0) : un texte dans une bulle avec une pointe vers le point, toujours tourné vers l'écran,
+  // de taille fixe à l'écran, jamais caché par un objet. Dans la scène (pas dans « monde » : l'exagération des hauteurs
+  // déformerait le texte), leur altitude suit l'exagération.
+  let groupeEtiquettes = new THREE.Group();
+  scene.add(groupeEtiquettes);
+  let etiquettesDonnees = [];
+  let etiquettesVisibles = true;
+  const PX_ETIQUETTE = 30; // hauteur de la bulle à l'écran (px)
+
+  function textureEtiquette(texte) {
+    const t = fen.document.createElement('canvas');
+    const ctx = t.getContext('2d');
+    const k = 2; // finesse
+    const police = `600 ${18 * k}px system-ui, sans-serif`;
+    ctx.font = police;
+    const largeur = Math.ceil(ctx.measureText(texte).width) + 20 * k;
+    const [hBulle, hPointe] = [30 * k, 10 * k];
+    [t.width, t.height] = [largeur, hBulle + hPointe];
+    ctx.font = police;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#1b2b36';
+    ctx.lineWidth = 2 * k;
+    const r = 7 * k;
+    ctx.beginPath();
+    ctx.moveTo(r, 1 * k);
+    ctx.arcTo(largeur - 1 * k, 1 * k, largeur - 1 * k, hBulle, r);
+    ctx.arcTo(largeur - 1 * k, hBulle, 0, hBulle, r);
+    ctx.lineTo(largeur / 2 + 7 * k, hBulle);
+    ctx.lineTo(largeur / 2, hBulle + hPointe - 1 * k);
+    ctx.lineTo(largeur / 2 - 7 * k, hBulle);
+    ctx.arcTo(1 * k, hBulle, 1 * k, 1 * k, r);
+    ctx.arcTo(1 * k, 1 * k, largeur, 1 * k, r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#1b2b36';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillText(texte, largeur / 2, hBulle / 2 + 1 * k);
+    const texture = new THREE.CanvasTexture(t);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return { texture, rapport: largeur / (hBulle + hPointe) };
+  }
+
+  function refaireEtiquettes() {
+    scene.remove(groupeEtiquettes);
+    vider(groupeEtiquettes);
+    groupeEtiquettes = new THREE.Group();
+    groupeEtiquettes.visible = etiquettesVisibles;
+    scene.add(groupeEtiquettes);
+    if (!cadre) return;
+    const hEcran = toile.getBoundingClientRect().height || 600;
+    // Sprite sans réduction avec la distance : sa taille est une part de la hauteur vue (2 tan(fov / 2)).
+    const h = ((PX_ETIQUETTE * 1.33) / hEcran) * 2 * Math.tan((camera.fov * Math.PI) / 360);
+    for (const e of etiquettesDonnees) {
+      const { texture, rapport } = textureEtiquette(e.texte);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, sizeAttenuation: false, depthTest: false, transparent: true }));
+      sprite.center.set(0.5, 0); // la pointe (bas de l'image) sur le point
+      sprite.scale.set(h * rapport, h, 1);
+      sprite.renderOrder = 1000;
+      const [x, , z] = versScene(e, cadre.centre);
+      sprite.position.set(x, (e.altitude - cadre.centre.altitude) * monde.scale.y, z);
+      sprite.userData.etiquette = e.id;
+      groupeEtiquettes.add(sprite);
+    }
+  }
+
+  /** Étiquettes à montrer : [{ id, texte, est, nord, altitude }] ; visibles : case « Montrer les étiquettes ». */
+  function etiquettes(liste, visibles = true) {
+    etiquettesDonnees = liste ?? [];
+    etiquettesVisibles = visibles;
+    refaireEtiquettes();
+    dessiner();
+  }
+
+  /** Point de la scène sous (clientX, clientY) de la toile, en MN95 ({ est, nord, altitude }), ou null (rien dessous). */
+  function pointSous(clientX, clientY) {
+    if (!cadre) return null;
+    const r = toile.getBoundingClientRect();
+    const souris = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    const rayon = new THREE.Raycaster();
+    rayon.params.Points = { threshold: cadre.taille / 400 };
+    rayon.params.Line = { threshold: cadre.taille / 400 };
+    rayon.setFromCamera(souris, camera);
+    const visibles = [...objets.values()].filter((o) => o.visible);
+    const touche = rayon.intersectObjects(visibles, true).find((i) => {
+      for (let o = i.object; o; o = o.parent) if (o.visible === false) return false;
+      return true;
+    });
+    if (!touche) return null;
+    const v = touche.point;
+    return { est: v.x + cadre.centre.est, nord: -v.z + cadre.centre.nord, altitude: v.y / (monde.scale.y || 1) + cadre.centre.altitude };
+  }
+
   /** Image PNG de ce que l'on voit. */
   function imagePng() {
     rendu.render(scene, camera);
@@ -395,10 +492,11 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
     controles.dispose();
     for (const o of objets.values()) vider(o);
     vider(decor);
+    vider(groupeEtiquettes);
     ciel?.dispose();
     scene.environment?.dispose();
     rendu.dispose();
   }
 
-  return { mettre, regler, habiller, recentrer, dessus, zoomer, cap, lireCamera, ecrireCamera, imagePng, detruire };
+  return { mettre, regler, habiller, recentrer, dessus, zoomer, cap, lireCamera, ecrireCamera, imagePng, detruire, etiquettes, pointSous };
 }

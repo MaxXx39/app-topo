@@ -21,3 +21,13 @@ export function appliquerSeuilPrecision(etat) {
   if (!precisionTropMauvaise(etat.precisionH, etat.precisionV)) return etat;
   return { ...etat, qualite: 1, libelleQualite: 'AUTONOME', qualiteRecepteur: etat.qualite, precisionTropMauvaise: true };
 }
+
+/**
+ * Guidage (0.384.0, demande du 01.12) : l'engin bouge, la précision H / V varie vite ; on ne passe PAS en AUTONOME.
+ * L'état du récepteur reste celui envoyé ; si la précision dépasse la limite, `precisionAuDela` vaut true
+ * (précision montrée en orange, rien n'est bloqué). Lever / Implanter / Contrôle gardent appliquerSeuilPrecision.
+ */
+export function etatPourGuidage(etat) {
+  if (!etat || !precisionTropMauvaise(etat.precisionH, etat.precisionV)) return etat;
+  return { ...etat, precisionAuDela: true };
+}

@@ -590,7 +590,7 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
       </div>
       ${chantierEdite ? `<form class="fiche-materiel fiche-chantier" data-zone="chantier" autocomplete="off">
         <fieldset><legend>${c ? `Chantier ${echapper(c.numero || c.nom)}` : 'Nouveau chantier'}</legend>
-          <label class="champ-materiel"><span>N° de chantier</span><input name="numero" value="${echapper(v.numero)}" placeholder="ex. 10 203" /></label>
+          <label class="champ-materiel"><span>N° de chantier</span><input name="numero" data-clavier="numero" value="${echapper(v.numero)}" placeholder="ex. 10 203" /></label>
           <label class="champ-materiel large"><span>Nom *</span><input name="nom" value="${echapper(v.nom)}" required placeholder="ex. OFROU PAB" /></label>
           <label class="champ-materiel"><span>Utilisateur</span><input name="responsable" value="${echapper(v.responsable)}" list="liste-responsables" /></label>
           <datalist id="liste-responsables">${[...new Set([...nomsUtilisateurs(), ...responsables(parc)])].map((r) => `<option value="${echapper(r)}"></option>`).join('')}</datalist>

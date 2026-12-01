@@ -58,6 +58,8 @@ export function nettoyerUtilisateurs(liste) {
       abreviation: lettres(u?.abreviation).slice(0, 5),
       dossiers: Array.isArray(u.dossiers) ? [...new Set(u.dossiers.map(String))] : null,
       projets: Array.isArray(u.projets) ? [...new Set(u.projets.map(String))] : [],
+      // 0.384.0 : « Sans dossier » visible ou non (les anciennes listes n'ont pas ce champ : visible, comme avant).
+      sansDossier: u?.sansDossier !== false,
     });
   }
   return res;
@@ -80,9 +82,87 @@ export function groupesVisibles(groupes, utilisateur, toutVoir = false) {
   const projets = new Set(utilisateur.projets ?? []);
   const res = [];
   for (const g of groupes) {
-    if (!g.id || permis.has(g.id)) { res.push(g); continue; }
+    if (g.id ? permis.has(g.id) : utilisateur.sansDossier !== false) { res.push(g); continue; }
     const gardes = (g.projets ?? []).filter((p) => projets.has(p.id) || projets.has(p.cleDossier));
     if (gardes.length) res.push({ ...g, projets: gardes });
   }
   return res;
+}
+
+/** Utilisateurs rangés par ordre alphabétique : nom de famille, puis prénom (demande du 01.12). */
+export function utilisateursTries(liste) {
+  const cmp = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'fr', { sensitivity: 'base', numeric: true });
+  return [...(liste ?? [])].sort((a, b) => cmp(a.nom, b.nom) || cmp(a.prenom, b.prenom));
+}
+
+// --- Fenêtre « Projets visibles » (0.384.0, demande du 01.12) ---
+// On coche tout, rien, un dossier entier ou des projets un par un. groupes = [{ id (dossier, '' = Sans dossier), nom,
+// projets: [{ id, nom }] }]. Un dossier coché en entier = ses projets d'aujourd'hui ET de demain ; décocher un de ses
+// projets le rend « en partie » (ses autres projets restent cochés un par un, les futurs ne sont plus ajoutés).
+
+/** Le dossier (id, '' = Sans dossier) est-il coché en entier pour cet utilisateur ? */
+function dossierEntier(u, id) {
+  if (!Array.isArray(u.dossiers)) return true;
+  return id ? u.dossiers.includes(id) : u.sansDossier !== false;
+}
+
+/**
+ * État des cases : { tout: bool, dossiers: { [id]: 'tout' | 'partiel' | 'rien' }, projets: Set des ids de projets cochés }.
+ */
+export function etatProjetsVisibles(u, groupes) {
+  const dossiers = {};
+  const projets = new Set();
+  const seuls = new Set(u?.projets ?? []);
+  for (const g of groupes ?? []) {
+    const entier = dossierEntier(u ?? {}, g.id);
+    const coches = (g.projets ?? []).filter((p) => entier || seuls.has(p.id));
+    for (const p of coches) projets.add(p.id);
+    dossiers[g.id] = entier ? 'tout' : coches.length ? 'partiel' : 'rien';
+  }
+  return { tout: !Array.isArray(u?.dossiers), dossiers, projets };
+}
+
+/** Passe un utilisateur « Tous » (dossiers null) en liste explicite : tous les dossiers cochés. */
+function explicite(u, groupes) {
+  if (Array.isArray(u.dossiers)) return { ...u, projets: [...(u.projets ?? [])] };
+  return { ...u, dossiers: (groupes ?? []).map((g) => g.id).filter(Boolean), sansDossier: true, projets: [...(u.projets ?? [])] };
+}
+
+/** Case « Tout » : tout voir (null) ou rien. Renvoie l'utilisateur modifié. */
+export function cocherTout(u, coche) {
+  return coche ? { ...u, dossiers: null, projets: [], sansDossier: true } : { ...u, dossiers: [], projets: [], sansDossier: false };
+}
+
+/** Case d'un dossier entier (id '' = Sans dossier). Renvoie l'utilisateur modifié. */
+export function cocherDossier(u, groupes, id, coche) {
+  const v = explicite(u, groupes);
+  const g = (groupes ?? []).find((x) => x.id === id);
+  const ids = new Set((g?.projets ?? []).map((p) => p.id));
+  v.projets = v.projets.filter((p) => !ids.has(p)); // le dossier entier remplace les cases une par une
+  if (id) v.dossiers = coche ? [...new Set([...v.dossiers, id])] : v.dossiers.filter((d) => d !== id);
+  else v.sansDossier = coche;
+  return v;
+}
+
+/** Case d'un projet (dans le dossier `idDossier`). Tous les projets du dossier cochés = le dossier entier. */
+export function cocherProjet(u, groupes, idDossier, idProjet, coche) {
+  const g = (groupes ?? []).find((x) => x.id === idDossier);
+  const ids = (g?.projets ?? []).map((p) => p.id);
+  let v = explicite(u, groupes);
+  if (dossierEntier(v, idDossier)) { // dossier entier défait : ses projets passent un par un
+    v = cocherDossier(v, groupes, idDossier, false);
+    v.projets = [...new Set([...v.projets, ...ids])];
+  }
+  v.projets = coche ? [...new Set([...v.projets, idProjet])] : v.projets.filter((p) => p !== idProjet);
+  if (ids.length && ids.every((p) => v.projets.includes(p))) v = cocherDossier(v, groupes, idDossier, true);
+  return v;
+}
+
+/** Résumé court pour le tableau : « Tous », « Aucun », « 2 dossiers · 3 projets ». */
+export function resumeProjetsVisibles(u) {
+  if (!Array.isArray(u?.dossiers)) return 'Tous';
+  const d = u.dossiers.length + (u.sansDossier !== false ? 1 : 0);
+  const p = (u.projets ?? []).length;
+  if (!d && !p) return 'Aucun';
+  return [d ? `${d} dossier${d > 1 ? 's' : ''}` : '', p ? `${p} projet${p > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
 }

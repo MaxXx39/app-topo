@@ -588,9 +588,9 @@ export function ouvrirPlateformes({
       // 0.307.0 : ouvrage choisi : ses réglages et « Remblayer contre » (du côté opposé au bâtiment).
       const ferme = ouv.type !== 'mur' || ouv.ferme;
       z.innerHTML = `<b style="color:#334155">${echapper(ouv.nom)}</b>
-        <label>Épaisseur <input type="text" class="hv" data-ouvrage="${echapper(ouv.id)}" data-champ-ouvrage="epaisseur" value="${f2(ouv.epaisseur)}"> m</label>
-        <label>Bas <input type="text" class="hv-large" data-ouvrage="${echapper(ouv.id)}" data-champ-ouvrage="altBas" value="${f3(ouv.altBas)}"></label>
-        ${ouv.type === 'mur' ? `<label>Hauteur <input type="text" class="hv" data-ouvrage="${echapper(ouv.id)}" data-champ-ouvrage="hauteur" value="${f2(ouv.hauteur)}"> m</label>` : ''}
+        <label>Épaisseur <input type="text" data-clavier="chiffres" class="hv" data-ouvrage="${echapper(ouv.id)}" data-champ-ouvrage="epaisseur" value="${f2(ouv.epaisseur)}"> m</label>
+        <label>Bas <input type="text" data-clavier="chiffres" class="hv-large" data-ouvrage="${echapper(ouv.id)}" data-champ-ouvrage="altBas" value="${f3(ouv.altBas)}"></label>
+        ${ouv.type === 'mur' ? `<label>Hauteur <input type="text" data-clavier="chiffres" class="hv" data-ouvrage="${echapper(ouv.id)}" data-champ-ouvrage="hauteur" value="${f2(ouv.hauteur)}"> m</label>` : ''}
         ${ouv.type === 'mur' && !ouv.ferme ? `<button type="button" class="bouton-secondaire petit" data-inverser-mur="${echapper(ouv.id)}" title="Changer le côté du bâtiment">⇄ Côté</button>` : ''}
         <button type="button" class="bouton-principal petit" data-action="remblayer" title="Une plateforme de remblai contre la face extérieure${ferme ? ' du côté en orange (toucher un autre côté pour changer)' : ''}">Remblayer contre…</button>
         <button type="button" class="bouton-secondaire petit" data-effacer-ouvrage="${echapper(ouv.id)}">✕ Effacer</button>
@@ -642,7 +642,7 @@ export function ouvrirPlateformes({
       const partage = Boolean(src.lien) || tous.some((q) => q !== pf && q.sommets.some((x) => x.lien?.id === pf.id && x.nom === p.nom));
       lignes.push(`<tr class="ligne-point ${etat.selPoint === p.nom ? 'choisi' : ''}">
         <td><input type="checkbox" class="coche-groupe-pf" data-coche-pf="p:${echapper(p.nom)}" ${selectionTableau.has(`p:${p.nom}`) ? 'checked' : ''} aria-label="Choisir ${echapper(p.nom)} pour un changement groupé"> ${echapper(p.nom)}</td>
-        <td><input type="text" inputmode="text" class="${p.calc || pf.auto?.mode ? 'calc' : ''}" value="${f3(pf.auto?.mode ? resultats().get(pf.id)?.altitudesAuto?.get(p.nom) : p.alt)}" data-alt="${echapper(p.nom)}" ${pf.auto?.mode ? 'title="Altitude calculée : la changer passe toutes les altitudes au tableau"' : ''} aria-label="Altitude ${echapper(p.nom)}"></td>
+        <td><input type="text" data-clavier="chiffres" inputmode="text" class="${p.calc || pf.auto?.mode ? 'calc' : ''}" value="${f3(pf.auto?.mode ? resultats().get(pf.id)?.altitudesAuto?.get(p.nom) : p.alt)}" data-alt="${echapper(p.nom)}" ${pf.auto?.mode ? 'title="Altitude calculée : la changer passe toutes les altitudes au tableau"' : ''} aria-label="Altitude ${echapper(p.nom)}"></td>
         <td class="centre">${src.lien ? `<button type="button" class="bouton-lien ${src.detache ? 'detache' : ''}" data-lien="${i}" title="${src.detache ? 'Détaché : altitude propre (marche). Toucher = relier' : 'Lié : même altitude que l\'autre plateforme. Toucher = détacher'}">${src.detache ? '✂' : '🔗'}</button>` : partage ? '<span title="Angle partagé par une plateforme accrochée">🔗</span>' : ''}</td>
         <td class="sep" colspan="4"></td>
         <td class="centre">${pf.sommets.length > 3 ? `<button type="button" class="bouton-lien" data-retirer-point="${echapper(p.nom)}" title="Retirer l'angle ${echapper(p.nom)}">✕</button>` : ''}</td></tr>`);
@@ -655,7 +655,7 @@ export function ouvrirPlateformes({
       const coteP = cotePartage(tous, pf, i);
       lignes.push(`<tr class="ligne-cote ${etat.selCote === i ? 'choisi' : ''}">
         <td>${coteP ? '' : `<input type="checkbox" class="coche-groupe-pf" data-coche-pf="c:${echapper(src.nom)}" ${selectionTableau.has(`c:${src.nom}`) ? 'checked' : ''} aria-label="Choisir ce côté pour un changement groupé">`} ↳ ${echapper(p.nom)} → ${echapper(s[j].nom)}${arcDuCote ? ' <small>(arc)</small>' : ''}</td><td></td><td></td>
-        <td class="sep"><input type="text" inputmode="text" class="calc" value="${f2(pf.auto?.mode && !arcDuCote ? penteCote(sommetsAffiches, i) : pente)}" data-pente="${i}" ${pf.auto?.mode || arcDuCote ? 'readonly title="Pente des altitudes calculées (verrouillée)"' : ''} aria-label="Pente de ${echapper(p.nom)} à ${echapper(s[j].nom)}"></td>
+        <td class="sep"><input type="text" data-clavier="chiffres" inputmode="text" class="calc" value="${f2(pf.auto?.mode && !arcDuCote ? penteCote(sommetsAffiches, i) : pente)}" data-pente="${i}" ${pf.auto?.mode || arcDuCote ? 'readonly title="Pente des altitudes calculées (verrouillée)"' : ''} aria-label="Pente de ${echapper(p.nom)} à ${echapper(s[j].nom)}"></td>
         ${coteP ? '<td colspan="3" class="centre"><small>côté partagé : pas de talus</small></td>'
     : `<td class="centre"><input type="checkbox" data-talus-on="${echapper(src.nom)}" ${t.on ? 'checked' : ''} aria-label="Talus de ${echapper(p.nom)} à ${echapper(s[j].nom)}"></td>
         <td><input type="text" class="hv" value="${echapper(t.deb)}" data-talus-deb="${echapper(src.nom)}" ${t.on ? '' : 'disabled'} aria-label="Talus en déblai (H:V)"></td>
@@ -664,7 +664,7 @@ export function ouvrirPlateformes({
     });
     for (const p of pf.interieurs) {
       lignes.push(`<tr class="ligne-point interieur ${etat.selPoint === p.nom ? 'choisi' : ''}"><td>${echapper(p.nom)} <small>intérieur</small></td>
-        <td><input type="text" inputmode="text" class="${p.calc ? 'calc' : ''}" value="${f3(p.alt)}" data-alt="${echapper(p.nom)}" aria-label="Altitude ${echapper(p.nom)}"></td>
+        <td><input type="text" data-clavier="chiffres" inputmode="text" class="${p.calc ? 'calc' : ''}" value="${f3(p.alt)}" data-alt="${echapper(p.nom)}" aria-label="Altitude ${echapper(p.nom)}"></td>
         <td></td><td class="sep" colspan="4"></td><td class="centre"><button type="button" class="bouton-lien" data-retirer-point="${echapper(p.nom)}" title="Retirer ce point intérieur">✕</button></td></tr>`);
     }
     // 0.377.0 (demande du 30.11) : changer plusieurs altitudes ou plusieurs talus d'un coup (cases cochées).
@@ -673,7 +673,7 @@ export function ouvrirPlateformes({
     const barreGroupe = `<div class="barre-groupe-pf">
       <button type="button" class="bouton-lien" data-action="cocher-tout-pf">Tout cocher</button>
       ${selectionTableau.size ? `<button type="button" class="bouton-lien" data-action="decocher-pf">Rien</button>` : ''}
-      ${nbP ? `<span><b>${nbP} point(s)</b> : altitude <input type="text" inputmode="text" class="hv-large" data-groupe-pf="alt" placeholder="412.350" aria-label="Altitude pour les points cochés"> ou Δ <input type="text" inputmode="text" class="hv" data-groupe-pf="dz" placeholder="+0.10" aria-label="Décalage pour les points cochés"> <button type="button" class="bouton-secondaire petit" data-action="groupe-alt">Appliquer</button></span>` : ''}
+      ${nbP ? `<span><b>${nbP} point(s)</b> : altitude <input type="text" data-clavier="chiffres" inputmode="text" class="hv-large" data-groupe-pf="alt" placeholder="412.350" aria-label="Altitude pour les points cochés"> ou Δ <input type="text" data-clavier="chiffres" inputmode="text" class="hv" data-groupe-pf="dz" placeholder="+0.10" aria-label="Décalage pour les points cochés"> <button type="button" class="bouton-secondaire petit" data-action="groupe-alt">Appliquer</button></span>` : ''}
       ${nbC ? `<span><b>${nbC} côté(s)</b> : talus <select data-groupe-pf="on" aria-label="Talus oui / non"><option value="">inchangé</option><option value="1">oui</option><option value="0">non</option></select> déblai <input type="text" class="hv" data-groupe-pf="deb" placeholder="3:2" aria-label="Talus en déblai (H:V)"> remblai <input type="text" class="hv" data-groupe-pf="rem" placeholder="2:1" aria-label="Talus en remblai (H:V)"> <button type="button" class="bouton-secondaire petit" data-action="groupe-talus">Appliquer</button></span>` : ''}
       ${selectionTableau.size ? '' : '<span class="aide-calage">Cochez des points ou des côtés pour les changer d\'un coup.</span>'}</div>`;
     z.innerHTML = `${barreGroupe}<table class="table-plateforme"><thead>
@@ -757,9 +757,9 @@ export function ouvrirPlateformes({
       ${e.ordre.length ? `<div class="totaux-etapes"><span>Somme des étapes</span><span class="deblai">D ${m3(tot.somme.deblai)}</span><span class="remblai">R ${m3(tot.somme.remblai)}</span>
         <span>Terrain → fin (d'un coup)</span>${tot.fin ? `<span class="deblai">D ${m3(tot.fin.deblai)}</span><span class="remblai">R ${m3(tot.fin.remblai)}</span>` : `<span class="aide-calage" style="grid-column:span 2">${tot.raison || '—'}</span>`}</div>` : ''}
       ${ouvrages().length ? `<h3>Ouvrages</h3><div class="liste-ouvrages">${ouvrages().map((o) => `<div class="ouvrage-ligne"><b>${echapper(o.nom)}</b>
-        <label>ép. <input type="text" class="hv" data-ouvrage="${echapper(o.id)}" data-champ-ouvrage="epaisseur" value="${f2(o.epaisseur)}"></label>
-        <label>bas <input type="text" class="hv-large" data-ouvrage="${echapper(o.id)}" data-champ-ouvrage="altBas" value="${f3(o.altBas)}"></label>
-        ${o.type === 'mur' ? `<label>haut. <input type="text" class="hv" data-ouvrage="${echapper(o.id)}" data-champ-ouvrage="hauteur" value="${f2(o.hauteur)}"></label>${o.ferme ? '' : `<button type="button" class="bouton-secondaire petit" data-inverser-mur="${echapper(o.id)}" title="Changer le côté du bâtiment">⇄</button>`}` : ''}
+        <label>ép. <input type="text" data-clavier="chiffres" class="hv" data-ouvrage="${echapper(o.id)}" data-champ-ouvrage="epaisseur" value="${f2(o.epaisseur)}"></label>
+        <label>bas <input type="text" data-clavier="chiffres" class="hv-large" data-ouvrage="${echapper(o.id)}" data-champ-ouvrage="altBas" value="${f3(o.altBas)}"></label>
+        ${o.type === 'mur' ? `<label>haut. <input type="text" data-clavier="chiffres" class="hv" data-ouvrage="${echapper(o.id)}" data-champ-ouvrage="hauteur" value="${f2(o.hauteur)}"></label>${o.ferme ? '' : `<button type="button" class="bouton-secondaire petit" data-inverser-mur="${echapper(o.id)}" title="Changer le côté du bâtiment">⇄</button>`}` : ''}
         <button type="button" class="bouton-lien" data-effacer-ouvrage="${echapper(o.id)}" title="Effacer cet ouvrage">✕</button></div>`).join('')}</div>` : ''}`;
       return;
     }
@@ -770,14 +770,14 @@ export function ouvrirPlateformes({
       altitudes: `${pf.surprof ? `<p class="aide-calage">${pf.surprof.genre === 'bosse' ? 'Sur-hauteur' : 'Sur-profondeur'} de ${echapper(liste().find((q) => q.id === pf.surprof.parentId)?.nom ?? '?')}</p>` : ''}
       <label class="champ-calage"><span>Les altitudes viennent</span><select data-auto="mode">
         ${[['', 'du tableau (tapées)'], ['altitude', 'd\'une altitude fixe'], ['decalage', 'de ce qui est dessous ± une épaisseur'], ['surface', 'd\'une surface (jusqu\'à un terrain)'], ['epouse', 'd\'une surface : la plateforme l\'épouse ± une épaisseur']].map(([v, t]) => `<option value="${v}" ${(pf.auto?.mode ?? '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      ${['altitude', 'decalage', 'epouse'].includes(pf.auto?.mode) ? `<label class="champ-calage"><span>${pf.auto.mode === 'altitude' ? 'Altitude (m)' : 'Épaisseur (m ; − = profondeur)'}</span><input type="text" inputmode="text" class="hv" data-auto="valeur" value="${f3(pf.auto.valeur)}"></label>` : ''}
+      ${['altitude', 'decalage', 'epouse'].includes(pf.auto?.mode) ? `<label class="champ-calage"><span>${pf.auto.mode === 'altitude' ? 'Altitude (m)' : 'Épaisseur (m ; − = profondeur)'}</span><input type="text" data-clavier="chiffres" inputmode="text" class="hv" data-auto="valeur" value="${f3(pf.auto.valeur)}"></label>` : ''}
       ${['surface', 'epouse'].includes(pf.auto?.mode) ? `<label class="champ-calage"><span>Surface</span><select data-auto="surfaceId"><option value="">— choisir —</option>${surfaces().map((x) => `<option value="${echapper(x.id)}" ${x.id === pf.auto.surfaceId ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}</select></label>` : ''}
       <h3>Delta Z</h3>
-      <div class="ligne-dz"><input type="text" inputmode="text" class="hv" data-champ="dz" value="0.000" aria-label="Delta Z en m"> m
+      <div class="ligne-dz"><input type="text" data-clavier="chiffres" inputmode="text" class="hv" data-champ="dz" value="0.000" aria-label="Delta Z en m"> m
         <select data-champ="dzQui" aria-label="À quoi appliquer"><option value="seule">Cette plateforme seule</option><option value="toutes">Avec les accrochées</option></select>
         <button type="button" class="bouton-secondaire petit" data-action="dz">Appliquer</button></div>`,
       talus: `<label class="champ-calage"><span>Posée sur (surface de référence)</span><select data-unite-ref="${echapper(u.id)}">${optionsReference(u.id, u.source.terrainId ?? null)}</select></label>
-      <label class="champ-calage"><span>Sur-largeur avant le talus (m)</span><input type="text" inputmode="text" class="hv" data-pf-nombre="surLargeur" value="${f2(pf.surLargeur ?? 0)}"></label>
+      <label class="champ-calage"><span>Sur-largeur avant le talus (m)</span><input type="text" data-clavier="chiffres" inputmode="text" class="hv" data-pf-nombre="surLargeur" value="${f2(pf.surLargeur ?? 0)}"></label>
       <p class="aide-calage">Talus de chaque côté : dans le tableau (cocher plusieurs lignes pour tout changer d'un coup).</p>
       ${r?.erreursTalus?.length ? `<p class="note-calage alerte">⚠ ${r.erreursTalus.map(echapper).join('<br>')}</p>` : ''}`,
       structure: `<label class="champ-calage"><span>De la bibliothèque</span><select data-structure="choisir"><option value="">— aucune / tapée —</option>${bibliothequeStructures().map((x) => `<option value="${echapper(x.id)}" ${x.id === pf.structure?.id ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}</select></label>
@@ -2016,8 +2016,8 @@ export function ouvrirPlateformes({
     const el = document.createElement('div');
     el.className = 'bulle-plateforme';
     // 0.307.0 : « pente » = { titre } : 2e champ « ou pente depuis le point d'avant (%) » ; valider(altitude, pente).
-    el.innerHTML = `<label>${echapper(titre)}<input type="text" inputmode="text" value="${echapper(valeur)}" data-bulle-champ="alt"></label>
-      ${pente ? `<label>${echapper(pente.titre)}<input type="text" inputmode="text" value="" placeholder="%" data-bulle-champ="pente" class="champ-pente-bulle"></label>` : ''}
+    el.innerHTML = `<label>${echapper(titre)}<input type="text" data-clavier="chiffres" inputmode="text" value="${echapper(valeur)}" data-bulle-champ="alt"></label>
+      ${pente ? `<label>${echapper(pente.titre)}<input type="text" data-clavier="chiffres" inputmode="text" value="" placeholder="%" data-bulle-champ="pente" class="champ-pente-bulle"></label>` : ''}
       ${memeQue != null ? `<button type="button" class="bouton-secondaire petit" data-bulle="meme" title="Même altitude que le point d'avant">= ${echapper(f3(memeQue))}</button>` : ''}
       <button type="button" class="bouton-principal petit" data-bulle="ok" title="Valider (Entrée)">✓</button>
       ${supprimer ? '<button type="button" class="bouton-secondaire petit" data-bulle="retirer" title="Retirer ce point (Suppr)">✕</button>' : ''}`;
