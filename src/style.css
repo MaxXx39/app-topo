@@ -15878,3 +15878,14 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .fenetre-utilisateur .liste-utilisateurs { display: flex; flex-wrap: wrap; gap: 6px; }
 .tableau-utilisateurs td .case { display: inline-flex; margin-right: 10px; }
 .tableau-utilisateurs input[type='text'] { min-width: 140px; }
+
+/* 0.378.0 : tuile de l'utilisateur (abréviation) à côté du nom du projet ; fenêtre de démarrage en 2 étapes. */
+.pastille-utilisateur { font-weight: 700; letter-spacing: 0.5px; cursor: pointer; }
+.pastille-utilisateur[hidden] { display: none; }
+.fenetre-demarrage .etape-demarrage { margin: 0 0 4px; }
+.fenetre-demarrage .liste-utilisateurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 55vh; overflow: auto; margin-top: 10px; }
+.fenetre-demarrage .tuile-utilisateur { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; }
+.fenetre-demarrage .tuile-utilisateur strong { font-size: 1.3rem; }
+.fenetre-demarrage .tuile-utilisateur span { font-size: 0.75rem; text-align: center; }
+.fenetre-demarrage .grand-choix-utilisateur { width: 100%; margin-bottom: 8px; }
+.fenetre-demarrage [data-choix] { width: 100%; margin-top: 8px; }
