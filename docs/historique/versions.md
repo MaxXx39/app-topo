@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.379.1 — Correction de la légende des Plans de chantier
+- Légende : une ligne à largeur propre (haie de 3 m) ne déborde plus de sa case (`largeurM` ignorée dans l'échantillon) ; un bloc réglable prend le nom de son dessin (« Arbre à protéger 8.0 m », « Portail coulissant 6.00 m » au lieu de « arbre », « portail ») et l'arbre à protéger a sa propre ligne (`elementsLegende`, `nomSymbole(cle, o)`).
+- Vu en faisant l'essai 2D / 3D d'un chantier d'immeuble (45 blocs de la bibliothèque sur une vraie parcelle) ; l'essai 3D reste hors de l'appli.
+
 ## 0.379.0 — Demandes du 01.12, lot 1 (fait) : utilisateurs, Réglages, mise en page, DXF, Plans de chantier, clavier
 - **Utilisateurs** (0.378.0) : nom + prénom + abréviation (2 lettres du nom + 1 du prénom, modifiable, ⚠ si doublon ; `topo/utilisateurs.js` : `separerNomPrenom`, `abreviationPour`, `abreviationsEnDouble`, `nomComplet`) ; accès par **dossiers ET projets** (`projets: [ids]`, `groupesVisibles`) ; liste de départ de 41 personnes (`topo/utilisateurs-depart.js`, bouton « Ajouter la liste de départ ») ; onglet Matériel › Utilisateurs refait (`materiel/utilisateurs.js`). **Matériel : « Responsable » devient « Utilisateur »** (même liste ; le champ du parc garde le nom `responsable` ; `nomsUtilisateurs()` ; `demanderChamps` accepte `liste`).
 - **Réglages** : l'onglet « Drive » devient **« Utilisateur »** (clé interne `drive`) : « ＋ Ajouter » (Expert) un utilisateur à la liste partagée, puis tout le Drive dessous ; la liste de l'utilisateur de la tablette vient de la liste partagée. **Tuile d'abréviation** à côté du nom du projet (`#pastille-utilisateur`, toucher = changer). **Ouverture en une fenêtre à 2 étapes** (`demanderDemarrage` : 1/2 qui, 2/2 continuer / ouvrir / nouveau). **Appui long (0,7 s) sur le bouton du récepteur** = relancer swipos (ou ouvrir la fenêtre s'il n'y a pas de réglages).
