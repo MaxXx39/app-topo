@@ -36,7 +36,8 @@ import { creerVueChantier } from './vue.js';
 import { listeGenres, apercuZone, apercuLigne } from './apercu.js';
 import { chargerBibliothequeBase, entreesBibliotheque, filtrerEntrees, CATEGORIES_SYMBOLES, symbolesDuDxf, ajouterSymbolesProjet } from './bibliotheque.js';
 import { dessinerVignette, symboleDeLObjet, CADRES_TEXTE, cadreDuTexte } from './dessin.js';
-import { geometrieCotation, lignesDuTexte, CATEGORIES_ZONE, STYLES_LIGNE, nouvelId } from '../topo/plan-chantier.js';
+import { geometrieCotation, lignesDuTexte, CATEGORIES_ZONE, STYLES_LIGNE, nouvelId, objetsVus } from '../topo/plan-chantier.js';
+import { webglDisponible } from '../vue3d/fenetre.js';
 import { SENS_DEVIATION, CLE_DEVIATION } from '../topo/panneau-deviation.js';
 import { CLE_PARKING } from '../topo/parking-dynamique.js';
 import { CLE_PORTAIL, GENRES_PORTAIL, PASSAGE_PORTAIL, reglagesPortail } from '../topo/portail-dynamique.js';
@@ -120,6 +121,7 @@ export function ouvrirPlansChantier({
   projet: projetDonne, modifie, plans: plansDonnes = () => [], points = () => [], listesPoints = null, surfaces = () => [], enregistrer: enregistrerFichier = null,
   auteur = () => '', lectureSeule = () => false, quandRetour = null, message = () => {},
   coupesProjet = () => [], // 0.370.0 : coupes tracées de la fenêtre Coupe [{ ...coupe, profils, optionsDessin }] (cadres « coupe du projet »)
+  outilsPlan = null, // 0.383.0 : fenêtre 3D commune du plan (main.js), ouverte dans cette page
 }) {
   // Le projet est relu à chaque fois (projet() ou objet) : l'appli peut le remplacer (Drive, Annuler général).
   const leProjet = typeof projetDonne === 'function' ? projetDonne : () => projetDonne;
@@ -269,7 +271,22 @@ export function ouvrirPlansChantier({
   document.addEventListener('topo-affaire-changee', rafraichirListeAffaire);
   document.addEventListener('topo-affaire-changee', majPastilleAffaire);
 
+  // 0.383.0 : la fenêtre 3D commune montre ce plan de chantier (phase choisie, ou toutes) avec ce que le plan principal
+  // montre (surfaces, bâtiments swisstopo, maquettes…) ; elle s'ouvre dans cette page.
+  outilsPlan?.entrer({
+    parent: page,
+    chantier: () => (plan() ? { id: plan().id, pc: plan(), objets: objetsVus(plan()).filter((o) => o.type !== 'construction') } : null),
+    bib: () => bib(),
+  });
+  function ouvrir3d() {
+    if (!outilsPlan) return message('3D : pas disponible ici.', 3000);
+    if (!webglDisponible()) return message('3D : cet appareil ne sait pas dessiner en 3D (WebGL).', 5000);
+    if (!plan()) return message('3D : choisis d\'abord un plan de chantier.', 4000);
+    outilsPlan.ouvrir3d();
+  }
+
   function fermer() {
+    outilsPlan?.sortir();
     document.removeEventListener('topo-affaire-changee', majPastilleAffaire);
     document.removeEventListener('topo-affaire-changee', rafraichirListeAffaire);
     fermee = true;
@@ -300,6 +317,7 @@ export function ouvrirPlansChantier({
     if (etat.dansGroupe && !groupeDe(plan(), etat.dansGroupe)) etat.dansGroupe = null;
     synchroniserPresentation(plan()); // 0.330.0 : la présentation choisie reprend les réglages de la feuille (toute seule)
     modifie();
+    outilsPlan?.rafraichir(); // 0.383.0 : la 3D suit les changements (si elle est ouverte)
   }
   function annuler() {
     const avant = pileAnnuler.pop();
@@ -2734,7 +2752,7 @@ export function ouvrirPlansChantier({
   /** Outils de l'onglet Dessin posés dans le bandeau du haut (sélection, annuler, tout voir) : libère le ruban. */
   function htmlOutilsDessinEntete() {
     const bt = (attrs, icone, titre, court) => `<button type="button" class="outil-ruban" ${attrs} title="${titre}" aria-label="${titre}">${ico(icone)}<span>${court}</span></button>`;
-    return `<span class="reglages-entete groupe-tete tete-affichage"><span class="mini-titre">Affichage</span><label class="champ-bande" title="Échelle d'impression 1 : (choisis dans la liste ou tape-la)"><span>Échelle 1 :</span><input type="text" inputmode="numeric" list="echelles-chantier" value="${plan()?.echelle ?? ECHELLE_PAPIER}" data-champ="echelle" aria-label="Échelle d'impression" size="6" autocomplete="off"></label><label class="case-bande" title="Décoché : symboles aux couleurs unies, sans dégradé ni ombre (écran et feuille)"><input type="checkbox" data-champ="rendu3d" ${plan()?.rendu3d === false ? '' : 'checked'}> <span>Effet 3D</span></label><label class="champ-bande" title="Texte des symboles, en mm sur le papier (0.355.0 : remonté dans Affichage)"><span>Texte (mm)</span><input type="number" min="0.5" max="12" step="0.5" value="${plan()?.tailleTexteMm ?? TAILLE_TEXTE_MM}" data-champ="tailleTexteMm" size="4" aria-label="Texte des symboles en mm sur le papier"></label></span><span class="groupe-tete tete-edition"><span class="mini-titre">Édition</span>${bt('data-outil="choisir"', ICONE_CHOISIR, 'Sélectionner', 'Choisir')}
+    return `<span class="reglages-entete groupe-tete tete-affichage"><span class="mini-titre">Affichage</span><label class="champ-bande" title="Échelle d'impression 1 : (choisis dans la liste ou tape-la)"><span>Échelle 1 :</span><input type="text" inputmode="numeric" list="echelles-chantier" value="${plan()?.echelle ?? ECHELLE_PAPIER}" data-champ="echelle" aria-label="Échelle d'impression" size="6" autocomplete="off"></label><label class="case-bande" title="Décoché : symboles aux couleurs unies, sans dégradé ni ombre (écran et feuille)"><input type="checkbox" data-champ="rendu3d" ${plan()?.rendu3d === false ? '' : 'checked'}> <span>Effet 3D</span></label><label class="champ-bande" title="Texte des symboles, en mm sur le papier (0.355.0 : remonté dans Affichage)"><span>Texte (mm)</span><input type="number" min="0.5" max="12" step="0.5" value="${plan()?.tailleTexteMm ?? TAILLE_TEXTE_MM}" data-champ="tailleTexteMm" size="4" aria-label="Texte des symboles en mm sur le papier"></label>${bt('data-action="vue-3d"', '<path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5Z"/><path d="M4 7.5L12 12L20 7.5M12 12V21"/>', 'Vue 3D du chantier (phase montrée)', '3D')}</span><span class="groupe-tete tete-edition"><span class="mini-titre">Édition</span>${bt('data-outil="choisir"', ICONE_CHOISIR, 'Sélectionner', 'Choisir')}
       ${bt('data-action="effacer"', '<path d="M5 5L19 19M19 5L5 19"/>', 'Effacer', 'Effacer')}
       ${bt('data-action="annuler"', '<path d="M9 14L4 9L9 4"/><path d="M4 9H14A6 6 0 0 1 14 21H11"/>', 'Annuler (Ctrl+Z)', 'Annuler')}
       ${bt('data-zoom="tout"', '<path d="M4 9V4H9M20 9V4H15M4 15V20H9M20 15V20H15"/>', 'Tout voir', 'Tout')}</span>`;
@@ -3938,6 +3956,7 @@ export function ouvrirPlansChantier({
       return;
     }
     if (b.dataset.action === 'decaler-choisi') return decalerChoisi();
+    if (b.dataset.action === 'vue-3d') return ouvrir3d();
     if (b.dataset.action === 'effacer') return supprimerChoisi();
     if (b.dataset.action === 'annuler') return annuler();
     if (b.dataset.action === 'hachure-outil-couleur-zone') {

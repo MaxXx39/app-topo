@@ -84,7 +84,7 @@ import { ouvrirMateriel as ouvrirPageMateriel } from './materiel/appli.js';
 import { ouvrirCalage as ouvrirPageCalage } from './calage/appli.js';
 import { ouvrirComparateur as ouvrirPageComparateur } from './comparateur/appli.js';
 import { ouvrirPlansChantier as ouvrirPagePlansChantier } from './plans-chantier/appli.js';
-import { lireChoixPlansChantier, ecrireChoixPlanChantier, preparerPlansChantier, dessinerPlansChantierSurPlan, bibliothequeChargee } from './plan/plans-chantier-plan.js';
+import { lireChoixPlansChantier, ecrireChoixPlanChantier, preparerPlansChantier, dessinerPlansChantierSurPlan, bibliothequeChargee, bibliothequePlansChantier } from './plan/plans-chantier-plan.js';
 import { ouvrirPlateformes as ouvrirPagePlateformes } from './plateformes/appli.js';
 import { ouvrirMetre as ouvrirPageMetre } from './metre/appli.js';
 import { bulle, installerAide } from './aide/bulles.js';
@@ -2157,6 +2157,7 @@ function ouvrirPlansChantier() {
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
     // 0.370.0 : coupes de la fenêtre Coupe, à poser sur une feuille (cadre « coupe du projet »).
     coupesProjet: () => projet.coupes.filter((c) => c.debut && c.fin).map((c) => fenetreCoupes?.pourPdf(c) ?? { ...c, profils: profilsDeCoupe(c) }),
+    outilsPlan, // 0.383.0 : bouton « 3D » : la fenêtre 3D commune, dans la page
   });
 }
 
@@ -2204,6 +2205,20 @@ const outilsPlan = {
     fenetre3d?.rafraichir?.();
   },
 };
+/**
+ * 0.383.0 : plans de chantier de la fenêtre 3D (Intermédiaire) : { chantiers: [{ id, pc, objets }], bib }. Depuis la page
+ * Plans de chantier : son plan et sa phase ; sinon les plans de chantier montrés sur le plan (menu « Plan »).
+ */
+function chantiersPour3d() {
+  if (!aAcces('intermediaire')) return {};
+  let chantiers;
+  if (contexteOutils?.chantier) chantiers = [contexteOutils.chantier()].filter((c) => c?.pc);
+  else if (contexteOutils) chantiers = [];
+  else chantiers = preparerPlansChantier((projet.plansChantier ?? []).filter((pc) => dansAffaire(projet, pc, 'planChantier')), lireChoixPlansChantier(projet.id)).dessin;
+  if (!chantiers.length) return {};
+  return { chantiers, bib: contexteOutils?.bib?.() ?? bibliothequePlansChantier(projet.symboles, () => fenetre3d?.rafraichir?.()) };
+}
+
 /** Surfaces des fenêtres Coupe et 3D : celles de la page (contexteOutils) ou celles montrées sur le plan. */
 function surfacesDesOutils() {
   if (!contexteOutils?.idsSurfaces) return surfacesAffichees();
@@ -8977,12 +8992,14 @@ fenetreCoupes = creerFenetreCoupes({
 fenetre3d = creerFenetre3d({
   obtenirParent: () => contexteOutils?.parent ?? document.body,
   obtenirDonnees: () => ({
-    surfaces: surfacesDesOutils().filter((s) => contexteOutils || estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
+    surfaces: surfacesDesOutils().filter((s) => contexteOutils?.idsSurfaces || estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
     maquettes: maquettesPourCoupe(projet.plansDxf),
     points: pointsAffiches ?? [],
     plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({ id: p.id, nom: p.nom, lignes: lignesDesPlans([p]) })),
     reseaux: projet.canalisations ?? [],
     coupes: projet.coupes ?? [],
+    // 0.383.0 : plans de chantier : celui de la page Plans de chantier (contexteOutils.chantier), sinon ceux montrés sur le plan
+    ...chantiersPour3d(),
   }),
   altitudeReference: altitudeReferenceCoupe,
   obtenirCartouche: () => cartoucheActif(projet),

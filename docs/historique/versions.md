@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.383.0 — Plans de chantier dans la fenêtre 3D commune (demande du 01.12, « ok go »)
+- Les modèles 3D (0.380 → 0.382) sont branchés dans la fenêtre 3D commune (`vue3d/fenetre.js`) : éléments `sorte: 'chantier'`, catégorie « Plans de chantier » (`categories.js`), un élément par plan × groupe (engins et véhicules, grues, installations et base vie, sécurité et signalisation, arbres, lignes, zones et tas) avec case et transparence.
+- `vue3d/chantier-3d.js` (sans three.js, testé) : poses MN95, altitude au sol = surface de référence (`altitudeReference`), sinon altitude la plus basse de la scène ; grue : clé du modèle, flèche, HSC, rotation + rotation de la flèche ; lignes en tronçons penchés comme le sol ; tas (`tasH`) ; zones = nappe au sol, zone « Bâtiment » avec Z bas / Z haut = volume. Textes, cotes, flèches, pistes : pas en 3D.
+- `vue3d/chantier-scene.js` : modèles (`modele3DBloc`, `modeleLigne3D`, `tas3D`), matériaux copiés par élément (la transparence d'un groupe ne touche pas les autres). Moteur : reflets doux (RoomEnvironment) ; un petit changement du cadre ne fait plus sauter la vue.
+- Plan principal : plans de chantier montrés (menu Plan, phase choisie). Appli Plans de chantier : bouton « 3D » (bandeau Affichage) = fenêtre commune dans la page (`outilsPlan.entrer({ chantier, bib })`), elle suit les changements.
+- Outil de dev : `outils-dev/fiches-3d/essai-chantier.html` (petit chantier sur un terrain en pente).
+- Pas fait : DXF 3D des plans de chantier ; compresseur n° 7 gardé tel quel (à confirmer).
+
 ## 0.382.0 — Corrections des planches 2D / 3D (retours du 01.12)
 - **Compacteurs d'après les photos Hamm** : tandem (HD 90i VV), mixte (bille + 4 pneus), à pneus (HP 180i) ; **nouveau bloc « Compacteur monocylindre (terrassement) »** (HC 160i, 2D + 3D, `symboles-divers.js`, ajouté à `symboles-base.json` par `mettre-a-jour-symboles.mjs`) ; 2 t **sans cabine**.
 - **Dumpers** : sur pneus type Wacker Neuson DW50 ; sur chenilles type Morooka MST-110CR (benne ouverte). **Finisseurs** Vögele Super 800 (ouvert) et Super 1900 (toit). **Fraiseuses** Wirtgen W 50 / W 100 / W 200. **Fourgon** = Iveco Daily plateau (photo). **Voitures** type Clio / Mégane. **Grue mobile** : crochet à la verticale sous le bout de la flèche.

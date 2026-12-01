@@ -92,7 +92,7 @@ Levé du 20/05/2026 (affaire 10 203), tolérance **0,5 %** : Stock 1 = 1636.197 
 - Mode des nouveautés décidé le 16.11 : liste d'implantation avec coches = Intermédiaire ; noms cachés de loin = tous ; « Contrôler » un plan = Intermédiaire (état visible dès Base) ; avertissements d'import = Expert.
 - **Code de sécurité** (`outils/code.js`, simple barrière, ne jamais l'écrire dans les bulles) : passer en Expert, nom de l'appareil, réglages NTRIP, roue ⚙ de Contrôle, prendre la main, listes partagées. Import de points de contrôle : sans code. « Relancer NTRIP » : sans code.
 
-## Fonctionnalités (état à la 0.382.0)
+## Fonctionnalités (état à la 0.383.0)
 Le détail version par version est dans `git log` ; ici seulement ce qui est en vigueur. Les noms entre `…` sont des repères pour `grep`.
 
 ### Navigation et en-tête
@@ -162,6 +162,7 @@ Le détail version par version est dans `git log` ; ici seulement ce qui est en 
 - **Windows** (`Topo.exe`, jamais lancé sur un vrai Windows) : sert l'appli web à `https://topo.appli/app-topo/` (ne jamais changer l'adresse) et glisse `pont-windows.js` ; port COM, NTRIP, Drive par identifiant « bureau » (secrets `GOOGLE_BUREAU_ID` / `GOOGLE_BUREAU_SECRET` à créer par l'utilisateur), fichiers dans Documents › Topo › Envois, mise à jour par la release `windows-derniere-version`. Pas fait : appareil photo, touche volume −, vibreur, batterie.
 
 ## Plans de chantier : état (28.11, 0.353.0)
+- **0.383.0** : **plans de chantier dans la fenêtre 3D commune** (Intermédiaire) : `vue3d/chantier-3d.js` (poses, groupes, sol = surface de référence) + `vue3d/chantier-scene.js` (modèles) ; catégorie « Plans de chantier » ; plan principal = plans de chantier montrés (phase du menu Plan) ; appli Plans de chantier = bouton « 3D » (Affichage), fenêtre dans la page. Pas en 3D : textes, cotes, flèches, pistes ; pas dans le DXF 3D.
 - **0.382.0** : corrections des planches (compacteurs Hamm + nouveau **compacteur monocylindre**, DW50, Morooka, Vögele, Wirtgen, Iveco plateau, voitures, base vie à étage selon les 8 poses, banche métal), réglages 3D (hauteur d'arbre, étages d'échafaudage, hauteur des parois), clôture = Heras en 3D, **tas de stock en 3D** (`vue3d/modeles/tas.js`).
 - **0.381.0** : **modèles 3D de toute la bibliothèque** (`src/vue3d/modeles/` : engins.js, familles.js, lignes-modeles.js, blocs.js) validés par **planches numérotées** (`outils-dev/fiches-3d/planches.html`, 165 objets) ; couleur principale = la plus présente (`couleurPrincipale`). Pas encore dans la fenêtre 3D.
 - **0.380.0** : **couleur de base d'un bloc** (`o.couleurBase`, `topo/couleur-bloc.js`, 2D + 3D) ; jaune Perrin `#f4b000` (à valider) ; **modèles 3D des engins** `src/vue3d/modeles/` (8 faits, à valider avec les fiches `outils-dev/fiches-3d/`, pas encore branchés dans la fenêtre 3D). Clavier : `pont-windows.js` ne sort plus le clavier Windows quand le clavier de Topo est actif (0.379.2).

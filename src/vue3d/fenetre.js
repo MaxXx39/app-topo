@@ -21,6 +21,7 @@ import { genererDxf3d } from './dxf-3d.js';
 import { nouvelleVue3d, reglagesDeLaVue } from './vues.js';
 import { rangerParCategorie, parEtape, REPLIEE_AU_DELA } from './categories.js';
 import { trianglesHorsEmprise } from '../topo/emprise-3d.js';
+import { elementsChantier } from './chantier-3d.js';
 
 const CLE_POSITION = 'topo-fenetre-3d'; // place et taille de la fenêtre flottante (par appareil)
 const CLE_REGLAGES = 'topo-vue3d'; // fond, grille, axes, exagération, couleurs, éléments cachés, transparences (par appareil)
@@ -65,6 +66,8 @@ function signatureDe(d) {
     (d.plans ?? []).map((p) => [p.id, p.lignes?.length ?? 0]),
     (d.reseaux ?? []).map((r) => [r.id, r.sommets?.length ?? 0, r.diametre]),
     (d.coupes ?? []).map((c) => [c.id, c.debut, c.fin, c.couleur]),
+    (d.chantiers ?? []).map((c) => [c.id, JSON.stringify(c.objets ?? [])]),
+    (d.bib ?? []).length,
   ]);
 }
 
@@ -257,6 +260,18 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     if (coupes.length) elements.push({ id: 'coupes', nom: `Coupes (${coupes.length})`, sorte: 'coupes', couleur: '#f97316', coupes: coupes.map((c) => ({ debut: c.debut, fin: c.fin, couleur: c.couleur ?? '#f97316' })) });
     // Cadre : sans les plans 2D (un cadastre peut couvrir des kilomètres) ; avec eux s'il n'y a rien d'autre.
     const sommets = elements.flatMap((e) => e.triangles?.flat() ?? e.points ?? e.tubes?.flatMap((t) => t.points) ?? []);
+    // 0.383.0 : plans de chantier (phase montrée) : engins, grues, installations… posés sur la surface de référence,
+    // sinon à l'altitude la plus basse de ce qui est montré.
+    const chantiers = d.chantiers ?? [];
+    if (chantiers.length) {
+      const altBas = sommets.length ? cadreDesSommets(sommets)?.altMin ?? 0 : 0;
+      const sol = (est, nord) => altitudeReference?.(est, nord) ?? null;
+      for (const e of elementsChantier(chantiers, d.bib ?? [], sol, altBas)) {
+        if (chantiers.length > 1) e.nom = `${e.plan} · ${e.nom}`;
+        elements.push(e);
+        sommets.push(...e.sommets);
+      }
+    }
     const plans = (d.plans ?? []).filter((p) => p.lignes?.length);
     const cadre = cadreDesSommets(sommets.length ? sommets : plans.flatMap((p) => p.lignes.flatMap((l) => l.points)));
     for (const p of plans) {
@@ -271,7 +286,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     const vide = fenetre.querySelector('.vide-3d');
     if (!elements.cadre || elements.length === 0) {
       vide.hidden = false;
-      vide.textContent = 'Rien à montrer en 3D : aucune surface, maquette, point ni plan montré sur le plan.';
+      vide.textContent = 'Rien à montrer en 3D : aucune surface, maquette, point, plan ni plan de chantier montré sur le plan.';
       return;
     }
     vide.hidden = true;
