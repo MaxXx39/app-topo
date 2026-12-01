@@ -41,6 +41,8 @@ import { SENS_DEVIATION, CLE_DEVIATION } from '../topo/panneau-deviation.js';
 import { CLE_PARKING } from '../topo/parking-dynamique.js';
 import { CLE_PORTAIL, GENRES_PORTAIL, PASSAGE_PORTAIL, reglagesPortail } from '../topo/portail-dynamique.js';
 import { CLE_POMPE, LONGUEUR_POMPE } from '../topo/pompe-dynamique.js';
+import { aCouleurDeBase } from '../topo/couleur-bloc.js';
+import { COULEUR_PERRIN } from '../topo/couleur-perrin.js';
 import { CLE_ARBRE, GENRES_ARBRE, TEINTES_ARBRE, DIAMETRE_ARBRE, CLOTURE_ARBRE, reglagesArbre } from '../topo/arbre-dynamique.js';
 import { ouvrirGestionPhases } from './gestion-phases.js';
 import { ouvrirFenetrePhases } from './fenetre-phases.js';
@@ -3440,7 +3442,9 @@ export function ouvrirPlansChantier({
     }
     const tourelle = sy?.pivote ? champNombre(sy.pivote.libelle ?? 'Rotation de la tourelle (par rapport au châssis)', 'prop', 'tourelle', o.tourelle ?? 0, -360, 360, 1, '°') : '';
     const etiq = `<label class="champ-calage"><span>Texte sur le bloc</span><input type="text" maxlength="40" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Bureaux" data-prop="etiquette"></label>`;
-    return `<p class="resume-chantier">${echapper(sy?.nom ?? 'Symbole introuvable')}</p>${dims}${tourelle}${etiq}${rotation}${orienter}`;
+    // 0.380.0 : couleur de base (le jaune des engins) : change le bloc en 2D et en 3D
+    const couleurBase = sy && aCouleurDeBase(sy.primitives) ? `<label class="champ-calage"><span>Couleur de base</span><span class="ligne-couleur-outil"><input type="color" value="${echapper(o.couleurBase ?? COULEUR_PERRIN)}" data-prop="couleurBase"><button type="button" class="bouton-secondaire petit" data-action="couleur-base-origine" title="Couleur d'origine du bloc">↺</button></span></label>` : '';
+    return `<p class="resume-chantier">${echapper(sy?.nom ?? 'Symbole introuvable')}</p>${dims}${tourelle}${couleurBase}${etiq}${rotation}${orienter}`;
   }
 
   /** Vignette d'une pose de la base-vie à étage. */
@@ -3824,6 +3828,14 @@ export function ouvrirPlansChantier({
       etat.dansGroupe = null;
       etat.choisi = b.dataset.choisir;
       return majTout();
+    }
+    if (b.dataset.action === 'couleur-base-origine') {
+      const o = p.objets.find((x) => x.id === etat.choisi);
+      if (!o?.couleurBase || !avantChangement()) return;
+      delete o.couleurBase;
+      enregistrer();
+      majPanneau();
+      return vue?.redessinerDessus();
     }
     if (b.dataset.action === 'multi-couleur-origine') {
       if (!avantChangement()) return;

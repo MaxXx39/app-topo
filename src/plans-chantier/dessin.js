@@ -15,6 +15,7 @@ import { grueDeLObjet, symboleDeLObjetPose } from '../topo/grue-mobile.js';
 import { nuance, primitivesEtage, chassisLibre, boiteSymbole, echelleDeLObjet, coteChassis } from '../topo/symboles.js';
 import { fondationGenerique } from '../topo/grue-fiche.js';
 import { secteursInterdits, azimutDe, centreDansDisque } from '../topo/survol-grue.js';
+import { primitivesRecolorees } from '../topo/couleur-bloc.js';
 
 const ecranDe = (d) => ([e, n]) => versEcran(e, n, d.vue);
 
@@ -1362,7 +1363,7 @@ export function dessinerSymbolePose(d, o) {
   }
   if (!s) return manquant(d, o, q);
   debut();
-  dessinerPrimitives(ctx, s.primitives, e, d.mm, opts);
+  dessinerPrimitives(ctx, o.couleurBase ? primitivesRecolorees(s.primitives, o.couleurBase, s.cle) : s.primitives, e, d.mm, opts); // 0.380.0 : couleur de base du bloc
   // 0.294.1 : texte libre au centre d'un bloc (ex. « Bureaux » sur un conteneur), même taille que les autres textes de symboles
   // 0.320.5 : le texte se décale par sa poignée (o.decalEtiq, repère du bloc)
   const [ex, ey] = o.decalEtiq ?? [0, 0];

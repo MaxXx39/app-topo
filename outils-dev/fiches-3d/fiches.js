@@ -5,9 +5,12 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { dessinerPrimitives } from '../../src/plans-chantier/dessin.js';
 import { MODELES_3D } from '../../src/vue3d/modeles/engins.js';
 import base from '../../src/plans-chantier/symboles-base.json';
+import { primitivesRecolorees } from '../../src/topo/couleur-bloc.js';
 
 const bib = base.symboles;
-const voulues = new URLSearchParams(location.search).get('cles')?.split(',') ?? Object.keys(MODELES_3D);
+const params = new URLSearchParams(location.search);
+const voulues = params.get('cles')?.split(',') ?? Object.keys(MODELES_3D);
+const couleur = params.get('couleur') || undefined; // couleur de base du bloc (sinon jaune Perrin)
 const zone = document.getElementById('fiches');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
@@ -60,7 +63,7 @@ function vue3D(canvas, objet, mode) {
     cam.lookAt(centre.x, centre.y, centre.z);
   } else {
     cam = new THREE.PerspectiveCamera(30, W / Hc, 0.1, 200);
-    cam.position.set(centre.x + R * 1.25, centre.y + R * 0.75, centre.z + R * 1.6); cam.lookAt(centre.x, centre.y * 0.8, centre.z);
+    cam.position.set(centre.x + R * 0.95, centre.y + R * 0.55, centre.z + R * 1.2); cam.lookAt(centre.x, centre.y * 0.8, centre.z);
   }
   renderer.render(scene, cam);
   const ctx = canvas.getContext('2d'); ctx.drawImage(renderer.domElement, 0, 0);
@@ -79,9 +82,9 @@ for (const cle of voulues) {
     <div class="vues"><div class="case grand"><span>3D : vue 3/4 avant</span><canvas data-v="persp"></canvas></div>
     <div class="case"><span>3D : côté</span><canvas data-v="cote"></canvas></div><div class="case"><span>3D : dessus (comparer au 2D)</span><canvas data-v="dessus"></canvas></div></div>`;
   zone.append(f);
-  dessiner2D(f.querySelector('[data-v="2d"]'), sym);
+  dessiner2D(f.querySelector('[data-v="2d"]'), couleur ? { ...sym, primitives: primitivesRecolorees(sym.primitives, couleur) } : sym);
   let taille;
-  for (const v of ['persp', 'cote', 'dessus']) taille = vue3D(f.querySelector(`[data-v="${v}"]`), def.creer(), v);
+  for (const v of ['persp', 'cote', 'dessus']) taille = vue3D(f.querySelector(`[data-v="${v}"]`), def.creer({ couleur }), v);
   f.querySelector('h1 small').textContent += ` · 3D : ${taille.x.toFixed(2)} × ${taille.z.toFixed(2)} × h ${taille.y.toFixed(2)} m`;
 }
 window.pret = true;

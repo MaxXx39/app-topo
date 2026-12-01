@@ -6,8 +6,13 @@
 import * as THREE from 'three';
 import { peinture, M, ajouter, boite, cylindre, barre, profil, vitre, roue, chenille, verin, gyrophare, retroviseur, plaqueTexte, godet } from './outils3d.js';
 
-const JAUNE = () => peinture('#e8a200', { rugosite: 0.42, vernis: 0.2 });
-const JAUNE_SOMBRE = () => peinture('#cf9400', { rugosite: 0.45, vernis: 0.3 });
+/** Jaune Perrin (jaune à peine orangé) : couleur de base des engins au départ ; un bloc peut en avoir une autre (couleurBase). */
+export { COULEUR_PERRIN } from '../../topo/couleur-perrin.js';
+import { COULEUR_PERRIN } from '../../topo/couleur-perrin.js';
+let BASE = COULEUR_PERRIN; // couleur de base du modèle en cours de fabrication (voir avecCouleur)
+const assombrir = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+const JAUNE = () => peinture(BASE, { rugosite: 0.42, vernis: 0.2 });
+const JAUNE_SOMBRE = () => peinture(assombrir(BASE, 0.85), { rugosite: 0.45, vernis: 0.3 });
 const GRIS_ENGIN = () => peinture('#33373c', { rugosite: 0.55, vernis: 0.2 });
 const BLANC_CAB = () => peinture('#f1f2f0', { rugosite: 0.3, vernis: 0.6 });
 
@@ -32,17 +37,31 @@ function cabineEngin(parent, l, h, p, x, y0, z, { couleur = JAUNE(), avantArrond
 // ------------------------------------------------------------------ Pelle sur chenilles 20 t (symbole 2,50 × 8,12 m)
 // Bras vers −y du symbole (+z) ; châssis inférieur centré à y = +1,95. Proportions d'une 20 t courante : chenilles de
 // 4,1 m, voie 2,5 m (patins 0,6 m), tourelle 2,5 m, cabine 2,95 m de haut, flèche 5,7 m, balancier 2,9 m.
-function pelle({ echelle = 1, chenillesSouples = false, lame = false, longueurChenille = 4.1, voie = 2.5, patin = 0.6, pivotZ = -1.95, poseBras = 'creuse' } = {}) {
+function pelle({ echelle = 1, chenillesSouples = false, lame = false, longueurChenille = 4.1, voie = 2.5, patin = 0.6, pivotZ = -1.95, poseBras = 'creuse', porteur = 'chenilles', texte = '20' } = {}) {
   const g = new THREE.Group(), J = JAUNE(), G = GRIS_ENGIN();
   const bas = new THREE.Group(); bas.position.z = pivotZ; g.add(bas);
-  for (const s of [-1, 1]) chenille(bas, s * (voie / 2 - patin / 2), longueurChenille - 0.8, 0.36, patin, { souple: chenillesSouples });
-  boite(bas, voie - 2 * patin + 0.1, 0.45, 1.6, G, 0, 0.62, 0, 0.06); // châssis central
-  cylindre(bas, 0.72, 0.22, M.noir, 'y', 0, 0.92, 0, 32); // couronne d'orientation
-  if (lame) { // lame de remblayage devant (côté bras)
-    boite(bas, voie + 0.05, 0.42, 0.14, J, 0, 0.3, longueurChenille / 2 + 0.25, 0.03);
-    for (const s of [-0.5, 0.5]) barre(bas, [s * voie * 0.6, 0.45, longueurChenille / 2 + 0.2], [s * voie * 0.35, 0.6, longueurChenille / 2 - 0.4], 0.12, J);
+  let hautTourelle = 1.03;
+  if (porteur === 'pneus') {
+    // porteur de pelle sur pneus : châssis-caisson, 2 essieux à roues jumelées, lame d'un côté, stabilisateurs de l'autre
+    hautTourelle = 1.45;
+    boite(bas, 1.15, 0.62, 3.4, G, 0, 0.98, 0, 0.08);
+    for (const z of [-1.15, 1.15]) { boite(bas, 2.2, 0.28, 0.42, G, 0, 0.55, z, 0.05); for (const sx of [-1, 1]) roue(bas, 0.5, 0.29, sx * 0.93, z, { crampons: 'chantier', jumelee: true, cote: sx }); }
+    for (const sx of [-1, 1]) for (const z of [-1.15, 1.15]) boite(bas, 0.66, 0.06, 1.15, G, sx * 0.93, 1.06, z, 0.02); // garde-boue
+    boite(bas, voie + 0.05, 0.5, 0.16, J, 0, 0.35, 2.05, 0.03); // lame avant (côté bras)
+    for (const sx of [-0.55, 0.55]) barre(bas, [sx, 0.55, 2.0], [sx * 0.7, 0.85, 1.45], 0.13, J);
+    for (const sx of [-1, 1]) { barre(bas, [sx * 0.5, 0.95, -1.75], [sx * 1.1, 0.12, -2.05], 0.16, J); boite(bas, 0.42, 0.06, 0.42, M.acierSombre, sx * 1.12, 0.03, -2.08, 0.02); verin(bas, [sx * 0.35, 1.15, -1.6], [sx * 0.95, 0.45, -1.95], 0.05); } // stabilisateurs
+    for (let i = 0; i < 3; i++) boite(bas, 0.5, 0.04, 0.2, M.acierSombre, 0.75, 0.5 + i * 0.3, -0.3, 0.01); // marchepieds
+    cylindre(bas, 0.72, 0.2, M.noir, 'y', 0, 1.36, 0, 32);
+  } else {
+    for (const s2 of [-1, 1]) chenille(bas, s2 * (voie / 2 - patin / 2), longueurChenille - 0.8, 0.36, patin, { souple: chenillesSouples });
+    boite(bas, voie - 2 * patin + 0.1, 0.45, 1.6, G, 0, 0.62, 0, 0.06); // châssis central
+    cylindre(bas, 0.72, 0.22, M.noir, 'y', 0, 0.92, 0, 32); // couronne d'orientation
   }
-  const haut = new THREE.Group(); haut.position.set(0, 1.03, pivotZ); g.add(haut);
+  if (lame && porteur !== 'pneus') { // lame de remblayage devant (côté bras)
+    boite(bas, voie + 0.05, 0.42, 0.14, J, 0, 0.3, longueurChenille / 2 + 0.25, 0.03);
+    for (const s2 of [-0.5, 0.5]) barre(bas, [s2 * voie * 0.6, 0.45, longueurChenille / 2 + 0.2], [s2 * voie * 0.35, 0.6, longueurChenille / 2 - 0.4], 0.12, J);
+  }
+  const haut = new THREE.Group(); haut.position.set(0, hautTourelle, pivotZ); g.add(haut);
   // plateforme, capot moteur, contrepoids arrondi
   boite(haut, voie, 0.18, 3.0, G, 0, 0.09, -0.25, 0.03);
   profil(haut, [[-1.75, 0.18], [0.35, 0.18], [0.35, 1.05], [-0.6, 1.12], [-1.55, 1.08], [-1.85, 0.85]], voie - 0.15, J, -0.02, 0.06); // capot
@@ -52,7 +71,7 @@ function pelle({ echelle = 1, chenillesSouples = false, lame = false, longueurCh
     const geo = new THREE.ExtrudeGeometry(f, { depth: 0.85, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 3 }); geo.rotateX(Math.PI / 2);
     const cp = ajouter(haut, geo, G, 0, 1.06, -1.55);
     void cp;
-    plaqueTexte(haut, '20', 0.4, 0.22, voie / 2 + 0.03, 0.75, -1.9, Math.PI / 2, { fond: '#33373c', encre: '#f2b300' });
+    plaqueTexte(haut, texte, 0.4, 0.22, voie / 2 + 0.03, 0.75, -1.9, Math.PI / 2, { fond: '#33373c', encre: BASE });
   }
   for (let i = 0; i < 7; i++) boite(haut, 0.75, 0.02, 0.05, M.noir, -0.55, 1.13, -0.95 + i * 0.12, 0.005); // grille du capot
   cylindre(haut, 0.06, 0.45, M.acier, 'y', -0.85, 1.35, -0.55, 12); // échappement
@@ -91,66 +110,62 @@ function pelle({ echelle = 1, chenillesSouples = false, lame = false, longueurCh
   return g;
 }
 
-// ------------------------------------------------------------------ Mini-pelle 5 t (symbole 2,00 × 4,86 m)
+// ------------------------------------------------------------------ Mini-pelle 5 t (symbole 2,00 × 4,86 m, bras vers −y = +z)
+// D'après une 5 t courante : chenilles caoutchouc (voie 1,95 m), tourelle compacte à rayon court (arrière arrondi au seul
+// contrepoids), capot moteur à droite, cabine fermée à gauche, chape d'orientation de flèche, lame de remblai devant.
 function minipelle() {
   const g = new THREE.Group(), J = JAUNE(), G = GRIS_ENGIN();
   const bas = new THREE.Group(); bas.position.z = -1.1; g.add(bas);
-  for (const s of [-1, 1]) chenille(bas, s * 0.78, 1.65, 0.26, 0.4, { souple: true });
-  boite(bas, 1.1, 0.32, 1.2, G, 0, 0.45, 0, 0.05);
-  boite(bas, 2.0, 0.36, 0.14, J, 0, 0.26, 1.55, 0.03); // lame
-  for (const s of [-0.4, 0.4]) barre(bas, [s, 0.35, 1.5], [s * 0.6, 0.5, 0.7], 0.1, J);
-  cylindre(bas, 0.48, 0.15, M.noir, 'y', 0, 0.66, 0, 28);
-  const haut = new THREE.Group(); haut.position.set(0, 0.74, -1.1); g.add(haut);
-  { const f = new THREE.Shape(); f.absarc(0, 0, 0.95, 0, Math.PI * 2, false); const geo = new THREE.ExtrudeGeometry(f, { depth: 0.75, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 3, curveSegments: 32 }); geo.rotateX(Math.PI / 2); ajouter(haut, geo, J, 0, 0.8, -0.1); }
-  boite(haut, 1.7, 0.3, 0.6, G, 0, 0.62, -0.75, 0.08); // contrepoids
-  cabineEngin(haut, 0.95, 1.45, 1.05, 0.38, 0.78, 0.05);
-  gyrophare(haut, 0.38, 2.32, -0.2);
-  // bras avec chape pivotante
-  const pied = new THREE.Group(); pied.position.set(-0.3, 0.55, 0.8); haut.add(pied);
-  boite(pied, 0.35, 0.4, 0.3, G, 0, 0, 0, 0.04);
-  const fl = new THREE.Group(); pied.add(fl); fl.rotation.x = -0.75;
-  profil(fl, [[0, -0.15], [1.4, -0.24], [2.45, -0.16], [2.55, 0.1], [1.3, 0.26], [0, 0.17]], 0.26, J, 0, 0.03);
-  const ba = new THREE.Group(); ba.position.set(0, 0, 2.5); fl.add(ba); ba.rotation.x = 2.05;
-  profil(ba, [[-0.2, -0.11], [1.45, -0.09], [1.5, 0.08], [0, 0.16], [-0.25, 0.14]], 0.22, J, 0, 0.03);
-  const go = new THREE.Group(); go.position.set(0, 0, 1.47); ba.add(go); go.rotation.x = -0.9;
-  { const s = new THREE.Shape(); s.moveTo(0, 0.05); s.absarc(0.02, -0.25, 0.3, Math.PI * 0.52, -Math.PI * 0.62, true); s.lineTo(-0.1, -0.52); s.lineTo(-0.08, 0.03); s.closePath(); const geo = new THREE.ExtrudeGeometry(s, { depth: 0.55, bevelEnabled: false }); geo.translate(0, 0, -0.275); geo.rotateY(-Math.PI / 2); ajouter(go, geo, peinture('#3d4247', { metal: 0.4, vernis: 0 })); }
-  verin(fl, [0, 0.3, 0.4], [0, 0.22, 2.6], 0.05);
-  verin(haut, [-0.3, 0.3, 0.95], [-0.3, 1.25, 1.55], 0.055);
+  for (const sx of [-1, 1]) chenille(bas, sx * 0.79, 1.6, 0.25, 0.4, { souple: true, couleurChassis: J });
+  boite(bas, 1.1, 0.34, 1.3, J, 0, 0.47, 0, 0.06);
+  boite(bas, 1.98, 0.38, 0.12, J, 0, 0.27, 1.5, 0.03); // lame
+  boite(bas, 1.98, 0.06, 0.18, M.acier, 0, 0.05, 1.53, 0.01);
+  for (const sx of [-0.45, 0.45]) boite(bas, 0.12, 0.22, 0.7, J, sx, 0.45, 1.15, 0.03);
+  verin(bas, [0, 0.55, 0.55], [0, 0.42, 1.35], 0.05);
+  cylindre(bas, 0.5, 0.14, M.noir, 'y', 0, 0.68, 0, 28);
+  const haut = new THREE.Group(); haut.position.set(0, 0.75, -1.1); g.add(haut);
+  { // tourelle vue de dessus : avant droit, côtés droits, arrière en arc (rayon court), extrudée vers le haut
+    const f = new THREE.Shape(), w = 0.97;
+    f.moveTo(-w, 0.75); f.lineTo(w, 0.75); f.lineTo(w, -0.25); f.absarc(0, -0.25, w, 0, -Math.PI, true); f.lineTo(-w, 0.75);
+    const geo = new THREE.ExtrudeGeometry(f, { depth: 0.12, bevelEnabled: false, curveSegments: 24 }); geo.rotateX(Math.PI / 2);
+    ajouter(haut, geo, G, 0, 0.12, 0);
+    const c = new THREE.Shape(); c.moveTo(-w, -0.25); c.lineTo(w, -0.25); c.absarc(0, -0.25, w, 0, -Math.PI, true);
+    const gc = new THREE.ExtrudeGeometry(c, { depth: 0.62, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 24 }); gc.rotateX(Math.PI / 2);
+    ajouter(haut, gc, G, 0, 0.78, 0); // contrepoids
+  }
+  profil(haut, [[-0.9, 0.12], [0.62, 0.12], [0.62, 0.62], [0.45, 0.92], [-0.75, 0.98], [-0.95, 0.75]], 0.78, J, -0.55, 0.06); // capot moteur (droite)
+  for (let i = 0; i < 5; i++) boite(haut, 0.5, 0.02, 0.04, M.noir, -0.55, 0.99, -0.55 + i * 0.11, 0.005);
+  cylindre(haut, 0.04, 0.3, M.acier, 'y', -0.85, 1.1, -0.65, 10);
+  const cab = cabineEngin(haut, 1.0, 1.42, 1.25, 0.42, 0.12, 0.05);
+  void cab;
+  gyrophare(haut, 0.42, 1.68, -0.35);
+  retroviseur(haut, 0.92, 1.25, 0.6, 1);
+  // chape d'orientation + bras
+  boite(haut, 0.45, 0.5, 0.35, J, -0.3, 0.4, 0.85, 0.05);
+  const pied = new THREE.Group(); pied.position.set(-0.3, 0.6, 1.0); haut.add(pied);
+  const fl = new THREE.Group(); pied.add(fl); fl.rotation.x = -0.7;
+  profil(fl, [[0, -0.15], [1.35, -0.25], [2.4, -0.17], [2.5, 0.1], [2.3, 0.2], [1.25, 0.27], [0, 0.17]], 0.3, J, 0, 0.03);
+  for (let i = 0; i < 2; i++) barre(fl, [0.17, 0.05, 0.3 + i * 0.08], [0.17, 0.15, 2.3], 0.025, M.noir, true);
+  const ba = new THREE.Group(); ba.position.set(0, 0, 2.45); fl.add(ba); ba.rotation.x = 2.0;
+  profil(ba, [[-0.22, -0.11], [1.45, -0.08], [1.5, 0.08], [0.1, 0.17], [-0.25, 0.14]], 0.24, J, 0, 0.03);
+  const go = new THREE.Group(); go.position.set(0, 0, 1.47); ba.add(go); go.rotation.x = -1.0;
+  { const gd = godet(go, 0.6, 0.5, 0.45, peinture('#3d4247', { metal: 0.4, vernis: 0 }), { dents: 4 }); gd.rotation.x = Math.PI * 0.55; gd.position.set(0, 0.05, -0.1); }
+  verin(fl, [0, 0.32, 0.45], [0, 0.24, 2.55], 0.045);
+  verin(haut, [-0.3, 0.35, 1.05], [-0.3, 1.05, 1.75], 0.055);
+  verin(ba, [0, 0.2, 0.15], [0, 0.17, 1.3], 0.04);
   return g;
 }
 
 // ------------------------------------------------------------------ Pelle sur pneus (symbole 8,50 × 2,59 m, bras vers −x)
+// Même tourelle moderne que la pelle sur chenilles, sur un porteur à pneus (2 essieux, roues jumelées, lame, stabilisateurs).
 function pellePneus() {
-  const g = new THREE.Group(), J = JAUNE(), G = GRIS_ENGIN();
-  const engin = new THREE.Group(); engin.rotation.y = -Math.PI / 2; engin.position.x = 1.6; g.add(engin); // le bras (+z du modèle) part vers −x
-  // châssis sur 2 essieux, roues jumelées, stabilisateurs / lame à l'arrière
-  boite(engin, 1.0, 0.5, 3.6, G, 0, 0.85, -0.1, 0.06);
-  for (const z of [-1.25, 1.25]) for (const s of [-1, 1]) roue(engin, 0.5, 0.3, s * 0.95, z, { crampons: 'chantier', jumelee: true, cote: s });
-  for (const z of [-1.25, 1.25]) boite(engin, 2.0, 0.22, 0.4, G, 0, 0.55, z, 0.04);
-  boite(engin, 2.59, 0.42, 0.14, J, 0, 0.35, -2.45, 0.03); // lame arrière
-  for (const s of [-0.6, 0.6]) barre(engin, [s, 0.5, -2.4], [s * 0.6, 0.85, -1.6], 0.12, J);
-  cylindre(engin, 0.68, 0.2, M.noir, 'y', 0, 1.18, 0, 30);
-  const haut = new THREE.Group(); haut.position.set(0, 1.28, 0); engin.add(haut);
-  boite(haut, 2.5, 0.18, 2.9, G, 0, 0.09, -0.3, 0.03);
-  profil(haut, [[-1.6, 0.18], [0.25, 0.18], [0.25, 1.0], [-0.6, 1.08], [-1.45, 1.03], [-1.7, 0.8]], 2.4, J, -0.03, 0.06);
-  boite(haut, 2.45, 0.85, 0.5, G, 0, 0.6, -1.7, 0.12);
-  cabineEngin(haut, 0.98, 1.6, 1.5, 0.72, 0.18, 0.5);
-  gyrophare(haut, 0.72, 1.92, 0.2);
-  retroviseur(haut, 1.22, 1.5, 1.2, 1);
-  const pied = new THREE.Group(); pied.position.set(-0.15, 0.55, 0.5); haut.add(pied);
-  const fl = new THREE.Group(); pied.add(fl); fl.rotation.x = -0.3; // flèche biarticulée (deux parties)
-  profil(fl, [[0, -0.28], [2.9, -0.32], [3.0, 0.2], [0, 0.3]], 0.48, J, 0, 0.05);
-  const fl2 = new THREE.Group(); fl2.position.set(0, 0, 2.95); fl.add(fl2); fl2.rotation.x = 0.35;
-  profil(fl2, [[0, -0.22], [2.4, -0.25], [2.5, 0.18], [0, 0.25]], 0.44, J, 0, 0.05);
-  const ba = new THREE.Group(); ba.position.set(0, 0, 2.45); fl2.add(ba); ba.rotation.x = 1.55;
-  profil(ba, [[-0.3, -0.18], [2.4, -0.14], [2.45, 0.12], [0, 0.24]], 0.38, J, 0, 0.04);
-  const go = new THREE.Group(); go.position.set(0, 0, 2.4); ba.add(go); go.rotation.x = -0.9;
-  { const s = new THREE.Shape(); s.moveTo(0, 0.08); s.absarc(0.04, -0.4, 0.48, Math.PI * 0.52, -Math.PI * 0.62, true); s.lineTo(-0.16, -0.85); s.lineTo(-0.12, 0.04); s.closePath(); const geo = new THREE.ExtrudeGeometry(s, { depth: 0.9, bevelEnabled: false }); geo.translate(0, 0, -0.45); geo.rotateY(-Math.PI / 2); ajouter(go, geo, peinture('#3d4247', { metal: 0.4, vernis: 0 })); }
-  verin(fl, [0, -0.4, 0.4], [0, -0.35, 2.6], 0.07);
-  verin(fl2, [0, 0.35, 0.2], [0, 0.3, 2.3], 0.06);
+  const g = new THREE.Group();
+  const m = pelle({ porteur: 'pneus', pivotZ: -1.6, voie: 2.5, poseBras: 'creuse', texte: '15' });
+  m.scale.setScalar(0.9);
+  m.rotation.y = -Math.PI / 2; // le bras (+z du modèle) part vers −x, comme le bloc 2D
+  g.add(m);
   return g;
 }
-
 // ------------------------------------------------------------------ Chargeuse compacte articulée (symbole 6,35 × 1,88 m, godet vers +x)
 function chargeuse() {
   const g = new THREE.Group(), J = JAUNE(), G = GRIS_ENGIN();
@@ -179,50 +194,77 @@ function chargeuse() {
 }
 
 // ------------------------------------------------------------------ Dumper de chantier 6 t (symbole 2,06 × 4,27 m, benne vers −y = +z)
+// D'après un dumper 6 t à benne frontale courant : 4 grosses roues égales, châssis articulé au milieu, benne haute à l'avant
+// (bord avant plus bas), poste de conduite à l'arrière au-dessus du moteur, arceau de sécurité 2 montants, capot incliné.
 function dumper({ plein = true } = {}) {
-  const g = new THREE.Group(), J = JAUNE(), G = GRIS_ENGIN(), R = 0.62;
-  for (const z of [-1.25, 1.15]) for (const s of [-1, 1]) roue(g, R, 0.5, s * 0.77, z, { crampons: 'chantier', cote: s });
-  boite(g, 0.9, 0.45, 3.4, G, 0, 0.75, 0, 0.06);
-  // benne à l'avant (+z), basculante, en trapèze
-  const bz = 1.1;
-  profil(g, [[bz - 1.0, 0.95], [bz + 1.0, 0.95], [bz + 1.05, 1.15], [bz + 0.9, 1.95], [bz - 1.05, 1.95], [bz - 0.95, 1.25]], 2.0, J, 0, 0.05);
-  if (plein) { const tas = new THREE.Group(); g.add(tas); const gr = peinture('#8a7d6e', { rugosite: 1, metal: 0, vernis: 0 }); for (let i = 0; i < 9; i++) { const b = ajouter(tas, new THREE.SphereGeometry(0.42, 12, 8), gr, -0.55 + (i % 3) * 0.55, 1.95, bz - 0.6 + Math.floor(i / 3) * 0.6); b.scale.y = 0.55; } }
-  // arrière : moteur, siège sous arceau de sécurité
-  profil(g, [[-2.1, 0.8], [-0.2, 0.8], [-0.2, 1.4], [-1.9, 1.45], [-2.13, 1.2]], 1.25, G, 0, 0.08);
-  boite(g, 0.5, 0.12, 0.5, M.noir, 0, 1.6, -0.6, 0.04); boite(g, 0.5, 0.55, 0.12, M.noir, 0, 1.9, -0.85, 0.04); // siège
-  cylindre(g, 0.18, 0.04, M.noir, 'z', 0, 1.95, -0.1, 20).rotation.x = -0.9; // volant
-  for (const s of [-1, 1]) barre(g, [s * 0.65, 1.4, -1.0], [s * 0.65, 2.6, -1.0], 0.09, J, true);
-  barre(g, [-0.65, 2.6, -1.0], [0.65, 2.6, -1.0], 0.09, J, true);
-  gyrophare(g, 0, 2.66, -1.0);
-  for (const s of [-1, 1]) { boite(g, 0.56, 0.08, 1.1, J, s * 0.77, R * 2 + 0.05, -1.25, 0.03); boite(g, 0.1, 0.06, 0.04, M.feuRouge, s * 0.45, 1.3, -2.14, 0.01); }
+  const g = new THREE.Group(), J = JAUNE(), G = GRIS_ENGIN(), R = 0.66, voie = 1.54;
+  // avant : roues, châssis, benne
+  for (const sx of [-1, 1]) { roue(g, R, 0.5, sx * voie / 2, 1.2, { crampons: 'chantier', cote: sx }); roue(g, R, 0.5, sx * voie / 2, -1.25, { crampons: 'chantier', cote: sx }); }
+  boite(g, 0.95, 0.42, 1.7, G, 0, 0.82, 0.95, 0.06);
+  boite(g, 0.55, 0.45, 0.5, G, 0, 0.82, -0.05, 0.06); // articulation
+  boite(g, 1.05, 0.5, 1.9, G, 0, 0.88, -1.15, 0.06);
+  const benne = new THREE.Group(); benne.position.set(0, 1.12, 1.15); g.add(benne);
+  { // benne : fond incliné, côtés en trapèze, bord avant plus bas, rebord renforcé
+    const prof = [[-1.0, 0.05], [0.65, 0.0], [1.08, 0.55], [1.02, 0.72], [-0.9, 1.25], [-1.1, 1.2]];
+    profil(benne, prof, 2.05, J, 0, 0.05);
+    boite(benne, 2.1, 0.08, 0.1, JAUNE_SOMBRE(), 0, 0.72, 1.05, 0.02);
+    for (const sx of [-1, 1]) boite(benne, 0.05, 0.12, 1.9, JAUNE_SOMBRE(), sx * 1.03, 0.95, -0.15, 0.01);
+    verin(g, [0, 0.95, 0.35], [0, 1.5, 0.75], 0.07);
+    if (plein) { const gr = peinture('#8a7d6e', { rugosite: 1, metal: 0, vernis: 0 }); for (let i = 0; i < 8; i++) { const b = ajouter(benne, new THREE.SphereGeometry(0.45, 12, 8), gr, -0.5 + (i % 3) * 0.5, 1.05, -0.65 + Math.floor(i / 3) * 0.6); b.scale.y = 0.5; } }
+  }
+  // arrière : capot moteur, poste de conduite, arceau, garde-boue
+  profil(g, [[-2.13, 0.9], [-0.35, 0.9], [-0.3, 1.25], [-0.75, 1.35], [-1.95, 1.55], [-2.13, 1.4]], 1.4, J, 0, 0.08);
+  for (let i = 0; i < 6; i++) boite(g, 0.8, 0.02, 0.05, M.noir, 0, 1.58 - i * 0.02, -1.85 + i * 0.1, 0.005);
+  for (const sx of [-1, 1]) { profil(g, [[-1.85, 1.25], [-0.7, 1.25], [-0.75, 1.42], [-1.8, 1.42]], 0.55, J, sx * voie / 2, 0.03); boite(g, 0.12, 0.08, 0.04, M.feuRouge, sx * 0.55, 1.35, -2.15, 0.01); }
+  boite(g, 0.6, 0.12, 0.55, M.noir, 0, 1.62, -0.75, 0.05); boite(g, 0.6, 0.62, 0.14, M.noir, 0, 1.98, -1.05, 0.05); // siège
+  boite(g, 0.4, 0.55, 0.3, G, 0, 1.6, -0.2, 0.05); cylindre(g, 0.19, 0.035, M.noir, 'z', 0, 2.0, -0.28, 22).rotation.x = -0.6; // colonne + volant
+  for (const sx of [-1, 1]) barre(g, [sx * 0.62, 1.4, -1.25], [sx * 0.62, 2.7, -1.25], 0.1, J, true);
+  barre(g, [-0.62, 2.7, -1.25], [0.62, 2.7, -1.25], 0.1, J, true);
+  for (const sx of [-1, 1]) barre(g, [sx * 0.62, 1.95, -1.25], [sx * 0.62, 1.45, -1.75], 0.06, J, true);
+  gyrophare(g, 0, 2.75, -1.25);
+  for (const sx of [-1, 1]) boite(g, 0.16, 0.08, 0.05, M.phare, sx * 0.4, 2.62, -1.2, 0.02);
   return g;
 }
 
 // ------------------------------------------------------------------ Camion 8 × 4 (symbole 3,24 × 8,37 m avec les rétroviseurs ; cabine à −y = +z)
+// Cabine de camion de chantier « type Scania » (forme générale seulement, sans logo) : face avant haute et plate aux coins
+// arrondis, grand pare-brise, calandre noire à lamelles, pare-chocs acier noir avec les phares dans les coins, plaque de
+// protection sous le pare-chocs, pare-soleil, grands rétroviseurs, marches noires sous la porte. Avant de la cabine à z = 0.
 function cabineCamion(parent, couleur, avant) {
   const c = new THREE.Group(); c.position.z = avant; parent.add(c);
-  const CAB = peinture(couleur, { rugosite: 0.25, vernis: 0.8 });
-  // caisse de cabine : profil de côté (pare-brise incliné, toit haut), z vers l'avant depuis la face avant (z = 0)
-  profil(c, [[-2.25, 1.05], [0, 1.05], [0.02, 2.0], [-0.12, 2.95], [-0.25, 3.12], [-2.15, 3.15], [-2.25, 2.9]], 2.5, CAB, 0, 0.14);
-  profil(c, [[-1.55, 3.12], [-0.45, 3.12], [-0.9, 3.55], [-1.5, 3.58]], 2.2, CAB, 0, 0.08); // déflecteur de toit
-  vitre(c, 2.2, 0.88, 0, 2.47, 0.1, 'z+', 0.15);
-  boite(c, 2.36, 0.08, 0.06, M.noir, 0, 2.02, 0.05, 0.01); // joint bas du pare-brise
-  barre(c, [-0.45, 2.1, 0.07], [0.05, 2.75, -0.02], 0.02, M.noir, true); barre(c, [0.5, 2.1, 0.07], [1.0, 2.75, -0.02], 0.02, M.noir, true); // essuie-glaces
-  for (const s of [-1, 1]) {
-    vitre(c, 1.1, 0.8, s * 1.265, 2.4, -0.75, s > 0 ? 'x+' : 'x-');
-    boite(c, 0.02, 1.95, 0.025, M.noir, s * 1.265, 2.05, -1.35, 0.005); boite(c, 0.02, 0.025, 1.25, M.noir, s * 1.265, 1.25, -0.72, 0.005); // contour de la porte
-    boite(c, 0.04, 0.04, 0.22, M.chrome, s * 1.28, 1.8, -1.15, 0.01); // poignée
-    vitre(c, 0.5, 0.45, s * 1.265, 2.45, -1.75, s > 0 ? 'x+' : 'x-'); // vitre de couchette
+  const CAB = peinture(couleur, { rugosite: 0.22, vernis: 0.85 }), NOIRB = peinture('#1e2124', { rugosite: 0.4, vernis: 0.4 }), L = 2.15, l = 2.5;
+  // caisse : profil de côté (face avant presque verticale, léger retrait en haut), coins très arrondis
+  profil(c, [[-L, 1.2], [-0.02, 1.2], [0, 2.05], [-0.07, 2.95], [-0.2, 3.1], [-L + 0.05, 3.12], [-L, 2.95]], l, CAB, 0, 0.16);
+  // face avant : pare-brise (cadre noir), calandre, bandeau sous le pare-brise
+  boite(c, 2.32, 0.94, 0.04, NOIRB, 0, 2.5, 0.1, 0.05); // joint / cadre du pare-brise
+  vitre(c, 2.22, 0.84, 0, 2.5, 0.125, 'z+', 0.05);
+  boite(c, 1.95, 0.62, 0.05, NOIRB, 0, 1.68, 0.13, 0.06); // calandre
+  for (let i = 0; i < 5; i++) boite(c, 1.85, 0.03, 0.03, peinture('#3a3f44', { metal: 0.6, rugosite: 0.3 }), 0, 1.44 + i * 0.12, 0.165, 0.005);
+  boite(c, 0.34, 0.08, 0.02, M.chrome, 0, 2.06, 0.165, 0.01); // emplacement du sigle (sans logo)
+  for (const sx of [-1, 1]) barre(c, [sx * 0.95, 2.1, 0.15], [sx * 0.15, 2.8, 0.12], 0.025, M.noir, true); // essuie-glaces
+  // pare-chocs acier (chantier) avec phares dans les coins, protection basse, crochet
+  boite(c, 2.52, 0.5, 0.3, NOIRB, 0, 0.98, 0.06, 0.04);
+  for (const sx of [-1, 1]) { boite(c, 0.42, 0.2, 0.04, M.phare, sx * 0.98, 1.06, 0.22, 0.03); boite(c, 0.14, 0.08, 0.04, M.clignotant, sx * 1.15, 0.88, 0.22, 0.02); boite(c, 0.12, 0.1, 0.04, M.phare, sx * 0.7, 0.86, 0.22, 0.02); }
+  boite(c, 1.6, 0.08, 0.6, M.acierSombre, 0, 0.7, -0.1, 0.02); // plaque de protection
+  cylindre(c, 0.05, 0.16, M.acier, 'z', 0, 0.98, 0.25, 10);
+  // pare-soleil teinté et feux de toit
+  boite(c, 2.35, 0.08, 0.38, peinture('#24323a', { rugosite: 0.2, vernis: 0.8 }), 0, 3.02, 0.02, 0.03);
+  for (let i = 0; i < 4; i++) boite(c, 0.18, 0.08, 0.06, M.clignotant, -0.6 + i * 0.4, 3.2, -0.25, 0.02);
+  // côtés : porte, vitre jusqu'à la ceinture, vitre de couchette, poignées, marches, rétroviseurs
+  for (const sx of [-1, 1]) {
+    const x = sx * (l / 2 + 0.005);
+    vitre(c, 1.05, 0.72, x, 2.45, -0.62, sx > 0 ? 'x+' : 'x-');
+    boite(c, 0.01, 0.025, 1.12, M.noir, x, 2.06, -0.62, 0.003); boite(c, 0.01, 1.05, 0.025, M.noir, x, 1.6, -1.18, 0.003); // contour de porte
+    boite(c, 0.03, 0.035, 0.24, M.chrome, x + sx * 0.01, 1.92, -1.0, 0.01);
+    vitre(c, 0.42, 0.42, x, 2.55, -1.62, sx > 0 ? 'x+' : 'x-');
+    for (let i = 0; i < 3; i++) boite(c, 0.06, 0.05, 0.42, NOIRB, x - sx * 0.02, 0.48 + i * 0.3, -0.6, 0.01); // marches
+    barre(c, [x + sx * 0.02, 1.3, -0.15], [x + sx * 0.02, 2.4, -0.15], 0.04, M.noir, true); // poignée de montée
+    barre(c, [x, 2.55, -0.1], [x + sx * 0.32, 2.6, 0.15], 0.035, NOIRB, true); // bras de rétroviseur
+    boite(c, 0.06, 0.45, 0.22, NOIRB, x + sx * 0.36, 2.45, 0.18, 0.03); vitre(c, 0.18, 0.38, x + sx * 0.36, 2.45, 0.3, 'z+');
+    boite(c, 0.06, 0.2, 0.2, NOIRB, x + sx * 0.3, 2.95, 0.2, 0.03); // rétroviseur grand angle
+    boite(c, 0.06, 0.42, 0.75, NOIRB, x, 1.45, -1.75, 0.04); // déflecteur / habillage arrière bas
   }
-  boite(c, 2.35, 0.18, 0.4, CAB, 0, 3.0, -0.2, 0.06); // pare-soleil
-  for (let i = 0; i < 5; i++) boite(c, 0.16, 0.08, 0.06, M.clignotant, -0.7 + i * 0.35, 3.25, -1.0, 0.02);
-  boite(c, 1.7, 0.6, 0.05, peinture('#24282c', { rugosite: 0.5 }), 0, 1.6, 0.03, 0.02); // calandre
-  for (let i = 0; i < 5; i++) boite(c, 1.6, 0.03, 0.06, M.chrome, 0, 1.36 + i * 0.12, 0.06, 0.005);
-  boite(c, 2.5, 0.42, 0.18, peinture('#2a2e33', { rugosite: 0.55 }), 0, 0.88, 0.02, 0.05); // pare-chocs
-  for (const s of [-1, 1]) { boite(c, 0.38, 0.17, 0.05, M.phare, s * 0.92, 1.05, 0.12, 0.03); boite(c, 0.12, 0.08, 0.05, M.clignotant, s * 1.18, 1.05, 0.12, 0.02); }
-  for (const s of [-1, 1]) { boite(c, 0.4, 0.06, 0.25, M.acierSombre, s * 1.05, 0.62, -0.75, 0.01); boite(c, 0.4, 0.06, 0.25, M.acierSombre, s * 1.05, 0.88, -0.75, 0.01); } // marchepieds
-  for (const s of [-1, 1]) retroviseur(c, s * 1.25, 2.4, -0.2, s);
-  plaqueTexte(c, 'PERRIN', 0.9, 0.18, 0, 2.05, 0.05, 0, { fond: '#24282c', encre: '#f5c518' });
+  plaqueTexte(c, 'PERRIN', 0.7, 0.14, 0, 2.97, 0.25, 0, { fond: '#24323a', encre: '#f4b000' });
   return c;
 }
 function chassisCamion(g, L) {
@@ -238,9 +280,9 @@ function chassisCamion(g, L) {
 function camionBenne({ plein = true } = {}) {
   const g = new THREE.Group(), L = 8.37;
   const avant = chassisCamion(g, L);
-  cabineCamion(g, '#f5c518', avant);
+  cabineCamion(g, BASE, avant);
   // benne : z de avant − 2.55 à −L/2 + 0.05
-  const z1 = avant - 2.5, z0 = -L / 2 + 0.05, BEN = peinture('#f5c518', { rugosite: 0.35, vernis: 0.5 });
+  const z1 = avant - 2.45, z0 = -L / 2 + 0.05, BEN = peinture(BASE, { rugosite: 0.35, vernis: 0.5 });
   const b = new THREE.Group(); g.add(b);
   boite(b, 2.5, 0.12, z1 - z0, BEN, 0, 1.12, (z0 + z1) / 2, 0.02);
   for (const s of [-1, 1]) { boite(b, 0.07, 1.45, z1 - z0, BEN, s * 1.215, 1.85, (z0 + z1) / 2, 0.02); for (let i = 0; i < 8; i++) boite(b, 0.05, 1.3, 0.09, JAUNE_SOMBRE(), s * 1.26, 1.85, z0 + 0.3 + i * ((z1 - z0 - 0.6) / 7), 0.01); boite(b, 0.06, 0.1, z1 - z0, JAUNE_SOMBRE(), s * 1.26, 2.55, (z0 + z1) / 2, 0.01); }
@@ -254,7 +296,7 @@ function camionBenne({ plein = true } = {}) {
 function camionToupie() {
   const g = new THREE.Group(), L = 8.49;
   const avant = chassisCamion(g, L);
-  cabineCamion(g, '#f1f2f0', avant);
+  cabineCamion(g, BASE, avant);
   const BL = peinture('#f3f4f2', { rugosite: 0.25, vernis: 0.7, metal: 0.2 }), BLEU = peinture('#2a55a8', { rugosite: 0.3, vernis: 0.6 });
   // tambour : profil tourné (lathe) incliné vers l'arrière, bandes et galets
   const pts = [[0.25, -2.4], [0.72, -2.25], [1.12, -1.4], [1.18, -0.6], [1.15, 0.3], [0.9, 1.4], [0.55, 2.1], [0.4, 2.25]].map(([r, y]) => new THREE.Vector2(r, y));
@@ -276,33 +318,45 @@ function camionToupie() {
 }
 
 // ------------------------------------------------------------------ Compacteur tandem (symbole 1,86 × 4,30 m)
+// D'après un tandem articulé courant (~ 4 t) : 2 billes lisses de 1,70 m tenues par des cadres latéraux, capot moteur
+// d'un côté, réservoir d'eau de l'autre, poste central avec siège, arceau et toit. Toutes les pièces se touchent.
 function compacteurTandem() {
-  const g = new THREE.Group(), J = JAUNE(), G = GRIS_ENGIN(), Rb = 0.6, Lb = 1.7;
-  for (const z of [-1.55, 1.55]) {
+  const g = new THREE.Group(), J = JAUNE(), G = GRIS_ENGIN(), Rb = 0.58, Lb = 1.7, zb = 1.5;
+  for (const z of [-zb, zb]) {
     cylindre(g, Rb, Lb, peinture('#7b8288', { metal: 0.75, rugosite: 0.4 }), 'x', 0, Rb, z, 40);
-    for (const s of [-1, 1]) { boite(g, 0.08, 0.7, 1.35, J, s * 0.9, Rb + 0.1, z, 0.03); cylindre(g, 0.22, 0.06, M.noir, 'x', s * 0.95, Rb, z, 20); }
-    boite(g, 1.86, 0.08, 0.2, J, 0, Rb * 2 + 0.12, z + (z > 0 ? 0.55 : -0.55), 0.02); // racloirs / capots
+    for (const sx of [-1, 1]) { boite(g, 0.08, 0.95, 1.2, J, sx * 0.89, 0.7, z, 0.03); cylindre(g, 0.2, 0.08, M.noir, 'x', sx * 0.92, Rb, z, 20); }
+    boite(g, 1.86, 0.08, 1.25, J, 0, 1.19, z, 0.03); // traverse au-dessus de la bille (relie les 2 cadres)
+    boite(g, 1.7, 0.05, 0.08, M.acierSombre, 0, 0.62, z + (z > 0 ? 0.58 : -0.58), 0.01); // racloir posé contre la bille
+    for (const sx of [-0.8, 0.8]) barre(g, [sx, 0.62, z + (z > 0 ? 0.58 : -0.58)], [sx, 1.15, z + (z > 0 ? 0.5 : -0.5)], 0.05, J);
   }
-  profil(g, [[-1.05, 0.65], [1.05, 0.65], [1.0, 1.45], [0.2, 1.55], [-1.0, 1.5]], 1.5, J, 0, 0.08);
-  boite(g, 0.4, 0.4, 0.5, G, 0, 0.75, 0, 0.05); // articulation
-  // poste de conduite + arceau / toit
-  boite(g, 0.5, 0.12, 0.5, M.noir, 0, 1.65, -0.2, 0.04); boite(g, 0.5, 0.5, 0.1, M.noir, 0, 1.95, -0.45, 0.04);
-  boite(g, 0.6, 0.6, 0.35, G, 0, 1.85, 0.5, 0.05); cylindre(g, 0.16, 0.03, M.noir, 'z', 0, 2.2, 0.35, 18).rotation.x = -0.8;
-  for (const sx of [-1, 1]) for (const z of [-0.65, 0.75]) barre(g, [sx * 0.7, 1.5, z], [sx * 0.7, 2.75, z * 0.9], 0.07, M.noir, true);
-  boite(g, 1.55, 0.08, 1.55, J, 0, 2.8, 0.05, 0.05);
-  gyrophare(g, 0, 2.86, -0.5);
-  for (const s of [-1, 1]) { boite(g, 0.14, 0.08, 0.05, M.phare, s * 0.55, 2.75, 0.85, 0.02); boite(g, 0.1, 0.06, 0.04, M.feuRouge, s * 0.6, 1.3, -1.08, 0.01); }
-  plaqueTexte(g, 'TANDEM', 0.6, 0.15, 0.76, 1.15, 0, Math.PI / 2, { fond: '#f2b300', encre: '#1b1b1b' });
+  // capot moteur (côté +z, au-dessus de la bille avant), réservoir d'eau (côté −z), plancher central
+  profil(g, [[0.55, 1.2], [2.1, 1.2], [2.12, 1.45], [1.9, 1.7], [0.65, 1.75]], 1.6, J, 0, 0.08);
+  for (let i = 0; i < 5; i++) boite(g, 0.9, 0.02, 0.05, M.noir, 0, 1.76 - i * 0.01, 1.0 + i * 0.12, 0.005);
+  profil(g, [[-2.1, 1.2], [-0.55, 1.2], [-0.62, 1.6], [-1.9, 1.62], [-2.12, 1.45]], 1.6, J, 0, 0.08);
+  plaqueTexte(g, 'H₂O', 0.3, 0.14, 0.81, 1.42, -1.3, Math.PI / 2, { fond: BASE, encre: '#1b1b1b' });
+  boite(g, 1.5, 0.18, 1.2, G, 0, 1.2, 0, 0.04); // plancher
+  boite(g, 0.5, 0.6, 0.5, G, 0, 0.85, 0, 0.05); // articulation sous le plancher
+  boite(g, 0.5, 0.12, 0.5, M.noir, 0, 1.55, -0.15, 0.04); boite(g, 0.5, 0.5, 0.12, M.noir, 0, 1.82, -0.42, 0.04); // siège
+  boite(g, 0.26, 0.55, 0.26, G, 0, 1.55, 0.38, 0.04); cylindre(g, 0.17, 0.03, M.noir, 'z', 0, 1.9, 0.3, 20).rotation.x = -0.7; // colonne + volant
+  // arceau 4 montants posés sur le plancher, toit
+  for (const sx of [-1, 1]) for (const z of [-0.52, 0.52]) barre(g, [sx * 0.68, 1.28, z], [sx * 0.68, 2.72, z], 0.07, M.noir, true);
+  for (const sx of [-1, 1]) barre(g, [sx * 0.68, 2.72, -0.52], [sx * 0.68, 2.72, 0.52], 0.07, M.noir, true);
+  boite(g, 1.5, 0.07, 1.4, J, 0, 2.78, 0, 0.04);
+  gyrophare(g, 0, 2.82, -0.4);
+  for (const sx of [-1, 1]) { boite(g, 0.14, 0.08, 0.05, M.phare, sx * 0.55, 2.7, 0.72, 0.02); boite(g, 0.1, 0.06, 0.04, M.feuRouge, sx * 0.6, 1.4, -2.13, 0.01); }
   return g;
 }
 
+/** Fabrique un modèle avec la couleur de base voulue (couleur du bloc, sinon jaune Perrin). */
+const avecCouleur = (fabrique) => ({ couleur } = {}) => { BASE = couleur || COULEUR_PERRIN; try { return fabrique(); } finally { BASE = COULEUR_PERRIN; } };
+
 export const MODELES_3D = {
-  'base:Pelle Chenille 20T': { creer: () => pelle() },
-  'base:Pelle Chenille 5t': { creer: minipelle },
-  'base:Pelle Pneu': { creer: pellePneus },
-  'base:Chargeuse': { creer: chargeuse },
-  'base:Dumper plein': { creer: () => dumper({ plein: true }) },
-  'base:Camion Benne Plein': { creer: () => camionBenne({ plein: true }) },
-  'base:Camion Toupie': { creer: camionToupie },
-  'base:Compact Tandem': { creer: compacteurTandem },
+  'base:Pelle Chenille 20T': { creer: avecCouleur(() => pelle()) },
+  'base:Pelle Chenille 5t': { creer: avecCouleur(minipelle) },
+  'base:Pelle Pneu': { creer: avecCouleur(pellePneus) },
+  'base:Chargeuse': { creer: avecCouleur(chargeuse) },
+  'base:Dumper plein': { creer: avecCouleur(() => dumper({ plein: true })) },
+  'base:Camion Benne Plein': { creer: avecCouleur(() => camionBenne({ plein: true })) },
+  'base:Camion Toupie': { creer: avecCouleur(camionToupie) },
+  'base:Compact Tandem': { creer: avecCouleur(compacteurTandem) },
 };

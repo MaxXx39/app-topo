@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.380.0 — Couleur de base des blocs, modèles 3D des engins (1er lot)
+- **Couleur de base d'un bloc** (Plans de chantier, panneau du bloc, « Couleur de base » + ↺) : `o.couleurBase` ; en 2D, les couleurs jaune / orangé vives du bloc (teinte 28–58°, saturation ≥ 0,6) prennent la nouvelle teinte en gardant leurs nuances (`topo/couleur-bloc.js` : `primitivesRecolorees`, `aCouleurDeBase`), le reste ne change pas ; en 3D, la même couleur est passée au modèle (`creer({ couleur })`). Jaune Perrin « à peine orangé » `#f4b000` (`topo/couleur-perrin.js`) : couleur des engins 3D au départ, **à valider**.
+- **Modèles 3D** (`src/vue3d/modeles/outils3d.js` : boîtes arrondies, profils extrudés, pneus, chenilles, vérins, godets, rétroviseurs ; `engins.js`, `MODELES_3D` par clé de symbole) : pelle 20 t, mini-pelle 5 t, pelle sur pneus, chargeuse, dumper 6 t, camion benne 8×4 et toupie (cabine « type Scania » chantier, sans logo), compacteur tandem. Remarques du 01.12 prises en compte (mini-pelle moins ronde, pelle sur pneus moderne, dumper refait, cabine Scania, compacteur sans pièce en l'air). **Pas encore dans la fenêtre 3D** (prochaine étape : 3D des plans de chantier avec fond / texture / éléments, bâtiments swisstopo).
+- **Fiches de validation 2D / 3D** : `outils-dev/fiches-3d/` (page de dev : `npm run dev`, puis `/app-topo/outils-dev/fiches-3d/index.html?cles=…&couleur=%23…`).
+
 ## 0.379.2 — Topo Tablette : un seul clavier
 - Le clavier de Windows sortait en plus du clavier de Topo : c'est `pont-windows.js` (0.256.4) qui le demandait au toucher d'un champ. Il ne le demande plus quand le champ est en `inputmode="none"` ou que le clavier de Topo est en service (`window.__clavierTopoActif`) ; à l'ouverture du clavier de Topo, celui de Windows est rangé (`AppliAndroid.cacherClavierWindows`). Test ajouté. **À essayer sur la CC180.**
 
