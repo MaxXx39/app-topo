@@ -155,6 +155,13 @@ describe('clavier tactile de l\'appli Windows (0.256.4)', () => {
     expect(messages).toEqual(['montrerClavier', 'cacherClavier']);
   });
 
+  it('0.379.2 : clavier de Topo en service : celui de Windows ne sort pas', () => {
+    const { ecouteurs, messages } = lancerAvecDocument();
+    ecouteurs.pointerdown({ pointerType: 'touch' });
+    ecouteurs.focusin({ target: { ...champ, getAttribute: (n) => (n === 'inputmode' ? 'none' : null) } });
+    expect(messages).toEqual([]);
+  });
+
   it('à la souris : rien (un vrai clavier est là) ; case à cocher : rien', () => {
     const { ecouteurs, messages } = lancerAvecDocument();
     ecouteurs.pointerdown({ pointerType: 'mouse' });

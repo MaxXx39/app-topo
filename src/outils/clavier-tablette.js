@@ -138,6 +138,9 @@ function fermer() {
 /** Branche le clavier de Topo (une seule fois, au démarrage) ; ne fait rien hors des tablettes. */
 export function installerClavierTopo() {
   if (!clavierTopoDisponible()) return false;
+  // 0.379.2 : Topo Tablette (windows/Topo/pont-windows.js) demande le clavier de Windows au toucher d'un champ ; il lit
+  // ceci pour ne pas le faire quand notre clavier est en service (sinon les deux claviers sortaient).
+  window.__clavierTopoActif = () => clavierTopoActif();
   // Avant même le focus : le champ touché n'ouvre pas le clavier du système (inputmode « none »).
   const taire = (ev) => {
     const c = ev.target;
@@ -151,6 +154,7 @@ export function installerClavierTopo() {
     if (!clavierTopoActif() || !champSaisissable(c) || clavier?.contains(c)) return;
     taire(ev);
     ouvrir(c);
+    window.AppliAndroid?.cacherClavierWindows?.(); // Topo Tablette : si le clavier de Windows était sorti, on le range
   });
   document.addEventListener('focusout', (ev) => {
     if (!champ || ev.target !== champ) return;

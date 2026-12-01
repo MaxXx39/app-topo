@@ -2,6 +2,9 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.379.2 — Topo Tablette : un seul clavier
+- Le clavier de Windows sortait en plus du clavier de Topo : c'est `pont-windows.js` (0.256.4) qui le demandait au toucher d'un champ. Il ne le demande plus quand le champ est en `inputmode="none"` ou que le clavier de Topo est en service (`window.__clavierTopoActif`) ; à l'ouverture du clavier de Topo, celui de Windows est rangé (`AppliAndroid.cacherClavierWindows`). Test ajouté. **À essayer sur la CC180.**
+
 ## 0.379.1 — Correction de la légende des Plans de chantier
 - Légende : une ligne à largeur propre (haie de 3 m) ne déborde plus de sa case (`largeurM` ignorée dans l'échantillon) ; un bloc réglable prend le nom de son dessin (« Arbre à protéger 8.0 m », « Portail coulissant 6.00 m » au lieu de « arbre », « portail ») et l'arbre à protéger a sa propre ligne (`elementsLegende`, `nomSymbole(cle, o)`).
 - Vu en faisant l'essai 2D / 3D d'un chantier d'immeuble (45 blocs de la bibliothèque sur une vraie parcelle) ; l'essai 3D reste hors de l'appli.
