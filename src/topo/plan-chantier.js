@@ -106,6 +106,9 @@ export const MATERIAUX_TAS = [
   { cle: 'concasse', nom: 'Béton concassé', couleur: '#9ca3a8' },
   { cle: 'enrobe', nom: 'Enrobé / fraisât', couleur: '#454b50' },
   { cle: 'blocs', nom: 'Blocs', couleur: '#78716c' },
+  // 0.386.0 (demande du 02.12) : pour toutes les zones (pas seulement les stocks)
+  { cle: 'beton', nom: 'Béton', couleur: '#bdbfbb' },
+  { cle: 'revetement', nom: 'Enrobé (revêtement)', couleur: '#3b3f44' },
 ];
 export const materiauTas = (cle) => MATERIAUX_TAS.find((m) => m.cle === cle) ?? null;
 export const TAS_HAUTEUR = 3; // m, au départ

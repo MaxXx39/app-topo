@@ -638,7 +638,8 @@ function benneBeton() { // benne à béton pour grue : cône, cadre, levier de v
   return g;
 }
 // ------------------------------------------------------------------ Grues : à tour (flat-top, d'après la 172 EC-B), automontante, mobile
-function grueTour({ fleche = 40, hauteur = 30, contreFleche = 13.4, mat = 1.68, automontante = false } = {}) {
+// 0.386.0 : crochet = { visible, rayon } (case « Crochet » du bandeau) : décoché = ni chariot, ni câbles, ni moufle.
+function grueTour({ fleche = 40, hauteur = 30, contreFleche = 13.4, mat = 1.68, automontante = false, crochet = null } = {}) {
   const g = new THREE.Group(), JA = peinture(BASE, { rugosite: 0.45, metal: 0.35 }), BETON = peinture('#9c9d98', { rugosite: 0.95, vernis: 0 });
   const W = mat, Hm = hauteur + 2.5;
   if (automontante) { boite(g, 4.5, 0.6, 4.5, JA, 0, 0.3, 0, 0.05); for (const [x, z] of [[1.6, 1.6], [-1.6, 1.6], [1.6, -1.6], [-1.6, -1.6]]) boite(g, 1.2, 1.1, 1.2, BETON, x, 1.15, z, 0.04); }
@@ -654,9 +655,11 @@ function grueTour({ fleche = 40, hauteur = 30, contreFleche = 13.4, mat = 1.68, 
   treillis(1.06, 1.06 + fleche, 2.3, 1.3, 1.2); treillis(-0.6, -contreFleche, 1.6, 1.0, 2.3);
   boite(t, contreFleche - 1.2, 0.05, 2.0, peinture('#7b8085', { metal: 0.6 }), -(contreFleche + 1.2) / 2, 0.95, 0, 0.01);
   [3.15, 3.15, 3.15, 3.15, 2.0].forEach((h, i) => boite(t, 0.28, h, 2.1, BETON, -contreFleche + 0.4 + i * 0.3, 1.0 - h / 2, 0, 0.01));
-  const xc = 1.06 + fleche * 0.55; boite(t, 1.6, 0.35, 1.3, M.acierSombre, xc, 0.55, 0, 0.02);
-  for (const sz of [-0.25, 0.25]) barre(t, [xc, 0.55, sz], [xc, -Hm + 9, sz], 0.025, M.noir, true);
-  boite(t, 0.7, 0.9, 0.45, peinture('#c72b2b'), xc, -Hm + 8.6, 0, 0.03);
+  if (crochet?.visible !== false) {
+    const xc = Math.min(fleche, Math.max(3, crochet?.rayon ?? fleche * 0.55)); boite(t, 1.6, 0.35, 1.3, M.acierSombre, xc, 0.55, 0, 0.02);
+    for (const sz of [-0.25, 0.25]) barre(t, [xc, 0.55, sz], [xc, -Hm + 9, sz], 0.025, M.noir, true);
+    boite(t, 0.7, 0.9, 0.45, peinture('#c72b2b'), xc, -Hm + 8.6, 0, 0.03);
+  }
   return g;
 }
 function grueMobile(o = {}) { // grue mobile tout-terrain : porteur 4 essieux, stabilisateurs, tourelle, flèche télescopique vers +x
@@ -676,6 +679,7 @@ function grueMobile(o = {}) { // grue mobile tout-terrain : porteur 4 essieux, s
   // 0.382.0 : le crochet pend à la verticale sous le bout de la flèche (il était dans le repère penché de la flèche)
   g.updateMatrixWorld(true);
   const bout = g.worldToLocal(fl.localToWorld(new THREE.Vector3(0, -0.4, L * 0.98)));
+  if (o.crochet?.visible === false) return g; // 0.386.0 : crochet décoché
   const yC = Math.max(1.5, bout.y - 9);
   barre(g, [bout.x - 0.08, bout.y, bout.z], [bout.x - 0.08, yC + 0.5, bout.z], 0.03, M.noir, true); barre(g, [bout.x + 0.08, bout.y, bout.z], [bout.x + 0.08, yC + 0.5, bout.z], 0.03, M.noir, true);
   boite(g, 0.6, 0.8, 0.5, peinture('#c72b2b'), bout.x, yC, bout.z, 0.03);
@@ -891,22 +895,53 @@ function ivecoPlateau() {
   for (const sx of [-1, 1]) boite(p, 0.16, 0.1, 0.04, M.feuRouge, sx * 0.85, -0.12, -0.03, 0.01);
   return g;
 }
-// ------------------------------------------------------------------ Voiture type Clio / Mégane (avant +z) : caisse arrondie, vitrage continu, feux étirés
+// ------------------------------------------------------------------ Renault Clio (5e génération) (0.386.0, demande du 02.12), avant +z
+// Cotes : longueur 4,05 m, largeur 1,80 m (caisse), hauteur 1,44 m, empattement 2,58 m, porte-à-faux avant 0,80 / arrière 0,67 m,
+// roues Ø 0,62 m. Signes : phares avec feux de jour en « C », feux arrière en « C », pilier B noir, poignées arrière cachées
+// dans le montant, losange au centre de la calandre et du hayon, grande calandre basse noire, aileron de toit.
 function voitureCompacte() {
-  const g = new THREE.Group(), C = peinture(BASE, { rugosite: 0.15, vernis: 1, metal: 0.45 }), NOIRB = peinture('#1d2023', { rugosite: 0.5 }), L = 4.15, l = 1.78;
-  const cote = (larg, pts, mat, y0 = 0, bev = 0.12) => { const s = new THREE.Shape(); s.moveTo(...pts[0]); for (let i = 1; i < pts.length; i++) { const p = pts[i]; if (p.length === 4) s.quadraticCurveTo(p[0], p[1], p[2], p[3]); else s.lineTo(p[0], p[1]); } s.closePath(); const geo = new THREE.ExtrudeGeometry(s, { depth: larg - 2 * bev, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 5, curveSegments: 16 }); geo.translate(0, 0, -(larg - 2 * bev) / 2); geo.rotateY(-Math.PI / 2); return ajouter(g, geo, mat, 0, y0, 0); };
-  // caisse : capot plongeant, pare-chocs arrondis, hayon incliné (z vers l'avant)
-  cote(l, [[-L / 2 + 0.05, 0.34], [L / 2 - 0.1, 0.34], [L / 2 + 0.02, 0.42, L / 2 - 0.02, 0.62], [L / 2 - 0.35, 0.78, L / 2 - 1.15, 0.9], [-L / 2 + 0.35, 0.95], [-L / 2 - 0.02, 0.9, -L / 2 + 0.02, 0.5]], C, 0, 0.16);
-  // pavillon + vitrage (verre foncé continu, montants couleur caisse)
-  cote(l - 0.22, [[L / 2 - 1.15, 0.88], [L / 2 - 1.95, 1.4, L / 2 - 2.3, 1.43], [-L / 2 + 0.75, 1.42], [-L / 2 + 0.35, 1.35, -L / 2 + 0.22, 0.92]], peinture('#2a3238', { rugosite: 0.08, metal: 0.5, vernis: 1 }), 0, 0.1);
-  cote(l - 0.32, [[L / 2 - 2.2, 1.43], [-L / 2 + 0.8, 1.43], [-L / 2 + 0.7, 1.49], [L / 2 - 2.15, 1.49]], C, 0, 0.04); // toit
-  for (const sx of [-1, 1]) { boite(g, 0.03, 0.55, 0.06, C, sx * (l / 2 - 0.1), 1.15, -0.25, 0.01).rotation.x = 0.1; boite(g, 0.012, 0.42, 0.012, NOIRB, sx * (l / 2 + 0.005), 0.62, 0.45, 0.003); boite(g, 0.012, 0.42, 0.012, NOIRB, sx * (l / 2 + 0.005), 0.62, -0.62, 0.003); boite(g, 0.03, 0.03, 0.16, M.chrome, sx * (l / 2 + 0.015), 0.85, 0.15, 0.008); boite(g, 0.03, 0.03, 0.16, M.chrome, sx * (l / 2 + 0.015), 0.85, -0.9, 0.008); boite(g, 0.12, 0.09, 0.16, C, sx * (l / 2 + 0.04), 1.0, L / 2 - 1.25, 0.04); boite(g, 0.05, 0.1, 2.6, NOIRB, sx * (l / 2 + 0.01), 0.38, -0.05, 0.02); }
-  // passages de roues noirs + roues à jantes alu
-  for (const z of [L / 2 - 0.82, -L / 2 + 0.72]) for (const sx of [-1, 1]) { const a = ajouter(g, new THREE.TorusGeometry(0.36, 0.05, 6, 20, Math.PI), NOIRB, sx * (l / 2 + 0.01), 0.34, z); a.rotation.y = Math.PI / 2; roue(g, 0.32, 0.21, sx * 0.76, z, { cote: sx, crampons: 'route', jante: peinture('#c9ccd0', { metal: 0.85, rugosite: 0.25 }) }); }
-  // face avant : calandre, phares en virgule, sigle ; arrière : feux, plaque
-  for (const sx of [-1, 1]) { const p = boite(g, 0.42, 0.11, 0.06, M.phare, sx * 0.58, 0.7, L / 2 - 0.08, 0.04); p.rotation.y = sx * 0.35; p.rotation.z = sx * -0.12; const f = boite(g, 0.36, 0.12, 0.06, M.feuRouge, sx * 0.62, 0.88, -L / 2 + 0.08, 0.04); f.rotation.y = sx * -0.35; }
-  boite(g, 0.85, 0.18, 0.05, NOIRB, 0, 0.5, L / 2 + 0.01, 0.05); boite(g, 0.14, 0.14, 0.03, M.chrome, 0, 0.72, L / 2 + 0.01, 0.01).rotation.z = Math.PI / 4;
-  boite(g, 0.52, 0.12, 0.02, peinture('#f4f4f0'), 0, 0.55, -L / 2 - 0.01, 0.005); boite(g, 1.6, 0.14, 0.05, NOIRB, 0, 0.36, -L / 2 + 0.02, 0.04);
+  const g = new THREE.Group(), C = peinture(BASE, { rugosite: 0.15, vernis: 1, metal: 0.45 }), NOIRB = peinture('#1d2023', { rugosite: 0.5 }), NOIRL = peinture('#111315', { rugosite: 0.15, vernis: 1 });
+  const VERRE = peinture('#222a30', { rugosite: 0.06, metal: 0.55, vernis: 1 }), LED = peinture('#f4f7fb', { emissif: '#cfe4ff' }), ROUGE = peinture('#c0141c', { rugosite: 0.2, vernis: 1, emissif: '#5a0508' });
+  const L = 4.05, l = 1.8, avant = L / 2 - 0.8, arriere = -L / 2 + 0.67;
+  const cote = (larg, pts, mat, bev = 0.12) => { const s = new THREE.Shape(); s.moveTo(...pts[0]); for (let i = 1; i < pts.length; i++) { const p = pts[i]; if (p.length === 4) s.quadraticCurveTo(p[0], p[1], p[2], p[3]); else s.lineTo(p[0], p[1]); } s.closePath(); const geo = new THREE.ExtrudeGeometry(s, { depth: larg - 2 * bev, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 5, curveSegments: 18 }); geo.translate(0, 0, -(larg - 2 * bev) / 2); geo.rotateY(-Math.PI / 2); return ajouter(g, geo, mat, 0, 0, 0); };
+  // caisse : nez arrondi, capot long et plongeant, ligne de caisse qui monte vers l'arrière, hayon bombé
+  // (les arrondis « bev » s'ajoutent tout autour : les profils sont dessinés bev en dedans des vraies cotes)
+  cote(l, [[-L / 2 + 0.12, 0.36], [L / 2 - 0.16, 0.36], [L / 2 - 0.04, 0.42, L / 2 - 0.07, 0.58], [L / 2 - 0.1, 0.7, L / 2 - 0.4, 0.74], [L / 2 - 1.15, 0.88], [-L / 2 + 0.35, 0.95], [-L / 2 + 0.06, 0.93, -L / 2 + 0.07, 0.75], [-L / 2 + 0.06, 0.42, -L / 2 + 0.12, 0.36]], C, 0.07);
+  // vitrage : pare-brise couché, vitres latérales, lunette arrière assez droite (sous le toit)
+  cote(l - 0.2, [[L / 2 - 1.12, 0.9], [L / 2 - 1.75, 1.3, L / 2 - 1.98, 1.34], [-L / 2 + 0.95, 1.31], [-L / 2 + 0.45, 1.27, -L / 2 + 0.22, 0.97], [-L / 2 + 0.36, 0.95]], VERRE, 0.04);
+  cote(l - 0.2, [[L / 2 - 1.98, 1.35], [-L / 2 + 0.95, 1.32], [-L / 2 + 0.9, 1.37], [L / 2 - 1.92, 1.4]], C, 0.03); // toit couleur caisse, qui descend vers l'arrière
+  boite(g, 1.0, 0.03, 0.2, C, 0, 1.38, -L / 2 + 0.85, 0.01).rotation.x = -0.15; // aileron au bout du toit
+  const aileron = new THREE.ConeGeometry(0.05, 0.12, 4); aileron.scale(0.5, 1, 2.2); ajouter(g, aileron, NOIRL, 0, 1.45, -L / 2 + 1.15); // antenne requin
+  for (const sx of [-1, 1]) {
+    const xv = sx * (l / 2 - 0.12 + 0.012);
+    boite(g, 0.02, 0.44, 0.07, NOIRL, xv, 1.16, 0.0, 0.01).rotation.x = 0.08; // pilier B noir
+    boite(g, 0.012, 0.07, 0.025, NOIRB, xv + sx * 0.012, 1.1, -L / 2 + 1.05, 0.004); // poignée arrière cachée près de la vitre
+    boite(g, 0.03, 0.035, 0.16, NOIRB, sx * (l / 2 + 0.01), 0.9, 0.35, 0.01); // poignée avant
+    boite(g, 0.012, 0.5, 0.012, NOIRB, sx * (l / 2 + 0.006), 0.62, 0.02, 0.003); boite(g, 0.012, 0.42, 0.012, NOIRB, sx * (l / 2 + 0.006), 0.66, -0.95, 0.003); // jours des portes
+    const r = boite(g, 0.15, 0.1, 0.2, C, sx * (l / 2 + 0.06), 1.02, L / 2 - 1.22, 0.04); r.rotation.y = sx * 0.2; boite(g, 0.08, 0.05, 0.12, NOIRB, sx * (l / 2 - 0.01), 0.96, L / 2 - 1.22, 0.01); // rétroviseurs
+    boite(g, 0.03, 0.04, 2.3, NOIRB, sx * (l / 2 + 0.005), 0.36, -0.1, 0.015); // bas de caisse
+  }
+  // passages de roues + roues à jantes bicolores
+  for (const z of [avant, arriere]) for (const sx of [-1, 1]) { const a = ajouter(g, new THREE.TorusGeometry(0.37, 0.04, 6, 22, Math.PI), NOIRB, sx * (l / 2 + 0.005), 0.31, z); a.rotation.y = Math.PI / 2; roue(g, 0.31, 0.21, sx * 0.755, z, { cote: sx, crampons: 'route', jante: peinture('#6b7077', { metal: 0.8, rugosite: 0.3 }) }); }
+  // avant : phares fins + feux de jour en « C », calandre haute fine avec losange, grande calandre basse
+  for (const sx of [-1, 1]) {
+    const ph = boite(g, 0.4, 0.09, 0.07, peinture('#dfe6ec', { rugosite: 0.05, metal: 0.6, vernis: 1 }), sx * 0.56, 0.72, L / 2 - 0.12, 0.03); ph.rotation.y = sx * 0.35; ph.rotation.z = sx * -0.08;
+    boite(g, 0.03, 0.17, 0.04, LED, sx * 0.72, 0.61, L / 2 - 0.2, 0.012); boite(g, 0.16, 0.03, 0.04, LED, sx * 0.65, 0.53, L / 2 - 0.13, 0.012).rotation.y = sx * 0.3;
+    boite(g, 0.2, 0.08, 0.04, NOIRB, sx * 0.6, 0.42, L / 2 - 0.08, 0.02).rotation.y = sx * 0.3; // prises d'air
+  }
+  boite(g, 0.5, 0.07, 0.04, NOIRL, 0, 0.71, L / 2 - 0.02, 0.02);
+  const losange = (z, y, sens) => { const m = boite(g, 0.1, 0.1, 0.02, M.chrome, 0, y, z, 0.005); m.rotation.z = Math.PI / 4; m.scale.set(0.85, 1.2, 1); if (sens < 0) m.rotation.y = Math.PI; };
+  losange(L / 2 + 0.005, 0.72, 1);
+  boite(g, 0.95, 0.2, 0.05, NOIRL, 0, 0.47, L / 2 - 0.03, 0.05); for (let i = 0; i < 3; i++) boite(g, 0.85, 0.012, 0.02, NOIRB, 0, 0.41 + i * 0.06, L / 2 + 0.0, 0.003);
+  // arrière : feux en « C » qui entrent dans le hayon, losange, plaque, diffuseur noir
+  for (const sx of [-1, 1]) {
+    const f = boite(g, 0.34, 0.07, 0.05, ROUGE, sx * 0.6, 0.93, -L / 2 + 0.06, 0.02); f.rotation.y = sx * -0.3;
+    boite(g, 0.07, 0.17, 0.05, ROUGE, sx * 0.76, 0.84, -L / 2 + 0.13, 0.02).rotation.y = sx * -0.5;
+    boite(g, 0.2, 0.03, 0.04, ROUGE, sx * 0.62, 0.78, -L / 2 + 0.05, 0.01).rotation.y = sx * -0.3;
+  }
+  losange(-L / 2 - 0.005, 0.9, -1);
+  boite(g, 0.52, 0.12, 0.02, peinture('#f4f4f0'), 0, 0.68, -L / 2 + 0.005, 0.005);
+  boite(g, 1.4, 0.12, 0.05, NOIRB, 0, 0.36, -L / 2 + 0.03, 0.04);
   return g;
 }
 
@@ -955,9 +990,9 @@ export const MODELES_3D = {
   'base:Voiture Rouge': { creer: avecCouleur(voitureCompacte), couleurDefaut: '#c23a48' },
   'base:Voiture Verte': { creer: avecCouleur(voitureCompacte), couleurDefaut: '#3f7f6e' }, // les vitres bleues couvrent plus que la carrosserie dans le 2D
   'base:Benne à béton (grue)': { creer: avecCouleur(benneBeton) },
-  'grue:tour': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: 30 })) },
-  'grue:auto': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 28, hauteur: 20, contreFleche: 6, mat: 1.2, automontante: true })) },
+  'grue:tour': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: 30, crochet: p.crochet })) },
+  'grue:auto': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 28, hauteur: 20, contreFleche: 6, mat: 1.2, automontante: true, crochet: p.crochet })) },
   'grue:mobile': { creer: avecCouleur(grueMobile) },
 };
 // Grues d'après fiche (Liebherr, Condecta…) : même grue à tour, avec la flèche et la hauteur de la pose
-for (const id of ['liebherr-172-ecb', 'condecta-euro-4513', 'liebherr-81k1']) MODELES_3D[`grue:fiche:${id}`] = { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: Number(p.hauteur) || 30, contreFleche: id === 'liebherr-81k1' ? 6 : 13.4, automontante: id === 'liebherr-81k1' })) };
+for (const id of ['liebherr-172-ecb', 'condecta-euro-4513', 'liebherr-81k1']) MODELES_3D[`grue:fiche:${id}`] = { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: Number(p.hauteur) || 30, contreFleche: id === 'liebherr-81k1' ? 6 : 13.4, automontante: id === 'liebherr-81k1', crochet: p.crochet })) };

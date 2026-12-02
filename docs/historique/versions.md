@@ -2,6 +2,17 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.386.0 (02.12) — Plans de chantier : logo des bâches, crochet, Clio, conteneurs, treillis, bâtiments, matériaux
+- **Logo Perrin sur les bâches** (3D) : clôture bâchée › case « Logo Perrin sur la bâche (3D) », largeur (m, 1,5 au départ) et « un logo tous les … panneaux » (`o.logoBache`, `logoLargeur`, `logoFrequence`, `reglagesLogoBache` de `vue3d/modeles/lignes-modeles.js`) ; image = logo du cartouche, des deux côtés de la bâche.
+- **Grue en 3D** : case « Crochet » décochée = ni chariot, ni câbles, ni moufle (`crochetGrue` de `vue3d/chantier-3d.js`, `crochet` de `grueTour` / `grueMobile`) ; le chariot est placé au rayon du crochet.
+- **Voitures = Renault Clio V** (`voitureCompacte` d'`engins.js`) : 4,05 × 1,80 × 1,44 m, empattement 2,58 m, feux de jour en « C », feux arrière en « C », losange, pilier B noir, aileron, antenne requin.
+- **Conteneurs** : toit de la couleur des murs, climatiseur retiré.
+- **Treillis Heras** : plus de reflet métallique (il devenait bleu avec le ciel), maille gris clair semi-transparente.
+- **Popup des couleurs** : la palette (8 × 22 px) dépassait de la fenêtre de 214 px : fenêtre à la largeur de son contenu.
+- **Zone « Bâtiment »** : « Hauteur du bâtiment » = Z bas / Z haut (comme avant) ou « Posé sur la surface + hauteur » (`hauteurMode: 'surface'`, `hauteurBat` ; `topo/niveaux-batiment.js` : bas = altitude la plus basse de la surface sous les angles, haut = bas + hauteur) ; en 3D et dans la vue de côté (`coupeChantier` : 1er terrain).
+- **Matériaux des zones** : « Matériau (texture) » passe dans Aspect (toutes les zones) ; + Béton (triangles et points) et Enrobé (revêtement) (`MATERIAUX_TAS` : `beton`, `revetement`) ; légende « Stock : » seulement pour un tas.
+- Question de l'utilisateur : surface de référence de la 3D des plans de chantier = `altitudeReferenceCoupe` (1re surface terrain montrée, sinon 1re surface montrée, sinon altitude la plus basse de la scène).
+
 ## 0.385.0 (02.12) — Invité, calage par points / canne GNSS
 - **Utilisateur « Invité »** (`topo/utilisateurs.js` : `ID_INVITE`, `estInvite`) : ajouté tout seul dès qu'il y a une liste d'utilisateurs (rangé dans la liste partagée Drive, id `invite`), toujours 1er du tri (`utilisateursTries`) donc sous « Continuer comme … » et avant l'ordre alphabétique ; nom « Invité », abréviation INV, ni renommé ni retiré ; en italique gris, bord pointillé (`.utilisateur-invite`) ; projets visibles réglables dans Matériel › Utilisateurs (« Choisir… », au départ : tous) ; pas dans les responsables du Matériel ni dans le compte de Réglages.
 - **Calage de plans dès Intermédiaire** (décision du 02.12) : Intermédiaire = la version simple (`simple` de `calage/appli.js` : plan reçu DXF / DWG / PDF, référence = points du projet, enregistrer) ; Expert = tout le module, comme avant.

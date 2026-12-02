@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { LIGNES_3D } from './lignes.js';
 import { peinture, M, ajouter, boite, barre, cylindre } from './outils3d.js';
+import logoPerrin from '../../assets/logo-perrin.jpg?inline';
 
 /** Morceaux réguliers le long de la polyligne : [{ x, y, angle (rad, depuis +x), l (longueur du morceau) }] de longueur ~ pas. */
 function morceaux(points, pas) {
@@ -17,10 +18,33 @@ function morceaux(points, pas) {
 /** Groupe posé au centre d'un morceau, tourné dans son sens (son x local = le long de la ligne). */
 function poser(parent, m) { const g = new THREE.Group(); g.position.set(m.x, 0, -m.y); g.rotation.y = m.angle; parent.add(g); return g; }
 const grille = (pas, ep, couleur) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.strokeStyle = couleur; x.lineWidth = ep; for (let i = 0; i <= 64; i += pas) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 64); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(64, i); x.stroke(); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
-const panneauGrille = (g, l, h, y, texture, rep, opts = {}) => { const t = texture.clone(); t.repeat.set(l * rep, h * rep); t.needsUpdate = true; return ajouter(g, new THREE.PlaneGeometry(l, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.5, roughness: 0.5, ...opts }), 0, y, 0); };
+// 0.386.0 : treillis sans reflet métallique (il prenait la couleur bleue du ciel), couleurs en sRGB.
+const panneauGrille = (g, l, h, y, texture, rep, opts = {}) => { const t = texture.clone(); t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(l * rep, h * rep); t.needsUpdate = true; return ajouter(g, new THREE.PlaneGeometry(l, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.02, depthWrite: false, side: THREE.DoubleSide, metalness: 0, roughness: 0.7, ...opts }), 0, y, 0); };
+
+// Logo Perrin sur les bâches (0.386.0, demande du 02.12) : une texture chargée une fois (image du cartouche, 406 × 104 px).
+const RAPPORT_LOGO = 406 / 104;
+let textureLogo = null;
+function logoBache() {
+  if (textureLogo || typeof Image === 'undefined') return textureLogo;
+  const img = new Image();
+  textureLogo = new THREE.Texture(img);
+  textureLogo.colorSpace = THREE.SRGBColorSpace;
+  img.onload = () => { textureLogo.needsUpdate = true; };
+  img.src = logoPerrin;
+  return textureLogo;
+}
+logoBache(); // chargée dès l'ouverture de la 3D : prête avant le 1er dessin des clôtures
+/** Réglages du logo d'une clôture bâchée : { actif, largeur (m), frequence (1 = chaque panneau, 2 = un sur deux…) }. */
+export function reglagesLogoBache(o = {}) {
+  return {
+    actif: Boolean(o.logoBache),
+    largeur: Math.min(3.3, Math.max(0.3, Number(o.logoLargeur) || 1.5)),
+    frequence: Math.min(20, Math.max(1, Math.round(Number(o.logoFrequence) || 1))),
+  };
+}
 
 // --- Barrière Heras : panneaux 3,5 × 2,0 m, treillis, plots béton
-const TREILLIS = grille(8, 1.6, 'rgba(160,166,172,1)');
+const TREILLIS = grille(8, 1.2, 'rgba(176,181,186,1)');
 // 0.384.0 (demande du 01.12) : clôture opaque au choix (o.cloture3d) : 'ajouree' (Heras, au départ), 'bachee' (Heras +
 // bâche pleine) ou 'palissade' (panneaux pleins bois / tôle, 2 m) ; couleur de la bâche ou de la palissade : o.couleurOpaque.
 export const CLOTURES_3D = [['ajouree', 'Heras ajourée'], ['bachee', 'Heras bâchée (opaque)'], ['palissade', 'Palissade pleine (opaque)']];
@@ -29,12 +53,19 @@ LIGNES_3D.heras = (points, style, o = {}) => {
   if (o.cloture3d === 'palissade') return palissade(points, o.couleurOpaque || COULEUR_OPAQUE.palissade);
   const g = new THREE.Group(), CADRE = peinture(style.couleur === '#475569' ? '#aeb4ba' : style.couleur, { metal: 0.6, rugosite: 0.4 });
   const BACHE = o.cloture3d === 'bachee' ? peinture(o.couleurOpaque || COULEUR_OPAQUE.bachee, { rugosite: 0.85, vernis: 0 }) : null;
+  const logo = BACHE ? reglagesLogoBache(o) : { actif: false };
+  const matLogo = logo.actif && logoBache() ? new THREE.MeshStandardMaterial({ map: logoBache(), roughness: 0.8, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }) : null;
+  let n = 0;
   for (const m of morceaux(points, 3.5)) {
     const p = poser(g, m);
     for (const y of [0.12, 2.0]) boite(p, m.l - 0.05, 0.04, 0.04, CADRE, 0, y, 0, 0.005);
     for (const s of [-1, 1]) boite(p, 0.045, 1.9, 0.045, CADRE, s * (m.l / 2 - 0.05), 1.07, 0, 0.005);
     panneauGrille(p, m.l - 0.1, 1.86, 1.07, TREILLIS, 4);
     if (BACHE) boite(p, m.l - 0.1, 1.8, 0.01, BACHE, 0, 1.07, 0.03, 0); // bâche tendue côté extérieur
+    if (matLogo && n++ % logo.frequence === 0) { // logo des deux côtés de la bâche, au milieu du panneau
+      const lg = Math.min(logo.largeur, m.l - 0.3), hg = lg / RAPPORT_LOGO;
+      for (const [z, r] of [[0.037, 0], [0.023, Math.PI]]) ajouter(p, new THREE.PlaneGeometry(lg, hg), matLogo, 0, 1.2, z).rotation.y = r;
+    }
     boite(p, 0.25, 0.14, 0.62, peinture('#3c3f42', { rugosite: 0.9 }), -m.l / 2, 0.07, 0, 0.02);
   }
   return g;

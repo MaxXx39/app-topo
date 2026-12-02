@@ -86,6 +86,28 @@ function dessinerTuile(cle) {
   } else if (cle === 'enrobe') {
     points(160, '#0b0b0e', 1, 0.5);
     points(70, '#52525b', 0.7, 0.4);
+  } else if (cle === 'beton') {
+    // béton (dessin habituel) : petits triangles et points dispersés
+    g.strokeStyle = 'rgba(55,58,62,0.75)';
+    g.lineWidth = 0.8;
+    for (let i = 0; i < 14; i++) {
+      const x = r() * TAILLE;
+      const y = r() * TAILLE;
+      const t = 2.2 + r() * 2;
+      const a = r() * Math.PI * 2;
+      g.beginPath();
+      for (let j = 0; j < 3; j++) {
+        const aj = a + (j * 2 * Math.PI) / 3;
+        j ? g.lineTo(x + t * Math.cos(aj), y + t * Math.sin(aj)) : g.moveTo(x + t * Math.cos(aj), y + t * Math.sin(aj));
+      }
+      g.closePath();
+      g.stroke();
+    }
+    points(45, '#4b5055', 0.7, 0.4);
+  } else if (cle === 'revetement') {
+    // enrobé posé : grain fin et serré, quelques gravillons clairs
+    points(220, '#16181b', 0.6, 0.4);
+    points(60, '#8b9096', 0.55, 0.3);
   } else if (cle === 'blocs') {
     g.lineWidth = 1;
     g.strokeStyle = 'rgba(30,30,35,0.7)';
