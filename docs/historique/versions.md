@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.401.0 — 3D des plans de chantier : voitures refaites, porte des conteneurs couleur façade (retours de l'essai e16 du 02.12)
+
+- **Voitures** (Blanche, Grise, Rouge, Verte ; « elles sont moches, rapproche-toi d'une vraie voiture 3D ») : même compacte type Clio (4,05 × 1,80 × 1,44 m, empattement 2,58 m), mais la caisse est faite de tranches le long de la voiture (`coqueVoit`, engins.js) : flancs bombés, coins arrondis vus de dessus, vrais passages de roues découpés (intérieur noir), vitrage qui rentre vers le toit, toit couleur caisse. Vitres, joints, montant milieu noir, phares en amande, feux de jour en « C », calandres, feux arrière, plaque et plastiques noirs sont peints sur la surface (image calculée une fois par couleur et partagée, phares et feux allumés). Jantes alu à 5 branches. Courbes de la caisse sans vagues (`courbeDouce`). Avant : un bloc épais, roues cachées, toit en planche.
+- **Conteneurs de base vie** : la porte de côté prend la couleur de la façade (un peu plus foncée, dans un cadre) au lieu du gris clair.
+- Test `voiture-3d.test.js` (cotes, peinture partagée) ; essai en image (4 couleurs, 8 vues).
+
 ## 0.400.0 — Plans de chantier : texte sur une flèche (demande du 02.12, Expert comme Plans de chantier)
 
 - Bandeau d'une flèche : « Texte » (40 caractères), « Place du texte » = au-dessus du trait (défaut), en dessous, ou sur le trait (liseré blanc, texte foncé, comme le texte d'une ligne) ; « Hauteur du texte » (mm sur le papier, 2,5). Un seul texte, au milieu du corps de la flèche, jamais à l'envers ; au-dessus / en dessous, l'écart suit l'épaisseur du trait (`placeTexteFleche`, topo/plan-chantier.js ; dessin `texteDeFleche`, dessin.js : écran, aperçu, PDF).

@@ -38,7 +38,8 @@ export function conteneur({ l = 6.06, w = 2.44, couleur = '#4f6f96', texte = '',
   const zF = w / 2 + 0.01; // façade : côté −y du symbole (+z)
   const xs = fenetres <= 0 ? [] : fenetres === 1 ? [l * 0.27] : fenetres === 2 ? [-l * 0.28, l * 0.27] : [-l * 0.35, -l * 0.05, l * 0.3];
   for (const x of xs) { boite(g, 1.2, 1.05, 0.06, peinture('#f2f2f2'), x, 1.5, zF, 0.01); boite(g, 1.05, 0.9, 0.02, peinture('#9fb8c8', { rugosite: 0.1, metal: 0.5, vernis: 1 }), x, 1.5, zF + 0.035, 0); /* vitre claire (reflet du ciel) */ boite(g, 1.2, 0.18, 0.12, peinture('#e5e7ea'), x, 2.12, zF + 0.02, 0.01); }
-  if (portes === 'cote') { boite(g, 0.95, 2.1, 0.06, peinture('#e8ebee'), fenetres ? 0 : -l * 0.3, 1.2, zF, 0.01); boite(g, 0.04, 0.04, 0.12, M.acier, (fenetres ? 0 : -l * 0.3) + 0.33, 1.1, zF + 0.05, 0.01); }
+  // 0.401.0 (essai du 02.12 « la porte couleur façade ») : porte de la couleur des murs, à peine plus foncée, dans un cadre.
+  if (portes === 'cote') { const xP = fenetres ? 0 : -l * 0.3; boite(g, 1.05, 2.16, 0.05, CADRE, xP, 1.2, zF, 0.01); boite(g, 0.92, 2.04, 0.06, peinture('#' + new THREE.Color(couleur).multiplyScalar(0.92).getHexString(), { rugosite: 0.5, metal: 0.3 }), xP, 1.18, zF + 0.01, 0.01); boite(g, 0.04, 0.04, 0.12, M.acier, xP + 0.33, 1.1, zF + 0.05, 0.01); }
   else { for (const s of [-1, 1]) boite(g, 0.04, h - 0.4, w / 2 - 0.15, peinture('#' + new THREE.Color(couleur).multiplyScalar(0.9).getHexString(), { metal: 0.35 }), l / 2 + 0.02, h / 2, s * (w / 4), 0.01); for (const s of [-0.12, 0.12]) barre(g, [l / 2 + 0.06, 0.2, s], [l / 2 + 0.06, h - 0.2, s], 0.04, M.acier, true); }
   if (texte) plaqueTexte(g, texte, Math.min(1.6, 0.18 * texte.length + 0.3), 0.3, (xs.length ? 0 : -l * 0.3), 2.35, zF + 0.05, 0, { fond: '#ffffff', encre: '#1b2b36' });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) boite(g, 0.35, 0.18, 0.35, peinture('#6d6f70'), sx * (l / 2 - 0.4), -0.09, sz * (w / 2 - 0.35), 0.01);
