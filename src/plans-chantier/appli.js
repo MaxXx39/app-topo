@@ -29,7 +29,7 @@ import { MAX_DETAILS, FONDS_DETAIL, COULEURS_BORD, ECHELLES_DETAIL, nouveauDetai
 import {
   GENRES, nouveauPlanChantier, ajouterPhase, retirerPhase, ajouterObjet as ajouterObjetBrut, retirerObjet, objetsVisibles, objetSousLePoint, objetsSousLePoint,
   deplacerObjet, lignesPourAccroche, resumeObjet, copiePlan, aire, longueur, sommetSousLePoint, couleurObjet, styleLigne, baseEtiquette, etiquetteSousLePoint, decalEtiquette,
-  LARGEUR_FLECHE, OPACITE_ZONE, ECHELLE_PAPIER, epaisseurLigneMm, contourZoneMm, dimensionsFleche, coteDuPoint,
+  LARGEUR_FLECHE, OPACITE_ZONE, ECHELLE_PAPIER, epaisseurLigneMm, contourZoneMm, dimensionsFleche, POSITIONS_TEXTE_FLECHE, coteDuPoint,
   decalerPolyligne, ligneProcheAvecOrigine,
 } from '../topo/plan-chantier.js';
 import { creerVueChantier } from './vue.js';
@@ -3329,7 +3329,10 @@ export function ouvrirPlansChantier({
             ${[['fleche', 'Flèche'], ['point', 'Point'], ['aucun', 'Rien']].map(([v, t]) => `<option value="${v}" ${(o.repereBout ?? 'fleche') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${champNombre('Échelle du bout du repère', 'prop', 'echelleBout', o.echelleBout ?? 1, 0.3, 5, 0.1, '×')}` : ''}
           ${etat.attenteRepere === o.id ? '<p class="aide-calage">Cliquez le point visé sur le plan (Échap = sans repère).</p>' : ''}`,
         fleche: `${champNombre('Largeur de la ligne', 'prop', 'largeur', dimensionsFleche(o).largeur, 0.05, 5, 0.05, 'm')}
-          ${champNombre('Échelle de la pointe', 'prop', 'echelle', Math.round(dimensionsFleche(o).echelle * 100) / 100, 0.3, 10, 0.1, '×')}`,
+          ${champNombre('Échelle de la pointe', 'prop', 'echelle', Math.round(dimensionsFleche(o).echelle * 100) / 100, 0.3, 10, 0.1, '×')}
+          <label class="champ-calage"><span>Texte</span><input type="text" data-prop="texteFleche" maxlength="40" value="${echapper(o.texteFleche ?? '')}" placeholder="aucun"></label>
+          ${o.texteFleche ? `${listeChoix('Place du texte', 'prop', 'texteFlechePos', POSITIONS_TEXTE_FLECHE, o.texteFlechePos ?? 'dessus')}
+          ${champNombre('Hauteur du texte', 'prop', 'texteFlecheMm', o.texteFlecheMm ?? 2.5, 1, 10, 0.5, 'mm')}` : ''}`,
         symbole: panneauSymbole(o),
         grue: panneauSymbole(o),
       }[o.type];

@@ -615,6 +615,32 @@ export function dimensionsFleche(o) {
   return { largeur, echelle, longueurPointe: POINTE_LONGUEUR * echelle, largeurPointe: Math.max(POINTE_LARGEUR * echelle, largeur * 2) };
 }
 
+/** Places du texte d'une flèche (0.400.0, demande du 02.12) : au-dessus du trait, en dessous, ou sur le trait (comme une ligne). */
+export const POSITIONS_TEXTE_FLECHE = [['dessus', 'Au-dessus du trait'], ['dessous', 'En dessous du trait'], ['sur', 'Sur le trait']];
+
+/**
+ * Où écrire le texte d'une flèche, à l'écran (pixels, y vers le bas) : au milieu du corps (pts = corps de la flèche, sans la
+ * pointe), jamais à l'envers. « dessus » / « dessous » : décalé de la demi-épaisseur du trait + la demi-hauteur du texte + un
+ * petit vide (le texte ne touche jamais le trait, quelle que soit son épaisseur) ; « sur » : centré sur le trait.
+ * Renvoie { x, y, angle (radians) } ou null.
+ */
+export function placeTexteFleche(pts, epaisseurPx, hauteurTextePx, position = 'dessus') {
+  if (!Array.isArray(pts) || pts.length < 2) return null;
+  let total = 0;
+  for (let i = 0; i + 1 < pts.length; i++) total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  if (!(total > 0)) return null;
+  const r = positionsLeLong(pts, total, total / 2)[0];
+  if (!r) return null;
+  let angle = r.angle;
+  if (angle > Math.PI / 2 || angle < -Math.PI / 2) angle += Math.PI; // jamais à l'envers
+  if (angle > Math.PI) angle -= 2 * Math.PI;
+  if (position === 'sur') return { x: r.x, y: r.y, angle };
+  const ecart = epaisseurPx / 2 + hauteurTextePx * 0.6 + 2;
+  // Normale « vers le haut de l'écran » du texte remis à l'endroit : (sin a, −cos a).
+  const sens = position === 'dessous' ? -1 : 1;
+  return { x: r.x + Math.sin(angle) * ecart * sens, y: r.y - Math.cos(angle) * ecart * sens, angle };
+}
+
 /** Centre d'une zone (centre de gravité du polygone ; milieu des bornes si la zone est plate). */
 export function centreZone(points) {
   let a2 = 0;

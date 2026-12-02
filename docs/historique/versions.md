@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.400.0 — Plans de chantier : texte sur une flèche (demande du 02.12, Expert comme Plans de chantier)
+
+- Bandeau d'une flèche : « Texte » (40 caractères), « Place du texte » = au-dessus du trait (défaut), en dessous, ou sur le trait (liseré blanc, texte foncé, comme le texte d'une ligne) ; « Hauteur du texte » (mm sur le papier, 2,5). Un seul texte, au milieu du corps de la flèche, jamais à l'envers ; au-dessus / en dessous, l'écart suit l'épaisseur du trait (`placeTexteFleche`, topo/plan-chantier.js ; dessin `texteDeFleche`, dessin.js : écran, aperçu, PDF).
+- Pas encore dans l'export DXF (comme le texte le long des lignes). Test `texte-fleche.test.js` ; essai en image (flèches fines et épaisses, 3 places, flèche vers la gauche).
+
 ## 0.399.0 — Ajuster dans l'ordre d'AutoCAD : la limite d'abord, puis le morceau à enlever (demande du 02.12, toutes les applis)
 
 - **Plans de chantier** (Dessin › Modifier › Ajuster, Intermédiaire) : 1) cliquer la ou les limites (élément dessiné : ligne, bord de zone, bloc ; ou trait d'un plan DXF, en orange), Espace / Entrée ; 2) cliquer chaque ligne à couper **sur le morceau à enlever** (on peut en couper plusieurs ; Échap pour finir). Entre deux limites, le morceau du milieu part et la ligne devient 2 éléments (mêmes réglages). Avant : la ligne d'abord, puis la limite.

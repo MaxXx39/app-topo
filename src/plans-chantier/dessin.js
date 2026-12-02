@@ -6,7 +6,7 @@
 //   mm : pixels pour 1 mm de papier }. Le ctx est déjà réglé en pixels CSS (densité comprise).
 import { versEcran } from '../plan/vue.js';
 import {
-  couleurObjet, styleLigne, pointeDeFleche, positionsLeLong, morceauxAvecTrous, contourZoneMm, opaciteZone,
+  couleurObjet, styleLigne, pointeDeFleche, positionsLeLong, placeTexteFleche, morceauxAvecTrous, contourZoneMm, opaciteZone,
   geometrieCotation, lignesDuTexte, dimensionsFleche, centreZone, texteSurface, texteSymbolesM, texteDuBlocM, anneauxDuTas, volumeDuTas, TAS_HAUTEUR, TAS_TALUS,
   hachureZone, hachureDeLaZone, tiretsContour, ancreEtiquette,
 } from '../topo/plan-chantier.js';
@@ -452,6 +452,7 @@ export function dessinerObjet(d, o) {
     chemin(d, tete, true);
     ctx.fillStyle = couleur;
     ctx.fill();
+    if (o.texteFleche) texteDeFleche(ctx, [...pts.slice(0, -1), base].map((q) => { const v = ecran(q); return [v.x, v.y]; }), o, couleur, Math.max(1.5, dim.largeur * e), mm);
   } else if (o.type === 'cotation') {
     const g = geometrieCotation(o);
     if (!g) return;
@@ -686,6 +687,30 @@ function dessinerRepere(d, o, q, w, h, bas = null, ep = 1.2) {
 export function dessinerLigne(ctx, pts, style, couleur, pxMm, o = {}, pxM = null) {
   dessinerLigneBase(ctx, pts, style, couleur, pxMm, o, pxM);
   textesLeLong(ctx, pts, style, couleur, pxMm, o, pxM);
+}
+
+/**
+ * Texte d'une flèche (0.400.0, demande du 02.12) : `o.texteFleche`, au milieu, `o.texteFlechePos` 'dessus' (défaut) / 'dessous'
+ * / 'sur' (sur le trait, avec un liseré blanc, comme le texte d'une ligne) ; hauteur `o.texteFlecheMm` (mm sur le papier, 2,5).
+ * pts = corps de la flèche à l'écran (pixels) ; epaisseur = épaisseur du trait (pixels).
+ */
+function texteDeFleche(ctx, pts, o, couleur, epaisseur, pxMm) {
+  const taille = Math.max(7, (o.texteFlecheMm ?? 2.5) * pxMm);
+  const place = placeTexteFleche(pts, epaisseur, taille, o.texteFlechePos ?? 'dessus');
+  if (!place) return;
+  ctx.save();
+  ctx.translate(place.x, place.y);
+  ctx.rotate(place.angle);
+  ctx.font = `700 ${taille}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  ctx.lineWidth = Math.max(2, taille * 0.28);
+  ctx.strokeText(o.texteFleche, 0, taille * 0.04);
+  ctx.fillStyle = o.texteFlechePos === 'sur' ? '#1b2b36' : couleur;
+  ctx.fillText(o.texteFleche, 0, taille * 0.04);
+  ctx.restore();
 }
 
 /**
