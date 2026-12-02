@@ -114,7 +114,7 @@ export const TEXTES_AIDE = {
   exporterProjet:
     'Tous les exports ici : 1. Quoi ? (Plan, Points, Contrôles, Autres) 2. Lesquels ? 3. Format (PDF, DXF ; CSV et LandXML en Expert). Options retenues sur la tablette ; 👁 Aperçu des PDF.',
   exporter:
-    'Coche ce que tu exportes (comme « Afficher »), puis Enregistrer, Mail ou Envoyer autrement. PDF : papier et échelle auto ou choisis, annoncés au-dessus d\'Exporter.',
+    'Coche ce que tu exportes (comme « Afficher »), puis Enregistrer, Mail ou Envoyer autrement. PDF : papier et échelle auto ou choisis, annoncés au-dessus d\'Exporter. DXF : s\'ouvre centré sur le dessin dans AutoCAD ; un plan avec hachures sort avec ses hachures (AutoCAD 2000), sauf s\'il a été importé avant le 01.12 : alors seulement leurs contours (Topo le dit), réimporter le plan pour les avoir.',
   mesures:
     'Mesures de longueurs et d\'aires sur des points importés (« + Longueur », « + Aire », « + Nombre »). Elles ne créent ni surface ni volume. Touche une mesure sur le plan pour la choisir.',
   valeursMesure:

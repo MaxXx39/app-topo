@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.395.0 — DXF : centré à l'ouverture dans AutoCAD, hachures (essai e09 « pas ok », demande « export dxf jamais centré » du 02.12)
+
+- **Cause des hachures absentes** (réponse de l'utilisateur du 02.12) : le plan exporté (Plans › ⋮ › Exporter) avait été importé **avant la 0.378.0** : ses hachures n'avaient pas leurs réglages (motif, angle, échelle) et le fichier sortait en R12 sans hachure, sans rien dire. Maintenant Topo **prévient** (« n hachures pas exportées (seulement les contours) : plan importé avant le 01.12. Réimportez-le », `hachuresSansReglages`).
+- **Fichier R2000 complet** (seulement quand il y a des hachures) : `export/entete-dxf.js` `r2000()` = même structure que les fichiers d'ezdxf (tables VPORT, LTYPE, LAYER, STYLE, VIEW, UCS, APPID, DIMSTYLE, BLOCK_RECORD ; blocs *Model_Space / *Paper_Space ; entités rattachées (330) ; dictionnaires ACAD_GROUP). Avant, il manquait blocs, BLOCK_RECORD et OBJECTS (risque qu'AutoCAD refuse le fichier).
+- **Hachures d'un plan recalé** : angle, échelle, tirets et décalages du motif tournent et grandissent avec le plan (`hachureRecalee`, recalage.js).
+- **DXF centré** : tous les DXF (export du projet, coupes, 3D, mesure rapide, paquets, plans, Plans de chantier) ont l'étendue ($EXTMIN / $EXTMAX) et la vue de départ « *ACTIVE » centrée sur le dessin (`bornesDesPaires`, `variablesEtendue`, `tableVueR12`) : AutoCAD n'ouvre plus sur 0 / 0.
+- Vérifié avec ezdxf 1.4.5 (outil d'essai, pas dans l'appli) : lecture stricte + audit = 0 erreur, 0 correction ; hachures ANSI31 et aplat relues, angle 30° après un recalage tourné de 30°, vue centrée. **Pas vérifié dans AutoCAD** (à essayer). Tests `entete-dxf.test.js`.
+
 ## 0.394.0 — Implanter le plan de chantier (demande du 24.11, précisée le 02.12 : Intermédiaire, points et lignes, phase du menu Plan)
 
 - Un plan de chantier coché dans le menu Plan › Plans de chantier (dans la phase choisie là) devient un plan où l'on **accroche comme sur un DXF** : Implanter › Point (Sommet, Milieu, Sur ligne, Croisement, Centre), Implanter › Ligne (et son abscisse), et les autres accroches du plan. Zones, lignes, pistes, flèches : leur tracé ; ronds : un cercle ; blocs posés : le contour de leur boîte (grue : son châssis) et leurs points de prise (coins, milieux, centre). Textes, cotations, constructions : rien. En plan seulement (pas d'altitude).

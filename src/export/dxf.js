@@ -12,6 +12,7 @@
 //
 // Le DXF des mesures (onglet Calculs › Mesures, voir genererDxfMesures) est un fichier à part, sans volume.
 import { fixe3 } from '../topo/format.js';
+import { bornesDesPaires, variablesEtendue, tableVueR12 } from './entete-dxf.js';
 import { courbesDeNiveau, estMaitresse, chainerCourbes, cotesDesCourbes, texteCote } from '../topo/courbes.js';
 import { formaterNombre } from '../topo/format.js';
 import { lireLibelles, couleurDuNom, couleurDeLigne, aciDeCouleurLibelle } from '../leve/libelles.js';
@@ -201,13 +202,16 @@ function ecrireChantierDxf({ points, chantier, calques, entites }) {
 
 /** Texte complet du fichier DXF : en-tête, calques (nom -> couleur), puis les entités. */
 export function ecrireDxf(calques, entites) {
+  // 0.395.0 : étendue et vue de départ centrée sur le dessin (sinon AutoCAD ouvre sur 0 / 0).
+  const plat = entites.flat();
+  const bornes = bornesDesPaires(plat);
   const lignes = [
-    '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC',
-    '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', String(calques.size),
+    '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '6', ...variablesEtendue(bornes), '0', 'ENDSEC',
+    '0', 'SECTION', '2', 'TABLES', ...tableVueR12(bornes), '0', 'TABLE', '2', 'LAYER', '70', String(calques.size),
     ...[...calques].flatMap(([nom, couleur]) => ['0', 'LAYER', '2', nom, '70', '0', '62', String(couleur), '6', 'CONTINUOUS']),
     '0', 'ENDTAB', '0', 'ENDSEC',
     '0', 'SECTION', '2', 'ENTITIES',
-    ...entites.flat(),
+    ...plat,
     '0', 'ENDSEC', '0', 'EOF',
   ];
   return lignes.join('\r\n') + '\r\n';

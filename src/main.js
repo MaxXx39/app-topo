@@ -209,7 +209,7 @@ import { nomSuivant, nomPrecedent } from './topo/noms.js';
 import { demanderCases, demanderChamps, demanderChoix, demanderTexte, demanderDossier } from './outils/choix.js';
 import { accepterPlanComplique } from './outils/plan-complique.js';
 import { demanderCode } from './outils/code.js';
-import { genererDxfPlan, octetsDxf } from './export/dxf-recale.js';
+import { genererDxfPlan, octetsDxf, hachuresSansReglages } from './export/dxf-recale.js';
 import { dessinerPlansDxf } from './plan/dxf-canvas.js';
 import { fabriquerPaquet } from './export/paquet.js';
 import { creerBarreRecalage, etapeAxes } from './recalage/barre.js';
@@ -4203,6 +4203,10 @@ function exporterPlanRecale(id) {
     return;
   }
   telecharger(new Blob([octetsDxf(genererDxfPlan(planRecale(choisi), { hachures: true }))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), `${nom}${recale ? '_MN95' : ''}`)}.dxf`);
+  // 0.395.0 : un plan importé avant la 0.378.0 n'a pas gardé les réglages de ses hachures : elles ne peuvent pas être
+  // exportées (seuls leurs contours le sont). On le dit, au lieu de les perdre sans rien dire.
+  const sansReglages = hachuresSansReglages(choisi);
+  if (sansReglages > 0) afficherMessage(`⚠ ${sansReglages} hachure${sansReglages > 1 ? 's' : ''} pas exportée${sansReglages > 1 ? 's' : ''} (seulement les contours) : plan importé avant le 01.12. Réimportez-le pour les avoir.`, 9000);
 }
 
 /**

@@ -4,6 +4,7 @@
 // textes ; symboles = BLOCS (un bloc par symbole utilisé, point de base = centre) insérés avec leur rotation ;
 // grues = bloc (grue + châssis) et rayon d'action sur un calque à part (PC_GRUES_RAYON) ; base-vie à étage = bloc par
 // pose, ses deux textes (« 1er », « Rez ») écrits à part (modifiables).
+import { bornesDesPaires, variablesEtendue, tableVueR12 } from '../export/entete-dxf.js';
 import {
   styleLigne, categorieZone, couleurObjet, dimensionsFleche, pointeDeFleche, centreZone, texteSurface, positionsLeLong,
   metresParMm, estPose, texteSymbolesM, texteDuBlocM,
@@ -244,9 +245,11 @@ function blocDuPoseBrut(o, bib) {
 }
 
 function ecrire(calques, blocs, entites) {
+  // 0.395.0 : étendue et vue de départ centrée sur le dessin (sinon AutoCAD ouvre sur 0 / 0).
+  const bornes = bornesDesPaires(entites);
   const lignes = [
-    '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC',
-    '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', String(calques.size + 1),
+    '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '6', ...variablesEtendue(bornes), '0', 'ENDSEC',
+    '0', 'SECTION', '2', 'TABLES', ...tableVueR12(bornes), '0', 'TABLE', '2', 'LAYER', '70', String(calques.size + 1),
     '0', 'LAYER', '2', '0', '70', '0', '62', '7', '6', 'CONTINUOUS',
     ...[...calques].flatMap(([nom, aci]) => ['0', 'LAYER', '2', nom, '70', '0', '62', String(aci ?? 7), '6', 'CONTINUOUS']),
     '0', 'ENDTAB', '0', 'ENDSEC',
