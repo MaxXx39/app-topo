@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.389.0 — Calage : indice vide au départ (demande du 02.12, Atelier « Indice calage »)
+
+- Un plan importé pour le calage n'a plus l'indice « A » d'office : le champ Indice est vide (on oubliait de le changer). Sans indice, le nom du plan n'a pas de « _ind- » ; « Nouvel indice » d'un plan sans indice propose A. Affichage « — » quand il n'y a pas d'indice. Les plans déjà calés gardent leur indice.
+
 ## 0.388.0 — Les 4 applis renommées (décision du 02.12)
 
 - Noms partout (bulles d'aide, messages, Réglages, fenêtres Windows, titres des releases) : **Topo Web** (navigateur), **Topo Android** (APK), **Topo Tablette Windows** (CC180), **Topo Bureau** ; versions de test = même nom + « Test ».

@@ -95,7 +95,7 @@ export function etiquettes(elements) {
  * (référence, éléments cliqués, résultat) pour la revoir ou la rejouer.
  * lu : plan lu (déjà nettoyé, voir topo/nettoyage-plan.js) ; nettoyage : sa recette ; resultat : retour de caler() ; reference : plan de référence ; elements : éléments cliqués.
  */
-export function planCale({ lu, nom, fichier, resultat, reference, elements, id, le, nettoyage = null, indice = 'A', reperes = [], calquesVus = [], historique = [], mode = 'a-la-main', part = null, changements = null, groupe = null }) {
+export function planCale({ lu, nom, fichier, resultat, reference, elements, id, le, nettoyage = null, indice = '', reperes = [], calquesVus = [], historique = [], mode = 'a-la-main', part = null, changements = null, groupe = null }) {
   const parametres = versHelmert(resultat.similitude);
   return {
     ...lu,

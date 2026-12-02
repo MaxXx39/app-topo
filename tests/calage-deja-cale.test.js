@@ -49,3 +49,10 @@ describe('plan importé déjà calé', () => {
     expect(referencesPourVerifier(plans, a).map((p) => p.id)).toEqual(['r']);
   });
 });
+
+describe('indice par défaut (0.389.0, demande du 02.12)', () => {
+  it('un plan calé sans indice donné n\'a pas d\'indice (plus « A » d\'office)', () => {
+    const p = planCale({ lu: { entites: [] }, nom: 'DXF-Villa', fichier: 'Villa.dxf', resultat: resultatDejaCale(), reference: null, elements: [], id: 'p1', le: '2026-12-02T10:00:00Z' });
+    expect(p.calage.indice).toBe('');
+  });
+});

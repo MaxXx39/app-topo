@@ -60,7 +60,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
 
   let etape = 'liste';
   const etat = {
-    lu: null, fichier: '', nom: '', referenceId: '', lecture: '', indice: 'A',
+    lu: null, fichier: '', nom: '', referenceId: '', lecture: '', indice: '',
     // Nouvel indice (0.280.0) : { planId, ancien (plan calé), controle } ; null pour un nouveau plan.
     nouvelIndice: null,
     elements: [], enCours: null,
@@ -110,7 +110,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
 
   function remettreAZero() {
     Object.assign(etat, {
-      lu: null, fichier: '', nom: '', lecture: '', indice: 'A', nouvelIndice: null, elements: [], enCours: null, resultat: null,
+      lu: null, fichier: '', nom: '', lecture: '', indice: '', nouvelIndice: null, elements: [], enCours: null, resultat: null,
       erreur: '', enregistre: null, recette: null, avant: [], dessinZone: null, selection: [], type: 'point', role: 'calage',
       auto: null, calculAuto: false, voirChangements: false, occupe: '', verif: null, modeReference: false, comparaison: null, baseId: '', refVisible: false,
       enleverMain: false, voirEnleves: false, choisirCalques: false, curseurZone: null, lecturePdf: null, dejaCale: false, renet: null, pointsGnss: [],
@@ -195,7 +195,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       const ch = c.indices?.at(-1)?.changements;
       const archive = archiveDu(p.id);
       return `<tr class="ligne-indice">
-        <td colspan="2"><span class="aide-calage">Indice <strong>${echapper(c.indice ?? '?')}</strong> · ${echapper(c.fichier ?? '')} · ${dateCourte(c.le)}${ch ? ` · +${ch.ajoutes} / −${ch.supprimes}` : ''}</span></td>
+        <td colspan="2"><span class="aide-calage">Indice <strong>${echapper(c.indice || '—')}</strong> · ${echapper(c.fichier ?? '')} · ${dateCourte(c.le)}${ch ? ` · +${ch.ajoutes} / −${ch.supprimes}` : ''}</span></td>
         <td colspan="6">${archive ? '<span class="pastille-calage p-sans">Archivé</span> <button type="button" class="bouton-secondaire petit" data-afficher-indice="' + echapper(p.id) + '">Afficher cet indice</button>'
     : p.visible === false ? `<span class="aide-calage">Dans le projet (caché)</span> <button type="button" class="bouton-secondaire petit" data-afficher-indice="${echapper(p.id)}">Afficher</button>`
       : '<span class="pastille-calage p-juste">Affiché dans le projet</span>'}
@@ -309,7 +309,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     return `
       ${etat.dejaCale && !ni ? '<section class="carte-calage"><h3>Importer un plan déjà calé (MN95)</h3><p class="aide-calage">Sans référence ni calage : le plan est lu, nettoyé, puis rangé dans le projet. À contrôler ensuite : « Vérifier » (un autre plan) ou « Contrôler (points) ».</p></section>' : ''}
       ${ni ? `<section class="carte-calage"><h3>Nouvel indice de « ${echapper(ni.ancien.nom)} »</h3>
-        <p class="aide-calage">Indice actuel : ${echapper(ni.ancien.calage.indice ?? '?')} · ${echapper(ni.ancien.calage.fichier ?? '')} · calé le ${dateCourte(ni.ancien.calage.le)}</p></section>` : ''}
+        <p class="aide-calage">Indice actuel : ${echapper(ni.ancien.calage.indice || '—')} · ${echapper(ni.ancien.calage.fichier ?? '')} · calé le ${dateCourte(ni.ancien.calage.le)}</p></section>` : ''}
       <section class="carte-calage">
         <h3>Plan reçu</h3>
         ${choixProjet}
@@ -372,7 +372,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     const c = p.calage;
     return `
       <section class="carte-calage">
-        <h3>✓ Plan « ${echapper(p.nom)} » (indice ${echapper(c.indice ?? '')}) ${estDejaCale(p) ? 'importé (déjà calé)' : 'calé'} et rangé dans le projet</h3>
+        <h3>✓ Plan « ${echapper(p.nom)} » (indice ${echapper(c.indice || '—')}) ${estDejaCale(p) ? 'importé (déjà calé)' : 'calé'} et rangé dans le projet</h3>
         ${estDejaCale(p) ? `<p>${echapper(c.message)}</p>
         <div class="barre-calage"><button type="button" class="bouton-secondaire" data-verifier="${echapper(p.id)}">Vérifier (un autre plan)</button>${controlerPlan ? `<button type="button" class="bouton-secondaire" data-controler="${echapper(p.id)}">Contrôler (points levés)</button>` : ''}</div>` : `<p>Échelle ${c.similitude.echelle.toPrecision(6).replace(/\.?0+$/, '')} · rotation ${nombre(c.similitude.rotationDeg, 4)}° · ${echapper(c.message)}</p>`}
         <p class="aide-calage">Il est dans la page Plans du projet : l'afficher, y accrocher, implanter, l'exporter en DXF (Exporter › Plan), comme les autres plans. Copié sur Drive avec le projet.</p>
@@ -394,7 +394,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         ${groupeRuban('Zone à garder', '', 'data-zone="boutons-zone"')}
         ${groupeRuban('À la main', `${bouton('enlever-main', '✂', 'Enlever des objets', 'data-zone="bouton-enlever"')}${bouton('voir-enleves', '◍', 'Voir les enlevés', 'data-zone="bouton-voir-enleves"')}${bouton('restaurer-tout', '↺', 'Tout restaurer', 'data-zone="bouton-restaurer"')}`)}
         ${groupeRuban('Affichage', `${etat.modeReference || etat.dejaCale ? '' : bouton('voir-reference', '▥', 'Référence', `data-zone="bouton-reference" aria-pressed="${etat.refVisible}"`)}${ni ? bouton('voir-changements', '±', 'Ce qui a changé') : ''}`)}
-        ${ni && groupe.length > 1 ? groupeRuban('Comparer avec', `<select class="choix-base" data-champ="base" aria-label="Indice de comparaison">${groupe.map((q) => `<option value="${echapper(q.id)}" ${q.id === (etat.baseId || ni.ancien.id) ? 'selected' : ''}>Indice ${echapper(q.calage.indice ?? '?')}</option>`).join('')}</select>`) : ''}
+        ${ni && groupe.length > 1 ? groupeRuban('Comparer avec', `<select class="choix-base" data-champ="base" aria-label="Indice de comparaison">${groupe.map((q) => `<option value="${echapper(q.id)}" ${q.id === (etat.baseId || ni.ancien.id) ? 'selected' : ''}>Indice ${echapper(q.calage.indice || '—')}</option>`).join('')}</select>`) : ''}
         ${groupeRuban('Zoom', '<button type="button" class="outil-ruban" data-zoom="1.5">＋</button><button type="button" class="outil-ruban" data-zoom="0.667">−</button><button type="button" class="outil-ruban" data-zoom="tout">⤢<span>Tout</span></button>')}
       </div>
       <p class="consigne-calage" data-zone="consigne"></p>
@@ -444,7 +444,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
 
   function htmlComparer() {
     const c = etat.comparaison;
-    const options = (choisi) => c.plans.map((q) => `<option value="${echapper(q.id)}" ${q.id === choisi ? 'selected' : ''}>Indice ${echapper(q.calage.indice ?? '?')} · ${dateCourte(q.calage.le)}</option>`).join('');
+    const options = (choisi) => c.plans.map((q) => `<option value="${echapper(q.id)}" ${q.id === choisi ? 'selected' : ''}>Indice ${echapper(q.calage.indice || '—')} · ${dateCourte(q.calage.le)}</option>`).join('');
     return `
       <div class="ruban-calage" role="toolbar" aria-label="Comparer deux indices">
         <div class="groupe-ruban"><span class="titre-groupe">Ancien indice (rouge = supprimé)</span><div class="boutons-groupe"><select data-champ="cmp-avant">${options(c.avantId)}</select></div></div>
@@ -1303,7 +1303,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
   async function essayerRecalage(plan) {
     const ni = etat.nouvelIndice;
     const c = ni.ancien.calage;
-    const cibles = [{ nom: `indice ${c.indice ?? '?'}`, plan: planRecale(ni.ancien) }, { nom: `référence « ${reference().nom} »`, plan: referenceAffichee() }];
+    const cibles = [{ nom: `indice ${c.indice || '—'}`, plan: planRecale(ni.ancien) }, { nom: `référence « ${reference().nom} »`, plan: referenceAffichee() }];
     let r = null;
     try {
       r = await calculerAuto(segmentsDuPlan(plan), cibles.flatMap((x) => segmentsDuPlan(x.plan)));
@@ -1329,7 +1329,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
           ...ni.controle,
           recale: true,
           partApres,
-          message: `Le plan a bougé depuis l'indice ${c.indice ?? '?'} : recalé automatiquement (confiance forte). Rotation ${rot >= 0 ? '+' : ''}${nombre(rot, 4)}°, déplacement ≈ ${nombre(depM, 2)} m ; ${Math.round(partApres * 100)} % des repères concordent après correction.${Math.abs(rapport - 1) > 0.01 ? ` L'unité du plan semble avoir changé (×${nombre(rapport, rapport < 1 ? 3 : 0)}) : vérifiez.` : ''} Vérifiez l'aperçu au nettoyage.`,
+          message: `Le plan a bougé depuis l'indice ${c.indice || '—'} : recalé automatiquement (confiance forte). Rotation ${rot >= 0 ? '+' : ''}${nombre(rot, 4)}°, déplacement ≈ ${nombre(depM, 2)} m ; ${Math.round(partApres * 100)} % des repères concordent après correction.${Math.abs(rapport - 1) > 0.01 ? ` L'unité du plan semble avoir changé (×${nombre(rapport, rapport < 1 ? 3 : 0)}) : vérifiez.` : ''} Vérifiez l'aperçu au nettoyage.`,
         };
       } else {
         ni.controle.message += ` Calage automatique : confiance ${r.niveau}, ${Math.round(partApres * 100)} % des repères après correction : pas assez sûr.`;
@@ -1345,7 +1345,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     if (aRemplacer && !window.confirm('Le calage automatique remplace les points et axes de calage cliqués (les vérifications restent). Continuer ?')) return;
     const cibles = [
       { nom: `référence « ${reference().nom} »`, plan: referenceAffichee() },
-      ...plansCales(projet.plansDxf).map((p) => ({ nom: `${p.nom} (${p.calage.indice ?? '?'})`, plan: planRecale(p) })),
+      ...plansCales(projet.plansDxf).map((p) => ({ nom: `${p.nom} (${p.calage.indice || '—'})`, plan: planRecale(p) })),
     ];
     etat.calculAuto = true;
     etat.enCours = null;
@@ -1436,7 +1436,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       ...(controlerPlan ? [{ cle: 'controler', texte: 'Contrôler (points)', detail: 'Un point du plan contre un point levé' }] : []),
       { cle: 'annuler', texte: 'Fermer' },
     ];
-    const choix = await demanderChoix({ titre: plan.nom, texte: `Indice ${plan.calage.indice ?? '?'} · ${plan.calage.fichier ?? ''}`, boutons });
+    const choix = await demanderChoix({ titre: plan.nom, texte: `Indice ${plan.calage.indice || '—'} · ${plan.calage.fichier ?? ''}`, boutons });
     if (choix === 'modifier') modifierPlanListe(planId);
     else if (choix === 'indice') commencerIndice(planId);
     else if (choix === 'nettoyage') renettoyer(planId);
@@ -1475,7 +1475,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     if (etat.dejaCale) etat.resultat = resultatDejaCale();
     else {
       if (!etat.elements.some((e) => e.role === 'calage')) {
-        etat.auto = { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`calage de l'indice ${c.indice ?? '?'}`] };
+        etat.auto = { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`calage de l'indice ${c.indice || '—'}`] };
       }
       recalculer();
     }
@@ -1499,8 +1499,8 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     }
     const ni = etat.nouvelIndice;
     const plan = planCale({
-      lu: propre, nom: nomPlanCale(typeDuFichier(etat.fichier), baseDuNomCale(etat.nom) || etat.fichier.replace(/\.[^.]+$/, ''), etat.indice.trim() || 'A'), fichier: etat.fichier, resultat: etat.resultat, reference: reference(), elements: etat.elements,
-      le: new Date().toISOString(), nettoyage: etat.recette, indice: etat.indice.trim() || 'A',
+      lu: propre, nom: nomPlanCale(typeDuFichier(etat.fichier), baseDuNomCale(etat.nom) || etat.fichier.replace(/\.[^.]+$/, ''), etat.indice.trim()), fichier: etat.fichier, resultat: etat.resultat, reference: reference(), elements: etat.elements,
+      le: new Date().toISOString(), nettoyage: etat.recette, indice: etat.indice.trim(),
       reperes: reperesDuPlan(etat.lu, etat.recette), calquesVus: etat.lu.calques.map((c) => c.nom),
       historique: ni?.ancien.calage.indices ?? [],
       mode: ni?.mode ?? (etat.dejaCale ? 'deja-cale' : 'a-la-main'),
@@ -1557,7 +1557,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     }
     Object.assign(etat, { verif: { planId }, lu: plan, fichier: c.fichier ?? plan.nom, nom: plan.nom, indice: c.indice ?? 'A', elements: c.elements.map((e) => ({ ...e, plan: [...e.plan], ref: [...e.ref] })), role: 'verification', type: 'point', affichage: 'deux' });
     if (!etat.elements.some((e) => e.role === 'calage')) {
-      etat.auto = { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`calage de l'indice ${c.indice ?? '?'}`] };
+      etat.auto = { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`calage de l'indice ${c.indice || '—'}`] };
     }
     recalculer();
     etape = 'caler';
@@ -1614,7 +1614,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         const { sousDossiers, couleur, transparence } = actuel;
         Object.assign(remis, { sousDossiers, visible: true, ...(couleur !== undefined ? { couleur } : {}), ...(transparence !== undefined ? { transparence } : {}) });
         const { archive: rangee } = archiver(projet, 'plan', actuel.id);
-        if (rangee) rangee.nom = `${actuel.nom} (indice ${actuel.calage.indice ?? '?'})`;
+        if (rangee) rangee.nom = `${actuel.nom} (indice ${actuel.calage.indice || '—'})`;
       } else remis.visible = true;
       delete remis.calage.archive;
     });
@@ -1767,7 +1767,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       etat.auto = null;
       if (!etat.elements.some((e) => e.role === 'calage')) {
         etat.auto = action === 'rejouer-recale' ? ni.recalage.auto
-          : { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`recette de l'indice ${c.indice ?? '?'}`] };
+          : { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`recette de l'indice ${c.indice || '—'}`] };
       }
       ni.rejoue = true;
       ni.mode = action === 'rejouer-recale' ? 'recale' : 'meme-origine';
