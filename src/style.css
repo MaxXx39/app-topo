@@ -15135,6 +15135,11 @@ body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 /* 0.320.0 : le ruban de Caler plan reste sur une ligne (défile si trop étroit) : deux groupes « Axe » en plus */
 .page-calage .ruban-calage { flex-wrap: nowrap; overflow-x: auto; }
 .page-calage .ruban-calage .groupe-ruban { flex-shrink: 0; }
+/* 0.397.0 (demande du 02.12, Topo Bureau) : sur PC (souris), le ruban va à la ligne au lieu de défiler : tout reste visible,
+   même avec les groupes « Axe » en plus. Tablettes tactiles : une ligne qui défile, comme avant. */
+@media (hover: hover) and (pointer: fine) {
+  .page-calage .ruban-calage { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }
+}
 
 /* 0.320.1 : nom de plan coupé au milieu (l'indice « _ind-B » de la fin reste visible) */
 .oeil-plan .nom-plan-coupe { display: flex; min-width: 0; flex: 1 1 auto; overflow: hidden; }

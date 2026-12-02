@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.397.0 — Calage de plans : bandeau d'outils entier sur PC (demande « Bandeau calage » du 02.12, Topo Bureau)
+
+- Sur un PC (souris), le ruban de Caler / Nettoyer va **à la ligne** quand il ne tient pas, au lieu de défiler de côté : tous les outils restent visibles (les groupes « Axe plan reçu / Axe référence » en plus l'allongent). Tablettes tactiles : inchangé (une ligne qui défile). Topo Tablette Windows : déjà sur 2 lignes depuis la 0.322.0.
+- Mesuré : tient sur une ligne dès ~1 280 px de large, passe sur 2 lignes en dessous (fenêtre pas en plein écran, ou mise à l'échelle Windows 125–150 %).
+
 ## 0.396.0 — Plans de chantier : feuille tournée, les éléments suivent la rotation (essai e10 « pas ok » du 02.12)
 
 - **Blocs** (engins, grues, conteneurs…) : sur une feuille tournée, ils tournaient **à l'envers** du plan (rotation du bloc − celle de la feuille au lieu de +), dans le plan principal comme dans les cadres de détail ; corrigé dans `dessin.js` (aussi sur le plan de Topo tourné par le cap). Les textes des blocs et des cercles de grue restent jamais à l'envers avec l'angle vu sur la feuille.
