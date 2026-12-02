@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.392.0 — « TEST » en gros sur l'icône des applis de test (demande du 02.12, Atelier « Logo des appli test »)
+
+- Topo Android Test : `drawable/ic_lanceur_avant_test.xml` (logo réduit en haut, « TEST » en lettres blanches dessinées en traits, dans la zone toujours visible) sur le fond rouge (`ic_lanceur_test.xml`).
+- TopoTabletteTest.exe / TopoBureauTest.exe : `windows/Topo/topo-test.ico`, `windows/TopoBureau/bureau-test.ico` (le logo de chaque appli avec une bande rouge « TEST » en bas), pris seulement avec `-p:Essai=true` (`ApplicationIcon` du `PropertyGroup` Essai). Les vraies applis gardent leur icône.
+
 ## 0.391.0 — Plan DWG / DXF compliqué : Topo prévient (demande du 02.12, Atelier « Import DWG/DXF compliqué »)
 
 - Choix de l'utilisateur : **avertir, il choisit** ; critères **objets non lus** (masques WIPEOUT, images, OLE, PDF attachés…) et **très gros plan** (plus de 100 000 objets, `OBJETS_MAX_CONSEILLES`) ; **partout** (tous les modes, Calage plan reçu et référence, Importer › Plan DXF de la tablette Android). Calques verrouillés : rien ne change (décision du 02.12 : lus comme des calques normaux).

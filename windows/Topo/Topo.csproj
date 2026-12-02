@@ -21,6 +21,8 @@
   <PropertyGroup Condition="'$(Essai)' == 'true'">
     <AssemblyName>TopoTabletteTest</AssemblyName>
     <DefineConstants>$(DefineConstants);ESSAI</DefineConstants>
+    <!-- Icône avec « TEST » en gros sur une bande rouge (demande du 02.12). -->
+    <ApplicationIcon>topo-test.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />

@@ -22,6 +22,8 @@
   <PropertyGroup Condition="'$(Essai)' == 'true'">
     <AssemblyName>TopoBureauTest</AssemblyName>
     <DefineConstants>$(DefineConstants);ESSAI</DefineConstants>
+    <!-- Icône avec « TEST » en gros sur une bande rouge (demande du 02.12). -->
+    <ApplicationIcon>bureau-test.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <!-- Le code de Topo Tablette (sans ses dossiers de fabrication). -->
