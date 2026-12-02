@@ -4,6 +4,8 @@
 // - s'il était connecté à Drive (pour se reconnecter tout seul) ;
 // - par projet : { dossierId (Drive), envoyeLe (date du projet au dernier échange), empreintes }.
 
+import { ajouterRecent } from '../topo/utilisateurs.js';
+
 const CLE_APPAREIL = 'topo-appareil';
 const CLE_CONNECTE = 'topo-drive-connecte';
 const CLE_PROJETS = 'topo-drive-projets';
@@ -39,7 +41,9 @@ export function nommerAppareil(nom) {
 
 /** Personne qui utilise la tablette en ce moment (0.162.0) : sans effet sur Drive, seulement noté au journal du recap. */
 export function nommerUtilisateur(nom) {
-  ecrire(CLE_APPAREIL, { ...appareil(), utilisateur: String(nom).trim().slice(0, 40) });
+  const n = String(nom).trim().slice(0, 40), a = appareil();
+  // 0.402.0 : les 3 derniers utilisateurs de l'appareil (fenêtre de démarrage)
+  ecrire(CLE_APPAREIL, { ...a, utilisateur: n, utilisateursRecents: ajouterRecent(a.utilisateursRecents ?? (a.utilisateur ? [a.utilisateur] : []), n) });
 }
 
 /**

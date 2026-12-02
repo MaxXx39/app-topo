@@ -15885,6 +15885,11 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .fenetre-utilisateur { width: min(420px, 94vw); }
 .fenetre-utilisateur .grand-choix-utilisateur { width: 100%; min-height: 56px; font-size: 1.05rem; margin: 6px 0 10px; }
 .fenetre-utilisateur .liste-utilisateurs { display: flex; flex-wrap: wrap; gap: 6px; }
+/* 0.402.0 (demande n° 40) : le dernier utilisateur en jaune, les 2 d'avant, la recherche */
+.fenetre-utilisateur .dernier-utilisateur { background: #f4b000; border-color: #d99c00; color: #1b1606; }
+.fenetre-utilisateur .derniers-utilisateurs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.fenetre-demarrage .derniers-utilisateurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.fenetre-utilisateur .recherche-utilisateur { width: 100%; margin: 4px 0 6px; font-size: 1rem; padding: 8px 10px; }
 .tableau-utilisateurs td .case { display: inline-flex; margin-right: 10px; }
 .tableau-utilisateurs input[type='text'] { min-width: 140px; }
 

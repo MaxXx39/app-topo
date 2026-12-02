@@ -108,6 +108,47 @@ export function utilisateursTries(liste) {
   return [...(liste ?? [])].sort((a, b) => Number(estInvite(b)) - Number(estInvite(a)) || cmp(a.nom, b.nom) || cmp(a.prenom, b.prenom));
 }
 
+// --- Fenêtre de démarrage (0.402.0, demande n° 40 du 02.12) : les 3 derniers utilisateurs de l'appareil en haut (le dernier
+// en jaune), une recherche par 1 à 3 lettres (nom, prénom ou abréviation), puis l'Invité et l'ordre alphabétique.
+
+/** Liste des derniers noms choisis sur l'appareil (le plus récent d'abord, sans doublon, 3 au plus) après le choix de nom. */
+export function ajouterRecent(recents, nom, max = 3) {
+  const n = String(nom ?? '').trim();
+  const autres = (recents ?? []).filter((r) => String(r).trim().toLowerCase() !== n.toLowerCase());
+  return (n ? [n, ...autres] : autres).slice(0, max);
+}
+
+/**
+ * Ordre de la fenêtre : { derniers: [u…] (3 au plus, le 1er = le dernier utilisé), autres: [u…] (Invité puis ordre
+ * alphabétique, sans ceux déjà en haut) }. recents : noms (le plus récent d'abord) ; actuel : l'utilisateur de l'appareil,
+ * toujours en tête s'il est dans la liste. L'Invité n'est jamais dans les « derniers ».
+ */
+export function ordreDemarrage(liste, recents, actuel = null) {
+  const derniers = [];
+  const ajouter = (u) => { if (u && !estInvite(u) && !derniers.includes(u) && derniers.length < 3) derniers.push(u); };
+  ajouter(actuel);
+  for (const nom of recents ?? []) ajouter(utilisateurNomme(liste, nom));
+  return { derniers, autres: utilisateursTries((liste ?? []).filter((u) => !derniers.includes(u))) };
+}
+
+/** Sans accents, en minuscules (pour chercher). */
+const simple = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * Utilisateurs dont le nom, le prénom ou l'abréviation contient les lettres tapées (majuscules et accents ignorés ;
+ * « ga » trouve GAUSSET et GARCIA). Rangés : ceux dont un mot commence par les lettres d'abord, puis l'ordre
+ * alphabétique. Texte vide : toute la liste triée.
+ */
+export function chercherUtilisateurs(liste, texte) {
+  const t = simple(texte).trim();
+  const tries = utilisateursTries(liste);
+  if (!t) return tries;
+  const mots = (u) => simple(`${u.nom} ${u.prenom ?? ''} ${u.abreviation ?? ''}`);
+  const debut = (u) => mots(u).split(/[\s-]+/).some((m) => m.startsWith(t)) || simple(nomComplet(u)).startsWith(t);
+  const trouves = tries.filter((u) => mots(u).includes(t));
+  return [...trouves.filter(debut), ...trouves.filter((u) => !debut(u))];
+}
+
 // --- Fenêtre « Projets visibles » (0.384.0, demande du 01.12) ---
 // On coche tout, rien, un dossier entier ou des projets un par un. groupes = [{ id (dossier, '' = Sans dossier), nom,
 // projets: [{ id, nom }] }]. Un dossier coché en entier = ses projets d'aujourd'hui ET de demain ; décocher un de ses

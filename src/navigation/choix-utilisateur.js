@@ -4,9 +4,40 @@
 import { echapper } from '../outils/echapper.js';
 import { lireListesPartagees } from '../reglages/listes-partagees.js';
 import { appareil, nommerUtilisateur } from '../partage/memoire.js';
-import { nettoyerUtilisateurs, utilisateurNomme, nomComplet, utilisateursTries, estInvite } from '../topo/utilisateurs.js';
+import { nettoyerUtilisateurs, utilisateurNomme, nomComplet, estInvite, ordreDemarrage, chercherUtilisateurs } from '../topo/utilisateurs.js';
 
 const CLE_SESSION = 'topo-utilisateur-choisi'; // une seule fois par ouverture de l'appli
+
+/**
+ * Choix de la personne (0.402.0, demande n° 40 du 02.12), commun aux deux fenêtres : le dernier utilisateur de l'appareil
+ * en jaune (« Continuer comme … »), les 2 d'avant, une barre de recherche (nom, prénom ou abréviation, dès 1 lettre ;
+ * Entrée = le 1er trouvé), puis l'Invité et les autres par ordre alphabétique. tuile(u) = bouton d'une personne.
+ */
+function blocChoix(liste, actuel, tuile) {
+  const { derniers, autres } = ordreDemarrage(liste, appareil().utilisateursRecents ?? [], actuel);
+  const [dernier, ...avant] = derniers;
+  return `${dernier ? `<button type="button" class="bouton grand-choix-utilisateur dernier-utilisateur" data-nom="${echapper(nomComplet(dernier))}">Continuer comme <strong>${echapper(dernier.abreviation ? `${dernier.abreviation} · ` : '')}${echapper(nomComplet(dernier))}</strong></button>` : ''}
+    ${avant.length ? `<div class="derniers-utilisateurs">${avant.map(tuile).join('')}</div>` : ''}
+    <input type="search" class="recherche-utilisateur" placeholder="Chercher : nom, prénom, abréviation" autocomplete="off" aria-label="Chercher un utilisateur" />
+    <div class="liste-utilisateurs">${autres.map(tuile).join('')}</div>`;
+}
+
+/** Recherche dans la fenêtre : la liste du bas montre ce qui correspond ; Entrée choisit le 1er trouvé. */
+function brancherRecherche(fenetre, liste, tuile) {
+  const champ = fenetre.querySelector('.recherche-utilisateur');
+  if (!champ) return;
+  const bas = fenetre.querySelector('.liste-utilisateurs'), depart = bas.innerHTML;
+  champ.addEventListener('input', () => {
+    const t = champ.value.trim();
+    const trouves = t ? chercherUtilisateurs(liste, t) : null;
+    bas.innerHTML = !trouves ? depart : trouves.length ? trouves.map(tuile).join('') : '<p class="aide">Personne ne correspond.</p>';
+  });
+  champ.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault();
+    if (champ.value.trim()) bas.querySelector('[data-nom]')?.click();
+  });
+}
 
 /** Montre la fenêtre si besoin (renvoie vrai si elle est montrée) ; quandChoisi(nom) après le choix. */
 export function demanderUtilisateur(quandChoisi = () => {}, { forcer = false } = {}) {
@@ -21,9 +52,9 @@ export function demanderUtilisateur(quandChoisi = () => {}, { forcer = false } =
   const actuel = utilisateurNomme(liste, appareil().utilisateur);
   const fenetre = document.createElement('dialog');
   fenetre.className = 'fenetre-choix fenetre-utilisateur';
-  fenetre.innerHTML = `<h2>Qui utilise Topo ?</h2>
-    ${actuel ? `<button type="button" class="bouton grand-choix-utilisateur" data-nom="${echapper(nomComplet(actuel))}">Continuer comme <strong>${echapper(nomComplet(actuel))}</strong></button>` : ''}
-    <div class="liste-utilisateurs">${utilisateursTries(liste.filter((u) => u !== actuel)).map((u) => `<button type="button" class="bouton-secondaire${estInvite(u) ? ' utilisateur-invite' : ''}" data-nom="${echapper(nomComplet(u))}">${echapper(u.abreviation ? `${u.abreviation} · ` : '')}${echapper(nomComplet(u))}</button>`).join('')}</div>`;
+  const tuile = (u) => `<button type="button" class="bouton-secondaire${estInvite(u) ? ' utilisateur-invite' : ''}" data-nom="${echapper(nomComplet(u))}">${echapper(u.abreviation ? `${u.abreviation} · ` : '')}${echapper(nomComplet(u))}</button>`;
+  fenetre.innerHTML = `<h2>Qui utilise Topo ?</h2>${blocChoix(liste, actuel, tuile)}`;
+  brancherRecherche(fenetre, liste, tuile);
   fenetre.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-nom]');
     if (!b) return;
@@ -69,9 +100,8 @@ export function demanderDemarrage({ titreProjet = '', nouveau = false } = {}) {
     fenetre.className = 'fenetre-choix fenetre-utilisateur fenetre-demarrage';
     const tuile = (u) => `<button type="button" class="bouton-secondaire tuile-utilisateur${estInvite(u) ? ' utilisateur-invite' : ''}" data-nom="${echapper(nomComplet(u))}"><strong>${echapper(u.abreviation || u.nom.slice(0, 3).toUpperCase())}</strong><span>${echapper(nomComplet(u))}</span></button>`;
     const etape1 = () => {
-      fenetre.innerHTML = `<p class="aide etape-demarrage">Étape 1 / ${titreProjet ? 2 : 1}</p><h2>Qui utilise Topo ?</h2>
-        ${actuel ? `<button type="button" class="bouton grand-choix-utilisateur" data-nom="${echapper(nomComplet(actuel))}">Continuer comme <strong>${echapper(actuel.abreviation ? `${actuel.abreviation} · ` : '')}${echapper(nomComplet(actuel))}</strong></button>` : ''}
-        <div class="liste-utilisateurs">${utilisateursTries(liste.filter((u) => u !== actuel)).map(tuile).join('')}</div>`;
+      fenetre.innerHTML = `<p class="aide etape-demarrage">Étape 1 / ${titreProjet ? 2 : 1}</p><h2>Qui utilise Topo ?</h2>${blocChoix(liste, actuel, tuile)}`;
+      brancherRecherche(fenetre, liste, tuile);
     };
     const etape2 = () => {
       fenetre.innerHTML = `<p class="aide etape-demarrage">Étape 2 / 2</p><h2>Que veux-tu faire ?</h2>
