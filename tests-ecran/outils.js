@@ -1,0 +1,47 @@
+// Outils communs des essais d'écran : ouvrir Topo comme Topo Web, Topo Android, Topo Tablette Windows ou Topo Bureau.
+import { readFileSync } from 'node:fs';
+import { expect } from '@playwright/test';
+
+// Pont Windows : le même fichier que celui glissé par TopoTablette.exe / TopoBureau.exe (windows/Topo/pont-windows.js).
+const PONT_WINDOWS = readFileSync(new URL('../windows/Topo/pont-windows.js', import.meta.url), 'utf8');
+
+/**
+ * Ouvre Topo sur une page neuve. appli : 'web' (défaut), 'android', 'tablette-windows' ou 'bureau' ; mode : 'base',
+ * 'intermediaire' (défaut) ou 'expert'. Rend la liste des erreurs de la page (à vérifier vide à la fin de l'essai).
+ */
+export async function ouvrirTopo(page, { appli = 'web', mode = 'intermediaire' } = {}) {
+  const erreurs = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+  // Pas d'Internet pendant les essais (fonds swisstopo, Drive…) : l'appli doit tenir sans.
+  await page.route((url) => url.hostname !== 'localhost', (route) => route.abort());
+  await page.addInitScript((m) => localStorage.setItem('topo-reglages', JSON.stringify({ mode: m })), mode);
+  if (appli === 'android') {
+    // Faux pont Android (comme l'APK) : juste ce qu'il faut pour que l'appli se croie dans Topo Android.
+    await page.addInitScript(() => {
+      window.AppliAndroid = {
+        prendrePoint() {}, choisirRecepteur() {}, deconnecterRecepteur() {}, lireReglagesCorrections() { return '{}'; },
+        enregistrerFichier() {}, versionApk() { return 'essai'; },
+      };
+    });
+  } else if (appli === 'tablette-windows' || appli === 'bureau') {
+    const depart = JSON.stringify({ bureau: appli === 'bureau', version: 'essai' });
+    await page.addInitScript(({ code, depart: d }) => {
+      // Faux WebView2 : les messages vers C# sont simplement gardés.
+      window.__messagesWindows = [];
+      window.chrome = { webview: { postMessage: (m) => window.__messagesWindows.push(m), addEventListener() {} } };
+      // eslint-disable-next-line no-new-func
+      new Function(code.replace('/*DEPART*/ {}', d))();
+    }, { code: PONT_WINDOWS, depart });
+  }
+  await page.goto('./');
+  await expect(page.locator('.tuile-appli').first()).toBeVisible();
+  return erreurs;
+}
+
+/** Ouvre les Réglages depuis la page Applications et rend la ligne « Version de l'appli : … ». */
+export async function ligneVersion(page) {
+  await page.locator('.bouton-pied-applis', { hasText: 'Réglages' }).click();
+  const ligne = page.locator('.version-reglages');
+  await expect(ligne).toBeVisible();
+  return ligne.textContent();
+}

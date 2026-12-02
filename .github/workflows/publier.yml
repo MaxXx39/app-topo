@@ -30,6 +30,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Essais d'écran (0.388.0) : chaque appli s'ouvre sans erreur dans un vrai navigateur (Topo Web, Android,
+      # Tablette Windows, Bureau simulés). Ils tournent avant chaque publication (PR vers main).
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ecran
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

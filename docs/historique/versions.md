@@ -6,6 +6,8 @@ Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md
 
 - Noms partout (bulles d'aide, messages, Réglages, fenêtres Windows, titres des releases) : **Topo Web** (navigateur), **Topo Android** (APK), **Topo Tablette Windows** (CC180), **Topo Bureau** ; versions de test = même nom + « Test ».
 - Réglages › ligne de la version : « (Topo Web) », « (Topo Android) », « (Topo Tablette Windows) » ou « (Topo Bureau) ».
+- **Essais d'écran automatiques** (`@playwright/test`, accord du 02.12) : `npm run test:ecran`, dossier `tests-ecran/` : les 4 applis démarrent et se nomment dans les Réglages ; Topo Android montre Implanter / Guidage ; Base sans appli Expert ; chacune des 13 applis s'ouvre sans erreur. Lancés aussi par `publier.yml` (PR vers main).
+- CLAUDE.md allégé (66 → 23 Ko) : le détail de ce qui est en place est dans `docs/etat-fonctionnalites.md`.
 - Rien ne change dans les noms de fichiers (`TopoTablette.exe`, `Topo.exe`, `Topo.apk`), les adresses de mise à jour ni les dossiers de données.
 
 ## 0.387.0 — Versions de test (décision du 02.12)

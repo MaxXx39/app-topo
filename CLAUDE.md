@@ -48,6 +48,7 @@ src/navigation/      bande du bas, page Applications (applis.js), roue des favor
 src/calculatrice/   application Calculatrice (0.384.0 ; calculs : topo/calculatrice.js, aussi dans le clavier de Topo)
 src/aide/textes.js   bulles d'aide ; src/reglages/ réglages et modes ; src/outils/ utilitaires (icônes, code, choix, nom-fichier…)
 tests/               tests Vitest (*.test.js)
+tests-ecran/         essais d'écran Playwright (*.ecran.js, outils.js : ouvrirTopo({ appli, mode }))
 android/             app Kotlin ; android/noyau/ = NMEA, MN95/RAN95, NTRIP (avec tests)
 windows/Topo/        Topo Tablette Windows (C#) : Fenetre.cs, pont-windows.js (fabrique window.AppliAndroid), récepteur COM, NTRIP, Nmea, Mn95, Drive, MiseAJour, BoutonsTablette (+ / −), Edition.cs (Tablette / Bureau), ConversionDwg.cs (DWG par ODA, Topo Bureau)
 windows/TopoBureau/  projet Topo Bureau (même code que windows/Topo, constante BUREAU)
@@ -58,13 +59,14 @@ docs/                etat-fonctionnalites.md (détail de ce qui est en place) ; 
 ```
 
 ## Commandes
+- `npm run test:ecran` : **essais d'écran automatiques** (`@playwright/test`, accord du 02.12, outil d'essai seulement : pas dans l'appli) : `tests-ecran/*.ecran.js`, construit puis sert l'appli, ouvre Topo Web / Android / Tablette Windows / Bureau simulés et chaque appli ; aussi lancés par `publier.yml` avant chaque publication. Une nouvelle appli = une ligne dans `tests-ecran/applis.ecran.js`.
 - `npm run dev` ; `npm run preview -- --port 4173` (aperçu, base `/app-topo/`) ; `npm run build` ; `npm run build:android` ; `npm run build:windows` ; `npm test`.
 - Essais visuels : Playwright (Chromium préinstallé) sur l'aperçu ; arrêter l'aperçu : `pkill -f "[v]ite preview"`. Pour Terrain, simuler l'APK avec un faux `window.AppliAndroid` (`prendrePoint`, `lireReglagesCorrections`, `choisirRecepteur`…) puis `window.recevoirEtatRecepteur(etat)`, `window.recevoirPositionTablette(position)`.
 - Windows : pas de Windows ici ; le `.exe` est compilé par `windows.yml`. Syntaxe C# vérifiable avec `mcs` (`mono-mcs`) et `windows/Topo.Tests/Tests.cs`. Essai « comme sous Windows » : Playwright + `windows/Topo/pont-windows.js` en `addInitScript` avec un faux `window.chrome.webview.postMessage`, puis `window.__topoWindows.etat(...)`.
 - Pas de SDK Android ici : le Kotlin est compilé par `apk.yml`.
 
 ## Livraison et publication
-- À chaque livraison : version augmentée dans `package.json` (ligne 4) **et** `package-lock.json` (lignes 3 et 9), section en tête de `docs/historique/versions.md`, CLAUDE.md (seulement si une règle change) et bulles d'aide à jour, `npm test` et `npm run build` sans erreur, essai Playwright, commit puis envoi sur la branche de travail donnée par la session, **puis l'Atelier** (demande, essai, version).
+- À chaque livraison : version augmentée dans `package.json` (ligne 4) **et** `package-lock.json` (lignes 3 et 9), section en tête de `docs/historique/versions.md`, CLAUDE.md (seulement si une règle change) et bulles d'aide à jour, `npm test`, `npm run build` et `npm run test:ecran` sans erreur, essai Playwright de la nouveauté, commit puis envoi sur la branche de travail donnée par la session, **puis l'Atelier** (demande, essai, version).
 - Publier site + APK (seulement sur demande) : PR vers `main`, attendre « construire » et « apk » au vert, fusionner, puis `git fetch origin main && git merge --ff-only origin/main`. Jamais de rebase ni de force-push. Si « apk » échoue avec « a release with the same tag name already exists » : relancer le job une fois.
 - **Windows** : `…/releases/download/windows-derniere-version/Topo.exe` (aussi `Topo-<version>.exe`) ; fabriqué à chaque envoi qui change `package.json` (nouvelle version, décision du 18.11) ou `windows/Topo/**`, ou à la main (Actions › « Fabriquer l'appli Windows ») ; un envoi sans changement de version (ex. CLAUDE.md seul) ne le refait pas. Après chaque livraison : vérifier que « apk » ET « Fabriquer l'appli Windows » sont au vert, au même numéro.
 - APK : `…/releases/download/apk-derniere-version/Topo.apk` (lien fixe, + `Topo-<version>.apk`).
