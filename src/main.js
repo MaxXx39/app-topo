@@ -207,6 +207,7 @@ import { listesDePoints, pointsDesListes, montrerListe, cacherListe, mesuresVisi
 import { calculerHelmert, planRecale, calageParAxes, echelleParDeuxPoints, recalerContenu } from './topo/recalage.js';
 import { nomSuivant, nomPrecedent } from './topo/noms.js';
 import { demanderCases, demanderChamps, demanderChoix, demanderTexte, demanderDossier } from './outils/choix.js';
+import { accepterPlanComplique } from './outils/plan-complique.js';
 import { demanderCode } from './outils/code.js';
 import { genererDxfPlan, octetsDxf } from './export/dxf-recale.js';
 import { dessinerPlansDxf } from './plan/dxf-canvas.js';
@@ -2549,6 +2550,14 @@ const ecranImport = creerEcranImport(document.querySelector('#importer'), docume
       if (erreur || !lu.bornes) {
         dernierPlan = { nom: fichier.name, erreur: erreur ?? 'aucun objet dessiné trouvé' };
         afficherMessage('Plan non importé');
+        recalculer();
+        return;
+      }
+      // 0.391.0 (demande du 02.12) : plan compliqué (objets non lus, très gros) : prévenir, l'utilisateur choisit.
+      afficherMessage(`Plan « ${fichier.name} » lu`, 1500);
+      if (!(await accepterPlanComplique(lu, fichier.name))) {
+        dernierPlan = { nom: fichier.name, erreur: 'pas repris : à nettoyer dans AutoCAD avant' };
+        afficherMessage('Plan non importé : nettoyez-le dans AutoCAD, puis recommencez', 5000);
         recalculer();
         return;
       }

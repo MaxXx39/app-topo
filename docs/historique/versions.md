@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.391.0 — Plan DWG / DXF compliqué : Topo prévient (demande du 02.12, Atelier « Import DWG/DXF compliqué »)
+
+- Choix de l'utilisateur : **avertir, il choisit** ; critères **objets non lus** (masques WIPEOUT, images, OLE, PDF attachés…) et **très gros plan** (plus de 100 000 objets, `OBJETS_MAX_CONSEILLES`) ; **partout** (tous les modes, Calage plan reçu et référence, Importer › Plan DXF de la tablette Android). Calques verrouillés : rien ne change (décision du 02.12 : lus comme des calques normaux).
+- `topo/plan-complique.js` (`difficultesDuPlan`, testé) + fenêtre commune `outils/plan-complique.js` (`accepterPlanComplique`) : « Annuler » (nettoyer dans AutoCAD : PURGER, enlever masques et images) ou « Continuer quand même ». Pas pour les PDF.
+
 ## 0.390.0 — Calage : gros plans (demande du 02.12, Atelier « Calage », plan reçu en DWG)
 
 - **Cause** : avec un très gros plan (celui de l'utilisateur : 205 600 objets, 103 calques, AutoCAD 2018), le cadrage sur le « groupe principal » (`topo/cadrage-plan.js`) passait toute la liste à `Math.min(...)` : le navigateur débordait (« Maximum call stack size exceeded ») et l'écran revenait à la liste des plans calés. Remplacé par une boucle.

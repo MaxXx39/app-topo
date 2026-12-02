@@ -12,6 +12,7 @@ import { dansAffaire, affaireChoisie } from '../topo/affaires.js';
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { demanderChoix, demanderChamps } from '../outils/choix.js';
+import { accepterPlanComplique } from '../outils/plan-complique.js';
 import { peutConvertirDwg, choisirDwgBureau } from '../android/pont.js';
 import { indiceSuivant, reperesDuPlan, controlerIndice, partRetrouvee, TOLERANCE_REPERE_M, PART_MEME_ORIGINE, nomPlanCale, baseDuNomCale, typeDuFichier } from '../topo/indice-plan.js';
 import { lirePlanDxf, texteDuDxf, estEnMn95, nomXref } from '../topo/dxf-plan.js';
@@ -1190,6 +1191,14 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         if (lecture.erreur || !lecture.plan.bornes) throw new Error(lecture.erreur ?? 'aucun objet dessiné trouvé');
         plan = lecture.plan;
         etat.lecturePdf = null;
+        // 0.391.0 (demande du 02.12) : plan compliqué (objets non lus, très gros) : prévenir, l'utilisateur choisit.
+        etat.occupe = '';
+        dessiner();
+        if (!(await accepterPlanComplique(plan, principal.nom))) {
+          etat.lecture = `« ${principal.nom} » pas repris : nettoyez-le dans AutoCAD, puis recommencez.`;
+          dessiner();
+          return;
+        }
       }
       if (pourReference) {
         // Référence locale acceptée (travail local) : le plan calé sera dans le même repère.
