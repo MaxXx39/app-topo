@@ -1,5 +1,10 @@
 # CLAUDE.md - Application Topo (site PC + APK Android + Topo Tablette + Topo Bureau, usage personnel)
 
+## Atelier Topo (espace d'échange, décision du 02.12)
+- Page privée https://claude.ai/artifact/2jvZXuecJN8JmY1fXL3Env (base de données de la page, lue / écrite avec l'outil ArtifactData) : Demandes, À essayer, À valider, Carte de l'appli (applis ↔ briques communes), Versions, Décisions. Seulement l'utilisateur.
+- **Au début de chaque conversation** : lire `demandes`, `essais` (surtout « pas-ok »), `valider` (réponses). **À chaque livraison** : passer la demande en `a-essayer` (avec la version), ajouter l'essai, ajouter la version dans `historique/versions`, tenir `carte/principale` à jour si une brique commune change.
+- **Noms (02.12)** : **Topo Web** (navigateur), **Topo Android** (APK), **Topo Tablette Windows** (CC180, l'ancien « Topo Tablette »), **Topo Bureau** ; versions de test = même nom + « Test ». Seules les versions publiées vont sur les vrais appareils (à mettre en place).
+
 ## Utilisateur et manière de travailler
 - Géomètre topo suisse, **débutant en développement**. Répondre **en français**, simplement, sans jargon (définir un terme technique en une phrase).
 - Poser **toujours** des questions **avant** une décision importante ou ambiguë. Ne **jamais deviner** une formule ou une norme de topo : le dire et faire valider.
