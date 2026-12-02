@@ -24,9 +24,9 @@ describe('mise à jour de l\'APK', () => {
 
   it('donne le lien du fichier qui porte le numéro de version, sinon le lien fixe', async () => {
     const avec = async () => ({ ok: true, json: async () => ({ name: 'APK (0.120.1, n° 5, main)', assets: [{ name: 'Topo.apk', browser_download_url: 'https://x/Topo.apk' }, { name: 'Topo-0.120.1.apk', browser_download_url: 'https://x/Topo-0.120.1.apk' }] }) });
-    expect(await apkPublie(avec)).toEqual({ version: '0.120.1', fabrication: 5, adresse: 'https://x/Topo-0.120.1.apk' });
+    expect(await apkPublie(avec, false)).toEqual({ version: '0.120.1', fabrication: 5, adresse: 'https://x/Topo-0.120.1.apk' });
     const sans = async () => ({ ok: true, json: async () => ({ name: 'APK (0.120.1, n° 5, main)', assets: [] }) });
-    expect((await apkPublie(sans)).adresse).toMatch(/Topo\.apk$/);
+    expect((await apkPublie(sans, false)).adresse).toMatch(/Topo\.apk$/);
   });
 
   it('Topo Tablette : lit la release « windows-derniere-version » et donne le TopoTablette-<version>.exe', async () => {
@@ -35,10 +35,10 @@ describe('mise à jour de l\'APK', () => {
       adresses.push(adresse);
       return { ok: true, json: async () => ({ name: 'Windows - dernière version (0.277.0, n° 3, main)', assets: [{ name: 'Topo.exe', browser_download_url: 'https://x/Topo.exe' }, { name: 'Topo-0.277.0.exe', browser_download_url: 'https://x/Topo-0.277.0.exe' }, { name: 'TopoTablette-0.277.0.exe', browser_download_url: 'https://x/TopoTablette-0.277.0.exe' }] }) };
     };
-    expect(await exePublie(avec)).toEqual({ version: '0.277.0', fabrication: 3, adresse: 'https://x/TopoTablette-0.277.0.exe' });
+    expect(await exePublie(avec, false)).toEqual({ version: '0.277.0', fabrication: 3, adresse: 'https://x/TopoTablette-0.277.0.exe' });
     expect(adresses[0]).toMatch(/windows-derniere-version$/);
     const sans = async () => ({ ok: true, json: async () => ({ name: 'Windows (0.277.0, n° 3, main)', assets: [] }) });
-    expect((await exePublie(sans)).adresse).toMatch(/windows-derniere-version\/TopoTablette\.exe$/);
+    expect((await exePublie(sans, false)).adresse).toMatch(/windows-derniere-version\/TopoTablette\.exe$/);
   });
 
   it('Topo Bureau (0.277.0) : release « bureau-derniere-version », TopoBureau-<version>.exe', async () => {
@@ -47,15 +47,15 @@ describe('mise à jour de l\'APK', () => {
       adresses.push(adresse);
       return { ok: true, json: async () => ({ name: 'Topo Bureau - dernière version (0.277.0, n° 4, main)', assets: [{ name: 'TopoBureau-0.277.0.exe', browser_download_url: 'https://x/TopoBureau-0.277.0.exe' }] }) };
     };
-    expect(await exeBureauPublie(avec)).toEqual({ version: '0.277.0', fabrication: 4, adresse: 'https://x/TopoBureau-0.277.0.exe' });
+    expect(await exeBureauPublie(avec, false)).toEqual({ version: '0.277.0', fabrication: 4, adresse: 'https://x/TopoBureau-0.277.0.exe' });
     expect(adresses[0]).toMatch(/bureau-derniere-version$/);
     const sans = async () => ({ ok: true, json: async () => ({ name: 'Topo Bureau (0.277.0)', assets: [] }) });
-    expect((await exeBureauPublie(sans)).adresse).toMatch(/bureau-derniere-version\/TopoBureau\.exe$/);
+    expect((await exeBureauPublie(sans, false)).adresse).toMatch(/bureau-derniere-version\/TopoBureau\.exe$/);
   });
 
   // 0.385.0 : versions de test (Topo Android Test, Topo Tablette Windows Test, Topo Bureau Test).
-  it('hors fabrication de test, l\'appli est la vraie (pas de version de test)', () => {
-    expect(EDITION_TEST).toBe(false);
+  it('sait si elle est une version de test (TOPO_TEST=1 à la fabrication)', () => {
+    expect(EDITION_TEST).toBe(process.env.TOPO_TEST === '1');
   });
 
   it('une version de test cherche ses mises à jour dans les releases de test, la vraie dans les siennes', () => {
