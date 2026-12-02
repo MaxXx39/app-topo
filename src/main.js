@@ -32,7 +32,7 @@ import { creerPlan } from './plan/plan.js';
 import { creerEditeurSurfaces } from './surfaces/editeur.js';
 import { creerEcranVolumes, texteBase } from './volumes/ecran.js';
 import { preparerPhoto } from './photos/photo.js';
-import { creerEcranExport, telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
+import { telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
 import { definirMiseEnPage } from './export/feuille-commune.js';
 import { demanderUtilisateur, demanderDemarrage, majTuileUtilisateur } from './navigation/choix-utilisateur.js';
 import { creerOutilsConstruction } from './plan/outils-construction.js';
@@ -2419,11 +2419,21 @@ document.querySelector('.onglets-projet').addEventListener('click', (evenement) 
   montrerOngletProjet(bouton.dataset.ongletProjet === ongletProjet ? null : bouton.dataset.ongletProjet);
 });
 
+// 0.403.0 (demande n° 39) : une seule fenêtre Exporter : format, puis « Quoi ? » par catégories, tout dans un seul fichier.
 const moduleExport = creerModuleExport(document.querySelector('#exporter-projet'), {
-  exporterListe: (type, id) => exporterListe(type, id),
-  exporterControles: (format) => exporterControles(format).catch((e) => alert(`Export impossible : ${e.message ?? e}.`)),
-  exporterImplantations: () => exporterImplantations(),
-  exporterPlanRecale: (id) => exporterPlanRecale(id),
+  elements: () => elementsExport(),
+  idProjet: () => projet?.id ?? '',
+  sources: {
+    donneesPlan: (selection) => donneesPlanExport(selection),
+    liste: (id) => donneesListe(id === 'controle:points' ? 'controle' : dessinDe(id) ? 'dessin' : 'leve', id),
+    photosAvecDessins: (photos) => photosAvecDessins(photos),
+    pointsDesSurfaces: (stocks) => stocks.flatMap((s) => (s.points?.length ? s.points : pointsDuLeve(s.leveId))),
+    pdfControles: async () => (await import('./export/pdf-controles.js')).pdfControles(projet),
+    csvControles: () => csvControles(projet.controles),
+    csvImplantations: () => csvImplantations(projet.implantations),
+    planDxf: (id) => planDxfPourExport(id),
+    nomFichier: (contenu, date) => nomFichierExport(cartoucheActif(projet).affaire || nomDeFichierProjet(projet), contenu, date),
+  },
   // Cadastre · Swisstopo · photo en un clic (0.121.0) : ZIP avec le DXF et le GeoTIFF.
   exporterPaquet: async (options, dire) => {
     const resultat = await fabriquerPaquet(projet, options, {
@@ -4211,10 +4221,25 @@ function exporterPlanRecale(id) {
 }
 
 /**
+ * Plan du projet dans le DXF commun (0.403.0) : { texte (DXF R12, sans hachures : le fichier réuni reste en R12),
+ * avertissement } ; bâtiments 3D : faces 3D. null pour un plan PDF.
+ */
+function planDxfPourExport(id) {
+  const choisi = projet.plansDxf.find((p) => p.id === id);
+  if (!choisi || choisi.pdf?.image) return null;
+  if (choisi.batiments && choisi.contenu?.maquette) return { texte: dxf3dDesBatiments(choisi.contenu.maquette), avertissement: null };
+  const hachures = (choisi.contenu?.pleins ?? []).filter((x) => x.h && x.hach).length;
+  return {
+    texte: genererDxfPlan(planRecale(choisi)),
+    avertissement: hachures ? `« ${choisi.nom} » : ${hachures} hachure${hachures > 1 ? 's' : ''} pas reprise${hachures > 1 ? 's' : ''} (seulement les contours) ; pour les avoir, exporte ce plan seul (Projet › Plans).` : null,
+  };
+}
+
+/**
  * Une liste de points (Intermédiaire, 0.79.0) : TXT, CSV (toutes les infos) ou DXF, puis Enregistrer,
  * Envoyer par mail ou autrement (fenêtre « Exporter »). type : 'leve', 'dessin' ou 'controle'.
  */
-function exporterListe(type, id) {
+function donneesListe(type, id) {
   let points;
   let titre;
   let roles = new Map();
@@ -4228,12 +4253,12 @@ function exporterListe(type, id) {
     });
   } else if (type === 'dessin') {
     const dessin = dessinDe(id);
-    if (!dessin) return;
+    if (!dessin) return null;
     points = pointsDuDessin(dessin, projet.dessins);
     titre = dessin.nom;
   } else {
     const leve = projet.leves.find((l) => l.id === id);
-    if (!leve) return;
+    if (!leve) return null;
     points = leve.points;
     titre = leve.nom;
     roles = rolesDesPoints(leve.id);
@@ -4249,6 +4274,22 @@ function exporterListe(type, id) {
     const globales = (proprietaire?.photos ?? []).filter((ph) => !ph.point && !ph.attentePoint).map((ph) => ({ ...ph, surface: leve.nom, legende: ['Photo du levé', ph.legende].filter(Boolean).join(' · ') }));
     photos = [...globales, ...photos];
   }
+  // Levé chantier : lignes et cadres par libellé et nature dans le DXF.
+  const chantierDuLeve = type === 'leve' ? projet.autres.find((a) => a.nature === 'chantier' && a.leveId === id) : null;
+  const parNomChantier = new Map(points.map((p) => [p.nom, p]));
+  const chantier = chantierDuLeve
+    ? {
+        lignes: chantierDuLeve.lignesRupture.filter((l) => l.noms.length >= 2).map((l) => ({ noms: l.noms, fermee: Boolean(l.fermee), libelle: l.libelle, nature: parNomChantier.get(l.noms[0])?.chantier?.nature ?? '' })),
+        cadres: (chantierDuLeve.cadres ?? []).filter((c) => c.coins),
+      }
+    : null;
+  return { titre, points, roles, photos, chantier };
+}
+
+function exporterListe(type, id) {
+  const donnees = donneesListe(type, id);
+  if (!donnees) return;
+  const { titre, points, roles, photos, chantier } = donnees;
   // Nom du fichier : projet_liste, sans l'extension du fichier importé (« stock.csv » -> « stock »).
   const base = nomFichierExport(nomDeFichierProjet(projet), titre.replace(/\.[a-z0-9]{2,4}$/i, ''));
   ouvrirFenetreExport({
@@ -4267,15 +4308,6 @@ function exporterListe(type, id) {
         });
         return { blob, nom: `${base}.pdf` };
       }
-      // Levé chantier : lignes et cadres par libellé et nature dans le DXF.
-      const chantierDuLeve = projet.autres.find((a) => a.nature === 'chantier' && a.leveId === (type === 'dessin' ? null : id));
-      const parNomChantier = new Map(points.map((p) => [p.nom, p]));
-      const chantier = chantierDuLeve
-        ? {
-            lignes: chantierDuLeve.lignesRupture.filter((l) => l.noms.length >= 2).map((l) => ({ noms: l.noms, fermee: Boolean(l.fermee), libelle: l.libelle, nature: parNomChantier.get(l.noms[0])?.chantier?.nature ?? '' })),
-            cadres: (chantierDuLeve.cadres ?? []).filter((c) => c.coins),
-          }
-        : null;
       const { blob, extension } = fichierPoints(points, format, roles, chantier);
       return { blob, nom: `${base}.${extension}` };
     },
@@ -4284,20 +4316,6 @@ function exporterListe(type, id) {
   });
 }
 
-/** Implantations enregistrées (CSV). */
-function exporterImplantations() {
-  telecharger(new Blob(['\ufeff' + csvImplantations(projet.implantations)], { type: 'text/csv;charset=utf-8' }), `${nomFichierExport(nomDeFichierProjet(projet), 'implantations')}.csv`);
-}
-
-/** Contrôles et refus du projet : CSV ou PDF. */
-async function exporterControles(format) {
-  const nom = nomFichierExport(nomDeFichierProjet(projet), 'controles');
-  if (format === 'pdf') {
-    const { pdfControles } = await import('./export/pdf-controles.js'); // chargé à la demande (0.126.0)
-    telecharger(pdfControles(projet), `${nom}.pdf`);
-  }
-  else telecharger(new Blob(['\ufeff' + csvControles(projet.controles)], { type: 'text/csv;charset=utf-8' }), `${nom}.csv`);
-}
 
 /** Couleur choisie pour une liste de points (null : la couleur normale). Les points de contrôle restent rouges. */
 function colorerListe(id, couleur) {
@@ -9092,91 +9110,106 @@ function calculsReussis() {
     .filter(({ resultat }) => resultat && !resultat.erreurs);
 }
 
-creerEcranExport(moduleExport.zone('plan'), {
-  // « Quoi exporter ? » : volumes, surfaces (par nature), dessins, listes de points ; cochés comme « Afficher ».
-  obtenirGroupes: () => {
-    const surfacesDe = (natures) => projet.surfaces.filter((s) => (estImportee(s) ? natures.includes('importee') : natures.includes(s.nature ?? 'stock'))).map((s) => ({ id: s.id, nom: etiquetteSurface(s), defaut: estAffichee(s.id) }));
-    return [
-      { titre: 'Volumes', elements: projet.calculs.map((c) => ({ id: c.id, nom: nomDuCalcul(c, projet.surfaces), defaut: estAffichee(c.surface1Id) })) },
-      { titre: 'Stocks', elements: surfacesDe(['stock']) },
-      { titre: 'Terrain', elements: surfacesDe(['terrain']) },
-      { titre: 'Terrassement', elements: surfacesDe(['terrassement']) },
-      { titre: 'Surfaces (dessins)', elements: surfacesDe(['surface']) },
-      { titre: 'Surfaces importées', elements: surfacesDe(['importee']) },
-      { titre: 'Dessins', elements: projet.dessins.filter((d) => d.sommets.length > 0).map((d) => ({ id: d.id, nom: d.nom, defaut: estAffichee(d.id) })) },
-      {
-        titre: 'Listes de points',
-        elements: projet.leves.map((l) => ({
-          id: l.id,
-          nom: l.nom,
-          // Levé du récepteur : coché si c'est le levé affiché ; fichier importé : comme « Afficher ».
-          defaut: estLeveDirect(l) ? l.id === projet.leveActifId : estAffichee(l.id),
-        })),
-      },
-    ];
-  },
-  obtenirDonnees: (selection) => {
-    const leves = projet.leves.filter((l) => selection.has(l.id));
-    const choisi = ({ calcul }) => selection.has(calcul.id);
-    const surfaceDe = (id) => projet.surfaces.find((s) => s.id === id);
-    const nom = (calcul) => nomDuCalcul(calcul, projet.surfaces);
-    // Feuille principale du PDF : calculs sur toute la surface 1 ; les calculs limités au
-    // contour d'une surface ont chacun leur feuille.
-    const dansUnContour = ({ calcul }) => !calcul.uneSeule && calcul.zone?.type === 'surface';
-    const principaux = calculsReussis().filter((c) => choisi(c) && !dansUnContour(c));
-    const affichees = projet.surfaces.filter((s) => selection.has(s.id));
-    const creees = affichees.filter((s) => !estImportee(s));
-    return {
-      nomProjet: titreProjet(projet),
-      stocks: principaux.map(({ calcul }) => ({ ...surfaceDe(calcul.surface1Id), nom: nom(calcul), description: descriptionCalcul(calcul, projet.surfaces) })),
-      resultats: principaux.map(({ resultat }) => resultat),
-      comparaisons: calculsReussis()
-        .filter((c) => choisi(c) && dansUnContour(c))
-        .map(({ calcul, resultat }) => ({ nom: nom(calcul), description: descriptionCalcul(calcul, projet.surfaces), resultat })),
-      volumes: projet.calculs.filter((c) => selection.has(c.id)).map((calcul) => ({ nom: nom(calcul), base: texteBase(calcul, projet.surfaces), resultat: resultatsCalculs.get(calcul.id) })),
-      // PDF (0.107.4) : levés cochés qui ne sont dans aucun volume coché (« levé seul ») : contour,
-      // lignes de rupture, triangles et points, sans étiquette de volume.
-      levesSeuls: (() => {
-        const dansUnVolume = new Set(principaux.map(({ calcul }) => calcul.surface1Id));
-        return creees
-          .filter((s) => !dansUnVolume.has(s.id))
-          .map((s) => ({
-            nom: s.nom,
-            contour: s.contour ?? [],
-            lignesRupture: s.lignesRupture ?? [],
-            triangles: trianglesDeSurface(s.id),
-            points: projet.leves.find((l) => l.id === s.leveId)?.points ?? [],
-          }));
-      })(),
-      // DXF et LandXML : les surfaces cochées, avec ou sans volume.
-      dessinSurfaces: {
-        stocks: creees,
-        resultats: creees.map((s) => ({ trianglesDessus: trianglesDeSurface(s.id) })),
-        surfaces: affichees
-          .filter(estImportee)
-          .map((s) => ({ nom: s.nom, triangles: trianglesDeSurface(s.id) }))
-          .filter((s) => s.triangles.length > 0),
-      },
-      points: leves.flatMap((l) => l.points),
-      fichierPoints: leves.map((l) => l.nom).join(', '),
-      // Numéros de parcelles du cadastre importé (calque CADASTRE_PARCELLES visible) : DXF (calque PARCELLES) et PDF.
-      parcelles: parcellesDesPlans(projet.plansDxf ?? []),
-      // Dessins (Calculs › Dessin) cochés : DXF (calque DESSINS) et PDF.
-      dessins: projet.dessins
-        .filter((d) => selection.has(d.id) && d.sommets.length > 0)
-        .map((d) => ({ ferme: estFerme(d), lignes: d.type !== 'points', points: pointsDuDessin(d, projet.dessins) })),
-      // Photos des surfaces cochées (case « Photos » de l'export).
-      // Photo rattachée à un point (0.96.0) : le nom du point devant la légende.
-      photos: affichees.flatMap((s) => (s.photos ?? []).map((photo) => ({ ...photo, surface: s.nom, legende: [photo.point, photo.legende].filter(Boolean).join(' · ') }))),
-      cartouche: cartoucheActif(projet),
-      // Coupes cochées « dans le PDF », avec les profils des surfaces traversées.
-      // 0.370.0 : avec tout ce que montre la fenêtre Coupe (points, maquettes, réseaux, cadastre, profondeur, mesures).
-      coupes: projet.coupes
-        .filter((coupe) => coupe.dansPdf && coupe.debut && coupe.fin)
-        .map((coupe) => fenetreCoupes?.pourPdf(coupe) ?? { ...coupe, profils: profilsDeCoupe(coupe) }),
-    };
-  },
-});
+/**
+ * Éléments de la liste « Quoi ? » de la fenêtre Exporter (0.403.0, voir export/categories-export.js), par catégorie.
+ * Cochés au départ comme le plan (« Afficher ») ; formats : ceux où l'élément existe (sinon grisé).
+ */
+function elementsExport() {
+  const nature = { stock: 'stock', terrain: 'terrain', terrassement: 'terrassement', surface: 'surface dessinée' };
+  const plans = (projet.plansDxf ?? []).filter((p) => !p.pdf?.image);
+  return {
+    fond: [
+      { id: 'fond:photo', nom: 'Photo aérienne swisstopo', detail: 'pâlie, internet', defaut: false, formats: ['pdf'] },
+      { id: 'fond:cadastre', nom: 'Cadastre swisstopo', detail: 'fond de carte, internet', defaut: false, formats: ['pdf'] },
+      ...(parcellesDesPlans(projet.plansDxf ?? []).length ? [{ id: 'fond:parcelles', nom: 'Numéros des parcelles', detail: 'cadastre importé', defaut: true }] : []),
+      ...plans.map((p) => ({ id: p.id, nom: p.nom, detail: p.batiments ? 'bâtiments swisstopo' : p.dao ? 'dessin DAO' : p.recalage?.applique ? 'recalé MN95' : 'plan', defaut: false, formats: ['dxf'], niveau: 'expert', plan: true })),
+    ],
+    listes: [
+      ...projet.leves.filter((l) => l.points.length > 0).map((l) => ({
+        id: l.id,
+        nom: l.nom,
+        detail: `${l.points.length} pt${l.points.length > 1 ? 's' : ''}`,
+        // Levé du récepteur : coché si c'est le levé affiché ; fichier importé : comme « Afficher ».
+        defaut: estLeveDirect(l) ? l.id === projet.leveActifId : estAffichee(l.id),
+      })),
+      ...(projet.pointsControle.length ? [{ id: 'controle:points', nom: 'Points de contrôle', detail: `${projet.pointsControle.length} pts`, defaut: false }] : []),
+    ],
+    volumes: [
+      ...projet.calculs.map((c) => {
+        const r = resultatsCalculs.get(c.id);
+        return { id: c.id, nom: nomDuCalcul(c, projet.surfaces), detail: r && !r.erreurs ? 'volume' : 'volume pas calculé', defaut: estAffichee(c.surface1Id), formats: ['pdf', 'csv'] };
+      }),
+      ...projet.surfaces.map((s) => ({ id: s.id, nom: etiquetteSurface(s), detail: estImportee(s) ? 'surface importée' : nature[s.nature ?? 'stock'] ?? 'surface', defaut: estAffichee(s.id), formats: ['pdf', 'dxf', 'landxml'] })),
+    ],
+    dessins: projet.dessins.filter((d) => d.sommets.length > 0).map((d) => ({ id: d.id, nom: d.nom, detail: `${d.sommets.length} sommets`, defaut: estAffichee(d.id) })),
+    controles: projet.controles.length ? [{ id: 'controles', nom: 'Contrôles et refus', detail: `${projet.controles.length} ligne${projet.controles.length > 1 ? 's' : ''}`, defaut: true }] : [],
+    implantations: projet.implantations.length ? [{ id: 'implantations', nom: 'Implantations enregistrées', detail: `${projet.implantations.length} ligne${projet.implantations.length > 1 ? 's' : ''}`, defaut: true }] : [],
+    coupes: projet.coupes.filter((c) => c.debut && c.fin).map((c) => ({ id: c.id, nom: c.nom || 'Coupe', detail: '', defaut: Boolean(c.dansPdf) })),
+  };
+}
+
+/** Données du plan (PDF, DXF, CSV des volumes, LandXML) pour les éléments cochés (selection : Set des ids). */
+function donneesPlanExport(selection) {
+  const leves = projet.leves.filter((l) => selection.has(l.id));
+  const choisi = ({ calcul }) => selection.has(calcul.id);
+  const surfaceDe = (id) => projet.surfaces.find((s) => s.id === id);
+  const nom = (calcul) => nomDuCalcul(calcul, projet.surfaces);
+  // Feuille principale du PDF : calculs sur toute la surface 1 ; les calculs limités au
+  // contour d'une surface ont chacun leur feuille.
+  const dansUnContour = ({ calcul }) => !calcul.uneSeule && calcul.zone?.type === 'surface';
+  const principaux = calculsReussis().filter((c) => choisi(c) && !dansUnContour(c));
+  const affichees = projet.surfaces.filter((s) => selection.has(s.id));
+  const creees = affichees.filter((s) => !estImportee(s));
+  return {
+    nomProjet: titreProjet(projet),
+    stocks: principaux.map(({ calcul }) => ({ ...surfaceDe(calcul.surface1Id), nom: nom(calcul), description: descriptionCalcul(calcul, projet.surfaces) })),
+    resultats: principaux.map(({ resultat }) => resultat),
+    comparaisons: calculsReussis()
+      .filter((c) => choisi(c) && dansUnContour(c))
+      .map(({ calcul, resultat }) => ({ nom: nom(calcul), description: descriptionCalcul(calcul, projet.surfaces), resultat })),
+    volumes: projet.calculs.filter((c) => selection.has(c.id)).map((calcul) => ({ nom: nom(calcul), base: texteBase(calcul, projet.surfaces), resultat: resultatsCalculs.get(calcul.id) })),
+    // PDF (0.107.4) : levés cochés qui ne sont dans aucun volume coché (« levé seul ») : contour,
+    // lignes de rupture, triangles et points, sans étiquette de volume.
+    levesSeuls: (() => {
+      const dansUnVolume = new Set(principaux.map(({ calcul }) => calcul.surface1Id));
+      return creees
+        .filter((s) => !dansUnVolume.has(s.id))
+        .map((s) => ({
+          nom: s.nom,
+          contour: s.contour ?? [],
+          lignesRupture: s.lignesRupture ?? [],
+          triangles: trianglesDeSurface(s.id),
+          points: projet.leves.find((l) => l.id === s.leveId)?.points ?? [],
+        }));
+    })(),
+    // DXF et LandXML : les surfaces cochées, avec ou sans volume.
+    dessinSurfaces: {
+      stocks: creees,
+      resultats: creees.map((s) => ({ trianglesDessus: trianglesDeSurface(s.id) })),
+      surfaces: affichees
+        .filter(estImportee)
+        .map((s) => ({ nom: s.nom, triangles: trianglesDeSurface(s.id) }))
+        .filter((s) => s.triangles.length > 0),
+    },
+    points: leves.flatMap((l) => l.points),
+    fichierPoints: leves.map((l) => l.nom).join(', '),
+    // Numéros de parcelles du cadastre importé (calque CADASTRE_PARCELLES visible) : DXF (calque PARCELLES) et PDF.
+    parcelles: parcellesDesPlans(projet.plansDxf ?? []),
+    // Dessins (Calculs › Dessin) cochés : DXF (calque DESSINS) et PDF.
+    dessins: projet.dessins
+      .filter((d) => selection.has(d.id) && d.sommets.length > 0)
+      .map((d) => ({ ferme: estFerme(d), lignes: d.type !== 'points', points: pointsDuDessin(d, projet.dessins) })),
+    // Photos des surfaces cochées (case « Photos » de l'export).
+    // Photo rattachée à un point (0.96.0) : le nom du point devant la légende.
+    photos: affichees.flatMap((s) => (s.photos ?? []).map((photo) => ({ ...photo, surface: s.nom, legende: [photo.point, photo.legende].filter(Boolean).join(' · ') }))),
+    cartouche: cartoucheActif(projet),
+    // Coupes cochées « dans le PDF », avec les profils des surfaces traversées.
+    // 0.370.0 : avec tout ce que montre la fenêtre Coupe (points, maquettes, réseaux, cadastre, profondeur, mesures).
+    coupes: projet.coupes
+      .filter((coupe) => selection.has(coupe.id) && coupe.debut && coupe.fin)
+      .map((coupe) => fenetreCoupes?.pourPdf(coupe) ?? { ...coupe, profils: profilsDeCoupe(coupe) }),
+  };
+}
 
 /** État d'une surface sous ses réglages : triangles, surface en plan, problèmes. */
 function decrireSurface(surface) {

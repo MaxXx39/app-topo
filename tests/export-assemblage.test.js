@@ -1,0 +1,82 @@
+// 0.403.0 (demande n° 39) : nouvelle fenêtre Exporter : formats, catégories, un seul fichier.
+import { describe, it, expect } from 'vitest';
+import { jsPDF } from 'jspdf';
+import { PDFDocument } from 'pdf-lib';
+import { CATEGORIES_EXPORT, etatExport, selectionPossible, contenuDuNom, lireChoixExport, retenirChoixExport } from '../src/export/categories-export.js';
+import { fusionnerDxf, calquesDeDxf, csvListesReunies, assemblerCsv, fusionnerPdf } from '../src/export/assemblage.js';
+import { genererDxf } from '../src/export/dxf.js';
+
+const cat = (cle) => CATEGORIES_EXPORT.find((c) => c.cle === cle);
+const expert = () => true;
+const intermediaire = (niveau) => niveau !== 'expert';
+const base = (niveau) => !niveau;
+
+describe('formats et catégories', () => {
+  it('grisé avec la raison, caché selon le mode', () => {
+    expect(etatExport(cat('coupes'), null, 'csv', expert)).toEqual({ visible: true, possible: false, raison: 'pas en CSV' });
+    expect(etatExport(cat('volumes'), null, 'csv', intermediaire)).toEqual({ visible: true, possible: false, raison: 'CSV : mode Expert' });
+    expect(etatExport(cat('volumes'), null, 'csv', expert).possible).toBe(true);
+    expect(etatExport(cat('implantations'), null, 'csv', intermediaire).visible).toBe(false);
+    expect(etatExport(cat('listes'), null, 'pdf', base).visible).toBe(false);
+    expect(etatExport(cat('controles'), null, 'pdf', base).possible).toBe(true);
+    expect(etatExport(cat('volumes'), { id: 's', formats: ['dxf'] }, 'pdf', expert).raison).toBe('pas en PDF');
+    expect(etatExport(cat('listes'), null, 'txt', expert).possible).toBe(true);
+    expect(etatExport(cat('controles'), null, 'txt', expert).raison).toBe('pas en TXT');
+  });
+  it('sélection : cases touchées, sinon comme le plan ; seulement le possible', () => {
+    const categories = [
+      { ...cat('listes'), elements: [{ id: 'a', defaut: true }, { id: 'b', defaut: false }] },
+      { ...cat('coupes'), elements: [{ id: 'k', defaut: true }] },
+    ];
+    expect([...selectionPossible(categories, {}, 'pdf', expert)]).toEqual(['a', 'k']);
+    expect([...selectionPossible(categories, { a: false, b: true }, 'csv', expert)]).toEqual(['b']);
+    expect(contenuDuNom(categories, new Set(['a', 'k']))).toBe('points-coupes');
+    expect(contenuDuNom(categories, new Set())).toBe('export');
+  });
+  it('choix retenu par projet', () => {
+    const memoire = new Map();
+    const stockage = { getItem: (k) => memoire.get(k) ?? null, setItem: (k, v) => memoire.set(k, v) };
+    expect(lireChoixExport('p1', stockage)).toEqual({ format: null, coches: {} });
+    retenirChoixExport('p1', { format: 'dxf', coches: { a: false } }, stockage);
+    retenirChoixExport('p2', { format: 'pdf', coches: {} }, stockage);
+    expect(lireChoixExport('p1', stockage)).toEqual({ format: 'dxf', coches: { a: false } });
+  });
+});
+
+describe('un seul fichier', () => {
+  const p = (nom, est, nord, altitude = 400) => ({ nom, est, nord, altitude });
+  it('DXF : un calque par élément, calques laissés de côté', () => {
+    const a = genererDxf({ points: [p('1', 2500000, 1117000), p('2', 2500010, 1117000)] });
+    const b = genererDxf({ points: [p('9', 2500005, 1117005)], dessins: [{ ferme: false, lignes: true, points: [p('D1-1', 2500000, 1117000), p('D1-2', 2500003, 1117004)] }] });
+    const texte = fusionnerDxf([{ texte: a, prefixe: 'LV-Stock 1' }, { texte: b, sans: ['POINTS', 'NOMS', 'ALTITUDES'] }]);
+    const noms = calquesDeDxf(texte).map((c) => c.nom);
+    expect(noms).toContain('LV-STOCK_1-POINTS');
+    expect(noms).toContain('DESSINS');
+    expect(noms).not.toContain('POINTS');
+    expect(texte).not.toContain('\r\n8\r\nPOINTS\r\n'); // le point « 9 » du 2e morceau est laissé de côté
+    expect(texte.match(/\r\n8\r\nLV-STOCK_1-POINTS\r\n/g)).toHaveLength(2);
+    expect(texte).toContain('LV-STOCK_1-NOMS');
+    expect(texte.trim().endsWith('EOF')).toBe(true);
+  });
+  it('CSV : une colonne « Liste », puis les autres tableaux', () => {
+    const texte = csvListesReunies([{ nom: 'A', points: [p('1', 1, 2)] }, { nom: 'B', points: [p('2', 3, 4)] }]);
+    const lignes = texte.trim().split('\r\n');
+    expect(lignes).toHaveLength(3);
+    expect(lignes[0].startsWith('Liste;Nom;')).toBe(true);
+    expect(lignes[2].startsWith('B;2;')).toBe(true);
+    expect(assemblerCsv([{ titre: 'Points', texte }])).toBe(texte);
+    const deux = assemblerCsv([{ titre: 'Points', texte }, { titre: 'Contrôles', texte: 'x;y\r\n' }]);
+    expect(deux.split('\r\n')[0]).toBe('Points');
+    expect(deux).toContain('\r\n\r\nContrôles\r\nx;y\r\n');
+  });
+  it('PDF : les pages à la suite', async () => {
+    const doc = (n) => {
+      const d = new jsPDF();
+      for (let i = 1; i < n; i++) d.addPage();
+      return new Uint8Array(d.output('arraybuffer'));
+    };
+    const blob = await fusionnerPdf([doc(2), doc(1)]);
+    const final = await PDFDocument.load(await blob.arrayBuffer());
+    expect(final.getPageCount()).toBe(3);
+  });
+});

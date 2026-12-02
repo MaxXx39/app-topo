@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.403.0 — Exporter refait, étape 1 : le format, puis « Quoi ? » par catégories, tout dans un seul fichier (demande n° 39)
+
+- **Projet › Exporter** (maquette validée le 02.12, décisions d20 et d22 de l'Atelier) : 1) **Format** (PDF, DXF, CSV / TXT ; LandXML, Paquet et Projet en Expert) ; 2) **Quoi ?** : liste par catégories (Fond du plan, Listes de points, Volumes et surfaces, Dessins, Contrôles, Implantations, Coupes), une case par catégorie (tout), ▾ pour replier, Tout / Rien / Comme le plan ; ce qui n'existe pas dans le format est **grisé avec la raison** (« pas en CSV », « CSV : mode Expert ») ; 3) **Réglages du format** ; puis « Exporter » ouvre la petite fenêtre Aperçu / Enregistrer / Mail / Envoyer.
+- **Un seul fichier** (`export/fabrication.js`, `export/assemblage.js`) : PDF = plan (levés, volumes, dessins, coupes, fond) puis tableaux des points puis contrôles (pages réunies avec pdf-lib) ; DXF = un calque par liste (nom de la liste devant : « LV-STOCK-POINTS »), surfaces, dessins, numéros de parcelles, plans du projet (Expert ; sans hachures dans le fichier réuni, Topo le dit) ; CSV = points dans un seul tableau avec la colonne « Liste », puis volumes, contrôles, implantations l'un sous l'autre ; TXT = nom, Est, Nord, altitude.
+- **Choix retenu par projet** sur l'appareil (`topo-export-choix` : format et cases touchées). Modes comme avant (Base : contrôles en PDF / CSV).
+- Remplace les tuiles Plan / Points / Contrôles / Autres et le formulaire « Plan et volumes ». Les boutons d'export des applis (Lever, Annotation, Coupes, 3D, Mesure rapide, Plans de chantier…) : étape 2 ; réseaux et mesures : étape 3.
+- Tests `export-assemblage.test.js` (formats, grisés, choix retenu, DXF / CSV / PDF réunis) ; essai d'écran `export-commun.ecran.js` (un levé exporté en PDF 2 pages, CSV avec « Liste », TXT, DXF à calques par liste, choix retenu).
+
 ## 0.402.0 — Copier avec point de base (demande n° 38) ; choix de l'utilisateur : les derniers en haut et une recherche (demande n° 40)
 
 - **Copier** (n° 38, Intermédiaire, comme AutoCAD) : Plans de chantier › Dessin › Modifier › « Copier » : 1) cliquer le ou les éléments (un groupe = tout le groupe ; ce qui était déjà choisi est pris tout de suite), Espace / Entrée ; 2) le point de base (accroches actives) ; 3) chaque endroit où poser une copie (accroches actives) : autant de copies qu'on veut, elles suivent la souris en transparence ; Échap pour finir. Les cotes ne se copient pas ; une copie de groupe devient un nouveau groupe ; copies dans la phase active. Ctrl+C / Ctrl+V inchangés.
