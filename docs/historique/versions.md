@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.394.0 — Implanter le plan de chantier (demande du 24.11, précisée le 02.12 : Intermédiaire, points et lignes, phase du menu Plan)
+
+- Un plan de chantier coché dans le menu Plan › Plans de chantier (dans la phase choisie là) devient un plan où l'on **accroche comme sur un DXF** : Implanter › Point (Sommet, Milieu, Sur ligne, Croisement, Centre), Implanter › Ligne (et son abscisse), et les autres accroches du plan. Zones, lignes, pistes, flèches : leur tracé ; ronds : un cercle ; blocs posés : le contour de leur boîte (grue : son châssis) et leurs points de prise (coins, milieux, centre). Textes, cotations, constructions : rien. En plan seulement (pas d'altitude).
+- `topo/accroches-chantier.js` (`planAccrochableDuChantier`, tests `accroches-chantier.test.js`) ; `plansChantierAccrochables` (`plan/plans-chantier-plan.js`, gardé tant que rien ne change) ; `plansAccrochables()` de main.js les ajoute (Intermédiaire, pas avec « Seul »).
+- « Tout voir » du plan tient compte des plans de chantier montrés.
+- Essai d'écran `tests-ecran/implanter-chantier.ecran.js` (dessin dans Topo Web, puis Topo Android Intermédiaire : coin accroché, contour en Implanter › Ligne). La ligne prise s'appelle encore « Ligne DXF (n segments) ».
+
 ## 0.393.0 — Plans de chantier : étirer un rectangle par un côté (demande du 02.12, Atelier « Agrandir un rectangle par ses côtés »)
 
 - Rectangle choisi : une **petite barre aux 3/4 de chaque côté** (le « + » du milieu reste pour ajouter un point / courber) ; la glisser avance ou recule ce côté à angle droit, le côté d'en face ne bouge pas : le rectangle **reste d'équerre** (au moins 1 cm de large). Barre cachée si le côté fait moins de 70 px à l'écran.

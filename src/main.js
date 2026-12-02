@@ -84,7 +84,7 @@ import { ouvrirMateriel as ouvrirPageMateriel } from './materiel/appli.js';
 import { ouvrirCalage as ouvrirPageCalage } from './calage/appli.js';
 import { ouvrirComparateur as ouvrirPageComparateur } from './comparateur/appli.js';
 import { ouvrirPlansChantier as ouvrirPagePlansChantier } from './plans-chantier/appli.js';
-import { lireChoixPlansChantier, ecrireChoixPlanChantier, preparerPlansChantier, dessinerPlansChantierSurPlan, bibliothequeChargee, bibliothequePlansChantier } from './plan/plans-chantier-plan.js';
+import { lireChoixPlansChantier, ecrireChoixPlanChantier, preparerPlansChantier, dessinerPlansChantierSurPlan, bibliothequeChargee, bibliothequePlansChantier, plansChantierAccrochables } from './plan/plans-chantier-plan.js';
 import { ouvrirPlateformes as ouvrirPagePlateformes } from './plateformes/appli.js';
 import { ouvrirMetre as ouvrirPageMetre } from './metre/appli.js';
 import { bulle, installerAide } from './aide/bulles.js';
@@ -6385,7 +6385,18 @@ function plansDuProjet() {
  * Intermédiaire (0.263.0 : implanter sur l'IFC = Intermédiaire, décidé le 17.11).
  */
 function plansAccrochables() {
-  return plansDuProjet().filter((p) => !estPlanIfc(p) || aAcces('intermediaire'));
+  return [...plansDuProjet().filter((p) => !estPlanIfc(p) || aAcces('intermediaire')), ...plansChantierAccrochablesDuPlan()];
+}
+
+/**
+ * 0.394.0 : plans de chantier cochés dans le menu Plan (phase choisie) : on y accroche comme sur un DXF (Implanter le
+ * plan de chantier, Intermédiaire). Rien avec « Seul » (ils ne sont alors pas dessinés).
+ */
+function plansChantierAccrochablesDuPlan() {
+  if (!aAcces('intermediaire') || elementSeul()) return [];
+  const plans = (projet.plansChantier ?? []).filter((pc) => dansAffaire(projet, pc, 'planChantier'));
+  if (!plans.length) return [];
+  return plansChantierAccrochables(preparerPlansChantier(plans, lireChoixPlansChantier(projet.id)).dessin, projet.symboles);
 }
 
 /**

@@ -3,7 +3,8 @@
 // Plans de chantier sont montrés (pas leur fond, leurs plans ou points : le plan les gère déjà ; pas les lignes de
 // construction). Le choix (montré, phase) est gardé par appareil : topo-plans-chantier-plan { idProjet: { idPlan: … } }.
 import { objetsVus } from '../topo/plan-chantier.js';
-import { dessinerObjets } from '../plans-chantier/dessin.js';
+import { dessinerObjets, symboleDeLObjet } from '../plans-chantier/dessin.js';
+import { planAccrochableDuChantier } from '../topo/accroches-chantier.js';
 import { chargerBibliothequeBase } from '../plans-chantier/bibliotheque.js';
 import { metresParMm } from '../topo/plan-chantier.js';
 
@@ -101,3 +102,19 @@ export function bibliothequePlansChantier(symbolesProjet, quandCharge) {
 
 /** Vrai quand les symboles livrés sont chargés (pour la signature du dessin). */
 export const bibliothequeChargee = () => Boolean(bibliotheque);
+
+let memoAccroches = { cle: null, plans: [] };
+
+/**
+ * 0.394.0 : plans de chantier montrés sur le plan (dessin de preparerPlansChantier), en plans où l'on peut accrocher
+ * (Implanter › Point, Ligne, abscisse, comme un DXF). Gardés tant que rien ne change (appelé à chaque toucher).
+ */
+export function plansChantierAccrochables(dessin, symbolesProjet) {
+  const bib = bibliothequePlansChantier(symbolesProjet);
+  const cle = `${bibliothequeChargee() ? 'b' : ''}${(symbolesProjet ?? []).length}|${(dessin ?? []).map((d) => d.signature).join('|')}`;
+  if (memoAccroches.cle !== cle) {
+    const plans = (dessin ?? []).map((d) => planAccrochableDuChantier(d.pc, d.objets, (o) => symboleDeLObjet(bib, o))).filter(Boolean);
+    memoAccroches = { cle, plans };
+  }
+  return memoAccroches.plans;
+}

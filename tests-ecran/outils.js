@@ -45,3 +45,11 @@ export async function ligneVersion(page) {
   await expect(ligne).toBeVisible();
   return ligne.textContent();
 }
+
+/** Clic comme une main : la souris va au point, s'y arrête, puis clique (sinon, appareil chargé, le dessin peut partir de travers). */
+export async function cliquer(page, x, y) {
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.waitForTimeout(120);
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(120);
+}

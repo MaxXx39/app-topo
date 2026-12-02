@@ -1875,6 +1875,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         ...points,
         ...(dessin?.stocks ?? []).filter((s) => !dessin.cachees?.has(s)).flatMap((s) => s.points ?? []),
         ...(plansDxf.length > 0 ? coinsDesPlans(plansDxf) : []),
+        // 0.394.0 : plans de chantier montrés (pour les implanter)
+        ...plansChantierDessin.flatMap((d) => (d.objets ?? []).flatMap((o) => (o.points?.length ? o.points : o.point ? [o.point] : []))).map(([est, nord]) => ({ est, nord })),
       ].filter((p) => Number.isFinite(p?.est) && Number.isFinite(p?.nord));
       // Un plan DXF pas encore recalé (coordonnées locales, près de 0 / 0) ferait un cadre de
       // plusieurs centaines de km : s'il y a des éléments en Suisse (MN95), on ne garde qu'eux.
