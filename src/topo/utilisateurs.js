@@ -5,6 +5,14 @@
 // (le mode Expert voit tout ; seul Drive peut vraiment bloquer un accès).
 // Forme : [{ id, nom, dossiers: null (= tous) ou [id de dossier…] }].
 
+// 0.385.0 (demande du 02.12) : un utilisateur « Invité » toujours là dès qu'il y a une liste : 1er de la liste (sous le
+// dernier choisi), en italique et discret. Ses projets visibles se règlent dans Matériel comme les autres (au départ :
+// tous) ; il ne se renomme pas et ne se retire pas.
+export const ID_INVITE = 'invite';
+export const NOM_INVITE = 'Invité';
+/** Vrai pour l'utilisateur « Invité ». */
+export const estInvite = (u) => u?.id === ID_INVITE;
+
 /** Sans accents ni espaces, en majuscules (pour fabriquer une abréviation). */
 function lettres(texte) {
   return String(texte ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z]/g, '').toUpperCase();
@@ -47,21 +55,25 @@ export function nettoyerUtilisateurs(liste) {
   const res = [];
   const noms = new Set();
   for (const u of Array.isArray(liste) ? liste : []) {
-    const nom = String(u?.nom ?? '').trim().slice(0, 40);
-    const prenom = String(u?.prenom ?? '').trim().slice(0, 40);
     const id = String(u?.id ?? '').trim();
+    const invite = id === ID_INVITE;
+    const nom = invite ? NOM_INVITE : String(u?.nom ?? '').trim().slice(0, 40);
+    const prenom = invite ? '' : String(u?.prenom ?? '').trim().slice(0, 40);
     const cle = `${nom} ${prenom}`.trim().toLowerCase();
     if (!nom || !id || noms.has(cle)) continue;
     noms.add(cle);
     res.push({
       id, nom, prenom,
-      abreviation: lettres(u?.abreviation).slice(0, 5),
+      abreviation: invite ? 'INV' : lettres(u?.abreviation).slice(0, 5),
       dossiers: Array.isArray(u.dossiers) ? [...new Set(u.dossiers.map(String))] : null,
       projets: Array.isArray(u.projets) ? [...new Set(u.projets.map(String))] : [],
       // 0.384.0 : « Sans dossier » visible ou non (les anciennes listes n'ont pas ce champ : visible, comme avant).
       sansDossier: u?.sansDossier !== false,
     });
   }
+  // L'invité n'existe qu'avec une vraie liste ; il est ajouté (voit tout) s'il manque.
+  if (!res.some((u) => !estInvite(u))) return [];
+  if (!res.some(estInvite)) res.push({ id: ID_INVITE, nom: NOM_INVITE, prenom: '', abreviation: 'INV', dossiers: null, projets: [], sansDossier: true });
   return res;
 }
 
@@ -92,7 +104,8 @@ export function groupesVisibles(groupes, utilisateur, toutVoir = false) {
 /** Utilisateurs rangés par ordre alphabétique : nom de famille, puis prénom (demande du 01.12). */
 export function utilisateursTries(liste) {
   const cmp = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'fr', { sensitivity: 'base', numeric: true });
-  return [...(liste ?? [])].sort((a, b) => cmp(a.nom, b.nom) || cmp(a.prenom, b.prenom));
+  // 0.385.0 : l'invité toujours en premier, puis l'ordre alphabétique.
+  return [...(liste ?? [])].sort((a, b) => Number(estInvite(b)) - Number(estInvite(a)) || cmp(a.nom, b.nom) || cmp(a.prenom, b.prenom));
 }
 
 // --- Fenêtre « Projets visibles » (0.384.0, demande du 01.12) ---

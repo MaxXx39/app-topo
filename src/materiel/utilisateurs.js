@@ -5,7 +5,7 @@ import { echapper } from '../outils/echapper.js';
 import { aAcces } from '../reglages/reglages.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 import { lireDossiers, regrouperParDossier } from '../projet/dossiers.js';
-import { nettoyerUtilisateurs, separerNomPrenom, abreviationPour, abreviationsEnDouble, nomComplet, utilisateursTries, etatProjetsVisibles, cocherTout, cocherDossier, cocherProjet, resumeProjetsVisibles } from '../topo/utilisateurs.js';
+import { nettoyerUtilisateurs, separerNomPrenom, abreviationPour, abreviationsEnDouble, nomComplet, utilisateursTries, etatProjetsVisibles, cocherTout, cocherDossier, cocherProjet, resumeProjetsVisibles, estInvite } from '../topo/utilisateurs.js';
 import { ajouterDepart } from '../topo/utilisateurs-depart.js';
 import { listerProjets } from '../projet/stockage.js';
 import { titreProjet } from '../projet/projet.js';
@@ -97,20 +97,20 @@ export function htmlUtilisateurs(redessiner) {
   const liste = utilisateursTries(lire()); // 0.384.0 : par nom de famille, puis prénom
   const expert = aAcces('expert');
   const doubles = abreviationsEnDouble(liste);
-  const champ = (cle, valeur, etiquette, largeur = '') => (expert
+  const champ = (cle, valeur, etiquette, largeur = '', fixe = false) => (expert && !fixe
     ? `<input type="text" data-utilisateur-${cle} value="${echapper(valeur)}" maxlength="40" aria-label="${etiquette}" ${largeur}>`
     : echapper(valeur));
   return `<div class="partie-utilisateurs">
     ${expert ? `<div class="barre-materiel"><input type="text" data-utilisateur-nouveau placeholder="NOM Prénom (ex. GAUSSET Quentin)" maxlength="80" aria-label="Nom et prénom du nouvel utilisateur"><button type="button" class="bouton" data-action="utilisateur-ajouter">＋ Utilisateur</button><button type="button" class="bouton-secondaire" data-action="utilisateur-depart">Ajouter la liste de départ</button></div>` : '<p class="aide">Modifier les utilisateurs : mode Expert.</p>'}
     ${Object.keys(doubles).length ? `<p class="aide">⚠ Même abréviation pour plusieurs personnes : ${Object.entries(doubles).map(([a, n]) => `${echapper(a)} (${n.map(echapper).join(', ')})`).join(' ; ')}.</p>` : ''}
     ${liste.length ? `<table class="tableau-materiel tableau-utilisateurs"><thead><tr><th>Nom</th><th>Prénom</th><th>Abrév.</th><th>Projets visibles</th><th></th></tr></thead><tbody>
-      ${liste.map((u) => `<tr data-utilisateur="${echapper(u.id)}">
-        <td>${champ('nom', u.nom, 'Nom')}</td>
-        <td>${champ('prenom', u.prenom, 'Prénom')}</td>
-        <td>${champ('abreviation', u.abreviation, 'Abréviation', 'size="5" maxlength="5" style="text-transform:uppercase"')}</td>
+      ${liste.map((u) => `<tr data-utilisateur="${echapper(u.id)}"${estInvite(u) ? ' class="utilisateur-invite"' : ''}>
+        <td>${champ('nom', u.nom, 'Nom', '', estInvite(u))}</td>
+        <td>${champ('prenom', u.prenom, 'Prénom', '', estInvite(u))}</td>
+        <td>${champ('abreviation', u.abreviation, 'Abréviation', 'size="5" maxlength="5" style="text-transform:uppercase"', estInvite(u))}</td>
         <td><span class="resume-projets-visibles">${echapper(resumeProjetsVisibles(u))}</span>
           ${expert ? `<button type="button" class="bouton-secondaire" data-action="utilisateur-projets" data-id="${echapper(u.id)}">Choisir…</button>` : ''}</td>
-        <td>${expert ? `<button type="button" class="bouton-lien" data-action="utilisateur-retirer" data-id="${echapper(u.id)}" aria-label="Retirer ${echapper(nomComplet(u))}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table>`
+        <td>${expert && !estInvite(u) ? `<button type="button" class="bouton-lien" data-action="utilisateur-retirer" data-id="${echapper(u.id)}" aria-label="Retirer ${echapper(nomComplet(u))}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table>`
     : '<p class="vide">Aucun utilisateur : sans liste, Topo ne demande pas qui l\'utilise.</p>'}
   </div>`;
 }
@@ -135,13 +135,13 @@ export function gesteUtilisateurs(evenement, redessiner, message = () => {}) {
       const apres = ajouterDepart(liste);
       ecrire(apres);
       message(`${apres.length - liste.length} utilisateur(s) ajouté(s).`, 3000);
-    } else if (b.dataset.action === 'utilisateur-retirer') ecrire(liste.filter((x) => x.id !== b.dataset.id));
+    } else if (b.dataset.action === 'utilisateur-retirer') ecrire(liste.filter((x) => x.id !== b.dataset.id || estInvite(x)));
     else if (b.dataset.action === 'utilisateur-projets') { ouvrirProjetsVisibles(b.dataset.id, redessiner); return true; }
     else return false;
     redessiner();
     return true;
   }
-  if (evenement.type !== 'change' || !u) return false;
+  if (evenement.type !== 'change' || !u || estInvite(u)) return false;
   if (c.dataset.utilisateurNom !== undefined || c.dataset.utilisateurPrenom !== undefined) {
     const nom = c.dataset.utilisateurNom !== undefined ? c.value.trim() : u.nom;
     const prenom = c.dataset.utilisateurPrenom !== undefined ? c.value.trim() : u.prenom;
@@ -155,5 +155,5 @@ export function gesteUtilisateurs(evenement, redessiner, message = () => {}) {
 
 /** Noms « NOM Prénom » des utilisateurs (liste partagée) : proposés à la place des anciens responsables tapés à la main. */
 export function nomsUtilisateurs() {
-  return lire().map(nomComplet).sort((a, b) => a.localeCompare(b, 'fr'));
+  return lire().filter((u) => !estInvite(u)).map(nomComplet).sort((a, b) => a.localeCompare(b, 'fr'));
 }

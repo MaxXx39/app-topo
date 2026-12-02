@@ -4,7 +4,7 @@
 import { echapper } from '../outils/echapper.js';
 import { lireListesPartagees } from '../reglages/listes-partagees.js';
 import { appareil, nommerUtilisateur } from '../partage/memoire.js';
-import { nettoyerUtilisateurs, utilisateurNomme, nomComplet, utilisateursTries } from '../topo/utilisateurs.js';
+import { nettoyerUtilisateurs, utilisateurNomme, nomComplet, utilisateursTries, estInvite } from '../topo/utilisateurs.js';
 
 const CLE_SESSION = 'topo-utilisateur-choisi'; // une seule fois par ouverture de l'appli
 
@@ -23,7 +23,7 @@ export function demanderUtilisateur(quandChoisi = () => {}, { forcer = false } =
   fenetre.className = 'fenetre-choix fenetre-utilisateur';
   fenetre.innerHTML = `<h2>Qui utilise Topo ?</h2>
     ${actuel ? `<button type="button" class="bouton grand-choix-utilisateur" data-nom="${echapper(nomComplet(actuel))}">Continuer comme <strong>${echapper(nomComplet(actuel))}</strong></button>` : ''}
-    <div class="liste-utilisateurs">${utilisateursTries(liste.filter((u) => u !== actuel)).map((u) => `<button type="button" class="bouton-secondaire" data-nom="${echapper(nomComplet(u))}">${echapper(u.abreviation ? `${u.abreviation} · ` : '')}${echapper(nomComplet(u))}</button>`).join('')}</div>`;
+    <div class="liste-utilisateurs">${utilisateursTries(liste.filter((u) => u !== actuel)).map((u) => `<button type="button" class="bouton-secondaire${estInvite(u) ? ' utilisateur-invite' : ''}" data-nom="${echapper(nomComplet(u))}">${echapper(u.abreviation ? `${u.abreviation} · ` : '')}${echapper(nomComplet(u))}</button>`).join('')}</div>`;
   fenetre.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-nom]');
     if (!b) return;
@@ -67,7 +67,7 @@ export function demanderDemarrage({ titreProjet = '', nouveau = false } = {}) {
   return new Promise((resoudre) => {
     const fenetre = document.createElement('dialog');
     fenetre.className = 'fenetre-choix fenetre-utilisateur fenetre-demarrage';
-    const tuile = (u) => `<button type="button" class="bouton-secondaire tuile-utilisateur" data-nom="${echapper(nomComplet(u))}"><strong>${echapper(u.abreviation || u.nom.slice(0, 3).toUpperCase())}</strong><span>${echapper(nomComplet(u))}</span></button>`;
+    const tuile = (u) => `<button type="button" class="bouton-secondaire tuile-utilisateur${estInvite(u) ? ' utilisateur-invite' : ''}" data-nom="${echapper(nomComplet(u))}"><strong>${echapper(u.abreviation || u.nom.slice(0, 3).toUpperCase())}</strong><span>${echapper(nomComplet(u))}</span></button>`;
     const etape1 = () => {
       fenetre.innerHTML = `<p class="aide etape-demarrage">Étape 1 / ${titreProjet ? 2 : 1}</p><h2>Qui utilise Topo ?</h2>
         ${actuel ? `<button type="button" class="bouton grand-choix-utilisateur" data-nom="${echapper(nomComplet(actuel))}">Continuer comme <strong>${echapper(actuel.abreviation ? `${actuel.abreviation} · ` : '')}${echapper(nomComplet(actuel))}</strong></button>` : ''}
