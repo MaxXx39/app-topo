@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.393.0 — Plans de chantier : étirer un rectangle par un côté (demande du 02.12, Atelier « Agrandir un rectangle par ses côtés »)
+
+- Rectangle choisi : une **petite barre aux 3/4 de chaque côté** (le « + » du milieu reste pour ajouter un point / courber) ; la glisser avance ou recule ce côté à angle droit, le côté d'en face ne bouge pas : le rectangle **reste d'équerre** (au moins 1 cm de large). Barre cachée si le côté fait moins de 70 px à l'écran.
+- Calculs : `poigneesEtirerRectangle`, `etirerRectangle` (`topo/plan-chantier.js`, tests `plan-chantier-etirer.test.js`) ; dessin dans `plans-chantier/vue.js`, geste « etirer » dans `plans-chantier/appli.js` ; essai d'écran `tests-ecran/rectangle-chantier.ecran.js`.
+- Bulle d'aide de Lever : la mesure de durée garde la médiane (déjà le cas depuis la 0.322.0, réponse de l'utilisateur du 02.12).
+
 ## 0.392.0 — « TEST » en gros sur l'icône des applis de test (demande du 02.12, Atelier « Logo des appli test »)
 
 - Topo Android Test : `drawable/ic_lanceur_avant_test.xml` (logo réduit en haut, « TEST » en lettres blanches dessinées en traits, dans la zone toujours visible) sur le fond rouge (`ic_lanceur_test.xml`).

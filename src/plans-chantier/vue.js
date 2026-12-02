@@ -5,7 +5,7 @@
 // glisser l'objet choisi = le déplacer (si glisserObjet le permet).
 import { dessinerPlansDxf, surImageChargee } from '../plan/dxf-canvas.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
-import { objetsVisibles, couleurObjet, bornesObjets, metresParMm, pointsDe, estPose, bordsDesTriangles, milieuxDesCotes, poigneesDe, poigneeDecalageCote, poigneesArcs, pointsDansArcs, etiquettePresente, ancreEtiquette } from '../topo/plan-chantier.js';
+import { objetsVisibles, couleurObjet, bornesObjets, metresParMm, pointsDe, estPose, bordsDesTriangles, milieuxDesCotes, poigneesDe, poigneeDecalageCote, poigneesArcs, poigneesEtirerRectangle, pointsDansArcs, etiquettePresente, ancreEtiquette } from '../topo/plan-chantier.js';
 import { dessinerObjet, dessinerObjets, symboleDeLObjet } from './dessin.js';
 import { coinsSymbole, poigneeRotation } from '../topo/symboles.js';
 import { pointsDePrise } from '../topo/prise-bloc.js';
@@ -427,6 +427,24 @@ export function creerVueChantier(conteneur, options) {
       ctx.lineTo(q.x, q.y + 3);
       ctx.strokeStyle = ORANGE;
       ctx.stroke();
+    }
+    // 0.393.0 : poignée aux 3/4 de chaque côté d'un rectangle (petite barre en travers du côté) : la glisser = étirer par ce côté.
+    for (const { index, point } of poigneesEtirerRectangle(o)) {
+      const a = ecran(o.points[index]);
+      const b = ecran(o.points[(index + 1) % 4]);
+      const l = Math.hypot(b.x - a.x, b.y - a.y);
+      if (l < 70) continue; // côté trop court à l'écran (même seuil que le clic : 7 × 10 px)
+      const q = ecran(point);
+      const ux = (b.x - a.x) / l;
+      const uy = (b.y - a.y) / l;
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      ctx.rotate(Math.atan2(uy, ux));
+      ctx.beginPath();
+      ctx.roundRect(-3.5, -8, 7, 16, 3.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
     poigneeEtiquette(ctx, o); // 0.320.5 : poignée du texte de la zone (surface, tas, texte)
     // 0.299.0 : petit « + » au milieu de chaque côté (ligne, zone, flèche, piste) : clic ou glisser = ajouter un point.

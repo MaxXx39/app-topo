@@ -1272,6 +1272,50 @@ export function estRectangle(o) {
   return true;
 }
 
+/** Où se trouve, le long d'un côté de rectangle, la poignée pour l'étirer (0.393.0) : aux 3/4, pour laisser le « + » au milieu. */
+export const POSITION_POIGNEE_ETIRER = 0.75;
+
+/**
+ * Poignées pour étirer un rectangle par un côté (0.393.0, demande du 02.12) : une par côté, aux 3/4 du côté
+ * (le milieu garde son « + »). Renvoie [{ index, point }] (index = côté entre le point index et le suivant), [] si ce n'est pas un rectangle.
+ */
+export function poigneesEtirerRectangle(o) {
+  if (!estRectangle(o)) return [];
+  return o.points.map((a, index) => {
+    const b = o.points[(index + 1) % 4];
+    const t = POSITION_POIGNEE_ETIRER;
+    return { index, point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] };
+  });
+}
+
+/** Plus petite largeur laissée à un rectangle quand on rapproche un côté du côté d'en face (m). */
+export const LARGEUR_MIN_RECTANGLE = 0.01;
+
+/**
+ * Étire un rectangle par un côté (0.393.0) : le côté « index » (points index et index + 1) avance ou recule à angle droit,
+ * de la distance dont la souris a bougé perpendiculairement au côté (de « depart » à « point ») ; le côté d'en face ne
+ * bouge pas : le rectangle reste d'équerre. points = les 4 points du départ (non modifiés). Coordonnées en m, arrondies au mm ;
+ * le rectangle garde au moins LARGEUR_MIN_RECTANGLE de large. Renvoie les 4 nouveaux points.
+ */
+export function etirerRectangle(points, index, depart, point) {
+  const a = points[index];
+  const b = points[(index + 1) % 4];
+  const c = points[(index + 2) % 4]; // un point du côté d'en face
+  const u = dirDe(a, b);
+  let n = [-u[1], u[0]]; // perpendiculaire au côté…
+  const largeur = (a[0] - c[0]) * n[0] + (a[1] - c[1]) * n[1];
+  if (largeur < 0) n = [-n[0], -n[1]]; // … tournée vers l'extérieur du rectangle
+  const l = Math.abs(largeur);
+  let d = (point[0] - depart[0]) * n[0] + (point[1] - depart[1]) * n[1];
+  if (l + d < LARGEUR_MIN_RECTANGLE) d = LARGEUR_MIN_RECTANGLE - l;
+  const m = (v) => Math.round(v * 1000) / 1000;
+  const bouge = (q) => [m(q[0] + n[0] * d), m(q[1] + n[1] * d)];
+  const res = points.map((q) => [...q]);
+  res[index] = bouge(a);
+  res[(index + 1) % 4] = bouge(b);
+  return res;
+}
+
 /**
  * Poignée de la distance de la ligne de cote (0.328.0) : au QUART de la ligne de cote (le texte est au milieu) d'une cotation de longueur, ou null.
  * La glisser fait varier `decalage` (distance de la ligne de cote aux deux points mesurés, signée : de chaque côté).

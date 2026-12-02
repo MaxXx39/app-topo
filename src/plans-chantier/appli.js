@@ -60,7 +60,7 @@ import { ouvrirModelesGrues } from './modeles-grues.js';
 import { lignesChassisGrue } from '../topo/grue-accroches.js';
 import { prisePresDe, pointsDePrise } from '../topo/prise-bloc.js';
 import { surLeSymbole, poigneeRotation, rotationVers, coinsSymbole, POSES_ETAGE, flechesDisponibles, chassisDisponibles, CLE_CONTENEUR, coteChassis, FLECHE_MIN, FLECHE_MAX, CHASSIS_MIN, CHASSIS_MAX, echelleDeLObjet } from '../topo/symboles.js';
-import { inverserSens, pointsDuRond, rectangleTroisPoints, changerRayon, pointDeBase, estRectangle, poigneeDecalageCote, decalageCoteDepuis, poigneesDe, categorieZone, TRAITS_CONTOUR, MOTIFS_HACHURE, HACHURE_ANGLE, HACHURE_PAS_MM, milieuxDesCotes, ajouterPointAuMilieu, arcSurCote, courberCote, poigneesArcs, recourber, arcsDe, pointsDe } from '../topo/plan-chantier.js';
+import { inverserSens, pointsDuRond, rectangleTroisPoints, changerRayon, pointDeBase, estRectangle, poigneeDecalageCote, decalageCoteDepuis, poigneesDe, categorieZone, TRAITS_CONTOUR, MOTIFS_HACHURE, HACHURE_ANGLE, HACHURE_PAS_MM, milieuxDesCotes, ajouterPointAuMilieu, arcSurCote, courberCote, poigneesArcs, recourber, arcsDe, pointsDe, poigneesEtirerRectangle, etirerRectangle } from '../topo/plan-chantier.js';
 import { estPose, changerOrdre, angleDeLaLigne, volumeDuTas, MATERIAUX_TAS, TAS_HAUTEUR, TAS_TALUS, TAILLE_TEXTE_MM, segmentLePlusProche, segmentProcheAvecOrigine, segmentConstruction, pointALaDistance, angleVers } from '../topo/plan-chantier.js';
 import { accrocherBoite, positionDeBoite, rotationDeFeuille, rotationPourAligner, COINS_CARTOUCHE, plansDeLaFeuille, reglagesFeuille, nomChantierCartouche, pagesDeLaFeuille, centreDeDepart, FORMATS_FEUILLE, STYLES_NORD, STYLES_BARRE, COLONNES_LEGENDE, miseEnPageFeuille, COINS_SITUATION, CHAMPS_CARTOUCHE, COULEUR_TEXTE_CARTOUCHE, COULEURS_DEFAUT_CARTOUCHE, texteCartoucheDe, TAILLE_CARTOUCHE_MIN, TAILLE_CARTOUCHE_MAX, cartouchePersoDe, listeLogos, ELEMENTS_TITRE, STYLES_TITRE, ALIGNEMENTS_TITRE, titrePageDe } from '../topo/feuille-chantier.js';
 import { preparerPage, dessinerPage, creerPdfChantier, chargerImage, adresseLogo, chargerLogos, dessinerApercuCartouche } from './feuille.js';
@@ -871,6 +871,15 @@ export function ouvrirPlansChantier({
             etat.glisse = { type: 'coin', ref: [...poigneesDe(o)[i]] };
             return true;
           }
+          // 0.393.0 : poignée aux 3/4 d'un côté de RECTANGLE : glisser = étirer le rectangle par ce côté (il reste d'équerre).
+          if (i < 0) {
+            const et = poigneesEtirerRectangle(o).find((x) => coteAssezLong(o, x.index, tol) && Math.hypot(p[0] - x.point[0], p[1] - x.point[1]) <= tol * 1.3);
+            if (et) {
+              if (!avantChangement()) return false;
+              etat.glisse = { type: 'etirer', index: et.index, base: o.points.map((q) => [...q]), depart: [...p] };
+              return true;
+            }
+          }
           // 0.299.0 : le petit « + » au milieu d'un côté : glisser = un nouveau point qui suit la souris.
           const m = i < 0 ? milieuSousLePoint(o, p, tol) : -1;
           if (m >= 0) {
@@ -904,6 +913,10 @@ export function ouvrirPlansChantier({
           }
           if (etat.glisse?.type === 'decalage-cote') {
             o.decalage = decalageCoteDepuis(o, point);
+            return;
+          }
+          if (etat.glisse?.type === 'etirer') {
+            o.points = etirerRectangle(etat.glisse.base, etat.glisse.index, etat.glisse.depart, point);
             return;
           }
           if (etat.glisse?.type === 'coin') {
@@ -1295,6 +1308,13 @@ export function ouvrirPlansChantier({
   }
 
   /** Côté de l'élément choisi dont le petit « + » (milieu) est sous le point : index du côté, ou -1. */
+  /** Vrai si le côté « index » est assez long pour montrer sa poignée d'étirement (sinon elle se confondrait avec les angles). */
+  function coteAssezLong(o, index, tol) {
+    const a = o.points[index];
+    const b = o.points[(index + 1) % o.points.length];
+    return Math.hypot(b[0] - a[0], b[1] - a[1]) >= tol * 7;
+  }
+
   function milieuSousLePoint(o, p, tol) {
     for (const { index, milieu } of milieuxDesCotes(o)) if (Math.hypot(p[0] - milieu[0], p[1] - milieu[1]) <= tol) return index;
     return -1;
@@ -3015,7 +3035,7 @@ export function ouvrirPlansChantier({
     const s = etat.saisie;
     const n = s?.points.length ?? 0;
     const textes = {
-      choisir: etat.choisi ? (estPose(plan().objets.find((x) => x.id === etat.choisi) ?? {}) ? 'Glisser le symbole = le déplacer (le point saisi s\'accroche) ; poignée ronde = le tourner ; Suppr = l\'effacer ; Échap = ne plus le choisir.' : 'Glisser une poignée (carré) = déplacer ce sommet ; Maj + clic ou double-clic sur un carré = supprimer ce point ; glisser l\'élément = le déplacer ; Suppr = l\'effacer ; Échap = ne plus le choisir.') : 'Cliquez un élément pour le choisir (ou dans la liste à droite). Molette = zoom, glisser dans le vide = déplacer le plan.',
+      choisir: etat.choisi ? (estPose(plan().objets.find((x) => x.id === etat.choisi) ?? {}) ? 'Glisser le symbole = le déplacer (le point saisi s\'accroche) ; poignée ronde = le tourner ; Suppr = l\'effacer ; Échap = ne plus le choisir.' : 'Glisser une poignée (carré) = déplacer ce sommet ; rectangle : petite barre sur un côté = l\'étirer ; Maj + clic ou double-clic sur un carré = supprimer ce point ; glisser l\'élément = le déplacer ; Suppr = l\'effacer ; Échap = ne plus le choisir.') : 'Cliquez un élément pour le choisir (ou dans la liste à droite). Molette = zoom, glisser dans le vide = déplacer le plan.',
       symbole: etat.pose ? 'Cliquez où poser le symbole (son centre). La rotation de pose se règle à droite.' : 'Choisissez un symbole dans la bibliothèque (à gauche).',
       rectangle: n === 0 ? 'Rectangle : cliquez le 1er coin.' : n === 1 ? 'Cliquez le 2e coin (le 1er côté), ou dirigez la souris et tapez la 1re longueur puis Entrée.' : 'Cliquez de quel côté et à quelle distance, ou placez la souris du bon côté et tapez la 2e longueur (largeur) puis Entrée.',
       rond: n === 0 ? 'Rond : cliquez le centre.' : 'Cliquez un point du bord, ou tapez le rayon (m) puis Entrée.',
