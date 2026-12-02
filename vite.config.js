@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => ({
   // Adresse du site sur GitHub Pages : https://maxxx39.github.io/app-topo/
   // (dans l'APK : https://appassets.androidplatform.net/app-topo/, servie par l'appli elle-même)
   base: '/app-topo/',
-  // 0.385.0 : TOPO_TEST=1 fabrique une version de test (Topo Android Test, Topo Tablette Windows Test, Topo Bureau Test) ;
+  // 0.387.0 : TOPO_TEST=1 fabrique une version de test (Topo Android Test, Topo Tablette Windows Test, Topo Bureau Test) ;
   // GITHUB_RUN_NUMBER = numéro de fabrication (départage deux essais au même numéro de version).
   define: {
     __VERSION_APPLI__: JSON.stringify(version),

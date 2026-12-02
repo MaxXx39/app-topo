@@ -8,6 +8,7 @@ describe('utilisateurs', () => {
     expect(liste).toEqual([
       { id: 'a', nom: 'Maxime', prenom: '', abreviation: '', dossiers: ['d1'], projets: [], sansDossier: true },
       { id: 'c', nom: 'Germain', prenom: '', abreviation: '', dossiers: null, projets: [], sansDossier: true },
+      { id: 'invite', nom: 'Invité', prenom: '', abreviation: 'INV', dossiers: null, projets: [], sansDossier: true },
     ]);
     expect(utilisateurNomme(liste, 'GERMAIN').id).toBe('c');
   });
@@ -34,8 +35,8 @@ describe('utilisateurs', () => {
   });
   it('liste de départ : 41 personnes, ajout sans doublon', () => {
     const dep = nettoyerUtilisateurs(utilisateursDeDepart());
-    expect(dep).toHaveLength(41);
-    expect(ajouterDepart(dep)).toHaveLength(41);
+    expect(dep).toHaveLength(42); // + l'invité (0.385.0)
+    expect(ajouterDepart(dep)).toHaveLength(42);
     expect(ajouterDepart([{ id: 'x', nom: 'GAUSSET', prenom: 'Quentin' }])).toHaveLength(41);
     expect(abreviationsEnDouble(dep)).toEqual({});
     expect(Object.keys(abreviationsEnDouble([{ abreviation: 'AB', nom: 'A' }, { abreviation: 'AB', nom: 'B' }]))).toEqual(['AB']);
@@ -76,5 +77,22 @@ describe('utilisateurs : tri et projets visibles (0.384.0)', () => {
     u = cocherDossier(u, groupes, '', true);
     expect(vus(u)).toEqual(['p1', 'p4']);
     expect(resumeProjetsVisibles(u)).toBe('1 dossier · 1 projet');
+  });
+});
+
+import { estInvite } from '../src/topo/utilisateurs.js';
+describe('utilisateur « Invité » (0.385.0)', () => {
+  it('ajouté dès qu\'il y a une liste, jamais seul, nom fixe, réglages gardés', () => {
+    expect(nettoyerUtilisateurs([])).toEqual([]);
+    expect(nettoyerUtilisateurs([{ id: 'invite', nom: 'X' }])).toEqual([]);
+    const l = nettoyerUtilisateurs([{ id: 'a', nom: 'B' }, { id: 'invite', nom: 'Bidule', prenom: 'Z', abreviation: 'QQ', dossiers: ['d1'] }]);
+    expect(l).toHaveLength(2);
+    expect(l[1]).toEqual({ id: 'invite', nom: 'Invité', prenom: '', abreviation: 'INV', dossiers: ['d1'], projets: [], sansDossier: true });
+    expect(utilisateurNomme(l, 'Invité').id).toBe('invite');
+  });
+  it('toujours en premier dans le tri', () => {
+    const l = nettoyerUtilisateurs([{ id: 'z', nom: 'ZORRO' }, { id: 'a', nom: 'ABEL' }]);
+    expect(utilisateursTries(l).map((u) => u.id)).toEqual(['invite', 'a', 'z']);
+    expect(estInvite(l[2])).toBe(true);
   });
 });

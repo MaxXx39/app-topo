@@ -7,6 +7,7 @@ import { symboleDeLObjetPose, grueDeLObjet } from '../topo/grue-mobile.js';
 import { echelleDeLObjet } from '../topo/symboles.js';
 import { styleLigne, couleurObjet, categorieZone } from '../topo/plan-chantier.js';
 import { reglagesGrue } from '../topo/grue-fiche.js';
+import { niveauxBatiment } from '../topo/niveaux-batiment.js';
 import { entreesBibliotheque } from '../plans-chantier/bibliotheque.js';
 
 /** Groupes de la 3D : [clé, titre]. */
@@ -36,6 +37,15 @@ export function cleGrue3d(o) {
 }
 
 /** Hauteur d'une grue (m) : HSC de la fiche, sinon celle de l'objet, sinon rien (le modèle choisit). */
+/** Crochet d'une grue en 3D (0.386.0) : { visible (case « Crochet » du bandeau), rayon (m depuis le mât) ou null }. */
+export function crochetGrue(o) {
+  let rayon = Number(o.rayonCrochet);
+  if (o.modele === 'fiche') {
+    try { rayon = reglagesGrue(o).r; } catch { /* modèle inconnu : rayon de l'objet */ }
+  }
+  return { visible: o.afficherCrochet !== false, rayon: Number.isFinite(rayon) && rayon > 0 ? rayon : null };
+}
+
 function hauteurGrue(o) {
   if (o.modele === 'fiche') {
     try {
@@ -80,7 +90,7 @@ export function elementsChantier(chantiers, bib, sol, altDefaut = 0) {
         const [est, nord] = o.point;
         const altitude = z(est, nord);
         const fleche = Number(g?.fleche) || Number(o.fleche) || null;
-        ajouter('grues', { genre: 'grue', cle: cleGrue3d(o), pose: { ...o, fleche, hauteur: hauteurGrue(o) }, est, nord, altitude, rotation: (Number(o.rotation) || 0) + (o.modele === 'mobile' ? 0 : Number(o.rotationFleche) || 0), couleur: o.couleurBase ?? null },
+        ajouter('grues', { genre: 'grue', cle: cleGrue3d(o), pose: { ...o, fleche, hauteur: hauteurGrue(o), crochet: crochetGrue(o) }, est, nord, altitude, rotation: (Number(o.rotation) || 0) + (o.modele === 'mobile' ? 0 : Number(o.rotationFleche) || 0), couleur: o.couleurBase ?? null },
           // la vue de départ englobe la flèche et la hauteur de la grue
           [{ est, nord, altitude }, { est: est - (fleche ?? 0), nord: nord - (fleche ?? 0), altitude: altitude + (hauteurGrue(o) ?? 30) }, { est: est + (fleche ?? 0), nord: nord + (fleche ?? 0), altitude }]);
       } else if (o.type === 'symbole' && o.point) {
@@ -106,9 +116,10 @@ export function elementsChantier(chantiers, bib, sol, altDefaut = 0) {
         } else {
           const pts = o.points.map(([est, nord]) => ({ est, nord, altitude: z(est, nord) }));
           // Zone « Bâtiment » avec Z bas et Z haut : un volume ; les autres zones : une nappe posée au sol.
-          const zBas = Number(o.zBas);
-          const zHaut = Number(o.zHaut);
-          const volume = o.categorie === 'batiment' && Number.isFinite(zBas) && Number.isFinite(zHaut) && zHaut > zBas && o.zBas !== '' && o.zHaut !== '' && o.zBas != null && o.zHaut != null;
+          // 0.386.0 : Z bas / Z haut tapés, ou posé sur la surface de référence + hauteur (niveauxBatiment)
+          const nv = niveauxBatiment(o, z); // sans surface : altitude la plus basse de la scène
+          const volume = Boolean(nv);
+          const { zBas, zHaut } = nv ?? {};
           const opacite = Math.min(0.85, Math.max(0.3, (Number(o.opacite ?? 20) || 20) / 100 + 0.25));
           ajouter('zones', { genre: 'zone', points: pts, couleur: couleur ?? categorieZone(o.categorie).couleur, opacite, ...(volume ? { zBas, zHaut } : {}) }, volume ? [...pts.map((p) => ({ ...p, altitude: zBas })), ...pts.map((p) => ({ ...p, altitude: zHaut }))] : pts);
         }

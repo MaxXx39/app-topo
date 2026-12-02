@@ -163,7 +163,7 @@ let pageOuverte = 'affichage';
 
 /** « 41 utilisateur(s) » (liste partagée, la même que Matériel › Utilisateurs). */
 function compteUtilisateurs() {
-  return `${nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []).length} utilisateur(s)`;
+  return `${nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []).filter((u) => u.id !== 'invite').length} utilisateur(s)`; // sans l'invité
 }
 
 /** « 2 adresse(s) mail · 1 réglage(s) swipos » (listes partagées). */

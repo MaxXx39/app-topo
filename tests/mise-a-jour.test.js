@@ -53,7 +53,7 @@ describe('mise à jour de l\'APK', () => {
     expect((await exeBureauPublie(sans, false)).adresse).toMatch(/bureau-derniere-version\/TopoBureau\.exe$/);
   });
 
-  // 0.385.0 : versions de test (Topo Android Test, Topo Tablette Windows Test, Topo Bureau Test).
+  // 0.387.0 : versions de test (Topo Android Test, Topo Tablette Windows Test, Topo Bureau Test).
   it('sait si elle est une version de test (TOPO_TEST=1 à la fabrication)', () => {
     expect(EDITION_TEST).toBe(process.env.TOPO_TEST === '1');
   });

@@ -368,7 +368,7 @@ export function elementsLegende(objets, nomSymbole = (c) => String(c).replace(/^
     if (!vus.has(cle)) vus.set(cle, { cle, nom, type, exemple, rang });
   };
   for (const o of objets) {
-    if (o.type === 'zone') ajouter(`zone:${o.categorie}:${o.materiau ?? ''}:${o.couleur ?? ''}`, o.materiau ? `Stock : ${materiauTas(o.materiau)?.nom ?? o.materiau}` : categorieZone(o.categorie).nom, 'zone', o, 0);
+    if (o.type === 'zone') ajouter(`zone:${o.categorie}:${o.materiau ?? ''}:${o.couleur ?? ''}`, o.materiau ? `${o.tasH ? 'Stock : ' : ''}${materiauTas(o.materiau)?.nom ?? o.materiau}` : categorieZone(o.categorie).nom, 'zone', o, 0);
     else if (o.type === 'ligne') ajouter(`ligne:${styleLigne(o.style).cle}:${o.couleur ?? ''}`, styleLigne(o.style).nom.replace(/\s+[<>].*$/, ''), 'ligne', o, 1);
     else if (o.type === 'piste') ajouter('piste', 'Piste de chantier', 'piste', o, 2);
     else if (o.type === 'fleche') ajouter(`fleche:${o.couleur ?? ''}`, 'Sens de circulation', 'fleche', o, 2);

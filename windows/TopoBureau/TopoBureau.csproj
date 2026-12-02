@@ -18,7 +18,7 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
-  <!-- Version de test (0.385.0) : « dotnet build -p:Essai=true » : TopoBureauTest.exe, constante ESSAI (voir Edition.cs). -->
+  <!-- Version de test (0.387.0) : « dotnet build -p:Essai=true » : TopoBureauTest.exe, constante ESSAI (voir Edition.cs). -->
   <PropertyGroup Condition="'$(Essai)' == 'true'">
     <AssemblyName>TopoBureauTest</AssemblyName>
     <DefineConstants>$(DefineConstants);ESSAI</DefineConstants>

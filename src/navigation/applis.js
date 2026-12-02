@@ -109,7 +109,7 @@ export const APPLIS = [
     couleur: '#4338ca',
     texte: '#ffffff',
     site: true,
-    niveau: 'expert',
+    niveau: 'intermediaire', // 0.385.0 : Intermédiaire = version simple (points / canne) ; Expert = tout le module
     icone: '<rect x="3" y="3" width="10" height="10" /><path d="M11 21l10-4-4-10" /><path d="M13 13l4 4" stroke-dasharray="2 2" />',
   },
   {

@@ -14,7 +14,7 @@ val versionAppliWeb = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
 // ce qui permet d'installer une mise à jour par-dessus l'ancienne.
 val numeroFabrication = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
-// Version de test (0.385.0, décision du 02.12) : « ./gradlew -Pessai=1 » fabrique « Topo Test » (ch.apptopo.test),
+// Version de test (0.387.0, décision du 02.12) : « ./gradlew -Pessai=1 » fabrique « Topo Test » (ch.apptopo.test),
 // qui s'installe À CÔTÉ de la vraie appli, avec ses propres données (projets, réglages) et une icône rouge.
 // Google Drive y demande un identifiant Android à part dans Google Cloud (paquet ch.apptopo.test, même empreinte SHA-1).
 val essai = (project.findProperty("essai") as String?) == "1"

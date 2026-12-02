@@ -12,7 +12,7 @@ export const ADRESSE_EXE = 'https://github.com/MaxXx39/app-topo/releases/downloa
 // Appli Windows « Topo Bureau » (0.277.0, PC du bureau) : release « bureau-derniere-version », TopoBureau(-<version>).exe.
 export const ADRESSE_EXE_BUREAU = 'https://github.com/MaxXx39/app-topo/releases/download/bureau-derniere-version/TopoBureau.exe';
 
-// Versions de test (0.385.0, décision du 02.12) : chaque envoi sur la branche de travail fabrique « Topo Android Test »
+// Versions de test (0.387.0, décision du 02.12) : chaque envoi sur la branche de travail fabrique « Topo Android Test »
 // (release « apk-test », TopoTest.apk) et « Topo Tablette Windows Test » / « Topo Bureau Test » (release « windows-test »,
 // TopoTabletteTest.exe, TopoBureauTest.exe). Elles s'installent à côté des vraies (données séparées) et cherchent
 // leurs mises à jour dans ces releases-là. Les vraies (Topo.apk, TopoTablette.exe, TopoBureau.exe) ne suivent que main.

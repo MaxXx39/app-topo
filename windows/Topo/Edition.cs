@@ -8,7 +8,7 @@ namespace Topo
     //   la même chose que le site PC mais installée, avec des fonctions avancées (DWG par ODA File Converter, plus tard) ;
     //   pas de récepteur ni de boutons de tablette, fenêtre normale, zoom 100 %.
     // Les deux servent la même appli web à la même adresse (https://topo.appli/app-topo/), chacun dans son dossier.
-    // Versions de test (0.385.0, décision du 02.12) : « dotnet build -p:Essai=true » ajoute la constante ESSAI :
+    // Versions de test (0.387.0, décision du 02.12) : « dotnet build -p:Essai=true » ajoute la constante ESSAI :
     // TopoTabletteTest.exe / TopoBureauTest.exe, nom « … Test », dossiers de données À PART (les vrais projets ne sont
     // jamais touchés) ; elles peuvent tourner en même temps que la vraie appli.
     public static class Edition

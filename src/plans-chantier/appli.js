@@ -54,6 +54,7 @@ import { autogrueDe, TONNES_MOBILES, FLECHE_MOBILE_MIN } from '../topo/grue-mobi
 import { reglagesGrue, ficheGrue, hauteursDe as hauteursGrue, hauteurChoisie as hauteurGrue, tourDe as tourGrue, flecheDe as flecheGrue, porteeMax as porteeGrue, RAYON_MIN as RAYON_MIN_GRUE, COULEUR_TEXTE } from '../topo/grue-fiche.js';
 import { tousLesModeles, modeleDe, definirModelesPerso } from '../topo/grue-modele.js';
 import { lignesDeCoupe, coupeChantier } from '../topo/coupe-chantier.js';
+import { modeHauteurBatiment } from '../topo/niveaux-batiment.js';
 import { svgCoupe } from './coupe.js';
 import { ouvrirModelesGrues } from './modeles-grues.js';
 import { lignesChassisGrue } from '../topo/grue-accroches.js';
@@ -3201,16 +3202,19 @@ export function ouvrirPlansChantier({
           ${champCase('Droite infinie', 'prop-case', 'infinie', Boolean(o.infinie))}`,
         zone: `<div class="groupe-grue"><b>Genre et texte</b>${selectGenres('zone', o.categorie)}
           ${o.categorie === 'survol' ? champNombre('Marge de sécurité (m)', 'prop', 'marge', Number(o.marge) || 0, 0, 100, 0.1, 'm') : ''}
-          ${o.categorie === 'batiment' ? `<label class="champ-calage" title="Z du bas et du haut du bâtiment, visibles sur la vue de côté"><span>Z bas</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zBas ?? ''}" data-prop="zBas"></label>
-          <label class="champ-calage"><span>Z haut</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zHaut ?? ''}" data-prop="zHaut"></label>` : ''}
+          ${o.categorie === 'batiment' ? `<label class="champ-calage"><span>Hauteur du bâtiment</span><select data-prop="hauteurMode"><option value="z" ${modeHauteurBatiment(o) === 'z' ? 'selected' : ''}>Z bas et Z haut</option><option value="surface" ${modeHauteurBatiment(o) === 'surface' ? 'selected' : ''}>Posé sur la surface + hauteur</option></select></label>
+          ${modeHauteurBatiment(o) === 'surface' ? `<label class="champ-calage" title="Hauteur depuis la surface de référence (point le plus bas sous la zone)"><span>Hauteur (m)</span><input type="number" min="0" max="500" step="0.1" value="${o.hauteurBat ?? ''}" data-prop="hauteurBat"></label>`
+    : `<label class="champ-calage" title="Z du bas et du haut du bâtiment, visibles sur la vue de côté"><span>Z bas</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zBas ?? ''}" data-prop="zBas"></label>
+          <label class="champ-calage"><span>Z haut</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zHaut ?? ''}" data-prop="zHaut"></label>`}` : ''}
           <label class="champ-calage"><span>Texte de la zone (au centre)</span><input type="text" maxlength="60" value="${echapper(o.etiquette ?? '')}" placeholder="${o.categorie === 'survol' ? 'Zone de non survol grue' : 'ex. Stock de sable'}" data-prop="etiquette"></label>
           ${champCase('Afficher la surface (m²)', 'prop-case', 'afficherSurface', o.afficherSurface)}</div>
           <div class="groupe-grue"><b>Aspect</b>${champCurseur('Transparence du fond (opacité)', 'prop', 'opacite', o.opacite ?? OPACITE_ZONE)}
           ${champNombre('Épaisseur du contour', 'prop', 'contourMm', contourZoneMm(o), 0.05, 5, 0.05, 'mm')}
           ${o.cercle ? champNombre('Rayon du rond', 'prop', 'rayonRond', o.cercle.rayon, 0.01, 10000, 0.1, 'm') : ''}
-          ${champsStyleZone('hachure', o.traitContour, o.hachure, couleurObjet(p, o))}</div>
-          <div class="groupe-grue"><b>Stock</b><label class="champ-calage"><span>Matériau du stock</span><select data-prop="materiau"><option value="">— (couleur du genre)</option>
+          <label class="champ-calage"><span>Matériau (texture)</span><select data-prop="materiau"><option value="">— (couleur du genre)</option>
             ${MATERIAUX_TAS.map((m) => `<option value="${m.cle}" ${o.materiau === m.cle ? 'selected' : ''}>${m.nom}</option>`).join('')}</select></label>
+          ${champsStyleZone('hachure', o.traitContour, o.hachure, couleurObjet(p, o))}</div>
+          <div class="groupe-grue"><b>Stock</b>
           ${champCase('Effet de tas', 'prop-case', 'tasOui', o.tasH > 0)}
           ${o.tasH > 0 ? `${champNombre('Hauteur du tas', 'prop', 'tasH', o.tasH, 0.2, 30, 0.1, 'm')}
             ${champNombre('Talus (m horizontal pour 1 m de haut)', 'prop', 'tasTalus', o.tasTalus ?? TAS_TALUS, 0.1, 10, 0.1, '/ 1')}
@@ -3220,7 +3224,10 @@ export function ouvrirPlansChantier({
           ${styleLigne(o.style).cle === 'echafaudage' ? champNombre('Nombre d\'étages (3 m par étage, 3D)', 'prop', 'etages', o.etages ?? 3, 1, 20, 1, '') : ''}
           ${['palplanches', 'berlinoise', 'pieux'].includes(styleLigne(o.style).cle) ? champNombre('Hauteur de la paroi (3D)', 'prop', 'hauteurParoi', o.hauteurParoi ?? 3, 0.5, 40, 0.5, 'm') : ''}
           ${['cloture', 'heras'].includes(styleLigne(o.style).cle) ? `<label class="champ-calage"><span>Clôture en 3D</span><select data-prop="cloture3d">${[['ajouree', 'Heras ajourée'], ['bachee', 'Heras bâchée (opaque)'], ['palissade', 'Palissade pleine (opaque)']].map(([v, t]) => `<option value="${v}" ${(o.cloture3d ?? 'ajouree') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-            ${o.cloture3d === 'bachee' || o.cloture3d === 'palissade' ? `<label class="champ-calage"><span>Couleur ${o.cloture3d === 'bachee' ? 'de la bâche' : 'de la palissade'} (3D)</span><input type="color" value="${echapper(o.couleurOpaque || (o.cloture3d === 'bachee' ? '#2f6b3a' : '#8a6a45'))}" data-prop="couleurOpaque"></label>` : ''}` : ''}
+            ${o.cloture3d === 'bachee' || o.cloture3d === 'palissade' ? `<label class="champ-calage"><span>Couleur ${o.cloture3d === 'bachee' ? 'de la bâche' : 'de la palissade'} (3D)</span><input type="color" value="${echapper(o.couleurOpaque || (o.cloture3d === 'bachee' ? '#2f6b3a' : '#8a6a45'))}" data-prop="couleurOpaque"></label>` : ''}
+            ${o.cloture3d === 'bachee' ? `${champCase('Logo Perrin sur la bâche (3D)', 'prop-case', 'logoBache', Boolean(o.logoBache))}
+              ${o.logoBache ? `${champNombre('Largeur du logo', 'prop', 'logoLargeur', o.logoLargeur ?? 1.5, 0.3, 3.3, 0.1, 'm')}
+              ${champNombre('Un logo tous les … panneaux', 'prop', 'logoFrequence', o.logoFrequence ?? 1, 1, 20, 1, '')}` : ''}` : ''}` : ''}
           ${styleLigne(o.style).motif?.largeurM ? champNombre('Largeur de la bande', 'prop', 'largeurM', o.largeurM ?? styleLigne(o.style).motif.largeurM, 0.1, 20, 0.1, 'm') : champNombre('Épaisseur', 'prop', 'epaisseurMm', epaisseurLigneMm(o), 0.05, 5, 0.05, 'mm')}
           ${champNombre('Échelle du motif', 'prop', 'echelleMotif', o.echelleMotif ?? 1, 0.3, 5, 0.1, '×')}
           <label class="champ-calage"><span>Texte le long de la ligne</span><input type="text" data-prop="texteLigne" maxlength="40" value="${echapper(o.texteLigne ?? styleLigne(o.style).texteDefaut ?? '')}" placeholder="aucun"></label>
@@ -4276,7 +4283,7 @@ export function ouvrirPlansChantier({
         majPanneau();
         return vue?.redessinerDessus();
       }
-      if (cle === 'stabilisateurs' || cle === 'repliee' || cle === 'deploye' || cle === 'afficherCharge' || cle === 'afficherHsc' || cle === 'afficherModele' || cle === 'afficherZPied' || cle === 'afficherZHsc' || cle === 'afficherZHaut' || cle === 'afficherCrochet' || cle === 'sansTexte' || cle === 'anglesSurvol') {
+      if (cle === 'stabilisateurs' || cle === 'repliee' || cle === 'deploye' || cle === 'afficherCharge' || cle === 'afficherHsc' || cle === 'afficherModele' || cle === 'afficherZPied' || cle === 'afficherZHsc' || cle === 'afficherZHaut' || cle === 'afficherCrochet' || cle === 'sansTexte' || cle === 'anglesSurvol' || cle === 'logoBache') {
         if (!avantChangement()) return;
         o[cle] = c.checked;
         enregistrer();
@@ -4338,7 +4345,7 @@ export function ouvrirPlansChantier({
       const o = p.objets.find((x) => x.id === etat.choisi);
       if (!o) return;
       const cle = c.dataset.prop;
-      if ((cle === 'zBas' || cle === 'zHaut') && !c.value.trim()) {
+      if ((cle === 'zBas' || cle === 'zHaut' || cle === 'hauteurBat') && !c.value.trim()) {
         if (o[cle] === undefined || !avantChangement()) return;
         delete o[cle];
         enregistrer();
@@ -4405,6 +4412,7 @@ export function ouvrirPlansChantier({
       if (cle === 'texteSous' && !valeur) delete o.texteSous; // 0.320.6 : texte aligné sous le portail
       if (cle === 'abaqueTexte' && !valeur) delete o.abaqueTexte;
       if (cle === 'materiau' && !valeur) delete o.materiau;
+      if (cle === 'hauteurMode' && valeur !== 'surface') delete o.hauteurMode; // 0.386.0 : 'z' = comme avant
       if (cle === 'cloture3d') { if (valeur === 'ajouree') delete o.cloture3d; delete o.couleurOpaque; } // 0.384.0 : clôture opaque en 3D (lignes-modeles.js)
       if (cle === 'tonnes') o.tonnes = Number(valeur);
       if (cle === 'chassis') o.chassis = Number(valeur).toFixed(2); // côté libre (m), gardé en texte comme « 4.50 »

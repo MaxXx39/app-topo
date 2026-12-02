@@ -8,7 +8,7 @@
 #   https://github.com/MaxXx39/app-topo/releases/download/windows-derniere-version/TopoTablette.exe
 #   (Topo.exe y reste aussi : les tablettes qui ont l'ancienne appli cherchent ce nom pour se mettre à jour)
 #   https://github.com/MaxXx39/app-topo/releases/download/bureau-derniere-version/TopoBureau.exe
-# - Versions de test (0.385.0, décision du 02.12) : sur toute branche sauf main, on fabrique à la place
+# - Versions de test (0.387.0, décision du 02.12) : sur toute branche sauf main, on fabrique à la place
 #   TopoTabletteTest.exe et TopoBureauTest.exe (données à part, bandeau TEST), publiés dans la release « windows-test » :
 #   https://github.com/MaxXx39/app-topo/releases/download/windows-test/TopoTabletteTest.exe
 #   Les vraies releases ci-dessus ne suivent donc que main (les versions publiées).

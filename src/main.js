@@ -146,7 +146,7 @@ import { ICONES_LIGNE } from './outils/icones.js';
 import { brancherCameraWindows } from './outils/camera-windows.js';
 import { correctionsDisponibles, lireReglagesCorrections, demarrerCorrections, arreterCorrections, estDansAppliAndroid, ecouterPositionTablette, estDansAppliWindows, estDansAppliBureau } from './android/pont.js';
 import { EDITION_TEST } from './outils/mise-a-jour.js';
-// 0.385.0 : version de test (Topo Android Test, Topo Tablette Windows Test, Topo Bureau Test) : marque « TEST » en haut,
+// 0.387.0 : version de test (Topo Android Test, Topo Tablette Windows Test, Topo Bureau Test) : marque « TEST » en haut,
 // pour ne jamais la confondre avec la vraie appli sur le terrain (voir .marque-test dans style.css).
 if (EDITION_TEST) {
   document.body.classList.add('edition-test');
@@ -2064,7 +2064,10 @@ function ouvrirCalage({ depart = null } = {}) {
     // remplace (0.280.0, nouvel indice) : id du plan calé qu'il remplace (même id, même dossier, couleur et affichage).
     // Tablettes Android (0.285.0) : version simple sur place (points du projet, sans nettoyage ni indices).
     // 0.308.0 : Topo Tablette (Windows) a la version complète, comme le site et Topo Bureau (DWG par ODA s'il est installé).
-    simple: estDansAppliAndroid() && !estDansAppliBureau() && !estDansAppliWindows(),
+    // 0.385.0 : Intermédiaire = la version simple partout (plan reçu, caler sur les points du projet ou la canne, enregistrer).
+    simple: (estDansAppliAndroid() && !estDansAppliBureau() && !estDansAppliWindows()) || !aAcces('expert'),
+    // Canne GNSS (0.385.0) : position du récepteur (mêmes règles qu'un point levé) comme point de la référence.
+    prendreGnss: recepteurDisponible() ? () => prendrePointRecepteur() : null,
     // modifier(faire) (0.283.0) : change le projet (afficher un indice, …) sauf en lecture seule.
     modifier: (faire) => {
       if (lectureSeule()) {

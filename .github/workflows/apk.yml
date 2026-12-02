@@ -4,7 +4,7 @@
 # - Branche main (versions publiées) : l'APK est publié dans « Releases », sous le nom « APK Android - dernière version »,
 #   pour l'installer depuis la tablette :
 #   https://github.com/MaxXx39/app-topo/releases/download/apk-derniere-version/Topo.apk
-# - Toute autre branche (0.385.0, décision du 02.12) : « Topo Android Test » (ch.apptopo.test, installée à côté de la vraie,
+# - Toute autre branche (0.387.0, décision du 02.12) : « Topo Android Test » (ch.apptopo.test, installée à côté de la vraie,
 #   données à part, icône rouge, bandeau TEST), publiée dans la release « apk-test » :
 #   https://github.com/MaxXx39/app-topo/releases/download/apk-test/TopoTest.apk
 #   Les tablettes du chantier ne reçoivent donc que les versions publiées.

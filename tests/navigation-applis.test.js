@@ -19,15 +19,16 @@ describe('applications proposées', () => {
   });
   it('site : pas d\'Implanter, de Guidage ni de Récepteur ; Contrôle dès Intermédiaire', () => {
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('base') }))).toEqual(['lever', 'calculatrice', 'plan']);
-    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('intermediaire') }))).toEqual(['lever', 'mesure', 'annotation', 'controle', 'metre', 'calculs', 'calculatrice', 'plan']);
+    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('intermediaire') }))).toEqual(['lever', 'mesure', 'annotation', 'controle', 'calage', 'metre', 'calculs', 'calculatrice', 'plan']);
   });
   it('Matériel (0.274.0) : site en Expert seulement, jamais dans l\'APK ni dans Topo.exe', () => {
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert') }))).toEqual(['lever', 'mesure', 'annotation', 'controle', 'reseaux', 'materiel', 'calage', 'comparer', 'plans-chantier', 'plateformes', 'metre', 'calculs', 'calculatrice', 'plan']);
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert'), dansAppli: true }))).not.toContain('materiel');
   });
-  it('Calage de plans : Expert seulement ; site, Topo Bureau, APK et Topo Tablette (0.285.0 : version simple sur place)', () => {
-    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('intermediaire') }))).not.toContain('calage');
-    expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('intermediaire') }))).not.toContain('calage');
+  it('Calage de plans : dès Intermédiaire (0.385.0 : version points / canne), tout le module en Expert', () => {
+    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('base') }))).not.toContain('calage');
+    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('intermediaire') }))).toContain('calage');
+    expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('intermediaire') }))).toContain('calage');
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert') }))).toContain('calage');
     expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('expert') }))).toContain('calage');
   });
