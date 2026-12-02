@@ -79,10 +79,12 @@ export function repereDuDetail(det, cadreMm, rotation = 0) {
   if (!det.centre) return null;
   const { l, h } = empriseDuDetail(det, cadreMm);
   if (det.forme === 'rond') return { forme: 'rond', centre: det.centre, rayon: Math.min(l, h) / 2, lettre: det.lettre };
-  const a = (rotation * Math.PI) / 180; // la direction « rotation » est en haut : un vecteur écran (x, y) devient, sur le terrain, tourné de +rotation
+  // La direction « rotation » est en haut (plan/vue.js : versEcran tourne le terrain de +rotation) : un vecteur de la feuille
+  // (x à droite, y en haut) devient donc, sur le terrain, tourné de −rotation (0.396.0 : avant, +rotation = repère penché de 2 × l'angle).
+  const a = (rotation * Math.PI) / 180;
   const c = Math.cos(a);
   const s = Math.sin(a);
-  const coin = (x, y) => [det.centre[0] + x * c - y * s, det.centre[1] + x * s + y * c];
+  const coin = (x, y) => [det.centre[0] + x * c + y * s, det.centre[1] - x * s + y * c];
   return { forme: 'rectangle', coins: [coin(-l / 2, h / 2), coin(l / 2, h / 2), coin(l / 2, -h / 2), coin(-l / 2, -h / 2)], lettre: det.lettre };
 }
 

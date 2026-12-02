@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { versEcran } from '../src/plan/vue.js';
 import { detailDe, detailsDe, nouveauDetail, empriseDuDetail, repereDuDetail, redimensionnerBoite, poigneesDeBoite, poigneeSousLePoint, MAX_DETAILS } from '../src/topo/details-feuille.js';
 
 describe('cadres de détail (0.333.0)', () => {
@@ -33,6 +34,14 @@ describe('cadres de détail (0.333.0)', () => {
     const r = repereDuDetail({ centre: [0, 0], echelle: 100, forme: 'rectangle', lettre: 'A' }, { l: 100, h: 50 }, 90);
     const largeurEst = Math.max(...r.coins.map((q) => q[0])) - Math.min(...r.coins.map((q) => q[0]));
     expect(largeurEst).toBeCloseTo(5, 6); // 50 mm à 1:100
+  });
+  it('0.396.0 : feuille tournée de 30° : le repère couvre exactement ce que montre le détail (rectangle droit sur la feuille)', () => {
+    const det = { centre: [2600100, 1200200], echelle: 1000, forme: 'rectangle', lettre: 'A' };
+    const r = repereDuDetail(det, { l: 40, h: 20 }, 30); // 40 × 20 m sur le terrain
+    const vue = { echelle: 1, estCentre: det.centre[0], nordCentre: det.centre[1], largeur: 0, hauteur: 0, rotation: 30 };
+    const ecran = r.coins.map(([e, n]) => versEcran(e, n, vue));
+    const attendu = [[-20, -10], [20, -10], [20, 10], [-20, 10]];
+    ecran.forEach((p, i) => { expect(p.x).toBeCloseTo(attendu[i][0], 6); expect(p.y).toBeCloseTo(attendu[i][1], 6); });
   });
   it('redimensionner : le bord opposé reste en place, taille minimale, carré pour un rond, accroche', () => {
     const b = { x: 50, y: 40, l: 100, h: 60 };

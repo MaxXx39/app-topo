@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.396.0 — Plans de chantier : feuille tournée, les éléments suivent la rotation (essai e10 « pas ok » du 02.12)
+
+- **Blocs** (engins, grues, conteneurs…) : sur une feuille tournée, ils tournaient **à l'envers** du plan (rotation du bloc − celle de la feuille au lieu de +), dans le plan principal comme dans les cadres de détail ; corrigé dans `dessin.js` (aussi sur le plan de Topo tourné par le cap). Les textes des blocs et des cercles de grue restent jamais à l'envers avec l'angle vu sur la feuille.
+- **Cotes** : les flèches et la valeur gardaient l'angle du terrain ; elles suivent maintenant la ligne de cote tournée.
+- **Repère du détail** sur le plan principal : il était penché de 2 × l'angle de la feuille (sens de rotation inversé dans `repereDuDetail`) ; il couvre maintenant exactement ce que montre le détail. Test `details-feuille.test.js` (feuille à 30°).
+- Essai en image (feuille à 0° et à 30°, zone, cote, pelle, détail A) : tout tourne ensemble.
+
 ## 0.395.0 — DXF : centré à l'ouverture dans AutoCAD, hachures (essai e09 « pas ok », demande « export dxf jamais centré » du 02.12)
 
 - **Cause des hachures absentes** (réponse de l'utilisateur du 02.12) : le plan exporté (Plans › ⋮ › Exporter) avait été importé **avant la 0.378.0** : ses hachures n'avaient pas leurs réglages (motif, angle, échelle) et le fichier sortait en R12 sans hachure, sans rien dire. Maintenant Topo **prévient** (« n hachures pas exportées (seulement les contours) : plan importé avant le 01.12. Réimportez-le », `hachuresSansReglages`).

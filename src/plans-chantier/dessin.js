@@ -476,6 +476,7 @@ export function dessinerObjet(d, o) {
     // traits de rappel, et valeur écrite au-delà du bout (comme dans AutoCAD) au lieu de tout recouvrir.
     // 0.320.2 : `o.coteTexte` = 'debut' écrit la valeur au-delà du premier bout ; texte « dessus » = au-dessus de la ligne.
     let courte = false;
+    const rotVue = ((vue.rotation ?? 0) * Math.PI) / 180;
     let ux = 1;
     let uy = 0;
     let lc = 0;
@@ -493,7 +494,8 @@ export function dessinerObjet(d, o) {
     }
     for (const f of g.fleches) {
       const q = ecran(f.p);
-      let a = Math.atan2(-f.dir[1], f.dir[0]);
+      // 0.396.0 : direction du terrain → direction à l'écran, feuille tournée comprise (avant : les flèches ne tournaient pas avec la feuille)
+      let a = Math.atan2(-f.dir[1], f.dir[0]) - rotVue;
       if (forme === 'point') {
         ctx.beginPath();
         ctx.arc(q.x, q.y, L * 0.28, 0, Math.PI * 2);
@@ -501,7 +503,7 @@ export function dessinerObjet(d, o) {
         continue;
       }
       if (forme === 'tiret') {
-        const b = Math.atan2(-f.dir[1], f.dir[0]) + Math.PI / 4;
+        const b = a + Math.PI / 4;
         ctx.beginPath();
         ctx.moveTo(q.x - (L / 2) * Math.cos(b), q.y - (L / 2) * Math.sin(b));
         ctx.lineTo(q.x + (L / 2) * Math.cos(b), q.y + (L / 2) * Math.sin(b));
@@ -537,7 +539,11 @@ export function dessinerObjet(d, o) {
     }
     ctx.save();
     ctx.translate(t.x, t.y);
-    ctx.rotate((-g.texte.angle * Math.PI) / 180);
+    // 0.396.0 : la valeur tourne avec la feuille (angle à l'écran), et reste jamais à l'envers
+    let angTexte = g.texte.angle + (vue.rotation ?? 0);
+    angTexte = ((((angTexte + 90) % 180) + 180) % 180) - 90;
+    if (o.genre === 'angle') angTexte = 0; // valeur d'un angle : toujours droite
+    ctx.rotate((-angTexte * Math.PI) / 180);
     // 'dessus' : posé au-dessus de la ligne (pas dessus) ; 'sur' : sur la ligne avec cadre ; 'coupee' : la ligne est cachée sous le texte.
     const dessus = style === 'dessus' || style === 'dessus-cadre';
     // 0.363.0 : valeur collée à la ligne (presque sans vide), dessus ou dessous (`o.cotePos`) ; avec cadre, un peu plus loin pour ne pas la recouvrir
@@ -1318,12 +1324,16 @@ export function dessinerSymbolePose(d, o) {
   const debut = () => {
     ctx.save();
     ctx.translate(q.x, q.y);
-    ctx.rotate((-(rot - (vue.rotation ?? 0)) * Math.PI) / 180);
+    // 0.396.0 : rotation du bloc (sens inverse des aiguilles) + celle de la feuille (versEcran tourne le terrain de +rotation) ;
+    // avant « − » : sur une feuille tournée, les blocs tournaient à l'envers du plan
+    ctx.rotate((-(rot + (vue.rotation ?? 0)) * Math.PI) / 180);
     ctx.scale(e, -e);
   };
   const unique = o.rendu?.mode === 'couleur' ? o.rendu.couleur : d.pc?.couleurs === 'phases' ? d.pc.phases.find((p) => p.id === o.phase)?.couleur : null;
   // 0.292.0 : texte de la même taille partout (mm sur le papier × échelle du plan), indépendante de l'échelle du bloc.
-  const opts = { angle: rot, plat: d.pc?.rendu3d === false, couleurUnique: unique ?? undefined, texteU: d.pc ? texteDuBlocM(d.pc, o) / k : undefined, sansTexte: Boolean(o.sansTexte) };
+  // 0.396.0 : angle VU sur la feuille (feuille tournée comprise) pour garder les textes du bloc jamais à l'envers
+  const rotEcran = rot + (vue.rotation ?? 0);
+  const opts = { angle: rotEcran, plat: d.pc?.rendu3d === false, couleurUnique: unique ?? undefined, texteU: d.pc ? texteDuBlocM(d.pc, o) / k : undefined, sansTexte: Boolean(o.sansTexte) };
   if (o.type === 'grue') {
     const g = grueDeLObjet(bib, o);
     if (!g) return manquant(d, o, q);
@@ -1335,10 +1345,10 @@ export function dessinerSymbolePose(d, o) {
       if (fond.length) dessinerPrimitives(ctx, fond, e, d.mm, opts);
     }
     if (ch) dessinerPrimitives(ctx, ch.primitives, e, d.mm, opts);
-    if (o.rayon !== false && g.rayon?.length) dessinerRayon(ctx, g, e, d.mm, rot, opts.texteU, 'cercles');
+    if (o.rayon !== false && g.rayon?.length) dessinerRayon(ctx, g, e, d.mm, rotEcran, opts.texteU, 'cercles');
     dessinerPrimitives(ctx, g.primitives, e, d.mm, { ...opts, ombreForte: true });
     // 0.294.1 : les cotes des cercles sont écrites PAR-DESSUS la grue (elles étaient cachées dessous)
-    if (o.rayon !== false && g.rayon?.length) dessinerRayon(ctx, g, e, d.mm, rot, opts.texteU, 'textes');
+    if (o.rayon !== false && g.rayon?.length) dessinerRayon(ctx, g, e, d.mm, rotEcran, opts.texteU, 'textes');
     ctx.restore();
     return;
   }
@@ -1357,7 +1367,7 @@ export function dessinerSymbolePose(d, o) {
       const y = (i ? -0.55 : 0.55) + 0.12;
       const tot = (((rot % 360) + 360) % 360);
       pictoNiveau(ctx, -1.0 - t * 0.3, y, t, (tot > 90 && tot < 270) ? i !== 0 : i === 0); // le pictogramme reste lisible quand le bloc est retourné
-      texteDansSymbole(ctx, { x: -0.55, y, h: opts.texteU ?? t, a: 0, t: texte, ah: 0, av: 2, k: '#0f172a' }, e, rot);
+      texteDansSymbole(ctx, { x: -0.55, y, h: opts.texteU ?? t, a: 0, t: texte, ah: 0, av: 2, k: '#0f172a' }, e, rotEcran);
     });
     ctx.restore();
     return;
@@ -1368,9 +1378,9 @@ export function dessinerSymbolePose(d, o) {
   // 0.294.1 : texte libre au centre d'un bloc (ex. « Bureaux » sur un conteneur), même taille que les autres textes de symboles
   // 0.320.5 : le texte se décale par sa poignée (o.decalEtiq, repère du bloc)
   const [ex, ey] = o.decalEtiq ?? [0, 0];
-  if (o.etiquette) texteDansSymbole(ctx, { x: ex, y: ey, h: opts.texteU ?? 0.5, a: 0, t: o.etiquette, ah: 1, av: 2, k: '#0f172a' }, e, rot);
+  if (o.etiquette) texteDansSymbole(ctx, { x: ex, y: ey, h: opts.texteU ?? 0.5, a: 0, t: o.etiquette, ah: 1, av: 2, k: '#0f172a' }, e, rotEcran);
   // 0.320.6 : texte centré sous le portail (sous le bas de sa boîte, vers le bas)
-  if (o.texteSous && s.boite) texteDansSymbole(ctx, { x: (s.boite[0] + s.boite[2]) / 2, y: s.boite[1] - 0.15, h: opts.texteU ?? 0.5, a: 0, t: o.texteSous, ah: 1, av: 3, k: '#0f172a' }, e, rot);
+  if (o.texteSous && s.boite) texteDansSymbole(ctx, { x: (s.boite[0] + s.boite[2]) / 2, y: s.boite[1] - 0.15, h: opts.texteU ?? 0.5, a: 0, t: o.texteSous, ah: 1, av: 3, k: '#0f172a' }, e, rotEcran);
   ctx.restore();
 }
 
