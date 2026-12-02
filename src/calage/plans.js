@@ -3,6 +3,30 @@
 import { planRecale } from '../topo/recalage.js';
 import { estEnMn95 } from '../topo/dxf-plan.js';
 import { versHelmert } from '../topo/calage-plan.js';
+import { bornesDuContenu } from '../topo/nettoyage-plan.js';
+
+/**
+ * 0.390.0 : plan du projet choisi comme « plan reçu » (liste « Un plan déjà dans le projet »). Certains plans du projet
+ * (anciens, venus par Drive, cadastre, bâtiments…) n'ont pas la liste des calques, le nombre d'objets ou l'étendue
+ * qu'a un plan lu dans un fichier : l'écran du calage plantait et revenait à la liste (demande du 02.12). On complète.
+ */
+export function planRecuDuProjet(plan) {
+  const contenu = { traits: [], pleins: [], cercles: [], textes: [], points: [], ...plan.contenu };
+  const objets = contenu.traits.length + contenu.pleins.length + contenu.cercles.length + contenu.textes.length + contenu.points.length;
+  // Calques : ceux du plan, sinon « Calque 1, 2… » d'après les numéros de calque des objets (c).
+  let calques = plan.calques;
+  if (!Array.isArray(calques) || !calques.length) {
+    let dernier = 0;
+    for (const l of [contenu.traits, contenu.pleins, contenu.cercles, contenu.textes, contenu.points]) for (const o of l) if (Number.isInteger(o.c) && o.c > dernier) dernier = o.c;
+    calques = Array.from({ length: dernier + 1 }, (_, i) => ({ nom: `Calque ${i + 1}`, visible: true }));
+  }
+  const origine = plan.origine ?? { est: 0, nord: 0 };
+  return {
+    ...plan, visible: true, recalage: undefined, couleur: undefined, transparence: 0, origine, contenu, calques,
+    bornes: plan.bornes ?? bornesDuContenu(contenu, origine),
+    compte: { ignores: {}, ...plan.compte, objets: plan.compte?.objets ?? (objets || (contenu.image ? 1 : 0)) },
+  };
+}
 
 /**
  * Plans du projet qui peuvent servir de référence MN95 : plans DXF / PDF à traits (pas les maquettes IFC ni les

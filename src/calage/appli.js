@@ -24,7 +24,7 @@ import { differencesPlans, sousPlan } from '../topo/differences-plan.js';
 import { archiver, restaurer } from '../projet/archives.js';
 import { calculerAuto } from './calcul-auto.js';
 import { recetteDeDepart, nettoyerPlan, compterParCalque, calqueSousLePoint, TYPES_RETIRABLES, CHOIX_HACHURES, planVisible, planDesEnleves, objetSousLePoint, objetsDansZone, objetsEnleves, libelleObjet, exploserTextes } from '../topo/nettoyage-plan.js';
-import { plansDeReference, plansCales, indicesDuGroupe, etiquettes, planCale, planReference, planDesPoints, planEnMn95, REF_POINTS, resultatDejaCale, estDejaCale, referencesPourVerifier } from './plans.js';
+import { planRecuDuProjet, plansDeReference, plansCales, indicesDuGroupe, etiquettes, planCale, planReference, planDesPoints, planEnMn95, REF_POINTS, resultatDejaCale, estDejaCale, referencesPourVerifier } from './plans.js';
 import { resumeControlePlan } from '../topo/controle-plan.js';
 import { creerVueCalage } from './vue-calage.js';
 import { lirePdfPourCalage, estPdf } from './pdf-calage.js';
@@ -276,10 +276,10 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     let resume = '';
     if (lu) {
       const b = lu.bornes;
-      const xrefs = lu.compte.xrefs ?? [];
-      const geles = lu.calques.filter((c) => c.visible === false).length;
+      const xrefs = lu.compte?.xrefs ?? [];
+      const geles = (lu.calques ?? []).filter((c) => c.visible === false).length;
       const ETATS = { present: '✓ dans le plan', lu: '✓ lu depuis son fichier', introuvable: '⚠ INTROUVABLE (fichier pas fourni)' };
-      resume = `<p class="resume-plan-recu"><strong>${echapper(etat.fichier)}</strong> : ${lu.compte.objets} objets, ${lu.calques.length} calques, étendue ${nombre(b.estMax - b.estMin, 1)} × ${nombre(b.nordMax - b.nordMin, 1)} (unités du plan).</p>
+      resume = `<p class="resume-plan-recu"><strong>${echapper(etat.fichier)}</strong> : ${lu.compte?.objets ?? '?'} objets, ${lu.calques?.length ?? 0} calques, étendue ${nombre(b.estMax - b.estMin, 1)} × ${nombre(b.nordMax - b.nordMin, 1)} (unités du plan).</p>
         ${xrefs.length ? `<ul class="xrefs-calage">${xrefs.map((x) => `<li class="${x.etat === 'introuvable' ? 'alerte' : ''}">Xref « ${echapper(x.nom)} » : ${ETATS[x.etat]}${x.etat === 'introuvable' ? ` <span class="aide-calage">${echapper(x.chemin)}</span>` : ''}</li>`).join('')}</ul>` : ''}
         ${xrefs.some((x) => x.etat === 'introuvable') ? '<p class="note-calage alerte">⚠ Un xref manque : rechoisissez le plan avec ses xrefs (Ctrl + clic), sinon son contenu ne sera pas sur le plan calé.</p>' : ''}
         ${(() => { const g = groupePrincipal(lu); return g ? `<p class="note-calage alerte">⚠ ${g.ecartes} objet(s) très éloigné(s) du reste (ex. dessinés près de 0,0) : l'écran cadre sur le plan principal. Pour les enlever : Nettoyer › zone à garder.</p>` : ''; })()}
@@ -1885,7 +1885,12 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     } else if (t.dataset.champ === 'plan-projet') {
       const choisi = projet.plansDxf.find((p) => p.id === t.value);
       if (!choisi) return;
-      Object.assign(etat, { lu: { ...choisi, visible: true, recalage: undefined, couleur: undefined, transparence: 0 }, fichier: choisi.nom, nom: `${choisi.nom} (calé)`, lecture: '', elements: [], enCours: null, resultat: null, erreur: '', recette: null, avant: [], selection: [] });
+      const recu = planRecuDuProjet(choisi);
+      if (!recu.bornes) {
+        message(`« ${choisi.nom} » n'a rien de dessiné : il ne peut pas être calé.`, 6000);
+        return;
+      }
+      Object.assign(etat, { lu: recu, fichier: choisi.nom, nom: `${choisi.nom} (calé)`, lecture: '', elements: [], enCours: null, resultat: null, erreur: '', recette: null, avant: [], selection: [] });
       if (simple || !etat.referenceId) etat.referenceId = REF_POINTS;
       dessiner();
     } else if (t.dataset.champ === 'indice') etat.indice = t.value;

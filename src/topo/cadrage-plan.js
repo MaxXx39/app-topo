@@ -36,11 +36,14 @@ export function groupePrincipal(plan) {
   const limite = 6 * dist[Math.floor(dist.length / 2)] + 1;
   const gardes = pts.filter((p) => Math.hypot(p.x - mx, p.y - my) <= limite);
   if (gardes.length === pts.length || gardes.length === 0) return null;
-  return {
-    bornes: {
-      estMin: Math.min(...gardes.map((p) => p.x - p.w)), estMax: Math.max(...gardes.map((p) => p.x + p.w)),
-      nordMin: Math.min(...gardes.map((p) => p.y - p.h)), nordMax: Math.max(...gardes.map((p) => p.y + p.h)),
-    },
-    ecartes: pts.length - gardes.length,
-  };
+  // 0.390.0 : boucle et pas Math.min(...gardes) : avec un gros plan (centaines de milliers d'objets), la liste passée
+  // en arguments faisait déborder le navigateur (« Maximum call stack size exceeded », retour à la liste du calage).
+  const bornes = { estMin: Infinity, estMax: -Infinity, nordMin: Infinity, nordMax: -Infinity };
+  for (const p of gardes) {
+    if (p.x - p.w < bornes.estMin) bornes.estMin = p.x - p.w;
+    if (p.x + p.w > bornes.estMax) bornes.estMax = p.x + p.w;
+    if (p.y - p.h < bornes.nordMin) bornes.nordMin = p.y - p.h;
+    if (p.y + p.h > bornes.nordMax) bornes.nordMax = p.y + p.h;
+  }
+  return { bornes, ecartes: pts.length - gardes.length };
 }

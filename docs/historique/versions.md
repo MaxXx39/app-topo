@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.390.0 — Calage : gros plans (demande du 02.12, Atelier « Calage », plan reçu en DWG)
+
+- **Cause** : avec un très gros plan (celui de l'utilisateur : 205 600 objets, 103 calques, AutoCAD 2018), le cadrage sur le « groupe principal » (`topo/cadrage-plan.js`) passait toute la liste à `Math.min(...)` : le navigateur débordait (« Maximum call stack size exceeded ») et l'écran revenait à la liste des plans calés. Remplacé par une boucle.
+- Liste « Un plan déjà dans le projet » (0.385.0) : un plan du projet sans liste de calques, nombre d'objets ou étendue faisait aussi revenir à la liste ; ils sont complétés (`planRecuDuProjet`, `calage/plans.js`), un plan sans rien de dessiné est refusé avec un message.
+- Vérifié avec le vrai plan converti ici (LibreDWG en WebAssembly, outil seulement) : étape 1, étape Caler avec une référence, import « déjà calé » nettoyé et enregistré.
+
 ## 0.389.0 — Calage : indice vide au départ (demande du 02.12, Atelier « Indice calage »)
 
 - Un plan importé pour le calage n'a plus l'indice « A » d'office : le champ Indice est vide (on oubliait de le changer). Sans indice, le nom du plan n'a pas de « _ind- » ; « Nouvel indice » d'un plan sans indice propose A. Affichage « — » quand il n'y a pas d'indice. Les plans déjà calés gardent leur indice.
