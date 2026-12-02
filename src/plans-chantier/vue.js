@@ -29,7 +29,7 @@ const ORANGE = '#ea580c';
 export function creerVueChantier(conteneur, options) {
   const {
     plans, points, planChantier, choisi, multi = () => [], groupe = () => null, survol = () => null, surbrillance = () => null, limitesChoisies = () => [], saisie, selection = () => [], accrocher = () => null, clic = () => {}, double = () => {}, bouge = () => {}, glisserObjet = null,
-    bibliotheque = () => [], surfaces = () => [], apercu = () => null, etatFond = () => {},
+    bibliotheque = () => [], surfaces = () => [], apercu = () => null, fantomes = () => [], etatFond = () => {},
   } = options;
   conteneur.classList.add('toile-chantier');
   const photo = document.createElement('canvas'); // 0.289.0 : fond swisstopo (photo pâlie, cadastre)
@@ -225,6 +225,13 @@ export function creerVueChantier(conteneur, options) {
       if (fantome) {
         ctx.globalAlpha = 0.6;
         dessinerObjet(d, { ...fantome, point: curseur, phase: pc.phaseActive });
+        ctx.globalAlpha = 1;
+      }
+      // 0.402.0 (demande n° 38) : « Copier » : les copies suivent la souris, transparentes, avant le clic
+      const copies = curseur ? fantomes(curseur) : [];
+      if (copies.length) {
+        ctx.globalAlpha = 0.55;
+        for (const o of copies) dessinerObjet(d, o);
         ctx.globalAlpha = 1;
       }
     }

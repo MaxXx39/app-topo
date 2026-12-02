@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.402.0 — Copier avec point de base (demande n° 38) ; choix de l'utilisateur : les derniers en haut et une recherche (demande n° 40)
+
+- **Copier** (n° 38, Intermédiaire, comme AutoCAD) : Plans de chantier › Dessin › Modifier › « Copier » : 1) cliquer le ou les éléments (un groupe = tout le groupe ; ce qui était déjà choisi est pris tout de suite), Espace / Entrée ; 2) le point de base (accroches actives) ; 3) chaque endroit où poser une copie (accroches actives) : autant de copies qu'on veut, elles suivent la souris en transparence ; Échap pour finir. Les cotes ne se copient pas ; une copie de groupe devient un nouveau groupe ; copies dans la phase active. Ctrl+C / Ctrl+V inchangés.
+- **Lignes de construction** (brique commune `plan/outils-construction.js` : plan de Topo, Métré, Plateformes) : bouton « Copier » (Intermédiaire) : toucher les lignes (retoucher = enlever), « OK › », le point de base, puis chaque endroit (Ortho suivi depuis le point de base). Copies transparentes sous la souris.
+- **Choix de l'utilisateur** (n° 40, tous les modes) : en haut, « Continuer comme … » = le dernier utilisateur de l'appareil, en **jaune** ; juste dessous les 2 d'avant ; puis une **barre de recherche** (nom, prénom ou abréviation, sans tenir compte des accents ni des majuscules ; Entrée = le 1er trouvé) ; puis l'Invité et les autres par ordre alphabétique. Les 3 derniers sont notés sur l'appareil (`topo-appareil.utilisateursRecents`). Dans les deux fenêtres (démarrage et pastille du haut).
+- Tests `copier-constructions.test.js`, `utilisateurs-demarrage.test.js` ; essais d'écran `copier-chantier.ecran.js` (une ligne copiée 2 fois), `choix-utilisateur.ecran.js`.
+
 ## 0.401.0 — 3D des plans de chantier : voitures refaites, porte des conteneurs couleur façade (retours de l'essai e16 du 02.12)
 
 - **Voitures** (Blanche, Grise, Rouge, Verte ; « elles sont moches, rapproche-toi d'une vraie voiture 3D ») : même compacte type Clio (4,05 × 1,80 × 1,44 m, empattement 2,58 m), mais la caisse est faite de tranches le long de la voiture (`coqueVoit`, engins.js) : flancs bombés, coins arrondis vus de dessus, vrais passages de roues découpés (intérieur noir), vitrage qui rentre vers le toit, toit couleur caisse. Vitres, joints, montant milieu noir, phares en amande, feux de jour en « C », calandres, feux arrière, plaque et plastiques noirs sont peints sur la surface (image calculée une fois par couleur et partagée, phares et feux allumés). Jantes alu à 5 branches. Courbes de la caisse sans vagues (`courbeDouce`). Avant : un bloc épais, roues cachées, toit en planche.

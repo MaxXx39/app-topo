@@ -1,9 +1,10 @@
 // Outils communs des lignes de construction (0.377.0, demande du 30.11) : Ortho, Construction (2 clics), Décaler, Prolonger,
-// Ajuster, Couper, Effacer, couleur. Mêmes gestes que Plans de chantier. Branché d'abord dans Métré ; à brancher dans
+// Ajuster, Couper, Copier (0.402.0), Effacer, couleur. Mêmes gestes que Plans de chantier. Branché d'abord dans Métré ; à brancher dans
 // Plateformes et Lever. Calculs : topo/constructions.js. Les lignes sont rangées par l'appli (ex. projet.constructionsMetre).
 import { echapper } from '../outils/echapper.js';
 import { orthoDepuis, ligneProche, decalerVers, prolongerJusqua, couperA, lignesPourAccroche } from '../topo/constructions.js';
 import { ajusterAuxLimites } from '../topo/modifier-plan.js';
+import { aAcces } from '../reglages/reglages.js';
 
 const ICONES = {
   ortho: '<path d="M5 4v15h15"/><path d="M9 15h3v-3"/>',
@@ -13,8 +14,9 @@ const ICONES = {
   ajuster: '<path d="M3 12h10"/><path d="M13 6v12"/><path d="M15 12h6" stroke-dasharray="2 2" opacity=".4"/>',
   couper: '<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5 20 18M8.5 15.5 20 6"/>',
   effacer: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+  copier: '<rect x="3" y="3" width="11" height="11" rx="1.5"/><rect x="10" y="10" width="11" height="11" rx="1.5" opacity=".6"/>',
 };
-const NOMS = { tracer: 'Construction', decaler: 'Décaler', prolonger: 'Prolonger', ajuster: 'Ajuster', couper: 'Couper', effacer: 'Effacer' };
+const NOMS = { tracer: 'Construction', decaler: 'Décaler', prolonger: 'Prolonger', ajuster: 'Ajuster', couper: 'Couper', copier: 'Copier', effacer: 'Effacer' };
 const AIDES = {
   ortho: 'Ortho (F8) : traits horizontaux ou verticaux',
   tracer: 'Ligne de construction : 2 clics (elle sert à l\'accroche)',
@@ -22,6 +24,7 @@ const AIDES = {
   prolonger: 'Prolonger une ligne jusqu\'à la ligne qu\'elle rencontre : touchez le bout',
   ajuster: 'Ajuster : touchez d\'abord la limite (une ligne du plan ou de construction), puis chaque ligne de construction à couper, sur le morceau à enlever',
   couper: 'Couper une ligne en deux à l\'endroit touché',
+  copier: 'Copier avec point de base : touchez les lignes, OK, le point de base, puis chaque endroit où poser une copie',
   effacer: 'Effacer une ligne de construction',
 };
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -33,25 +36,27 @@ const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message = () => {}, peutModifier = () => true, limites = () => [], orthoHote = null }) {
   // orthoHote() (facultatif) : l'appli a déjà son bouton Ortho (Plateformes) ; on suit le sien et le nôtre n'est pas montré.
   const orthoActif = () => (orthoHote ? Boolean(orthoHote()) : etat.ortho);
-  const etat = { outil: null, ortho: false, couleur: '#0891b2', distance: '1', debut: null, choisie: null, curseur: null, limite: null };
+  const etat = { outil: null, ortho: false, couleur: '#0891b2', distance: '1', debut: null, choisie: null, curseur: null, limite: null, copie: null };
 
   const toutes = () => lignes();
   const fin = () => {
     etat.debut = null;
     etat.choisie = null;
     etat.limite = null; // 0.399.0 : Ajuster : la limite choisie ([[e, n], …])
+    etat.copie = null; // 0.402.0 : Copier : { ids: lignes à copier, base: [e, n] | null, prete: vrai après OK }
   };
 
   function htmlBoutons() {
     const b = (cle, texte) => `<button type="button" class="outil-ruban ${(cle === 'ortho' ? etat.ortho : etat.outil === cle) ? 'actif' : ''}" data-construction="${cle}" title="${echapper(AIDES[cle])}" aria-pressed="${cle === 'ortho' ? etat.ortho : etat.outil === cle}">${svg(ICONES[cle])}<span>${texte}</span></button>`;
     return `<div class="groupe-ruban groupe-construction">${orthoHote ? '' : b('ortho', 'Ortho')}${b('tracer', 'Constr.')}${b('decaler', 'Décaler')}
       <label class="champ-construction" title="Distance du décalage (m)"><input type="text" inputmode="decimal" data-construction-champ="distance" value="${echapper(etat.distance)}" aria-label="Distance du décalage (m)">m</label>
-      ${b('prolonger', 'Prolonger')}${b('ajuster', 'Ajuster')}${b('couper', 'Couper')}${b('effacer', 'Effacer')}
+      ${b('prolonger', 'Prolonger')}${b('ajuster', 'Ajuster')}${b('couper', 'Couper')}${aAcces('intermediaire') ? b('copier', 'Copier') : ''}${etat.outil === 'copier' ? '<button type="button" class="outil-ruban" data-construction="copier-ok" title="Copier : les lignes touchées sont prises, touchez ensuite le point de base"><span>OK ›</span></button>' : ''}${b('effacer', 'Effacer')}
       <label class="champ-construction" title="Couleur des nouvelles lignes de construction"><input type="color" data-construction-champ="couleur" value="${echapper(etat.couleur)}" aria-label="Couleur des lignes de construction"></label></div>`;
   }
 
   /** Bouton touché : ortho bascule ; un outil se choisit (le retoucher = l'arrêter). */
   function basculer(cle) {
+    if (cle === 'copier-ok') return validerCopie();
     if (cle === 'ortho') etat.ortho = !etat.ortho;
     else etat.outil = etat.outil === cle ? null : cle;
     fin();
@@ -70,6 +75,12 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
     if (!o) return null;
     if (o === 'tracer') return etat.debut ? 'Construction : cliquez le 2e point.' : 'Construction : cliquez le 1er point.';
     if (o === 'decaler') return etat.choisie != null ? `Décaler de ${etat.distance || '?'} m : cliquez le côté.` : 'Décaler : touchez une ligne de construction.';
+    if (o === 'copier') {
+      const c = etat.copie;
+      if (c?.base) return 'Copier : touchez chaque endroit où poser une copie (accroches actives). Retoucher Copier = recommencer.';
+      if (c?.prete) return 'Copier : touchez le point de base (accroches actives), par ex. un bout de ligne.';
+      return `Copier : touchez la ou les lignes de construction à copier${c?.ids.length ? ` (${c.ids.length} choisie${c.ids.length > 1 ? 's' : ''})` : ''}, puis OK.`;
+    }
     if (o === 'ajuster') return etat.limite ? 'Ajuster : touchez chaque ligne de construction à couper, sur le morceau à enlever.' : 'Ajuster : touchez d\'abord la limite (ligne jusqu\'où couper).';
     return `${NOMS[o]} : ${AIDES[o].split(':').slice(1).join(':').trim() || AIDES[o]}`;
   }
@@ -101,6 +112,7 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
       return true;
     }
     if (o === 'ajuster') return clicAjuster(brut, tol);
+    if (o === 'copier') return clicCopier(pos, brut, tol);
     const proche = ligneProche(toutes(), brut, tol);
     if (o === 'decaler') {
       if (etat.choisie == null) {
@@ -165,6 +177,46 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
     return true;
   }
 
+  /**
+   * Copier avec point de base (0.402.0, demande n° 38, comme AutoCAD) : 1) toucher la ou les lignes (retoucher = l'enlever),
+   * OK (ou Entrée) ; 2) le point de base ; 3) chaque endroit où poser une copie : autant de copies qu'on veut.
+   */
+  function validerCopie() {
+    if (etat.outil !== 'copier') return false;
+    if (!etat.copie?.ids.length) return (message('Copier : touchez d\'abord la ou les lignes de construction à copier.', 2500), true);
+    etat.copie.prete = true;
+    return true;
+  }
+  /** Les lignes copiées telles qu'elles seraient posées au point pos (Ortho depuis le point de base). */
+  function copiesA(pos) {
+    const c = etat.copie;
+    if (!c?.base || !pos) return [];
+    const q = ortho(c.base, pos);
+    const dx = q[0] - c.base[0], dy = q[1] - c.base[1];
+    const arrondi = (v) => Math.round(v * 1000) / 1000;
+    return toutes().filter((l) => c.ids.includes(l.id)).map((l) => ({ ...l, p: l.p.map(([e, n]) => [arrondi(e + dx), arrondi(n + dy)]) }));
+  }
+  function clicCopier(pos, brut, tol) {
+    if (!etat.copie) etat.copie = { ids: [], base: null, prete: false };
+    const c = etat.copie;
+    if (!c.prete) {
+      const proche = ligneProche(toutes(), brut, tol);
+      if (!proche) return (message('Copier : touchez une ligne de construction (puis OK).', 2500), true);
+      const id = toutes()[proche.i].id;
+      c.ids = c.ids.includes(id) ? c.ids.filter((x) => x !== id) : [...c.ids, id];
+      return true;
+    }
+    if (!c.base) {
+      c.base = [pos[0], pos[1]];
+      return true;
+    }
+    const copies = copiesA(pos);
+    if (!copies.length || !peutModifier()) return true;
+    toutes().push(...copies.map((l) => ({ ...l, id: nouvelId() })));
+    enregistrer();
+    return true;
+  }
+
   /** Point sous la souris (pour l'aperçu du 2e point). */
   function apercu(pos) {
     etat.curseur = pos;
@@ -178,7 +230,7 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
     for (const l of toutes()) {
       if (!(l.p?.length >= 2)) continue;
       ctx.strokeStyle = l.couleur ?? '#0891b2';
-      ctx.lineWidth = l.id === etat.choisie ? 3 : 1.3;
+      ctx.lineWidth = l.id === etat.choisie || (etat.outil === 'copier' && etat.copie?.ids.includes(l.id)) ? 3 : 1.3;
       ctx.beginPath();
       l.p.forEach(([e, n], i) => {
         const q = ecran(e, n);
@@ -197,6 +249,20 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
       });
       ctx.stroke();
     }
+    if (etat.outil === 'copier' && etat.copie?.base && etat.curseur) { // les copies suivent le doigt / la souris, transparentes
+      ctx.globalAlpha = 0.55;
+      for (const l of copiesA(etat.curseur)) {
+        ctx.strokeStyle = l.couleur ?? '#0891b2';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        l.p.forEach(([e, n], i) => {
+          const q = ecran(e, n);
+          i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
+        });
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
     if (etat.outil === 'tracer' && etat.debut && etat.curseur) {
       const a = ecran(...etat.debut);
       const b = ecran(...ortho(etat.debut, etat.curseur));
@@ -211,7 +277,7 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
   }
 
   return {
-    etat, htmlBoutons, basculer, changer, arreter, consigne, ortho, clic, apercu, dessiner,
+    etat, htmlBoutons, basculer, changer, arreter, consigne, ortho, clic, apercu, dessiner, validerCopie,
     actif: () => Boolean(etat.outil),
     sources: () => lignesPourAccroche(toutes()),
   };

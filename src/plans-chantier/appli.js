@@ -81,6 +81,7 @@ const OUTILS = [
   ['prolonger', '<path d="M3 17H13"/><path d="M13 17H17" stroke-dasharray="1.6 2"/><path d="M20 4V20"/><path d="M15 14L18 17L15 20"/>', 'Prolonger'],
   ['ajuster', '<path d="M3 17H20"/><path d="M13 4V20"/><path d="M16 14L20 20M20 14L16 20" opacity=".75"/>', 'Ajuster'],
   ['couper', '<path d="M3 15H10M14 15H21"/><path d="M12 4V9M12 21V18" opacity=".6"/><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="8" r="2.5"/><path d="M9.8 9.8L14 15M14.2 9.8L10 15"/>', 'Couper'],
+  ['copier', '<rect x="3" y="3" width="11" height="11" rx="1.5"/><rect x="10" y="10" width="11" height="11" rx="1.5" opacity=".6"/><circle cx="10" cy="10" r="1.6"/>', 'Copier'],
   ['cotation', '<path d="M4 18H20M4 14V21M20 14V21"/><path d="M4 18L7 16V20ZM20 18L17 16V20Z"/>', 'Cotation'],
   ['construction', '<path d="M3 20L21 4" stroke-dasharray="3 2.5"/><path d="M12 8V16M8 12H16"/>', 'Construction'],
   ['mesure', '<path d="M3 17L17 3L21 7L7 21Z"/><path d="M7 13L9 15M10 10L12 12M13 7L15 9"/>', 'Mesure'],
@@ -186,7 +187,7 @@ export function ouvrirPlansChantier({
     glisse: null, // glisse : { type: 'sommet', i } ou { type: 'objet' } ou { type: 'rotation' }
     // 0.289.0 : symboles
     pose: null, // élément à poser (outil « symbole ») : { type: 'symbole', cle… } ou { type: 'grue', … }
-    modifEtape: 'objets', limitesPlan: [], rotationPose: 0, biblio: { ouvert: false, categorie: '', recherche: '' }, fondEtat: null,
+    modifEtape: 'objets', limitesPlan: [], copieEtape: 'objets', copieBase: null, rotationPose: 0, biblio: { ouvert: false, categorie: '', recherche: '' }, fondEtat: null,
     orienter: null, // 0.290.0 : { id, mode: 'point' | 'ligne' } : le prochain clic oriente le symbole choisi
     popupFeuille: null, triElements: 'ordre', dansGroupe: null, voletGroupes: false, survol: null, panneauReplie: false, menuPhases: false, presse: null, collage: false, menuPastille: null, planDeplie: null, mesureMode: 'longueur', constructionMode: 'segment', constructionTrait: 'tirets', constructionCouleur: '', // 0.294.1 : segment par défaut ; 0.293.0 : 'droite' (2 points) | 'angle' (1 point + angle tapé) | 'segment' (2 points ou longueur tapée)
     coupe: { ouvert: false, ligne: null, cachees: new Set() }, // 0.311.0 : vue de côté (coupe) ; 0.312.0 : surfaces cachées, ligne de coupe tracée
@@ -448,6 +449,14 @@ export function ouvrirPlansChantier({
   }
 
   function echap() {
+    if (etat.outil === 'copier' && (etat.multi.size || etat.copieEtape !== 'objets')) { // 0.402.0 : Échap finit les copies (ou oublie les objets choisis)
+      const fini = etat.copieEtape === 'cible';
+      etat.multi.clear();
+      etat.copieEtape = 'objets';
+      etat.copieBase = null;
+      if (fini) message('Copier : terminé.', 2000);
+      return majTout();
+    }
     if (OUTILS_MODIFIER.includes(etat.outil) && (etat.multi.size || etat.limitesPlan.length || etat.modifEtape === 'cible')) { // Prolonger / Ajuster : Échap revient au choix des objets
       etat.multi.clear();
       etat.limitesPlan = [];
@@ -560,6 +569,7 @@ export function ouvrirPlansChantier({
       ev.preventDefault();
       ev.target.blur?.();
       if (OUTILS_MODIFIER.includes(etat.outil)) return validerObjetsModifier();
+      if (etat.outil === 'copier') return validerObjetsCopier();
       if (etat.saisie) return finirSaisie();
       if (etat.outil === 'choisir' && etat.dernierOutil) page.querySelector(`[data-outil="${etat.dernierOutil}"]`)?.click();
       return;
@@ -573,6 +583,9 @@ export function ouvrirPlansChantier({
     if (ev.key === 'Enter' && !dansChamp && OUTILS_MODIFIER.includes(etat.outil)) {
       ev.preventDefault();
       validerObjetsModifier();
+    } else if (ev.key === 'Enter' && !dansChamp && etat.outil === 'copier') {
+      ev.preventDefault();
+      validerObjetsCopier();
     } else if (ev.key === 'Enter' && !dansChamp && etat.saisie) {
       ev.preventDefault();
       finirSaisie();
@@ -712,7 +725,7 @@ export function ouvrirPlansChantier({
     return `
       <div class="ruban-calage ruban-chantier ruban-une-ligne" role="toolbar" aria-label="Outils de dessin">
         ${groupe('Tracer', OUTILS.filter(([c]) => ['zone', 'rectangle', 'rond', 'ligne', 'fleche'].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-trace')}
-        ${groupe('Modifier', OUTILS.filter(([c]) => ['decaler', ...(aAcces('intermediaire') ? ['prolonger', 'ajuster', 'couper'] : [])].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-modifier')}
+        ${groupe('Modifier', OUTILS.filter(([c]) => ['decaler', ...(aAcces('intermediaire') ? ['prolonger', 'ajuster', 'couper', 'copier'] : [])].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-modifier')}
         ${groupe('Annoter', OUTILS.filter(([c]) => ['texte', 'cotation', 'mesure'].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-annoter')}
         ${groupe('Symboles', bt(`data-action="biblio" aria-pressed="${etat.biblio.ouvert}"`, '<rect x="3" y="7" width="12" height="9" rx="1"/><path d="M15 10H19L21 13V16H15"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>', 'Bibliothèque de symboles') + bt('data-action="modeles-grues"', '<path d="M3 21V4M3 4H12M3 4L1.5 7M7 4V7"/><circle cx="16.5" cy="15.5" r="2.6"/><path d="M16.5 10V11.6M16.5 19.4V21M11 15.5H12.6M20.4 15.5H22M12.6 11.6L13.7 12.7M19.3 18.3L20.4 19.4M12.6 19.4L13.7 18.3M19.3 12.7L20.4 11.6"/>', 'Grue : réglage des modèles de grues') + (aAcces('expert') ? bt(`data-action="volet-groupes" aria-pressed="${etat.voletGroupes}"`, '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M2 2H22V22H2Z" stroke-dasharray="3 2"/>', 'Groupes d\'éléments (liste, Ctrl+G = grouper)') : ''), 'type-symboles')}
         ${groupe('Construction', `${outil('construction', OUTILS.find(([c]) => c === 'construction')[1], 'Construction')}${bt('data-action="construction-visible"', '<path d="M2 12S6 5 12 5S22 12 22 12S18 19 12 19S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', 'Montrer / cacher les lignes de construction (jamais imprimées)')}`, 'type-construction')}
@@ -782,6 +795,7 @@ export function ouvrirPlansChantier({
       bibliotheque: bib,
       surfaces,
       apercu: () => (etat.outil === 'symbole' && etat.pose ? { ...etat.pose, rotation: etat.rotationPose } : null),
+      fantomes: (p) => (etat.outil === 'copier' ? copiesA(p) : []),
       etatFond: (r) => {
         etat.fondEtat = r;
       },
@@ -1026,6 +1040,7 @@ export function ouvrirPlansChantier({
     if (etat.outil === 'choisir' && !etat.orienter && etat.glisse?.type !== 'sommet' && !(etat.glisse?.type === 'objet' && etat.glisse.decal)) return null;
     if (etat.outil === 'decaler') return null; // on touche la ligne elle-même, puis le côté : pas d'accroche
     if (etat.outil === 'prolonger' && etat.modifEtape !== 'cible') return null; // on touche la ligne elle-même : pas d'accroche
+    if (etat.outil === 'copier' && etat.copieEtape === 'objets') return null; // 0.402.0 : on touche les objets eux-mêmes
     if (etat.outil === 'ajuster') return null; // 0.399.0 : on touche la limite, puis le morceau à enlever : pas d'accroche
     const a = etat.accroches;
     if (a.has('point')) {
@@ -1428,6 +1443,55 @@ export function ouvrirPlansChantier({
     majTout();
   }
 
+  /**
+   * Copier avec point de base (0.402.0, demande n° 38, comme AutoCAD) : 1) on clique les objets (un groupe = tout le groupe),
+   * Espace / Entrée ; 2) le point de base (accroches actives) ; 3) chaque endroit où poser une copie (accroches actives) :
+   * autant de copies qu'on veut, Échap pour finir. Chaque copie = les objets décalés de (point cliqué − point de base).
+   */
+  const objetsACopier = () => plan().objets.filter((x) => etat.multi.has(x.id) && x.type !== 'cotation');
+  function validerObjetsCopier() {
+    if (etat.copieEtape !== 'objets') return;
+    if (!objetsACopier().length) return message('Copier : cliquez d\'abord le ou les éléments à copier.', 3000);
+    etat.copieEtape = 'base';
+    majTout();
+  }
+  /** Les copies telles qu'elles seraient posées au point p (pour l'aperçu et pour la pose). */
+  function copiesA(p) {
+    if (etat.copieEtape !== 'cible' || !etat.copieBase || !p) return [];
+    const dx = p[0] - etat.copieBase[0], dy = p[1] - etat.copieBase[1];
+    return objetsACopier().map((o) => deplacerCopie(structuredClone(o), dx, dy));
+  }
+  function toucherCopier(p, tolerance) {
+    if (etat.copieEtape === 'objets') {
+      const sous = etat.survol?.liste[etat.survol.i] ?? objetSous(p, tolerance);
+      cacherSurvol();
+      if (!sous) return message('Copier : cliquez un élément dessiné (puis Espace ou Entrée).', 3000);
+      if (sous.type === 'cotation') return message('Les cotes ne se copient pas.', 3000);
+      const ids = sous.groupe ? membresDe(plan(), sous.groupe).map((x) => x.id) : [sous.id];
+      const retirer = ids.every((id) => etat.multi.has(id));
+      for (const id of ids) { if (retirer) etat.multi.delete(id); else etat.multi.add(id); }
+      majConsigne();
+      return vue?.redessinerDessus();
+    }
+    if (etat.copieEtape === 'base') {
+      etat.copieBase = [p[0], p[1]];
+      etat.copieEtape = 'cible';
+      majConsigne();
+      return vue?.redessinerDessus();
+    }
+    const copies = copiesA(p);
+    if (!copies.length || !avantChangement()) return;
+    const crees = copies.map((copie) => {
+      delete copie.id;
+      copie.phase = plan().phaseActive;
+      return ajouterObjet(plan(), copie);
+    });
+    regrouperCopies(plan(), crees); // une copie de groupe devient un nouveau groupe
+    enregistrer();
+    message(`Copie posée (${crees.length} élément${crees.length > 1 ? 's' : ''}) : cliquez l'endroit suivant, ou Échap pour finir.`, 2500, { ok: true });
+    majTout();
+  }
+
   async function toucher(p, tolerance, ev) {
     etat.glisse = null;
     if (etat.collage) return collerA(p);
@@ -1459,6 +1523,7 @@ export function ouvrirPlansChantier({
     if (etat.outil === 'decaler') return toucherDecalage(p, tolerance);
     if (OUTILS_MODIFIER.includes(etat.outil)) return toucherModifier(p, tolerance);
     if (etat.outil === 'couper') return toucherCouper(p, tolerance);
+    if (etat.outil === 'copier') return toucherCopier(p, tolerance);
     if (etat.outil === 'choisir') {
       const sous = etat.survol?.liste[etat.survol.i] ?? objetSous(p, tolerance); // 0.357.0 : l'objet montré par la bulle (Tab)
       cacherSurvol();
@@ -3103,6 +3168,7 @@ export function ouvrirPlansChantier({
       texte: etat.attenteRepere ? 'Cliquez le point visé par la ligne de repère.' : `Cliquez où écrire le texte${etat.texteRepere ? ' (puis le point visé par la ligne de repère)' : ''}.`,
       prolonger: etat.modifEtape === 'cible' ? 'Prolonger : cliquez jusqu\'où prolonger (une ligne du plan : le bout le plus proche du clic va jusqu\'à elle ; ou un point libre).' : `Prolonger : cliquez la ou les lignes à prolonger${etat.multi.size ? ` (${etat.multi.size} choisie${etat.multi.size > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
       ajuster: etat.modifEtape === 'cible' ? 'Ajuster : cliquez chaque ligne à couper, sur le morceau à enlever (Échap pour finir).' : `Ajuster : cliquez la ou les limites${etat.multi.size + etat.limitesPlan.length ? ` (${etat.multi.size + etat.limitesPlan.length} choisie${etat.multi.size + etat.limitesPlan.length > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
+      copier: etat.copieEtape === 'cible' ? 'Copier : cliquez chaque endroit où poser une copie (accroches actives).' : etat.copieEtape === 'base' ? 'Copier : cliquez le point de base (accroches actives), par ex. un coin.' : `Copier : cliquez le ou les éléments à copier${etat.multi.size ? ` (${etat.multi.size} choisi${etat.multi.size > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
       couper: etat.saisie?.outil === 'couper' ? 'Couper : cliquez où couper la ligne (les accroches marchent) ; les 2 morceaux sont gardés.' : 'Couper : cliquez la ligne à couper.',
       decaler: etat.saisie?.source ? `Cliquez du côté où mettre la copie, à ${etat.distanceDecalage} m.` : (etat.decalerConstruction ? 'Cliquez le segment dont on veut une parallèle en ligne de construction (plan DXF, dessin ou autre construction).' : 'Cliquez la ligne à décaler (une ligne du plan DXF ou un élément dessiné).'),
       mesure: etat.mesureMode === 'angle' ? (n === 0 ? 'Mesure d\'angle : cliquez le point 1 (sur le 1er côté).' : n === 1 ? 'Cliquez le point 2 : le sommet de l\'angle.' : n === 2 ? 'Cliquez le point 3 (sur le 2e côté).' : 'Angle lu ; un clic recommence une mesure. Entrée = effacer.')
@@ -3911,9 +3977,16 @@ export function ouvrirPlansChantier({
     }
     if (b.dataset.outil) {
       etat.coupeProchaine = false;
+      const dejaChoisis = etat.multi.size ? [...etat.multi] : etat.choisi ? [etat.choisi] : [];
       etat.outil = b.dataset.outil;
       if (etat.outil !== 'choisir') etat.dernierOutil = etat.outil; // touche Espace : relancer le dernier outil
       etat.multi.clear();
+      etat.copieEtape = 'objets';
+      etat.copieBase = null;
+      if (etat.outil === 'copier' && dejaChoisis.length) { // 0.402.0 : ce qui était choisi est pris : on passe au point de base (comme AutoCAD)
+        dejaChoisis.forEach((id) => etat.multi.add(id));
+        etat.copieEtape = 'base';
+      }
       etat.modifEtape = 'objets';
       etat.limitesPlan = [];
       etat.survolModif = null;
