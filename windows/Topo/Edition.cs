@@ -21,7 +21,7 @@ namespace Topo
         public const string Verrou = "Topo-bureau-test";
 #elif ESSAI
         public static readonly bool Bureau = false;
-        public const string Nom = "Topo Tablette Test";
+        public const string Nom = "Topo Tablette Windows Test";
         public const string DossierDonnees = "TopoTest";
         public const string DossierEnvois = "Topo Test";
         public const string Verrou = "Topo-appli-windows-test";
@@ -33,7 +33,7 @@ namespace Topo
         public const string Verrou = "Topo-bureau";          // une seule fenêtre Topo Bureau à la fois
 #else
         public static readonly bool Bureau = false;
-        public const string Nom = "Topo Tablette";
+        public const string Nom = "Topo Tablette Windows";
         public const string DossierDonnees = "Topo";         // NE JAMAIS CHANGER : données des tablettes déjà en service
         public const string DossierEnvois = "Topo";
         public const string Verrou = "Topo-appli-windows";

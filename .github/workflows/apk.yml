@@ -1,7 +1,7 @@
 # Fabrication automatique de l'appli Android « Topo » (fichier APK) par GitHub.
 # - À chaque envoi sur GitHub : tests de l'appli web, puis fabrication de l'APK
 #   (téléchargeable dans l'onglet « Actions »).
-# - Branche main (versions publiées) : l'APK est publié dans « Releases », sous le nom « APK Android - dernière version »,
+# - Branche main (versions publiées) : l'APK est publié dans « Releases », sous le nom « Topo Android - dernière version »,
 #   pour l'installer depuis la tablette :
 #   https://github.com/MaxXx39/app-topo/releases/download/apk-derniere-version/Topo.apk
 # - Toute autre branche (0.387.0, décision du 02.12) : « Topo Android Test » (ch.apptopo.test, installée à côté de la vraie,
@@ -75,7 +75,7 @@ jobs:
             --title "Topo Android Test (${VERSION}, n° ${{ github.run_number }}, ${{ github.ref_name }})" \
             --notes "VERSION DE TEST de Topo pour Android, ${VERSION} (${{ github.run_number }}, pas encore publiée). Elle s'installe à côté de la vraie appli Topo, avec ses propres projets (rien n'est mélangé). Sur la tablette d'essai : touchez TopoTest.apk pour le télécharger, puis ouvrez-le pour l'installer."
 
-      - name: Publier « APK Android - dernière version » (Releases, main seulement)
+      - name: Publier « Topo Android - dernière version » (Releases, main seulement)
         if: env.TOPO_TEST != '1'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,5 +86,5 @@ jobs:
           cp Topo.apk "Topo-${VERSION}.apk"
           gh release create apk-derniere-version Topo.apk "Topo-${VERSION}.apk" \
             --target "${{ github.sha }}" \
-            --title "APK Android - dernière version (${VERSION}, n° ${{ github.run_number }}, ${{ github.ref_name }})" \
+            --title "Topo Android - dernière version (${VERSION}, n° ${{ github.run_number }}, ${{ github.ref_name }})" \
             --notes "Appli Topo pour Android, version ${VERSION} (${{ github.run_number }}). Sur le téléphone : touchez Topo.apk (ou Topo-${VERSION}.apk, le même fichier) pour le télécharger, puis ouvrez-le pour l'installer."

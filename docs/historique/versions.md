@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.388.0 — Les 4 applis renommées (décision du 02.12)
+
+- Noms partout (bulles d'aide, messages, Réglages, fenêtres Windows, titres des releases) : **Topo Web** (navigateur), **Topo Android** (APK), **Topo Tablette Windows** (CC180), **Topo Bureau** ; versions de test = même nom + « Test ».
+- Réglages › ligne de la version : « (Topo Web) », « (Topo Android) », « (Topo Tablette Windows) » ou « (Topo Bureau) ».
+- Rien ne change dans les noms de fichiers (`TopoTablette.exe`, `Topo.exe`, `Topo.apk`), les adresses de mise à jour ni les dossiers de données.
+
 ## 0.387.0 — Versions de test (décision du 02.12)
 - **Seules les versions publiées (branche main) arrivent sur les vrais appareils** : `Topo.apk`, `TopoTablette.exe` / `Topo.exe`, `TopoBureau.exe` ne sont plus refaits par les envois sur une branche de travail.
 - **Branche de travail = versions de test** (`TOPO_TEST=1` dans `apk.yml` et `windows.yml`) : **Topo Android Test** (`ch.apptopo.test`, nom « Topo Test », icône rouge `ic_lanceur_test`, release `apk-test` : `TopoTest.apk`) ; **Topo Tablette Windows Test** / **Topo Bureau Test** (`dotnet build -p:Essai=true` → constante `ESSAI`, `TopoTabletteTest.exe` / `TopoBureauTest.exe`, dossiers de données `TopoTest` / `TopoBureauTest`, verrous à part ; release `windows-test`). Releases de test en « pré-version ».

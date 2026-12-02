@@ -1,4 +1,4 @@
-# CLAUDE.md - Application Topo (site PC + APK Android + Topo Tablette + Topo Bureau, usage personnel)
+# CLAUDE.md - Application Topo (Topo Web + Topo Android + Topo Tablette Windows + Topo Bureau, usage personnel)
 
 ## Atelier Topo (espace d'échange, décision du 02.12)
 - Page privée https://claude.ai/artifact/2jvZXuecJN8JmY1fXL3Env (base de données de la page, lue / écrite avec l'outil ArtifactData) : Demandes, À essayer, À valider, Carte de l'appli (applis ↔ briques communes), Versions, Décisions. Seulement l'utilisateur.
@@ -100,7 +100,7 @@ Levé du 20/05/2026 (affaire 10 203), tolérance **0,5 %** : Stock 1 = 1636.197 
 - Mode des nouveautés décidé le 16.11 : liste d'implantation avec coches = Intermédiaire ; noms cachés de loin = tous ; « Contrôler » un plan = Intermédiaire (état visible dès Base) ; avertissements d'import = Expert.
 - **Code de sécurité** (`outils/code.js`, simple barrière, ne jamais l'écrire dans les bulles) : passer en Expert, nom de l'appareil, réglages NTRIP, roue ⚙ de Contrôle, prendre la main, listes partagées. Import de points de contrôle : sans code. « Relancer NTRIP » : sans code.
 
-## Fonctionnalités (état à la 0.387.0)
+## Fonctionnalités (état à la 0.388.0)
 Le détail version par version est dans `git log` ; ici seulement ce qui est en vigueur. Les noms entre `…` sont des repères pour `grep`.
 
 ### Navigation et en-tête

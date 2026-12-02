@@ -990,7 +990,7 @@ function majPrecisionAnnotation() {
 
 /** Pourquoi le bouton GNSS est grisé (texte court), ou '' s'il est utilisable. */
 function raisonGnssAnnotation() {
-  if (!recepteurDisponible()) return 'appli Android';
+  if (!recepteurDisponible()) return 'Topo Android';
   if (!etatRecepteur?.connecte) return 'non connecté';
   if (!etatRecepteur.recu || !etatRecepteur.position) return 'pas de position';
   if (etatRecepteur.qualite !== 4) return 'pas en RTK fixe';
@@ -1000,7 +1000,7 @@ function raisonGnssAnnotation() {
 
 /** Pourquoi le bouton GPS tablette est grisé (texte court), ou '' s'il est utilisable. */
 function raisonTabletteAnnotation() {
-  if (!recepteurDisponible()) return 'appli Android';
+  if (!recepteurDisponible()) return 'Topo Android';
   if (!positionTablette) return 'pas de GPS';
   const precision = positionTablette.precision;
   if (!precisionSuffisante(precision, precisionTabletteMax())) return `±${Number.isFinite(precision) ? Math.ceil(precision) : '?'} m, ${precisionTabletteMax()} m voulu`;
@@ -5399,7 +5399,7 @@ function calculerOutilUnGnss() {
     || raisonRecepteurLame(etat, 'GNSS')
     || (!etat.inclinaisonPrete && 'GNSS : inclinaison pas prête (le cap et la pente de l\'outil en dépendent)')
     || (etat.cap == null && 'GNSS : pas de cap reçu')
-    || (penche && etat.directionInclinaison == null && 'GNSS : direction de l\'inclinaison pas reçue (mets l\'APK à jour)')
+    || (penche && etat.directionInclinaison == null && 'GNSS : direction de l\'inclinaison pas reçue (mets Topo Android à jour)')
     || (!(dims.gauche + dims.droite > 0.1) && `Tape les distances de l'outil (⚙ : gauche, droite${machine === 'rateau' ? ', avant, arrière' : ''})`);
   if (raison) return { raison, guidage: null, coins: null, unGnss: true };
   const points = pointsOutil(etat.position, { cap: etat.cap, inclinaison: etat.inclinaison ?? 0, directionInclinaison: etat.directionInclinaison ?? 0 }, dims);
@@ -8053,7 +8053,7 @@ function altitudesDesBouts() {
  */
 function implanterUnReseau({ nom, sommets, decalage, reseauId }) {
   if (!recepteurDisponible()) {
-    afficherMessage('Implanter : seulement dans l\'appli Android, avec le GNSS', 4000);
+    afficherMessage('Implanter : seulement dans Topo Android, avec le GNSS', 4000);
     return;
   }
   const ligne = nouvelleLigneAImplanter(nom, sommets, null, { parSegment: false });

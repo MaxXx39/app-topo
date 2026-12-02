@@ -257,7 +257,7 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
           <button type="button" class="bouton-lien bouton-lien-neutre" data-action="apprendre-bouton" data-valeur="oublier">oublier</button>
         </span>
       </div>` : ''}
-      <p class="aide version-reglages">Version de l'appli : ${__VERSION_APPLI__}${estDansAppliBureau() ? ' (Topo Bureau)' : recepteur ? (estDansAppliWindows() ? ' (Topo Tablette)' : ' (appli Android)') : ''}</p>
+      <p class="aide version-reglages">Version de l'appli : ${__VERSION_APPLI__}${estDansAppliBureau() ? ' (Topo Bureau)' : estDansAppliWindows() ? ' (Topo Tablette Windows)' : recepteur ? ' (Topo Android)' : ' (Topo Web)'}</p>
       ${recepteur || estDansAppliBureau() ? `<div class="mise-a-jour-reglages">
         <button type="button" class="bouton-lien bouton-lien-neutre" data-action="chercher-mise-a-jour">Chercher une mise à jour</button>
         <span class="aide" data-zone="mise-a-jour" role="status"></span>
