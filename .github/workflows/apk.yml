@@ -1,9 +1,13 @@
 # Fabrication automatique de l'appli Android « Topo » (fichier APK) par GitHub.
 # - À chaque envoi sur GitHub : tests de l'appli web, puis fabrication de l'APK
 #   (téléchargeable dans l'onglet « Actions »).
-# - Puis l'APK est publié dans « Releases », sous le nom « APK Android - dernière version »
-#   (le dernier fabriqué, quelle que soit la branche), pour l'installer depuis le téléphone :
+# - Branche main (versions publiées) : l'APK est publié dans « Releases », sous le nom « APK Android - dernière version »,
+#   pour l'installer depuis la tablette :
 #   https://github.com/MaxXx39/app-topo/releases/download/apk-derniere-version/Topo.apk
+# - Toute autre branche (0.385.0, décision du 02.12) : « Topo Android Test » (ch.apptopo.test, installée à côté de la vraie,
+#   données à part, icône rouge, bandeau TEST), publiée dans la release « apk-test » :
+#   https://github.com/MaxXx39/app-topo/releases/download/apk-test/TopoTest.apk
+#   Les tablettes du chantier ne reçoivent donc que les versions publiées.
 name: Fabriquer l'APK
 
 on:
@@ -16,6 +20,9 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      # 1 = version de test (toute branche sauf main) ; lu par vite.config.js (TOPO_TEST) et par Gradle (-Pessai).
+      TOPO_TEST: ${{ github.ref == 'refs/heads/main' && '0' || '1' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,18 +48,35 @@ jobs:
 
       - name: Tests du récepteur et fabrication de l'APK
         working-directory: android
-        run: ./gradlew --no-daemon :noyau:test :app:assembleDebug
+        run: ./gradlew --no-daemon -Pessai=$TOPO_TEST :noyau:test :app:assembleDebug
 
       - name: Renommer l'APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Topo.apk
+        run: |
+          if [ "$TOPO_TEST" = "1" ]; then NOM=TopoTest; else NOM=Topo; fi
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$NOM.apk"
+          echo "NOM_APK=$NOM" >> "$GITHUB_ENV"
 
       - name: Garder l'APK (onglet Actions)
         uses: actions/upload-artifact@v4
         with:
-          name: Topo-apk
-          path: Topo.apk
+          name: ${{ env.NOM_APK }}-apk
+          path: ${{ env.NOM_APK }}.apk
 
-      - name: Publier « APK Android - dernière version » (Releases)
+      - name: Publier « Topo Android Test » (release apk-test, branches de travail)
+        if: env.TOPO_TEST == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          gh release delete apk-test --cleanup-tag --yes || true
+          cp TopoTest.apk "TopoTest-${VERSION}.apk"
+          gh release create apk-test TopoTest.apk "TopoTest-${VERSION}.apk" --prerelease \
+            --target "${{ github.sha }}" \
+            --title "Topo Android Test (${VERSION}, n° ${{ github.run_number }}, ${{ github.ref_name }})" \
+            --notes "VERSION DE TEST de Topo pour Android, ${VERSION} (${{ github.run_number }}, pas encore publiée). Elle s'installe à côté de la vraie appli Topo, avec ses propres projets (rien n'est mélangé). Sur la tablette d'essai : touchez TopoTest.apk pour le télécharger, puis ouvrez-le pour l'installer."
+
+      - name: Publier « APK Android - dernière version » (Releases, main seulement)
+        if: env.TOPO_TEST != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -17,6 +17,11 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
+  <!-- Version de test (0.385.0) : « dotnet build -p:Essai=true » : TopoTabletteTest.exe, constante ESSAI (voir Edition.cs). -->
+  <PropertyGroup Condition="'$(Essai)' == 'true'">
+    <AssemblyName>TopoTabletteTest</AssemblyName>
+    <DefineConstants>$(DefineConstants);ESSAI</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />

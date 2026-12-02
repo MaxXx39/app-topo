@@ -3,4 +3,6 @@
     <!-- Couleurs Perrin Groupe, comme l'appli web -->
     <color name="bleu_nuit">#1B2B36</color>
     <color name="ambre">#F6AB07</color>
+    <!-- Fond de l'icône de la version de test (Topo Test) -->
+    <color name="rouge_test">#B42318</color>
 </resources>

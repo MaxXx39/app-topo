@@ -734,7 +734,7 @@ class EcranPrincipal : Activity() {
         java.io.File(dossier, nomPropre).writeBytes(contenu)
         val envoi = Intent(Intent.ACTION_SEND).apply {
             this.type = type.substringBefore(';').trim().ifEmpty { "application/octet-stream" }
-            putExtra(Intent.EXTRA_STREAM, FichiersPartages.adresse(nomPropre))
+            putExtra(Intent.EXTRA_STREAM, FichiersPartages.adresse(this, nomPropre))
             putExtra(Intent.EXTRA_SUBJECT, nomPropre)
             // Envoi par mail (0.79.0) : l'adresse choisie dans la liste partagée, déjà remplie.
             if (!adresse.isNullOrBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(adresse))

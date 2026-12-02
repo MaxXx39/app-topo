@@ -23,7 +23,7 @@ import { lireListesPartagees, ecrireListesPartagees } from './listes-partagees.j
 import { nettoyerUtilisateurs, separerNomPrenom, abreviationPour, nomComplet } from '../topo/utilisateurs.js';
 import { modifierLibellesDeSorte } from '../leve/fenetre-libelles.js';
 import { ouvrirFenetreListes } from './fenetre-listes.js';
-import { apkPublie, exePublie, exeBureauPublie, estPlusRecente } from '../outils/mise-a-jour.js';
+import { apkPublie, exePublie, exeBureauPublie, miseAJourDisponible, EDITION_TEST } from '../outils/mise-a-jour.js';
 
 const CLE = 'topo-reglages';
 const PAR_DEFAUT = { telephone: false, mode: 'intermediaire', tailleFormes: 'normale', tailleTexte: 'normal', theme: 'normal', clavierTopo: true };
@@ -434,14 +434,15 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
     const windows = estDansAppliWindows() || bureau;
     const apk = bureau ? await exeBureauPublie() : windows ? await exePublie() : await apkPublie();
     if (!apk) zone.textContent = 'Impossible de savoir (pas de réseau ?)';
-    else if (!estPlusRecente(apk.version, __VERSION_APPLI__)) zone.textContent = `À jour (version ${__VERSION_APPLI__})`;
+    // 0.385.0 : une version de test propose aussi la même version fabriquée plus tard (n° de fabrication).
+    else if (!miseAJourDisponible(apk)) zone.textContent = `À jour (version ${__VERSION_APPLI__}${EDITION_TEST ? ' Test' : ''})`;
     else if (windows) {
       zone.innerHTML = `Version ${echapper(apk.version)} disponible : <button type="button" class="bouton-secondaire" data-action="installer-windows">Installer</button>`;
       zone.querySelector('[data-action="installer-windows"]').addEventListener('click', () => {
         zone.textContent = 'Téléchargement… l\'appli va se relancer.';
         installerMiseAJourWindows(apk.adresse);
       });
-    } else zone.innerHTML = `Version ${apk.version} disponible : <a href="${apk.adresse}">télécharger Topo-${apk.version}.apk</a>, puis toucher « Installer »`;
+    } else zone.innerHTML = `Version ${echapper(apk.version)} disponible : <a href="${echapper(apk.adresse)}">télécharger ${EDITION_TEST ? 'TopoTest' : 'Topo'}-${echapper(apk.version)}.apk</a>, puis toucher « Installer »`;
   }
 
   /** Mode choisi : monter en Expert demande le code de sécurité (0.90.0) ; descendre, non. */

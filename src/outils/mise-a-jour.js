@@ -5,15 +5,48 @@
 // tablette), puis on touche « Installer » (Android le demande toujours).
 
 export const ADRESSE_APK = 'https://github.com/MaxXx39/app-topo/releases/download/apk-derniere-version/Topo.apk';
-const ADRESSE_RELEASE = 'https://api.github.com/repos/MaxXx39/app-topo/releases/tags/apk-derniere-version';
 // Appli Windows « Topo Tablette » (0.237.0 ; renommée en 0.277.0) : même principe, release « windows-derniere-version »,
 // fichiers TopoTablette.exe et TopoTablette-<version>.exe (Topo.exe / Topo-<version>.exe y restent aussi, pour les
 // tablettes qui ont encore l'ancienne appli : elles cherchent ces noms-là pour se mettre à jour).
 export const ADRESSE_EXE = 'https://github.com/MaxXx39/app-topo/releases/download/windows-derniere-version/TopoTablette.exe';
-const ADRESSE_RELEASE_WINDOWS = 'https://api.github.com/repos/MaxXx39/app-topo/releases/tags/windows-derniere-version';
 // Appli Windows « Topo Bureau » (0.277.0, PC du bureau) : release « bureau-derniere-version », TopoBureau(-<version>).exe.
 export const ADRESSE_EXE_BUREAU = 'https://github.com/MaxXx39/app-topo/releases/download/bureau-derniere-version/TopoBureau.exe';
-const ADRESSE_RELEASE_BUREAU = 'https://api.github.com/repos/MaxXx39/app-topo/releases/tags/bureau-derniere-version';
+
+// Versions de test (0.385.0, décision du 02.12) : chaque envoi sur la branche de travail fabrique « Topo Android Test »
+// (release « apk-test », TopoTest.apk) et « Topo Tablette Windows Test » / « Topo Bureau Test » (release « windows-test »,
+// TopoTabletteTest.exe, TopoBureauTest.exe). Elles s'installent à côté des vraies (données séparées) et cherchent
+// leurs mises à jour dans ces releases-là. Les vraies (Topo.apk, TopoTablette.exe, TopoBureau.exe) ne suivent que main.
+const RELEASES = 'https://api.github.com/repos/MaxXx39/app-topo/releases/tags/';
+const TELECHARGEMENTS = 'https://github.com/MaxXx39/app-topo/releases/download/';
+/** Vrai dans une version de test (fabriquée avec TOPO_TEST=1). */
+export const EDITION_TEST = typeof __EDITION_TEST__ !== 'undefined' && __EDITION_TEST__ === true;
+/** Numéro de fabrication GitHub de cette appli (0 en local) : départage deux versions de test au même numéro. */
+export const NUMERO_FABRICATION = typeof __NUMERO_FABRICATION__ !== 'undefined' ? Number(__NUMERO_FABRICATION__) || 0 : 0;
+
+/** Où chercher la mise à jour : release, nom du fichier (sans « -<version> » ni extension), lien fixe. */
+export function sourceMiseAJour(programme, test = EDITION_TEST) {
+  const sources = test
+    ? { apk: ['apk-test', 'TopoTest', 'apk'], tablette: ['windows-test', 'TopoTabletteTest', 'exe'], bureau: ['windows-test', 'TopoBureauTest', 'exe'] }
+    : { apk: ['apk-derniere-version', 'Topo', 'apk'], tablette: ['windows-derniere-version', 'TopoTablette', 'exe'], bureau: ['bureau-derniere-version', 'TopoBureau', 'exe'] };
+  const [tag, prefixe, extension] = sources[programme];
+  return { release: RELEASES + tag, prefixe, extension, fixe: `${TELECHARGEMENTS}${tag}/${prefixe}.${extension}` };
+}
+
+/** Numéro de fabrication « n° 412 » lu dans le titre de la release, ou null. */
+export function fabricationDuTitre(titre) {
+  const n = String(titre ?? '').match(/n°\s*(\d+)/)?.[1];
+  return n ? Number(n) : null;
+}
+
+/**
+ * Faut-il proposer la mise à jour ? Version plus récente ; dans une version de test, aussi la même version
+ * fabriquée plus tard (plusieurs essais au même numéro).
+ */
+export function miseAJourDisponible(publie, version = (typeof __VERSION_APPLI__ !== 'undefined' ? __VERSION_APPLI__ : ''), numero = NUMERO_FABRICATION, test = EDITION_TEST) {
+  if (!publie) return false;
+  if (estPlusRecente(publie.version, version)) return true;
+  return test && publie.version === version && publie.fabrication != null && numero > 0 && publie.fabrication > numero;
+}
 
 /** Numéro de version « 0.119.0 » trouvé dans le titre de la release, ou null. */
 export function versionDuTitre(titre) {
@@ -44,18 +77,22 @@ export async function versionPubliee(lire = fetch) {
  * Dernier APK publié : { version, adresse } ou null. L'adresse est celle du fichier qui porte le numéro
  * (« Topo-0.174.1.apk », demande du 09.11), sinon le lien fixe « Topo.apk ».
  */
-export async function apkPublie(lire = fetch) {
-  return programmePublie(lire, ADRESSE_RELEASE, 'Topo', 'apk', ADRESSE_APK);
+export async function apkPublie(lire = fetch, test = EDITION_TEST) {
+  return publieSelon(lire, sourceMiseAJour('apk', test));
 }
 
 /** Dernier Topo Tablette publié : { version, adresse } ou null (« TopoTablette-0.277.0.exe », sinon le lien fixe « TopoTablette.exe »). */
-export async function exePublie(lire = fetch) {
-  return programmePublie(lire, ADRESSE_RELEASE_WINDOWS, 'TopoTablette', 'exe', ADRESSE_EXE);
+export async function exePublie(lire = fetch, test = EDITION_TEST) {
+  return publieSelon(lire, sourceMiseAJour('tablette', test));
 }
 
 /** Dernier Topo Bureau publié : { version, adresse } ou null (« TopoBureau-0.277.0.exe », sinon le lien fixe « TopoBureau.exe »). */
-export async function exeBureauPublie(lire = fetch) {
-  return programmePublie(lire, ADRESSE_RELEASE_BUREAU, 'TopoBureau', 'exe', ADRESSE_EXE_BUREAU);
+export async function exeBureauPublie(lire = fetch, test = EDITION_TEST) {
+  return publieSelon(lire, sourceMiseAJour('bureau', test));
+}
+
+function publieSelon(lire, source) {
+  return programmePublie(lire, source.release, source.prefixe, source.extension, source.fixe);
 }
 
 async function programmePublie(lire, adresseRelease, prefixe, extension, adresseFixe) {
@@ -70,7 +107,7 @@ async function programmePublie(lire, adresseRelease, prefixe, extension, adresse
     if (!version) return null;
     const nom = `${prefixe}-${version}.${extension}`;
     const fichier = (release?.assets ?? []).find((a) => a?.name === nom);
-    return { version, adresse: fichier?.browser_download_url ?? adresseFixe };
+    return { version, fabrication: fabricationDuTitre(release?.name), adresse: fichier?.browser_download_url ?? adresseFixe };
   } catch {
     return null;
   }

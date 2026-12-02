@@ -13,18 +13,21 @@ import java.io.FileNotFoundException
 /**
  * Fichiers exportés que l'on « Envoie » (mail, WhatsApp, Drive…) : rangés dans le cache de l'appli
  * (dossier « partage »), et donnés en lecture seule à l'appli choisie, par une adresse
- * content://ch.apptopo.partage/<nom>. Petit fournisseur fait à la main (pas de bibliothèque).
+ * content://<paquet>.partage/<nom> (ch.apptopo.partage, ou ch.apptopo.test.partage pour Topo Test : deux applis
+ * installées ensemble ne peuvent pas avoir la même adresse). Petit fournisseur fait à la main (pas de bibliothèque).
  */
 class FichiersPartages : ContentProvider() {
 
     companion object {
-        const val AUTORITE = "ch.apptopo.partage"
+        /** Adresse du fournisseur : la même que dans AndroidManifest.xml (« ${applicationId}.partage »). */
+        fun autorite(contexte: android.content.Context): String = contexte.packageName + ".partage"
 
         /** Dossier des fichiers à envoyer (vidé à chaque nouvel envoi). */
         fun dossier(contexte: android.content.Context): File = File(contexte.cacheDir, "partage")
 
         /** Adresse à donner à l'appli choisie pour ce fichier. */
-        fun adresse(nom: String): Uri = Uri.parse("content://$AUTORITE/" + Uri.encode(nom))
+        fun adresse(contexte: android.content.Context, nom: String): Uri =
+            Uri.parse("content://" + autorite(contexte) + "/" + Uri.encode(nom))
     }
 
     override fun onCreate(): Boolean = true

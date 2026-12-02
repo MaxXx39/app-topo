@@ -8,6 +8,10 @@
 #   https://github.com/MaxXx39/app-topo/releases/download/windows-derniere-version/TopoTablette.exe
 #   (Topo.exe y reste aussi : les tablettes qui ont l'ancienne appli cherchent ce nom pour se mettre à jour)
 #   https://github.com/MaxXx39/app-topo/releases/download/bureau-derniere-version/TopoBureau.exe
+# - Versions de test (0.385.0, décision du 02.12) : sur toute branche sauf main, on fabrique à la place
+#   TopoTabletteTest.exe et TopoBureauTest.exe (données à part, bandeau TEST), publiés dans la release « windows-test » :
+#   https://github.com/MaxXx39/app-topo/releases/download/windows-test/TopoTabletteTest.exe
+#   Les vraies releases ci-dessus ne suivent donc que main (les versions publiées).
 # - Google Drive : les secrets GOOGLE_BUREAU_ID et GOOGLE_BUREAU_SECRET du dépôt (identifiant « Application de
 #   bureau » du projet Google Cloud) sont rangés dans le .exe. Sans eux, le .exe marche, sans Drive.
 name: Fabriquer l'appli Windows
@@ -28,6 +32,9 @@ permissions:
 jobs:
   exe:
     runs-on: windows-latest
+    env:
+      # 1 = version de test (toute branche sauf main) ; lu par vite.config.js et passé à dotnet (-p:Essai=true).
+      TOPO_TEST: ${{ github.ref == 'refs/heads/main' && '0' || '1' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -64,12 +71,14 @@ jobs:
           ./sortie-tests/Topo.Tests.exe android/noyau/src/main/resources/geoide/chgeo2004_lhn95.grille
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - name: Fabriquer TopoTablette.exe et TopoBureau.exe
+      - name: Fabriquer TopoTablette.exe et TopoBureau.exe (ou leurs versions Test)
         shell: pwsh
         run: |
-          dotnet build windows/Topo/Topo.csproj -c Release -o sortie
-          dotnet build windows/TopoBureau/TopoBureau.csproj -c Release -o sortie-bureau
-          foreach ($exe in @('sortie/TopoTablette.exe', 'sortie-bureau/TopoBureau.exe')) {
+          $essai = if ($env:TOPO_TEST -eq '1') { 'true' } else { 'false' }
+          $suffixe = if ($env:TOPO_TEST -eq '1') { 'Test' } else { '' }
+          dotnet build windows/Topo/Topo.csproj -c Release -o sortie -p:Essai=$essai
+          dotnet build windows/TopoBureau/TopoBureau.csproj -c Release -o sortie-bureau -p:Essai=$essai
+          foreach ($exe in @("sortie/TopoTablette$suffixe.exe", "sortie-bureau/TopoBureau$suffixe.exe")) {
             $taille = (Get-Item $exe).Length
             Write-Host "$exe : $taille octets"
             # Le .exe doit contenir l'appli web et WebView2 (plusieurs Mo) : plus petit, il manque quelque chose.
@@ -81,10 +90,28 @@ jobs:
         with:
           name: Topo-windows
           path: |
-            sortie/TopoTablette.exe
-            sortie-bureau/TopoBureau.exe
+            sortie/TopoTablette*.exe
+            sortie-bureau/TopoBureau*.exe
 
-      - name: Publier « Windows - dernière version » (Topo Tablette) et « Topo Bureau - dernière version » (Releases)
+      - name: Publier les versions de test (release windows-test, branches de travail)
+        if: env.TOPO_TEST == '1'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          gh release delete windows-test --cleanup-tag --yes || true
+          cp sortie/TopoTabletteTest.exe TopoTabletteTest.exe
+          cp sortie/TopoTabletteTest.exe "TopoTabletteTest-${VERSION}.exe"
+          cp sortie-bureau/TopoBureauTest.exe TopoBureauTest.exe
+          cp sortie-bureau/TopoBureauTest.exe "TopoBureauTest-${VERSION}.exe"
+          gh release create windows-test TopoTabletteTest.exe "TopoTabletteTest-${VERSION}.exe" TopoBureauTest.exe "TopoBureauTest-${VERSION}.exe" --prerelease \
+            --target "${{ github.sha }}" \
+            --title "Windows Test (${VERSION}, n° ${{ github.run_number }}, ${{ github.ref_name }})" \
+            --notes "VERSIONS DE TEST, ${VERSION} (${{ github.run_number }}, pas encore publiées) : TopoTabletteTest.exe (tablette Windows) et TopoBureauTest.exe (PC du bureau). Elles tournent à côté des vraies applis, avec leurs propres projets (rien n'est mélangé)."
+
+      - name: Publier « Windows - dernière version » (Topo Tablette) et « Topo Bureau - dernière version » (Releases, main seulement)
+        if: env.TOPO_TEST != '1'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

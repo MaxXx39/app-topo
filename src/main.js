@@ -145,6 +145,17 @@ import { centreDePoints, MAX_POINTS_CENTRE } from './topo/centre-points.js';
 import { ICONES_LIGNE } from './outils/icones.js';
 import { brancherCameraWindows } from './outils/camera-windows.js';
 import { correctionsDisponibles, lireReglagesCorrections, demarrerCorrections, arreterCorrections, estDansAppliAndroid, ecouterPositionTablette, estDansAppliWindows, estDansAppliBureau } from './android/pont.js';
+import { EDITION_TEST } from './outils/mise-a-jour.js';
+// 0.385.0 : version de test (Topo Android Test, Topo Tablette Windows Test, Topo Bureau Test) : marque « TEST » en haut,
+// pour ne jamais la confondre avec la vraie appli sur le terrain (voir .marque-test dans style.css).
+if (EDITION_TEST) {
+  document.body.classList.add('edition-test');
+  const marque = document.createElement('div');
+  marque.className = 'marque-test';
+  marque.textContent = 'TEST';
+  document.body.append(marque);
+  document.title = `${document.title} TEST`;
+}
 // 0.267.0 : appli Windows (Topo.exe) : marque sur la page pour sa mise en page (panneau de gauche à 50 %, voir fin de style.css).
 if (estDansAppliWindows()) {
   document.body.classList.add('appli-windows');
