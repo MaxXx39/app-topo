@@ -19,7 +19,7 @@ import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-p
 import { echapper } from '../outils/echapper.js';
 import { pastillesCouleur } from './pastilles-couleur.js';
 import { surveillerCouleurs } from './couleurs-recentes.js';
-import { prolongerPolyligne, ajusterPolyligne, couperPolyligne } from '../topo/modifier-plan.js';
+import { prolongerPolyligne, ajusterAuxLimites, couperPolyligne } from '../topo/modifier-plan.js';
 import { titreProjet } from '../projet/projet.js';
 import { bulle } from '../aide/bulles.js';
 import { demanderChoix, demanderTexte, demanderCases } from '../outils/choix.js';
@@ -186,7 +186,7 @@ export function ouvrirPlansChantier({
     glisse: null, // glisse : { type: 'sommet', i } ou { type: 'objet' } ou { type: 'rotation' }
     // 0.289.0 : symboles
     pose: null, // élément à poser (outil « symbole ») : { type: 'symbole', cle… } ou { type: 'grue', … }
-    modifEtape: 'objets', rotationPose: 0, biblio: { ouvert: false, categorie: '', recherche: '' }, fondEtat: null,
+    modifEtape: 'objets', limitesPlan: [], rotationPose: 0, biblio: { ouvert: false, categorie: '', recherche: '' }, fondEtat: null,
     orienter: null, // 0.290.0 : { id, mode: 'point' | 'ligne' } : le prochain clic oriente le symbole choisi
     popupFeuille: null, triElements: 'ordre', dansGroupe: null, voletGroupes: false, survol: null, panneauReplie: false, menuPhases: false, presse: null, collage: false, menuPastille: null, planDeplie: null, mesureMode: 'longueur', constructionMode: 'segment', constructionTrait: 'tirets', constructionCouleur: '', // 0.294.1 : segment par défaut ; 0.293.0 : 'droite' (2 points) | 'angle' (1 point + angle tapé) | 'segment' (2 points ou longueur tapée)
     coupe: { ouvert: false, ligne: null, cachees: new Set() }, // 0.311.0 : vue de côté (coupe) ; 0.312.0 : surfaces cachées, ligne de coupe tracée
@@ -448,8 +448,9 @@ export function ouvrirPlansChantier({
   }
 
   function echap() {
-    if (OUTILS_MODIFIER.includes(etat.outil) && (etat.multi.size || etat.modifEtape === 'cible')) { // Prolonger / Ajuster : Échap revient au choix des objets
+    if (OUTILS_MODIFIER.includes(etat.outil) && (etat.multi.size || etat.limitesPlan.length || etat.modifEtape === 'cible')) { // Prolonger / Ajuster : Échap revient au choix des objets
       etat.multi.clear();
+      etat.limitesPlan = [];
       etat.modifEtape = 'objets';
       return majTout();
     }
@@ -775,6 +776,7 @@ export function ouvrirPlansChantier({
       groupe: vueGroupe,
       survol: () => etat.survolModif ?? (etat.survol ? etat.survol.liste[etat.survol.i] : null),
       surbrillance: () => (surbrillanceActive() ? etat.ligneSurvolee ?? null : null),
+      limitesChoisies: () => (etat.outil === 'ajuster' ? etat.limitesPlan : []),
       saisie: saisieVue,
       selection: () => etat.selCalques?.elements.map((e) => e.forme) ?? [],
       bibliotheque: bib,
@@ -1023,7 +1025,8 @@ export function ouvrirPlansChantier({
     if (etat.orienter?.mode === 'ligne') return null; // on touche la ligne elle-même
     if (etat.outil === 'choisir' && !etat.orienter && etat.glisse?.type !== 'sommet' && !(etat.glisse?.type === 'objet' && etat.glisse.decal)) return null;
     if (etat.outil === 'decaler') return null; // on touche la ligne elle-même, puis le côté : pas d'accroche
-    if (['prolonger', 'ajuster'].includes(etat.outil) && etat.modifEtape !== 'cible') return null; // on touche la ligne elle-même : pas d'accroche
+    if (etat.outil === 'prolonger' && etat.modifEtape !== 'cible') return null; // on touche la ligne elle-même : pas d'accroche
+    if (etat.outil === 'ajuster') return null; // 0.399.0 : on touche la limite, puis le morceau à enlever : pas d'accroche
     const a = etat.accroches;
     if (a.has('point')) {
       const t = accrocher('point', position, tolerance, { points: pointsMontres() });
@@ -1085,7 +1088,7 @@ export function ouvrirPlansChantier({
   /** 0.360.0 : pendant « Aligner » (bloc), la ligne qui sera prise est tracée en orange avant le clic. */
   // 0.361.0 : choix d'une ligne à modifier (Prolonger, Ajuster, Décaler) : curseur flèche + l'élément visé est mis en surbrillance avant le clic
   const choixLigneEnCours = () => (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape !== 'cible') || (etat.outil === 'couper' && etat.saisie?.outil !== 'couper') || (etat.outil === 'decaler' && !etat.saisie?.source);
-  const surbrillanceActive = () => etat.orienter?.mode === 'ligne' || (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape === 'cible') || (etat.outil === 'decaler' && !etat.saisie?.source);
+  const surbrillanceActive = () => etat.orienter?.mode === 'ligne' || (etat.outil === 'ajuster' && etat.modifEtape !== 'cible') || (etat.outil === 'prolonger' && etat.modifEtape === 'cible') || (etat.outil === 'decaler' && !etat.saisie?.source);
   function majLigneSurvolee(p) {
     if (etat.outil === 'couper') { // 0.378.0 (demande du 01.12) : la ligne qu'on va couper est en contour bleu, puis le point de coupe est montré avant le clic
       const echelle = vue?.vue?.().echelle;
@@ -1104,6 +1107,17 @@ export function ouvrirPlansChantier({
       return;
     }
     if (etat.marqueCoupe) etat.marqueCoupe = null;
+    if (etat.outil === 'ajuster') { // 0.399.0 : 1) la limite visée (élément en bleu, ou trait d'un plan en orange) ; 2) la ligne à couper en bleu
+      const echelle = vue?.vue?.().echelle;
+      const tol = echelle ? 10 / echelle : 0;
+      const sous = p && echelle ? objetSous(p, tol) : null;
+      const vise = etat.modifEtape === 'cible' ? (sous && modifiable(sous) && !sous.verrou ? sous : null) : (sous && lignesDeLimite([sous]).length ? sous : null);
+      const seg = etat.modifEtape !== 'cible' && !vise && p && echelle ? traitDePlanSous(p, tol * 1.5) : null;
+      const cle = seg ? seg.flat().map((v) => v.toFixed(3)).join(',') : '';
+      const avant = etat.ligneSurvolee ? etat.ligneSurvolee.flat().map((v) => v.toFixed(3)).join(',') : '';
+      if ((vise?.id ?? null) !== (etat.survolModif?.id ?? null) || cle !== avant) { etat.survolModif = vise; etat.ligneSurvolee = seg; vue?.redessinerDessus(); }
+      return;
+    }
     if (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape !== 'cible') { // l'objet visé (à cliquer) en contour bleu
       const echelle = vue?.vue?.().echelle;
       const sous = p && echelle ? objetSous(p, 10 / echelle) : null;
@@ -1155,7 +1169,8 @@ export function ouvrirPlansChantier({
 
   function validerObjetsModifier() {
     if (etat.modifEtape === 'cible') return;
-    if (!etat.multi.size) return message('Cliquez d\'abord la ou les lignes à modifier.', 3000);
+    if (etat.outil === 'ajuster' && !etat.multi.size && !etat.limitesPlan.length) return message('Cliquez d\'abord la ou les limites (lignes jusqu\'où couper).', 3000);
+    if (etat.outil !== 'ajuster' && !etat.multi.size) return message('Cliquez d\'abord la ou les lignes à modifier.', 3000);
     etat.modifEtape = 'cible';
     majTout();
   }
@@ -1167,11 +1182,54 @@ export function ouvrirPlansChantier({
     return segmentProcheAvecOrigine(lignes, p, tolerance)?.seg ?? null;
   }
 
-  function toucherModifier(p, tolerance) {
-    const ajuster = etat.outil === 'ajuster';
+  /** Traits d'éléments dessinés qui peuvent servir de limite (lignes, bords de zones, blocs). */
+  const lignesDeLimite = (objets) => [...lignesPourAccroche(objetsVisibles({ ...plan(), objets })), ...lignesSymboles(objets)]
+    .map((l) => { const pts = l.points.map((q) => [q.est, q.nord]); return l.ferme && pts.length > 2 ? [...pts, pts[0]] : pts; })
+    .filter((pts) => pts.length >= 2);
+  /** Trait d'un plan du projet (DXF…) sous le point p : [[e, n], [e, n]] ou null. */
+  const traitDePlanSous = (p, tolerance) => segmentProcheAvecOrigine(sourcesDesPlans(plansFond(), { est: p[0], nord: p[1] }, tolerance).lignes, p, tolerance)?.seg ?? null;
+
+  /**
+   * Ajuster (0.399.0, demande du 02.12 : dans l'ordre d'AutoCAD) : 1) on clique la ou les limites (élément dessiné, ou trait
+   * d'un plan), Espace / Entrée ; 2) on clique chaque ligne à couper SUR LE MORCEAU À ENLEVER (autant de lignes qu'on veut ;
+   * Échap pour finir). Calcul : ajusterAuxLimites (topo/modifier-plan.js).
+   */
+  function toucherAjuster(p, tolerance) {
     if (etat.modifEtape !== 'cible') {
       const sous = objetSous(p, tolerance);
-      if (!sous) return message(`${ajuster ? 'Ajuster' : 'Prolonger'} : cliquez une ligne dessinée.`, 3000);
+      if (sous && lignesDeLimite([sous]).length) {
+        if (etat.multi.has(sous.id)) etat.multi.delete(sous.id); else etat.multi.add(sous.id);
+      } else {
+        const seg = traitDePlanSous(p, tolerance * 1.5);
+        if (!seg) return message('Ajuster : cliquez d\'abord la limite (une ligne dessinée ou un trait du plan).', 3000);
+        const cle = (s) => s.flat().map((v) => v.toFixed(3)).join(',');
+        const i = etat.limitesPlan.findIndex((s) => cle(s) === cle(seg));
+        if (i >= 0) etat.limitesPlan.splice(i, 1); else etat.limitesPlan.push(seg);
+      }
+      majConsigne();
+      return vue?.redessinerDessus();
+    }
+    const sous = objetSous(p, tolerance);
+    if (!sous || !modifiable(sous)) return message('Cliquez la ligne à couper, sur le morceau à enlever.', 3000);
+    if (sous.verrou) return message('Cet élément est verrouillé.', 3000);
+    const limitesObjets = plan().objets.filter((x) => etat.multi.has(x.id) && x.id !== sous.id);
+    const limites = [...lignesDeLimite(limitesObjets), ...etat.limitesPlan];
+    const morceaux = ajusterAuxLimites(sous.points, p, limites);
+    if (!morceaux) return message('Rien à couper : aucune limite ne traverse cette ligne.', 4000);
+    if (!avantChangement()) return;
+    sous.points = morceaux[0];
+    if (morceaux[1]) plan().objets.splice(plan().objets.indexOf(sous) + 1, 0, { ...structuredClone(sous), id: nouvelId('o'), points: morceaux[1] });
+    enregistrer();
+    message(morceaux[1] ? 'Morceau enlevé : la ligne est en 2.' : 'Ligne ajustée.', 2500, { ok: true });
+    majTout();
+  }
+
+  function toucherModifier(p, tolerance) {
+    if (etat.outil === 'ajuster') return toucherAjuster(p, tolerance);
+    // Prolonger : 1) la ou les lignes, Espace / Entrée ; 2) jusqu'où (une ligne du plan, ou un point libre).
+    if (etat.modifEtape !== 'cible') {
+      const sous = objetSous(p, tolerance);
+      if (!sous) return message('Prolonger : cliquez une ligne dessinée.', 3000);
       if (!modifiable(sous)) return message('Seules les lignes, flèches, pistes et lignes de construction (segments) se prolongent ou s\'ajustent.', 4000);
       if (etat.multi.has(sous.id)) etat.multi.delete(sous.id); else etat.multi.add(sous.id);
       majConsigne();
@@ -1182,17 +1240,16 @@ export function ouvrirPlansChantier({
     for (const id of etat.multi) {
       const o = plan().objets.find((x) => x.id === id);
       if (!o || o.verrou) continue;
-      if (ajuster && !limite && !objetSousLePoint([o], p, tolerance * 1.5)) continue; // sans ligne limite : le clic doit toucher la ligne elle-même
-      const points = (ajuster ? ajusterPolyligne : prolongerPolyligne)(o.points, p, limite);
+      const points = prolongerPolyligne(o.points, p, limite);
       if (points) calculs.push([o, points]);
     }
-    if (!calculs.length) return message(ajuster ? 'Rien à couper ici : cliquez une ligne qui traverse, ou un point sur la ligne.' : 'Rien à prolonger jusque-là : la ligne visée est parallèle ou déjà dépassée.', 4000);
+    if (!calculs.length) return message('Rien à prolonger jusque-là : la ligne visée est parallèle ou déjà dépassée.', 4000);
     if (!avantChangement()) return;
     for (const [o, points] of calculs) o.points = points;
     etat.multi.clear();
     etat.modifEtape = 'objets';
     enregistrer();
-    message(`${calculs.length} ligne${calculs.length > 1 ? 's' : ''} ${ajuster ? 'ajustée' : 'prolongée'}${calculs.length > 1 ? 's' : ''}.`, 3000, { ok: true });
+    message(`${calculs.length} ligne${calculs.length > 1 ? 's' : ''} prolongée${calculs.length > 1 ? 's' : ''}.`, 3000, { ok: true });
     majTout();
   }
 
@@ -3045,7 +3102,7 @@ export function ouvrirPlansChantier({
       fleche: n >= 2 ? 'Point suivant ; Entrée ou double-clic = finir (la pointe est au dernier point).' : 'Cliquez le départ de la flèche, puis les points jusqu\'à la pointe.',
       texte: etat.attenteRepere ? 'Cliquez le point visé par la ligne de repère.' : `Cliquez où écrire le texte${etat.texteRepere ? ' (puis le point visé par la ligne de repère)' : ''}.`,
       prolonger: etat.modifEtape === 'cible' ? 'Prolonger : cliquez jusqu\'où prolonger (une ligne du plan : le bout le plus proche du clic va jusqu\'à elle ; ou un point libre).' : `Prolonger : cliquez la ou les lignes à prolonger${etat.multi.size ? ` (${etat.multi.size} choisie${etat.multi.size > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
-      ajuster: etat.modifEtape === 'cible' ? 'Ajuster : cliquez jusqu\'où couper (une ligne du plan qui traverse, ou un point sur la ligne) : le bout du côté du clic est enlevé.' : `Ajuster : cliquez la ou les lignes à couper${etat.multi.size ? ` (${etat.multi.size} choisie${etat.multi.size > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
+      ajuster: etat.modifEtape === 'cible' ? 'Ajuster : cliquez chaque ligne à couper, sur le morceau à enlever (Échap pour finir).' : `Ajuster : cliquez la ou les limites${etat.multi.size + etat.limitesPlan.length ? ` (${etat.multi.size + etat.limitesPlan.length} choisie${etat.multi.size + etat.limitesPlan.length > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
       couper: etat.saisie?.outil === 'couper' ? 'Couper : cliquez où couper la ligne (les accroches marchent) ; les 2 morceaux sont gardés.' : 'Couper : cliquez la ligne à couper.',
       decaler: etat.saisie?.source ? `Cliquez du côté où mettre la copie, à ${etat.distanceDecalage} m.` : (etat.decalerConstruction ? 'Cliquez le segment dont on veut une parallèle en ligne de construction (plan DXF, dessin ou autre construction).' : 'Cliquez la ligne à décaler (une ligne du plan DXF ou un élément dessiné).'),
       mesure: etat.mesureMode === 'angle' ? (n === 0 ? 'Mesure d\'angle : cliquez le point 1 (sur le 1er côté).' : n === 1 ? 'Cliquez le point 2 : le sommet de l\'angle.' : n === 2 ? 'Cliquez le point 3 (sur le 2e côté).' : 'Angle lu ; un clic recommence une mesure. Entrée = effacer.')
@@ -3855,6 +3912,7 @@ export function ouvrirPlansChantier({
       if (etat.outil !== 'choisir') etat.dernierOutil = etat.outil; // touche Espace : relancer le dernier outil
       etat.multi.clear();
       etat.modifEtape = 'objets';
+      etat.limitesPlan = [];
       etat.survolModif = null;
       etat.saisie = null;
       etat.attenteRepere = null;

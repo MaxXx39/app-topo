@@ -2,7 +2,8 @@
 // Ajuster, Couper, Effacer, couleur. Mêmes gestes que Plans de chantier. Branché d'abord dans Métré ; à brancher dans
 // Plateformes et Lever. Calculs : topo/constructions.js. Les lignes sont rangées par l'appli (ex. projet.constructionsMetre).
 import { echapper } from '../outils/echapper.js';
-import { orthoDepuis, ligneProche, decalerVers, prolongerJusqua, ajusterA, couperA, lignesPourAccroche } from '../topo/constructions.js';
+import { orthoDepuis, ligneProche, decalerVers, prolongerJusqua, couperA, lignesPourAccroche } from '../topo/constructions.js';
+import { ajusterAuxLimites } from '../topo/modifier-plan.js';
 
 const ICONES = {
   ortho: '<path d="M5 4v15h15"/><path d="M9 15h3v-3"/>',
@@ -19,7 +20,7 @@ const AIDES = {
   tracer: 'Ligne de construction : 2 clics (elle sert à l\'accroche)',
   decaler: 'Décaler une ligne de construction : touchez-la, puis le côté',
   prolonger: 'Prolonger une ligne jusqu\'à la ligne qu\'elle rencontre : touchez le bout',
-  ajuster: 'Ajuster : couper une ligne à la ligne qui la traverse (le morceau touché part)',
+  ajuster: 'Ajuster : touchez d\'abord la limite (une ligne du plan ou de construction), puis chaque ligne de construction à couper, sur le morceau à enlever',
   couper: 'Couper une ligne en deux à l\'endroit touché',
   effacer: 'Effacer une ligne de construction',
 };
@@ -32,12 +33,13 @@ const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message = () => {}, peutModifier = () => true, limites = () => [], orthoHote = null }) {
   // orthoHote() (facultatif) : l'appli a déjà son bouton Ortho (Plateformes) ; on suit le sien et le nôtre n'est pas montré.
   const orthoActif = () => (orthoHote ? Boolean(orthoHote()) : etat.ortho);
-  const etat = { outil: null, ortho: false, couleur: '#0891b2', distance: '1', debut: null, choisie: null, curseur: null };
+  const etat = { outil: null, ortho: false, couleur: '#0891b2', distance: '1', debut: null, choisie: null, curseur: null, limite: null };
 
   const toutes = () => lignes();
   const fin = () => {
     etat.debut = null;
     etat.choisie = null;
+    etat.limite = null; // 0.399.0 : Ajuster : la limite choisie ([[e, n], …])
   };
 
   function htmlBoutons() {
@@ -68,6 +70,7 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
     if (!o) return null;
     if (o === 'tracer') return etat.debut ? 'Construction : cliquez le 2e point.' : 'Construction : cliquez le 1er point.';
     if (o === 'decaler') return etat.choisie != null ? `Décaler de ${etat.distance || '?'} m : cliquez le côté.` : 'Décaler : touchez une ligne de construction.';
+    if (o === 'ajuster') return etat.limite ? 'Ajuster : touchez chaque ligne de construction à couper, sur le morceau à enlever.' : 'Ajuster : touchez d\'abord la limite (ligne jusqu\'où couper).';
     return `${NOMS[o]} : ${AIDES[o].split(':').slice(1).join(':').trim() || AIDES[o]}`;
   }
 
@@ -97,6 +100,7 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
       enregistrer();
       return true;
     }
+    if (o === 'ajuster') return clicAjuster(brut, tol);
     const proche = ligneProche(toutes(), brut, tol);
     if (o === 'decaler') {
       if (etat.choisie == null) {
@@ -129,10 +133,34 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
       toutes().splice(proche.i, 1, { ...ligne, p: morceaux[0] }, { ...ligne, id: nouvelId(), p: morceaux[1] });
     } else {
       const lim = autresLimites(proche.i, brut, tol * 200);
-      const res = o === 'prolonger' ? prolongerJusqua(ligne.p, brut, lim) : ajusterA(ligne.p, brut, lim);
-      if (!res) return (message(o === 'prolonger' ? 'Aucune ligne rencontrée en prolongeant.' : 'Aucune ligne ne traverse celle-ci.', 3000), true);
+      const res = prolongerJusqua(ligne.p, brut, lim);
+      if (!res) return (message('Aucune ligne rencontrée en prolongeant.', 3000), true);
       ligne.p = res;
     }
+    enregistrer();
+    return true;
+  }
+
+  /**
+   * Ajuster (0.399.0, demande du 02.12 : comme AutoCAD) : 1er toucher = la limite (ligne de construction ou ligne du plan) ;
+   * ensuite chaque toucher sur une ligne de construction enlève le morceau touché jusqu'à la limite. Retoucher Ajuster =
+   * changer de limite.
+   */
+  function clicAjuster(brut, tol) {
+    if (!etat.limite) {
+      const candidates = [...toutes(), ...(limites(brut, tol) ?? []).map((p) => ({ p }))];
+      const proche = ligneProche(candidates, brut, tol);
+      if (!proche) return (message('Touchez d\'abord la limite : une ligne du plan ou de construction.', 2500), true);
+      etat.limite = candidates[proche.i].p.map((q) => [...q]); // copie : la limite ne bouge pas si on la coupe ensuite
+      return true;
+    }
+    const proche = ligneProche(toutes(), brut, tol);
+    if (!proche) return (message('Touchez une ligne de construction, sur le morceau à enlever.', 2500), true);
+    const ligne = toutes()[proche.i];
+    const morceaux = ajusterAuxLimites(ligne.p, brut, [etat.limite]);
+    if (!morceaux) return (message('La limite ne traverse pas cette ligne (ni son prolongement).', 3000), true);
+    if (!peutModifier()) return true;
+    toutes().splice(proche.i, 1, { ...ligne, p: morceaux[0] }, ...morceaux.slice(1).map((m) => ({ ...ligne, id: nouvelId(), p: m })));
     enregistrer();
     return true;
   }
@@ -153,6 +181,17 @@ export function creerOutilsConstruction({ lignes, nouvelId, enregistrer, message
       ctx.lineWidth = l.id === etat.choisie ? 3 : 1.3;
       ctx.beginPath();
       l.p.forEach(([e, n], i) => {
+        const q = ecran(e, n);
+        i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
+      });
+      ctx.stroke();
+    }
+    if (etat.outil === 'ajuster' && etat.limite?.length >= 2) { // la limite choisie, en orange
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      etat.limite.forEach(([e, n], i) => {
         const q = ecran(e, n);
         i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
       });

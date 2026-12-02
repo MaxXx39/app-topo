@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.399.0 — Ajuster dans l'ordre d'AutoCAD : la limite d'abord, puis le morceau à enlever (demande du 02.12, toutes les applis)
+
+- **Plans de chantier** (Dessin › Modifier › Ajuster, Intermédiaire) : 1) cliquer la ou les limites (élément dessiné : ligne, bord de zone, bloc ; ou trait d'un plan DXF, en orange), Espace / Entrée ; 2) cliquer chaque ligne à couper **sur le morceau à enlever** (on peut en couper plusieurs ; Échap pour finir). Entre deux limites, le morceau du milieu part et la ligne devient 2 éléments (mêmes réglages). Avant : la ligne d'abord, puis la limite.
+- **Lignes de construction** (plan de Topo, Métré, Plateformes : brique commune `plan/outils-construction.js`) : même ordre : 1er toucher = la limite (en orange), puis chaque ligne de construction touchée perd le morceau touché. Retoucher « Ajuster » = changer de limite. Avant : un seul toucher, toutes les autres lignes servaient de limite.
+- Calcul commun `ajusterAuxLimites` (topo/modifier-plan.js) : coupe aux limites les plus proches de part et d'autre du clic ; une limite qui ne touche pas la ligne compte par son prolongement, seulement s'il n'y a aucune vraie coupe. Prolonger : inchangé (lignes d'abord). Tests `ajuster-limites.test.js`, essai d'écran `ajuster-chantier.ecran.js` (une ligne coupée de moitié à une limite).
+
 ## 0.398.0 — Utilisateurs : « Projets visibles » montre aussi les projets du Drive (retour de l'essai e16 du 02.12, Topo Bureau)
 
 - Matériel › Utilisateurs › « Choisir… » ne listait que les projets déjà ouverts sur cet appareil. Il liste maintenant aussi ceux de Google Drive (☁ = pas encore ouvert ici), rangés dans leurs dossiers ; un projet présent des deux côtés n'apparaît qu'une fois (`reunirProjetsVisibles`, materiel/utilisateurs.js ; la liste Drive vient de `partage.etat.projetsDrive`, donnée par main.js à l'ouverture de Matériel).

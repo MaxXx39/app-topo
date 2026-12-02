@@ -28,7 +28,7 @@ const ORANGE = '#ea580c';
  */
 export function creerVueChantier(conteneur, options) {
   const {
-    plans, points, planChantier, choisi, multi = () => [], groupe = () => null, survol = () => null, surbrillance = () => null, saisie, selection = () => [], accrocher = () => null, clic = () => {}, double = () => {}, bouge = () => {}, glisserObjet = null,
+    plans, points, planChantier, choisi, multi = () => [], groupe = () => null, survol = () => null, surbrillance = () => null, limitesChoisies = () => [], saisie, selection = () => [], accrocher = () => null, clic = () => {}, double = () => {}, bouge = () => {}, glisserObjet = null,
     bibliotheque = () => [], surfaces = () => [], apercu = () => null, etatFond = () => {},
   } = options;
   conteneur.classList.add('toile-chantier');
@@ -200,6 +200,19 @@ export function creerVueChantier(conteneur, options) {
         ctx.setLineDash([]);
         ctx.beginPath();
         ligneVisee.forEach(([e, n], i) => { const q = versEcran(e, n, vue); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
+        ctx.stroke();
+        ctx.restore();
+      }
+      // 0.399.0 : Ajuster : traits des plans (DXF, blocs) choisis comme limites, en orange
+      const limites = limitesChoisies();
+      if (limites.length) {
+        ctx.save();
+        ctx.strokeStyle = ORANGE;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        for (const l of limites) l.forEach(([e, n], i) => { const q = versEcran(e, n, vue); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
         ctx.stroke();
         ctx.restore();
       }
