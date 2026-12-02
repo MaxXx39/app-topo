@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.398.0 — Utilisateurs : « Projets visibles » montre aussi les projets du Drive (retour de l'essai e16 du 02.12, Topo Bureau)
+
+- Matériel › Utilisateurs › « Choisir… » ne listait que les projets déjà ouverts sur cet appareil. Il liste maintenant aussi ceux de Google Drive (☁ = pas encore ouvert ici), rangés dans leurs dossiers ; un projet présent des deux côtés n'apparaît qu'une fois (`reunirProjetsVisibles`, materiel/utilisateurs.js ; la liste Drive vient de `partage.etat.projetsDrive`, donnée par main.js à l'ouverture de Matériel).
+- La liste est relue à chaque ouverture de Matériel (avant : gardée jusqu'au redémarrage de l'appli). Drive non connecté : « ⚠ Drive non connecté : seulement les projets de cet appareil ».
+- Test `projets-visibles-drive.test.js`.
+
 ## 0.397.0 — Calage de plans : bandeau d'outils entier sur PC (demande « Bandeau calage » du 02.12, Topo Bureau)
 
 - Sur un PC (souris), le ruban de Caler / Nettoyer va **à la ligne** quand il ne tient pas, au lieu de défiler de côté : tous les outils restent visibles (les groupes « Axe plan reçu / Axe référence » en plus l'allongent). Tablettes tactiles : inchangé (une ligne qui défile). Topo Tablette Windows : déjà sur 2 lignes depuis la 0.322.0.

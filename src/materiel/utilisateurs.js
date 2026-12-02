@@ -13,24 +13,48 @@ import { titreProjet } from '../projet/projet.js';
 const lire = () => nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []);
 const ecrire = (liste) => ecrireListesPartagees({ ...lireListesPartagees(), utilisateurs: nettoyerUtilisateurs(liste) });
 
-// Projets de cet appareil, lus une fois à l'ouverture de l'onglet pour la fenêtre « Projets visibles ». Un projet à
-// plusieurs affaires donne une entrée par affaire (chacune a son dossier), mais la case coche le projet entier (son id).
+// Projets pour la fenêtre « Projets visibles » : ceux de cet appareil ET ceux de Google Drive (0.398.0, retour du 02.12 sur
+// Topo Bureau : « je ne vois que les projets déjà ouverts sur mon PC »). Un projet à plusieurs affaires donne une entrée par
+// affaire (chacune a son dossier), mais la case coche le projet entier (son id). Relus à chaque ouverture de Matériel.
 let projetsConnus = null;
+let driveDeMateriel = () => ({ connecte: false, projets: [] });
+
+/** Donné par main.js à l'ouverture de Matériel : () => { connecte, projets: liste du Drive [{ projetId, titre }] }. */
+export function definirProjetsDrive(fn) {
+  driveDeMateriel = typeof fn === 'function' ? fn : () => ({ connecte: false, projets: [] });
+  projetsConnus = null; // relire (projets ajoutés depuis la dernière fois)
+}
+
+/**
+ * Projets de l'appareil (résumés de stockage) + ceux de Drive absents de l'appareil (☁), triés par nom :
+ * [{ id, nom, cleDossier?, drive? }]. Un projet présent des deux côtés n'apparaît qu'une fois (celui de l'appareil).
+ */
+export function reunirProjetsVisibles(locaux, projetsDrive = []) {
+  const liste = (locaux ?? []).flatMap((p) => {
+    const affaires = Array.isArray(p.affaires) ? p.affaires : [];
+    const lieu = String(p.cartouche?.lieu ?? '').trim();
+    let nom;
+    try { nom = titreProjet(p); } catch { nom = p.nom || p.id; }
+    return affaires.length > 1
+      ? affaires.map((a) => ({ id: p.id, cleDossier: `${p.id}#${a.id}`, nom: [a.numero, lieu].filter(Boolean).join(' - ') || nom }))
+      : [{ id: p.id, nom }];
+  });
+  const ids = new Set(liste.map((p) => p.id));
+  for (const d of projetsDrive ?? []) {
+    if (!d?.projetId || ids.has(d.projetId)) continue;
+    ids.add(d.projetId);
+    liste.push({ id: d.projetId, nom: d.titre || d.projetId, drive: true });
+  }
+  return liste.sort((x, y) => x.nom.localeCompare(y.nom, 'fr', { numeric: true }));
+}
+
 function chargerProjets(redessiner) {
   if (projetsConnus) return;
   projetsConnus = [];
   listerProjets().then((l) => {
-    projetsConnus = (l ?? []).flatMap((p) => {
-      const affaires = Array.isArray(p.affaires) ? p.affaires : [];
-      const lieu = String(p.cartouche?.lieu ?? '').trim();
-      let nom;
-      try { nom = titreProjet(p); } catch { nom = p.nom || p.id; }
-      return affaires.length > 1
-        ? affaires.map((a) => ({ id: p.id, cleDossier: `${p.id}#${a.id}`, nom: [a.numero, lieu].filter(Boolean).join(' - ') || nom }))
-        : [{ id: p.id, nom }];
-    }).sort((x, y) => x.nom.localeCompare(y.nom, 'fr', { numeric: true }));
+    projetsConnus = reunirProjetsVisibles(l, driveDeMateriel().projets);
     redessiner?.();
-  }).catch(() => { projetsConnus = []; });
+  }).catch(() => { projetsConnus = reunirProjetsVisibles([], driveDeMateriel().projets); });
 }
 
 /** Dossiers et leurs projets (un projet une seule fois par dossier) pour la fenêtre. */
@@ -59,8 +83,9 @@ function ouvrirProjetsVisibles(id, redessiner) {
       <ul class="pv-dossiers">${groupes.map((g) => `<li>
         <div class="pv-ligne-dossier"><button type="button" class="pv-ouvrir" data-pv-ouvrir="${echapper(g.id)}" aria-expanded="${ouverts.has(g.id)}" aria-label="${ouverts.has(g.id) ? 'Replier' : 'Déplier'} ${echapper(g.nom)}" ${g.projets.length ? '' : 'disabled'}>${ouverts.has(g.id) ? '▾' : '▸'}</button>
           <label class="case"><input type="checkbox" data-pv-dossier="${echapper(g.id)}" ${etat.dossiers[g.id] === 'tout' ? 'checked' : ''} ${etat.dossiers[g.id] === 'partiel' ? 'data-partiel' : ''}> 📁 ${echapper(g.nom)} <span class="aide">(${g.projets.length})</span></label></div>
-        ${ouverts.has(g.id) ? `<ul class="pv-projets">${g.projets.map((p) => `<li><label class="case"><input type="checkbox" data-pv-projet="${echapper(p.id)}" data-pv-dans="${echapper(g.id)}" ${etat.projets.has(p.id) ? 'checked' : ''}> ${echapper(p.nom)}</label></li>`).join('')}</ul>` : ''}
-      </li>`).join('') || '<li class="aide">Aucun projet sur cet appareil.</li>'}</ul>
+        ${ouverts.has(g.id) ? `<ul class="pv-projets">${g.projets.map((p) => `<li><label class="case"><input type="checkbox" data-pv-projet="${echapper(p.id)}" data-pv-dans="${echapper(g.id)}" ${etat.projets.has(p.id) ? 'checked' : ''}> ${p.drive ? '<span title="Sur Google Drive, pas encore ouvert sur cet appareil">☁</span> ' : ''}${echapper(p.nom)}</label></li>`).join('')}</ul>` : ''}
+      </li>`).join('') || '<li class="aide">Aucun projet.</li>'}</ul>
+      ${driveDeMateriel().connecte ? '' : '<p class="aide">⚠ Drive non connecté : seulement les projets de cet appareil.</p>'}
       <div class="boutons-fenetre"><button type="button" class="bouton" data-pv-fermer>Fermer</button></div>`;
     for (const c of fenetre.querySelectorAll('[data-partiel]')) c.indeterminate = true;
   };

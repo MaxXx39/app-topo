@@ -2043,6 +2043,7 @@ function ouvrirMateriel() {
       ...(await stockage.listerProjets()).map(titreProjet),
       ...(partage?.etat.projetsDrive ?? []).map((p) => p.titre).filter(Boolean),
     ])],
+    projetsDrive: () => ({ connecte: Boolean(partage?.etat.connecte), projets: partage?.etat.connecte ? partage.etat.projetsDrive ?? [] : [] }),
     quandRetour: () => navigation.ouvrirPage(),
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
     enregistrer: enregistrerFichier,
