@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.412.0 — Topo Bureau : la 3D dans une fenêtre à part (demande n° 68)
+
+- **Topo Bureau (et Topo Tablette Windows) : « Autre fenêtre » de la 3D** (n° 68, même mode que la fenêtre 3D) : Topo Bureau envoyait toute nouvelle fenêtre vers le navigateur ; la fenêtre 3D (vide au départ) était donc refusée (« le navigateur a bloqué… »). Maintenant une fenêtre vide demandée par l'appli s'ouvre dans Topo (vraie fenêtre Windows, à glisser sur le 2e écran), avec les mêmes fichiers de l'appli ; elle se ferme avec Topo. Les liens vers d'autres sites s'ouvrent toujours dans le navigateur. `OuvrirFenetreAnnexe` dans `windows/Topo/Fenetre.cs`. La page voit aussi quand cette fenêtre est fermée (`w.closed`, `vue3d/fenetre.js`). Pas de Windows ici : compilé et essayé seulement par `windows.yml` et sur le PC.
+
 ## 0.411.0 — Bulles Base, cadastre et bâtiments en un seul plan, cadastre sans numéros, zone à garder modifiable, mâts réglables (demandes n° 46, 59, 60, 61, 62)
 
 - **Bulles d'aide en Base** (n° 46) : les 11 textes courts validés le 03.12 (V19 à V29 : Applications, Projets, Drive, Lever, Levé chantier, Implanter, Contrôle, Plan, Corrections RTK, Hauteur de canne, Exporter) sont montrés à la place de la bulle normale quand la tablette est en Base (`TEXTES_AIDE_BASE`, `texteAide(cle, base)` dans `aide/textes.js`). Tests `aide-base.test.js`, essai d'écran `aide-base.ecran.js`.

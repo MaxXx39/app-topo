@@ -264,12 +264,21 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     fenetre.removeAttribute('style');
     fenetre.querySelector('[data-action="autre-fenetre"]')?.remove();
     doc.body.append(doc.adoptNode(fenetre));
-    w.addEventListener('pagehide', () => {
+    const quandFermee = () => {
       if (autreFenetre === w) {
         autreFenetre = null;
         fermer();
       }
-    });
+    };
+    w.addEventListener('pagehide', quandFermee);
+    // 0.412.0 (n° 68) : Topo Bureau ne prévient pas toujours (« pagehide ») quand on ferme la fenêtre : on regarde aussi.
+    const veille = setInterval(() => {
+      if (autreFenetre !== w) clearInterval(veille);
+      else if (w.closed) {
+        clearInterval(veille);
+        quandFermee();
+      }
+    }, 1000);
     ouvrir();
   }
 
