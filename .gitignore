@@ -16,3 +16,4 @@ windows/**/obj/
 test-results/
 playwright-report/
 .rendu/
+tests-ecran/tmp/

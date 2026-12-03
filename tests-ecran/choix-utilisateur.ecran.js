@@ -53,7 +53,6 @@ test('Qui utilise Topo ? : le clavier de Topo ne cache pas les personnes trouvé
   await expect(trouve).toBeVisible();
   const bas = (await trouve.boundingBox()).y + (await trouve.boundingBox()).height;
   const haut = (await clavier.boundingBox()).y;
-  await page.screenshot({ path: 'tests-ecran/tmp/clavier-utilisateur.png' });
   expect(bas).toBeLessThanOrEqual(haut);
   await trouve.click();
   const app = await page.evaluate(() => JSON.parse(localStorage.getItem('topo-appareil')));
