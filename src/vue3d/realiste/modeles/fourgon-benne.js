@@ -6,6 +6,7 @@ import { MAT, peinture, grilleFentes } from '../matieres.js';
 import { groupe, boite, profil, cylindre, coque, sectionZ, tube, patiner } from '../formes.js';
 import { roue, retroviseur, feuArriere, gyrophare, verin } from '../pieces.js';
 import { gardeBoue, arcProfil, toleProfil } from './commun-lot-a.js';
+import { peau } from './voiture.js';
 
 function creer({ couleur = '#f2f2ee' } = {}) {
   const g = new THREE.Group();
@@ -23,7 +24,8 @@ function creer({ couleur = '#f2f2ee' } = {}) {
 
   // ---------------------------------------------------------------- cabine : bas de caisse + capot (galbés), pavillon vitré
   const cab = groupe(g, 0, 0, 0, 'cabine');
-  coque(cab, [sectionZ(2.8, 0, 0.78, 1.7, 0.5, 0.12), sectionZ(2.7, 0, 0.84, 1.92, 0.72, 0.14), sectionZ(2.3, 0, 0.9, 2.0, 0.92, 0.12), sectionZ(2.05, 0, 0.92, 2.0, 1.0, 0.08), sectionZ(0.72, 0, 0.92, 2.0, 1.0, 0.06)], C);
+  // bas de caisse troué autour des roues avant (on voit toute la roue), lèvre noire autour du trou
+  peau(cab, [sectionZ(2.8, 0, 0.78, 1.7, 0.5, 0.12), sectionZ(2.7, 0, 0.84, 1.92, 0.72, 0.14), sectionZ(2.3, 0, 0.9, 2.0, 0.92, 0.12), sectionZ(2.05, 0, 0.92, 2.0, 1.0, 0.08), sectionZ(1.3, 0, 0.92, 2.0, 1.0, 0.07), sectionZ(0.72, 0, 0.92, 2.0, 1.0, 0.06)], () => C, 110, 64, [{ z: ZAV, y: R, r: R + 0.08, de: 0, a: 99 }]);
   coque(cab, [sectionZ(2.1, 0, 1.44, 1.9, 0.06, 0.03), sectionZ(1.86, 0, 1.64, 1.88, 0.46, 0.12), sectionZ(1.62, 0, 1.84, 1.84, 0.86, 0.16), sectionZ(1.2, 0, 1.86, 1.84, 0.9, 0.16), sectionZ(0.72, 0, 1.85, 1.84, 0.88, 0.14)], C).userData.piece = 'pavillon';
   profil(cab, [[2.16, 1.5], [1.75, 2.16], [1.71, 2.14], [2.12, 1.48]], 1.62, V, { arrondi: 0.01 }).userData.piece = 'pare-brise';
   for (const s of [-1, 1]) {
@@ -31,10 +33,8 @@ function creer({ couleur = '#f2f2ee' } = {}) {
     boite(cab, 0.02, 0.6, 0.2, V, s * 0.925, 1.8, 0.92, 0.03); // petite vitre arrière de côté
     boite(cab, 0.012, 0.92, 0.012, MAT.ombre, s * 1.002, 0.94, 1.02, 0.002).userData.plan = false; boite(cab, 0.012, 0.92, 0.012, MAT.ombre, s * 1.002, 0.94, 2.02, 0.002).userData.plan = false; // joints de porte
     boite(cab, 0.03, 0.03, 0.14, P, s * 1.005, 1.25, 1.14, 0.008).userData.plan = false; // poignée
-    // passage de roue : creux sombre découpé dans l'aile, bordé d'un élargisseur noir épais
-    profil(cab, arcProfil(ZAV, R, R + 0.09, 0, 180, 20), 0.3, MAT.ombre, { x: s * 0.86, arrondi: 0.002 }).userData.plan = false;
-    profil(cab, toleProfil(arcProfil(ZAV, R, R + 0.09, -6, 186, 22), 0.05), 0.07, P, { x: s * 0.99, arrondi: 0.01 }).userData.plan = false;
-    boite(cab, 0.04, 0.14, 1.3, P, s * 0.99, 0.5, 1.2, 0.02).userData.plan = false; // bas de caisse + marchepied
+    profil(cab, toleProfil(arcProfil(ZAV, R, R + 0.082, 0, 180, 24), 0.02), 0.4, MAT.ombre, { x: s * 0.78, arrondi: 0.002 }).userData.plan = false; // coquille du passage de roue
+    boite(cab, 0.04, 0.14, 0.6, P, s * 0.99, 0.5, 1.03, 0.02).userData.plan = false; // bas de caisse + marchepied
     const ph = boite(cab, 0.34, 0.2, 0.1, MAT.phare, s * 0.72, 0.98, 2.76, 0.04); ph.rotation.y = s * 0.3; // phare
     boite(cab, 0.1, 0.07, 0.04, MAT.clignotant, s * 0.93, 0.98, 2.56, 0.01).userData.plan = false;
     boite(cab, 0.16, 0.08, 0.04, MAT.phare, s * 0.7, 0.5, 2.86, 0.02).userData.plan = false; // antibrouillard

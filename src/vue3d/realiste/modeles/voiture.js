@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { MAT, peinture } from '../matieres.js';
 import { ajouter, boite, cylindre, profil, barre, tube, sphere, patiner } from '../formes.js';
 import { roue } from '../pieces.js';
-import { arcProfil } from './commun-lot-a.js';
+import { arcProfil, toleProfil } from './commun-lot-a.js';
 
 // coupes de la caisse : [z, bas, demi-largeur, hauteur du flanc (ceinture), hauteur au milieu (capot, hayon)]
 const CAISSE = [[2.04, 0.34, 0.5, 0.56, 0.6], [1.97, 0.24, 0.72, 0.66, 0.71], [1.75, 0.19, 0.83, 0.74, 0.81], [1.3, 0.18, 0.865, 0.81, 0.89], [0.92, 0.18, 0.865, 0.88, 0.95],
@@ -24,9 +24,12 @@ const coupeVitrage = ([z, b, lb, t, lt]) => [[0, b - 0.04, z], [lb, b - 0.04, z]
  * Peau lisse tendue sur des coupes (chacune : même nombre de points [x, y, z]) : les coupes sont d'abord multipliées en
  * long (N) et en travers (M) par des courbes, puis chaque petit carreau va à la matière choisie par matiere(u, z, y) :
  * u = place autour de la coupe, comptée en points de la coupe d'origine (0 = bas au milieu, puis le côté droit…).
+ * trous : [{ z, y, r, de, a }] = trous ronds dans le flanc (passages de roue), centre (z, y), rayon r, pour les points de
+ * la coupe d'origine de « de » à « a » (comptés des deux côtés) : les points tombés dans le rond sont ramenés sur son bord
+ * (bord bien rond), les carreaux entièrement dedans sont retirés.
  * Les vitres, les phares et les feux sont ainsi des morceaux de la même surface : pas de pièce posée dessus.
  */
-function peau(parent, coupes, matiere, N = 80, M = 72) {
+export function peau(parent, coupes, matiere, N = 80, M = 72, trous = []) {
   const n = coupes[0].length;
   const v3 = (p) => new THREE.Vector3(p[0], p[1], p[2]);
   const longues = Array.from({ length: n }, (_, k) => new THREE.CatmullRomCurve3(coupes.map((c) => v3(c[k])), false, 'centripetal'));
@@ -34,6 +37,14 @@ function peau(parent, coupes, matiere, N = 80, M = 72) {
   for (let i = 0; i < N; i++) {
     const tour = new THREE.CatmullRomCurve3(longues.map((c) => c.getPoint(i / (N - 1))), true, 'centripetal');
     for (let j = 0; j < M; j++) P.push(tour.getPoint(j / M));
+  }
+  const dedans = new Uint8Array(N * M);
+  for (const t of trous) for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+    const k = Math.min(j, M - j) / M * n, p = P[i * M + j], d = Math.hypot(p.z - t.z, p.y - t.y);
+    if (k < t.de || k > t.a || d >= t.r) continue;
+    dedans[i * M + j] = 1;
+    if (p.y < t.y) p.z = t.z + Math.sign(p.z - t.z || 1) * Math.sqrt(t.r * t.r - (p.y - t.y) ** 2); // sous l'axe de la roue : on s'écarte à l'horizontale (rien ne descend sous la caisse)
+    else if (d > 1e-6) { p.z = t.z + ((p.z - t.z) * t.r) / d; p.y = t.y + ((p.y - t.y) * t.r) / d; }
   }
   const centre = (i) => { const c = new THREE.Vector3(); for (let j = 0; j < M; j++) c.add(P[i * M + j]); return c.divideScalar(M); };
   P.push(centre(0), centre(N - 1));
@@ -43,6 +54,7 @@ function peau(parent, coupes, matiere, N = 80, M = 72) {
   for (let i = 0; i < N - 1; i++) for (let j = 0; j < M; j++) {
     const a = i * M + j, b = i * M + ((j + 1) % M), c = a + M, d = b + M;
     const m = matiere(((j + 0.5) / M) * n, (P[a].z + P[d].z) / 2, (P[a].y + P[d].y) / 2);
+    if (!m || (dedans[a] && dedans[b] && dedans[c] && dedans[d])) continue;
     tri(m, a, d, b); tri(m, a, c, d);
   }
   const m0 = matiere(0, P[0].z, 0), m1 = matiere(0, P[(N - 1) * M].z, 0);
@@ -62,7 +74,9 @@ export function creerVoiture({ couleur = '#9ea3a8' } = {}) {
   const PH = peinture('#2a3036', { rugosite: 0.04, vernis: 1, genre2D: 'verre' }), FR = MAT.feuRouge;
   for (const z of [ZAV, ZAR]) for (const s of [-1, 1]) {
     roue(g, R, 0.2, s * 0.765, z, { cote: s, sculpture: 'route', jante: 'voiture' });
-    profil(g, arcProfil(z, R, R + 0.055, 0, 180, 20), 0.3, O, { x: s * 0.725, arrondi: 0.002 }).userData.plan = false; // creux du passage de roue
+    // passage de roue : la caisse est trouée autour de la roue (voir peau), une lèvre peinte borde le trou, une coquille sombre le ferme au fond
+    profil(g, toleProfil(arcProfil(z, R, R + 0.062, 0, 180, 24), 0.02), 0.36, O, { x: s * 0.68, arrondi: 0.002 }).userData.plan = false;
+    profil(g, arcProfil(z, R, R + 0.08, 0, 180, 20), 0.02, O, { x: s * 0.5, arrondi: 0.002 }).userData.plan = false;
   }
   const sym = (u, n) => Math.min(u, n - u); // même règle des deux côtés de la voiture
   // caisse : phares étirés sur l'épaule avant, bandeau noir entre eux, bas de boucliers noirs, feux arrière en amande
@@ -75,7 +89,7 @@ export function creerVoiture({ couleur = '#9ea3a8' } = {}) {
     if (z < -1.96 && k < 2.3 && k > 0.4) return P;
     if (k < 1.4 && Math.abs(z) < 1.9) return O;
     return C;
-  }).forEach((m) => { m.userData.piece = 'caisse'; });
+  }, 110, 72, [ZAV, ZAR].map((z) => ({ z, y: R, r: R + 0.06, de: 0.5, a: 5 }))).forEach((m) => { m.userData.piece = 'caisse'; });
   // pavillon : pare-brise, vitres de côté et lunette sombres ; toit, montants et custodes peints
   peau(g, VITRAGE.map(coupeVitrage), (u, z) => {
     const k = sym(u, 12);
