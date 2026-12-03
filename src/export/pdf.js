@@ -1003,8 +1003,8 @@ export function dessinerCartouche(doc, cartouche) {
   const r = miseCommune();
   if (r) {
     if (!r.cartoucheActif) return;
-    const { cartouche: K, texteCartouche: T } = boitesCartoucheCommun(r);
-    return cartoucheCommun(doc, K, T, tailleElements(PAGE), r, champsDuCartouche(cartouche, r, texteFormat()));
+    const { cartouche: K, texteCartouche: T, kc } = boitesCartoucheCommun(r);
+    return cartoucheCommun(doc, K, T, kc, r, champsDuCartouche(cartouche, r, texteFormat()));
   }
   const x = COLONNE.x;
   // Cartouche en bas à droite

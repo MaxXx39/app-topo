@@ -4,7 +4,7 @@
 // que Plans de chantier (topo/feuille-chantier.js, plans-chantier/feuille.js), mais en vrais traits (export/crayon-pdf.js).
 // Calculs sans écran. Unités : mm de papier.
 import { texteDuPoint } from './chantier.js';
-import { reglagesElements, cartouchePersoDe, texteCartoucheDe, titrePageDe, listeLogos, hauteurTitrePage, hauteurTexteCartouche } from './feuille-chantier.js';
+import { reglagesElements, cartouchePersoDe, texteCartoucheDe, titrePageDe, listeLogos, hauteurTitrePage, hauteurTexteCartouche, tailleCartouche } from './feuille-chantier.js';
 
 /** Réglages complétés de la mise en page du projet (valeurs de départ pour ce qui manque). */
 export function reglagesMiseEnPage(projet) {
@@ -64,11 +64,15 @@ export const tailleElements = (page) => Math.max(page.largeur, page.hauteur) / 4
  * { cartouche, texteCartouche (ou null), haut (mm : la colonne s'arrête là) }. k : taille des éléments.
  */
 export function cartoucheEnColonne({ x, largeur, hauteurPage, marge }, k, r) {
-  const h = 36 * k;
-  const cartouche = { x, y: hauteurPage - marge - h, l: largeur, h };
-  const ex = hauteurTexteCartouche(r.texteCartouche, k);
-  const texteCartouche = ex ? { x, y: cartouche.y - ex, l: largeur, h: ex } : null;
-  return { cartouche, texteCartouche, haut: cartouche.y - ex };
+  // 0.409.0 (n° 44) : « taille A4 » : cartouche plus petit, collé à droite de la colonne
+  const kc = tailleCartouche(k, r.cartoucheA4);
+  const l = largeur * (kc / k);
+  const xc = x + largeur - l;
+  const h = 36 * kc;
+  const cartouche = { x: xc, y: hauteurPage - marge - h, l, h };
+  const ex = hauteurTexteCartouche(r.texteCartouche, kc);
+  const texteCartouche = ex ? { x: xc, y: cartouche.y - ex, l, h: ex } : null;
+  return { cartouche, texteCartouche, haut: cartouche.y - ex, kc };
 }
 
 /** Bandeau du titre posé en haut du cadre du plan { x, y, largeur, hauteur } (ou null si le titre n'est pas actif). */

@@ -151,7 +151,8 @@ export async function fabriquerExport({ format, selection, categories, conteneur
       tousLesPoints.push(...pointsContours, ...surfaces.flatMap((s) => (s.triangles ?? []).flat()), ...d.dessins.flatMap((x) => x.points ?? []));
     }
     // Plans du projet (DXF calés, dessin DAO, bâtiments) : leurs calques gardent leur nom.
-    for (const e of categories.find((c) => c.cle === 'fond')?.elements ?? []) {
+    // 0.409.0 : et les plans calés (catégorie à part, n° 57).
+    for (const e of categories.filter((c) => c.cle === 'fond' || c.cle === 'cales').flatMap((c) => c.elements ?? [])) {
       if (!selection.has(e.id) || !e.plan) continue;
       const plan = sources.planDxf(e.id);
       if (!plan?.texte) continue;

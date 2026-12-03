@@ -2,7 +2,7 @@
 // échelle, avec titre, bord et fond au choix ; un repère (rectangle ou cercle + lettre) sur le plan principal montre d'où vient le détail.
 // Rangés dans `plan.feuille.details` [{ id, lettre, titre, centre [est, nord], echelle, forme ('rectangle' | 'rond'), fw, fh (taille,
 // fractions du cadre du plan), pos { fx, fy }, bord { epaisseur (mm), couleur, trait ('continu' | 'tirets') }, fond ('blanc' | 'photo'
-// | 'carte' | 'aucun'), plans (null = comme la feuille, sinon liste d'ids de plans), repere (bool) }].
+// | 'carte' | 'aucun'), plans (null = comme la feuille, sinon liste d'ids de plans), repere (bool), facteurTexte (× textes, 0.409.0) }].
 
 export const MAX_DETAILS = 2;
 // 0.370.0 : un cadre peut aussi montrer une COUPE DU PROJET (fenêtre Coupe du plan) : sorte 'coupe', coupeId = id de la coupe
@@ -37,6 +37,8 @@ export function detailDe(d = {}, rang = 0) {
     fond: FONDS_DETAIL.some(([c]) => c === d.fond) ? d.fond : 'blanc',
     plans: Array.isArray(d.plans) ? d.plans : null,
     repere: d.repere !== false,
+    // 0.409.0 (demande n° 58) : multiplicateur des textes du détail (× 0,25 à × 8, 1 = comme le plan principal).
+    facteurTexte: borne(d.facteurTexte, 0.25, 8, 1),
   };
 }
 

@@ -10,7 +10,7 @@ import { dessinerFondSwisstopo, attendreTuiles } from './tuiles.js';
 import { repereDuDetail } from '../topo/details-feuille.js';
 import { preparerDessinCoupe } from '../coupes/dessin.js';
 import { dessinerCoupeCanvas } from '../coupes/canvas.js';
-import { ganttPhases, datesDePhase, metresParMm, styleLigne, couleurObjet, opaciteZone, bordsDesTriangles, contourZoneMm } from '../topo/plan-chantier.js';
+import { ganttPhases, datesDePhase, metresParMm, styleLigne, couleurObjet, opaciteZone, bordsDesTriangles, contourZoneMm, TAILLE_TEXTE_MM } from '../topo/plan-chantier.js';
 import {
   miseEnPageFeuille, optionsMiseEnPage, cadreSituation, etendueDuCadre, echelleDeSituation, pagesDeLaFeuille, objetsDeLaPage, elementsLegende, vueDuCadre, barreDeLaFeuille, textesCartouche,
   reglagesFeuille, FORMATS_FEUILLE, nomChantierCartouche, hauteurTexteCartouche, texteTitrePage, zonesTitrePage, taillePourTitre,
@@ -241,8 +241,8 @@ export function dessinerPage(ctx, donnees, prep, pxParMm, { avecTextes = true, l
   // --- Cartouche : logo à gauche, textes à droite (0.337.0 : facultatif).
   const K = mise.cartouche;
   if (!prep.r.cartoucheActif) { ctx.restore(); return prep; }
-  dessinerCartouche(ctx, s, K, mise.k, prep.r, prep.champs, logos, texte);
-  if (mise.texteCartouche) dessinerTexteCartouche(ctx, s, mise.texteCartouche, mise.k, prep.r.texteCartouche, texte);
+  dessinerCartouche(ctx, s, K, mise.kc ?? mise.k, prep.r, prep.champs, logos, texte);
+  if (mise.texteCartouche) dessinerTexteCartouche(ctx, s, mise.texteCartouche, mise.kc ?? mise.k, prep.r.texteCartouche, texte);
   ctx.restore();
   return prep;
 }
@@ -368,7 +368,9 @@ function dessinerDetail(ctx, donnees, prep, s, det, B, texte, quandTuile) {
   const plansDet = det.plans ? (donnees.plansTous ?? donnees.plans).filter((x) => det.plans.includes(x.id)) : (prep.plans ?? donnees.plans);
   dessinerContenuDuPlan(ctx, vueD, plan, donnees, plansDet, s, fond, quandTuile);
   // Les éléments dessinés, à l'échelle du détail (les épaisseurs et textes en mm de papier restent ceux du papier).
-  dessinerObjets({ ctx, vue: vueD, pc: { ...plan, echelle: det.echelle }, bib, mm: s }, prep.objets);
+  // 0.409.0 (demande n° 58, Essai 10) : multiplicateur des textes propre au détail (textes, cotes, textes des symboles).
+  const f = det.facteurTexte ?? 1;
+  dessinerObjets({ ctx, vue: vueD, pc: { ...plan, echelle: det.echelle, tailleTexteMm: (plan.tailleTexteMm ?? TAILLE_TEXTE_MM) * f }, bib, mm: s, facteurTexte: f }, prep.objets);
   ctx.restore();
   // Bord
   ctx.save();

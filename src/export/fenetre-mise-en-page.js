@@ -52,6 +52,7 @@ export function ouvrirMiseEnPage({ projet, modifie, message = () => {}, lectureS
           <button type="button" class="bouton-lien" data-action-mp="gabarit-supprimer">Supprimer</button></div>
         <button type="button" class="bouton-secondaire" data-action-mp="gabarit-enregistrer">＋ Enregistrer cette mise en page comme gabarit</button>`)}
       ${section('cartouche', 'Cartouche', `${caseC('cartoucheActif', r.cartoucheActif, 'Cartouche sur la feuille')}
+        ${caseC('cartoucheA4', r.cartoucheA4, 'Taille A4 sur les grandes feuilles')}
         ${champ('Affaire - désignation (vide = celle du projet)', `<input type="text" data-mp="chantier" value="${echapper(r.chantier)}" maxlength="120">`)}
         ${champ('Titre du plan (vide = celui de l\'export)', `<input type="text" data-mp="titre" value="${echapper(r.titre)}" maxlength="120">`)}
         <div class="ligne-mp">${champ('Indice', `<input type="text" data-mp="indice" value="${echapper(r.indice)}" maxlength="8">`)}${champ('Dessiné par', `<input type="text" data-mp="auteur" value="${echapper(r.auteur)}" maxlength="60">`)}</div>

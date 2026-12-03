@@ -288,7 +288,7 @@ function dessinerSurvolsGrues(d, objets) {
       if (!milieu) continue;
       const q = ecran(milieu);
       const texte = (z.etiquette ?? '').trim() || 'Zone de non survol grue';
-      plaque(ctx, `${texte}${Number(z.marge) > 0 ? ` (marge ${Number(z.marge).toFixed(2)} m)` : ''}`, q.x, q.y, Math.max(9, 2.5 * d.mm), 800, couleurZone);
+      plaque(ctx, `${texte}${Number(z.marge) > 0 ? ` (marge ${Number(z.marge).toFixed(2)} m)` : ''}`, q.x, q.y, Math.max(9, 2.5 * d.mm * (d.facteurTexte ?? 1)), 800, couleurZone);
     }
   }
   const donnees = zones.map((z) => ({ points: z.points, marge: Number(z.marge) || 0 }));
@@ -322,7 +322,7 @@ function dessinerSurvolsGrues(d, objets) {
         ctx.lineTo(p.x, p.y);
         ctx.stroke();
         // 0.384.0 : angles écrits seulement si la case « Angles du survol interdit » de la grue est cochée (décochée au départ)
-        if (o.anglesSurvol) plaque(ctx, `${azimutDe(a).toFixed(0)}°`, p.x, p.y, Math.max(8, 2 * d.mm), 700, '#b91c1c');
+        if (o.anglesSurvol) plaque(ctx, `${azimutDe(a).toFixed(0)}°`, p.x, p.y, Math.max(8, 2 * d.mm * (d.facteurTexte ?? 1)), 700, '#b91c1c');
       }
     }
     ctx.setLineDash([]);
@@ -378,7 +378,7 @@ export function dessinerObjet(d, o) {
     if (o.tasH > 0 && o.afficherVolume) parties.push(`V ${Math.round(volumeDuTas(o.points, o.tasH, o.tasTalus ?? TAS_TALUS).volume).toLocaleString('fr-CH')} m³`);
     if (parties.length) {
       const c = ecran(ancreEtiquette(o)); // 0.320.5 : texte déplaçable par sa poignée
-      plaque(ctx, parties.join(' · '), c.x, c.y, Math.min(22, Math.max(10, 3 * mm)));
+      plaque(ctx, parties.join(' · '), c.x, c.y, Math.min(22 * (d.facteurTexte ?? 1), Math.max(10, 3 * mm * (d.facteurTexte ?? 1))));
     }
   } else if (o.type === 'ligne') {
     dessinerLigne(ctx, o.points.map((p) => { const q = ecran(p); return [q.x, q.y]; }), styleLigne(o.style), couleur, mm, o, e);
@@ -554,7 +554,7 @@ export function dessinerObjet(d, o) {
     ctx.restore();
   } else if (o.type === 'texte') {
     const q = ecran(o.point);
-    const h = Math.max(9, (o.taille ?? 1) * e);
+    const h = Math.max(9, (o.taille ?? 1) * e * (d.facteurTexte ?? 1)); // 0.409.0 (n° 58) : textes agrandis dans un détail
     const { w, h: hauteur, bas, ep } = plaqueTexte(ctx, o, q.x, q.y, h, couleur, e, mm);
     if (o.repere) dessinerRepere(d, o, q, w, hauteur, bas, ep);
   }

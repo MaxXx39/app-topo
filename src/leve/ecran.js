@@ -842,7 +842,7 @@ export function creerEcranLeve(conteneur, actions) {
           ${imp.choix.ifc ? htmlFaceIfc(imp.choix.ifc) : ''}
           <div class="champs-implantation">
             <label>Nom<input type="text" data-champ="nom-implantation" value="${echapper(imp.nomPropose)}" autocomplete="off" autocapitalize="characters" /></label>
-            <label>Altitude<input type="text" inputmode="decimal" data-champ="altitude-implantation" value="${imp.choix.altitude != null ? imp.choix.altitude.toFixed(3) : ''}" placeholder="facultative" /></label>
+            <label>Altitude<input type="text" inputmode="decimal" data-champ="altitude-implantation" ${altitudeFigee()} value="${imp.choix.altitude != null ? imp.choix.altitude.toFixed(3) : ''}" placeholder="facultative" /></label>
           </div>
           <div class="ligne-outils">
             <button type="button" class="bouton bouton-implanter" data-action="implanterChoix">
@@ -1076,10 +1076,15 @@ export function creerEcranLeve(conteneur, actions) {
     return `<div class="altitudes-bouts">${altitude(l.debut, 'debut')}${altitude(l.fin, 'fin')}</div>`;
   }
 
+  /** 0.409.0 (demande n° 49) : en Base, l'altitude du point à implanter est seulement visible (pas de faute de frappe qui change « Monter / Descendre »). */
+  function altitudeFigee() {
+    return estModeBase() ? 'readonly tabindex="-1" class="champ-fige" title="Altitude du point : pas modifiable en Base"' : '';
+  }
+
   /** Point implanté : coordonnées et altitude, sur une ligne. */
   function detailPoint() {
     const c = cibleGuidee();
-    return `<div class="ligne-cible"><p class="coordonnees-cible">${donnees.mode === 'autocontrole' ? `<span class="coord-en">E ${formaterNombre(c.est)} · N ${formaterNombre(c.nord)}</span>` : ''}${donnees.mode === 'autocontrole' ? (c.altitude != null ? `<span class="coord-h">H ${formaterNombre(c.altitude)}</span>` : '') : `<label class="coord-h">H<input type="text" inputmode="decimal" data-champ="altitude-cible" value="${c.altitude != null ? c.altitude.toFixed(3) : ''}" placeholder="—" aria-label="Altitude d'implantation" /></label>`}</p>
+    return `<div class="ligne-cible"><p class="coordonnees-cible">${donnees.mode === 'autocontrole' ? `<span class="coord-en">E ${formaterNombre(c.est)} · N ${formaterNombre(c.nord)}</span>` : ''}${donnees.mode === 'autocontrole' ? (c.altitude != null ? `<span class="coord-h">H ${formaterNombre(c.altitude)}</span>` : '') : `<label class="coord-h">H<input type="text" inputmode="decimal" data-champ="altitude-cible" ${altitudeFigee()} value="${c.altitude != null ? c.altitude.toFixed(3) : ''}" placeholder="—" aria-label="Altitude d'implantation" /></label>`}</p>
       ${donnees.mode !== 'autocontrole' && donnees.implanter.choix ? `<div class="ligne-outils options-choix">
           <button type="button" class="bouton-secondaire seulement-expert" data-action="creerPointAImplanter">+ À implanter</button>
           ${donnees.implanter.choixDuProjet ? '' : '<button type="button" class="bouton-secondaire seulement-expert" data-action="garderPointChoisi" title="Garder ce point dans le projet (levé « Points ajoutés »)">+ Point du projet</button>'}

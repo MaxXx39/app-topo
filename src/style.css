@@ -16092,3 +16092,9 @@ body.mode-telephone .tuiles-formats-export { grid-template-columns: repeat(3, 1f
 @media (max-width: 600px) {
   .fenetre-exporter { width: 100vw; max-width: none; height: 100%; max-height: none; border-radius: 0; border: 0; }
 }
+
+/* 0.409.0 (demande n° 49) : altitude du point à implanter, seulement visible en Base. */
+input.champ-fige { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; font-weight: 700; color: inherit; }
+/* 0.409.0 (demande n° 58) : multiplicateur des textes d'un détail : ▼ [1,5] ▲ */
+.facteur-texte { display: inline-flex; align-items: center; gap: 4px; }
+.facteur-texte input { width: 4.5em; text-align: center; }

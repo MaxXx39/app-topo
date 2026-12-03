@@ -9,6 +9,7 @@
 // une page par phase), PDF et DXF.
 // Calculs : topo/plan-chantier.js, topo/symboles.js, topo/feuille-chantier.js, topo/plan-chantier-dxf.js ; vue : vue.js ;
 // dessin : dessin.js ; feuille : feuille.js. Rangé dans le projet : projet.plansChantier, projet.symboles (Drive).
+import { lireFacteurTexte, pasFacteurTexte } from '../topo/facteur-texte.js';
 import { messageToutCache } from '../topo/message-tout-cache.js';
 import { libellePhase, nomSansNumero } from '../topo/phases-chantier.js';
 import { groupesDe, groupeDe, membresDe, grouper, degrouper, reglerPhaseGroupe, harmoniserGroupes, regrouperCopies } from '../topo/groupes-chantier.js';
@@ -2306,6 +2307,7 @@ export function ouvrirPlansChantier({
       <label class="champ-calage"><span>Titre</span><input type="text" maxlength="60" value="${echapper(d.titre)}" data-detail="titre"></label>
       <label class="champ-calage"><span>Échelle 1 :</span><input type="text" inputmode="numeric" list="echelles-detail" value="${d.echelle}" data-detail="echelle" size="6" autocomplete="off"></label>
       <datalist id="echelles-detail">${ECHELLES_DETAIL.map((x) => `<option value="${x}"></option>`).join('')}</datalist>
+      <div class="champ-calage champ-facteur-texte"><span>Textes ×</span><span class="facteur-texte"><button type="button" class="bouton-secondaire petit" data-detail-facteur="-1" aria-label="Textes plus petits" title="Textes plus petits">▼</button><input type="text" inputmode="decimal" value="${String(d.facteurTexte).replace('.', ',')}" data-detail="facteurTexte" size="4" autocomplete="off" aria-label="Multiplicateur des textes du détail"><button type="button" class="bouton-secondaire petit" data-detail-facteur="1" aria-label="Textes plus grands" title="Textes plus grands">▲</button></span></div>
       <label class="champ-calage"><span>Forme</span><select data-detail="forme">${options([['rectangle', 'Rectangle'], ['rond', 'Rond (loupe)']], d.forme)}</select></label>
       <label class="champ-calage"><span>Fond</span><select data-detail="fond">${options(FONDS_DETAIL, d.fond)}</select></label>
       <label class="champ-calage"><span>Bord : épaisseur (mm)</span><input type="number" min="0.1" max="3" step="0.1" value="${d.bord.epaisseur}" data-detail="epaisseur"></label>
@@ -2354,6 +2356,7 @@ export function ouvrirPlansChantier({
       return `
       <canvas class="apercu-cartouche" data-apercu-cartouche aria-label="Aperçu du cartouche"></canvas>
       <label class="champ-calage" title="Coin du cartouche (la légende le suit ; nord, barre d'échelle et situation se replacent pour ne pas le recouvrir)"><span>Position</span><select data-feuille="cartouche">${options(COINS_CARTOUCHE, r.cartouche)}</select></label>
+      <label class="case-chantier" title="Sur A2, A1 et A0, le cartouche garde la taille qu'il a sur un A4 (sinon il grandit avec la feuille)"><input type="checkbox" data-feuille-case="cartoucheA4" ${r.cartoucheA4 ? 'checked' : ''}> Taille A4 sur les grandes feuilles</label>
       <label class="champ-calage"><span>Nom du chantier (vide = affaire - désignation)</span><input type="text" maxlength="120" value="${echapper(r.chantier)}" placeholder="${echapper(nomChantierCartouche(cartoucheActif(leProjet()), leProjet().nom))}" data-feuille="chantier"></label>
       <label class="champ-calage"><span>Titre du plan</span><input type="text" maxlength="80" value="${echapper(r.titre || p.nom)}" data-feuille="titre"></label>
       <label class="champ-calage"><span>Indice</span><input type="text" maxlength="6" value="${echapper(r.indice)}" data-feuille="indice"></label>
@@ -2406,7 +2409,7 @@ export function ouvrirPlansChantier({
     const p = plan();
     if (!c || !p || !feuille?.champs || !feuille.mise) return;
     const K = feuille.mise.cartouche;
-    dessinerApercuCartouche(c, { r: reglagesFeuille(p), champs: feuille.champs, logos: feuille.logosImages ?? [], dim: { l: K.l, h: K.h, k: feuille.mise.k } });
+    dessinerApercuCartouche(c, { r: reglagesFeuille(p), champs: feuille.champs, logos: feuille.logosImages ?? [], dim: { l: K.l, h: K.h, k: feuille.mise.kc ?? feuille.mise.k } });
   }
 
   function changerLogos(modif) {
@@ -2638,6 +2641,16 @@ export function ouvrirPlansChantier({
       enregistrer();
       return majFeuille();
     }
+    // 0.409.0 (n° 58) : flèches du multiplicateur des textes du détail.
+    if (b.dataset.detailFacteur) {
+      if (!detailChoisi() || !avantChangement()) return;
+      modifierDetails((liste) => {
+        const d = liste.find((x) => x.id === etat.detailChoisi);
+        if (d) d.facteurTexte = pasFacteurTexte(d.facteurTexte ?? 1, Number(b.dataset.detailFacteur));
+      });
+      enregistrer();
+      return majFeuille();
+    }
     if (b.dataset.detailChoisir) {
       etat.detailChoisi = b.dataset.detailChoisir === etat.detailChoisi ? null : b.dataset.detailChoisir;
       return majFeuille();
@@ -2828,6 +2841,7 @@ export function ouvrirPlansChantier({
         if (champ === 'echelle') { const n = Number(String(v).replace(/^\s*1\s*:\s*/, '').replace(',', '.')); if (Number.isFinite(n) && n >= 1 && n <= 10000) d.echelle = n; }
         else if (champ === 'epaisseur') { const n = Number(String(v).replace(',', '.')); if (Number.isFinite(n)) d.bord.epaisseur = Math.min(3, Math.max(0.1, n)); }
         else if (champ === 'couleur' || champ === 'trait') d.bord[champ] = v;
+        else if (champ === 'facteurTexte') { const n = lireFacteurTexte(v); if (n != null) d.facteurTexte = n; } // 0.409.0 (n° 58)
         else if (champ === 'coupeId') {
           d.coupeId = v || null;
           const c = coupesProjet().find((x) => x.id === v);

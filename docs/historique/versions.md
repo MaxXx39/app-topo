@@ -2,6 +2,15 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.409.0 — Altitude en Base, Plans calés dans Exporter, textes d'un détail, cartouche A4 (demandes n° 44, 49, 57, 58) ; bulles Base à valider (n° 46)
+
+- **Implanter en Base** (n° 49) : l'altitude du point à implanter (et l'altitude cible) se lit mais ne se change plus (champ figé, `altitudeFigee` dans `leve/ecran.js`).
+- **Exporter** (n° 57) : nouvelle catégorie **« Plans calés »** (Intermédiaire, DXF) : les plans calés du projet sortent à part des plans du fond (`categories-export.js`, `elementsExport`).
+- **Plans de chantier › cadre de détail** (n° 58) : **« Textes × »** : multiplicateur des textes du détail (zones, angles, textes), tapé (« 1,5 », « x2 ») ou ▲ ▼ par pas de 0,25, de 0,25 à 8 (`topo/facteur-texte.js`, `facteurTexte` du détail).
+- **Cartouche taille A4** (n° 44) : case « Taille A4 sur les grandes feuilles » (Plans de chantier › ⚙ Cartouche, et Mise en page des PDF) : sur A2 / A1 / A0, le cartouche et son texte du dessus gardent la taille d'un A4, collés dans leur coin ; la légende garde la taille de la feuille (`tailleCartouche`, `K_A4` dans `topo/feuille-chantier.js`, `cartoucheEnColonne`).
+- **Bulles d'aide en Base** (n° 46) : 11 textes courts proposés dans l'Atelier (V19 à V29), pas encore dans l'appli.
+- Tests `export-plans-cales.test.js`, `facteur-texte.test.js`, `cartouche-a4.test.js` ; essais d'écran `facteur-detail.ecran.js`, `cartouche-a4.ecran.js`.
+
 ## 0.408.0 — Corrections pour les chefs d'équipe (demandes n° 45, 47, 48, 50, 51, 52, 53, 55, 56)
 
 - **Implanter** (n° 45) : s'ouvre sur « Point » (avant : « Surface », même sans surface), puis sur le dernier choix de la tablette ; sans surface, les coupes disent « pas de surface choisie » (avant : « en attente de la position »).

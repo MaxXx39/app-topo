@@ -9217,8 +9217,10 @@ function elementsExport() {
       { id: 'fond:photo', nom: 'Photo aérienne swisstopo', detail: 'pâlie, internet', defaut: false, formats: ['pdf'] },
       { id: 'fond:cadastre', nom: 'Cadastre swisstopo', detail: 'fond de carte, internet', defaut: false, formats: ['pdf'] },
       ...(parcellesDesPlans(projet.plansDxf ?? []).length ? [{ id: 'fond:parcelles', nom: 'Numéros des parcelles', detail: 'cadastre importé', defaut: true }] : []),
-      ...plans.map((p) => ({ id: p.id, nom: p.nom, detail: p.batiments ? 'bâtiments swisstopo' : p.dao ? 'dessin DAO' : p.recalage?.applique ? 'recalé MN95' : 'plan', defaut: false, formats: ['dxf'], niveau: 'expert', plan: true })),
+      ...plans.filter((p) => !p.calage).map((p) => ({ id: p.id, nom: p.nom, detail: p.batiments ? 'bâtiments swisstopo' : p.dao ? 'dessin DAO' : p.recalage?.applique ? 'recalé MN95' : 'plan', defaut: false, formats: ['dxf'], niveau: 'expert', plan: true })),
     ],
+    // 0.409.0 (demande n° 57) : plans calés (appli Calage) dans leur catégorie, plus dans « Fond du plan ».
+    cales: plans.filter((p) => p.calage).map((p) => ({ id: p.id, nom: p.nom, detail: `calé${p.calage.indice ? ` · indice ${p.calage.indice}` : ''}`, defaut: false, formats: ['dxf'], plan: true })),
     listes: [
       ...projet.leves.filter((l) => l.points.length > 0).map((l) => ({
         id: l.id,
