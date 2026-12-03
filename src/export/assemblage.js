@@ -139,3 +139,56 @@ export async function empilerImages(images) {
   }
   return new Promise((resoudre, refuser) => toile.toBlob((blob) => (blob ? resoudre(blob) : refuser(new Error('Image trop grande pour cet appareil.'))), 'image/png'));
 }
+
+/** Codes DXF des X (10 à 18) et des Y (20 à 28) d'un point. */
+const estCodeX = (code) => code >= 10 && code <= 18;
+const estCodeY = (code) => code >= 20 && code <= 28;
+
+/** Étendue des entités d'un DXF (m) : { minX, maxX, minY, maxY }, ou null s'il n'y a aucun point. */
+export function etendueDxf(texte) {
+  const lignes = entitesDeDxf(texte).map((l) => l.trim());
+  const e = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  let type = '';
+  for (let i = 0; i < lignes.length - 1; i += 2) {
+    const code = Number(lignes[i]);
+    if (code === 0) type = lignes[i + 1];
+    const valeur = Number(lignes[i + 1]);
+    // Le point d'en-tête d'une POLYLINE (toujours 0, 0) n'est pas un vrai point : ses sommets (VERTEX) le sont.
+    if (!Number.isFinite(valeur) || type === 'POLYLINE') continue;
+    if (estCodeX(code)) [e.minX, e.maxX] = [Math.min(e.minX, valeur), Math.max(e.maxX, valeur)];
+    else if (estCodeY(code)) [e.minY, e.maxY] = [Math.min(e.minY, valeur), Math.max(e.maxY, valeur)];
+  }
+  return Number.isFinite(e.minX) && Number.isFinite(e.minY) ? e : null;
+}
+
+/** Le même DXF déplacé de dx, dy (m) : tous les X et Y des entités (Z inchangé). */
+export function deplacerDxf(texte, dx, dy) {
+  const fin = texte.includes('\r\n') ? '\r\n' : '\n';
+  const lignes = texte.split(/\r?\n/);
+  const debut = lignes.indexOf('ENTITIES');
+  if (debut < 0) return texte;
+  // Les paires (code, valeur) commencent au « 0 » de chaque entité, juste après ENTITIES.
+  let type = '';
+  for (let i = debut + 1; i < lignes.length - 1 && lignes[i + 1] !== 'ENDSEC'; i += 2) {
+    const code = Number(lignes[i].trim());
+    if (code === 0) type = lignes[i + 1].trim();
+    const valeur = Number(lignes[i + 1].trim());
+    if (!Number.isFinite(valeur) || type === 'POLYLINE') continue; // en-tête de POLYLINE : reste à 0, 0
+    if (estCodeX(code)) lignes[i + 1] = (valeur + dx).toFixed(4);
+    else if (estCodeY(code)) lignes[i + 1] = (valeur + dy).toFixed(4);
+  }
+  return lignes.join(fin);
+}
+
+/**
+ * Coupes (dessinées à plat près de 0,0) posées à droite du dessin en MN95 (0.404.0, demande du 03.12) : 20 m à droite
+ * de son bord, le haut des coupes au niveau de son haut. Renvoie le texte DXF des coupes déplacé (ou tel quel).
+ */
+export function coupesACote(texteCoupes, textesMN95) {
+  const etendues = textesMN95.map(etendueDxf).filter(Boolean);
+  const coupes = etendueDxf(texteCoupes);
+  if (!etendues.length || !coupes) return texteCoupes;
+  const maxX = Math.max(...etendues.map((e) => e.maxX));
+  const maxY = Math.max(...etendues.map((e) => e.maxY));
+  return deplacerDxf(texteCoupes, maxX + 20 - coupes.minX, maxY - coupes.maxY);
+}

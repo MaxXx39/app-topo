@@ -97,3 +97,21 @@ test('Exporter depuis une liste (Gérer) : la fenêtre commune, seulement cette 
   await expect(page.locator('dialog.fenetre-exporter')).toHaveCount(0);
   expect(erreurs).toEqual([]);
 });
+
+// 0.405.0 (étape 3) : le « ⇩ CSV » du Métré passe par la même fenêtre (catégorie « Métré »).
+test('Métré : CSV par la fenêtre Exporter commune', async ({ page }) => {
+  const erreurs = await ouvrirTopo(page, { appli: 'android', mode: 'intermediaire' });
+  await page.evaluate(() => { window.AppliAndroid.enregistrerFichier = (nom, type, base64) => { window.__fichier = { nom, base64 }; }; });
+  await page.locator('.tuile-appli[data-appli="metre"]').click();
+  await page.locator('dialog[open] [data-action="ajouter"]').click();
+  await page.locator('dialog[open] [data-action="csv"]').click();
+  const fenetre = page.locator('dialog.fenetre-exporter[open]');
+  await expect(fenetre.locator('[data-format-export="csv"]')).toHaveClass(/actif/);
+  await expect(fenetre.locator('.categorie-export[data-cle="metre"] [data-element-export]')).toBeChecked();
+  await fenetre.locator('[data-action="exporter"]').click();
+  await page.locator('dialog.fenetre-export[open] button[data-cle="enregistrer"]').click();
+  await expect.poll(() => page.evaluate(() => window.__fichier?.nom ?? ''), { timeout: 15_000 }).toMatch(/metre_\d{4}-\d{2}-\d{2}\.csv$/);
+  const csv = Buffer.from(await page.evaluate(() => window.__fichier.base64), 'base64').toString('utf8');
+  expect(csv).toContain('"Désignation"');
+  expect(erreurs).toEqual([]);
+});

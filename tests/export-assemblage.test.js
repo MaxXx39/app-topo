@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { jsPDF } from 'jspdf';
 import { PDFDocument } from 'pdf-lib';
 import { CATEGORIES_EXPORT, etatExport, selectionPossible, contenuDuNom, lireChoixExport, retenirChoixExport } from '../src/export/categories-export.js';
-import { fusionnerDxf, calquesDeDxf, csvListesReunies, assemblerCsv, fusionnerPdf } from '../src/export/assemblage.js';
+import { fusionnerDxf, calquesDeDxf, csvListesReunies, assemblerCsv, fusionnerPdf, etendueDxf, coupesACote } from '../src/export/assemblage.js';
 import { genererDxf } from '../src/export/dxf.js';
 
 const cat = (cle) => CATEGORIES_EXPORT.find((c) => c.cle === cle);
@@ -90,5 +90,28 @@ describe('un seul fichier', () => {
     const blob = await fusionnerPdf([doc(2), doc(1)]);
     const final = await PDFDocument.load(await blob.arrayBuffer());
     expect(final.getPageCount()).toBe(3);
+  });
+});
+
+describe('coupes à côté du dessin MN95 (0.404.0)', () => {
+  const p = (nom, est, nord, altitude = 400) => ({ nom, est, nord, altitude });
+  it('posées 20 m à droite, même haut ; seules : laissées où elles sont', () => {
+    const mn95 = genererDxf({ points: [p('1', 2500000, 1117000), p('2', 2500100, 1117050)] });
+    const coupes = genererDxf({ points: [p('c1', 0, 0), p('c2', 30, 8)] });
+    const posees = etendueDxf(coupesACote(coupes, [mn95]));
+    const dessin = etendueDxf(mn95);
+    expect(posees.minX).toBeCloseTo(dessin.maxX + 20, 3);
+    expect(posees.maxY).toBeCloseTo(dessin.maxY, 3);
+    expect(posees.maxX - posees.minX).toBeCloseTo(etendueDxf(coupes).maxX - etendueDxf(coupes).minX, 3);
+    expect(coupesACote(coupes, [])).toBe(coupes);
+  });
+});
+
+describe('étendue d\'un DXF avec des polylignes (0.404.0)', () => {
+  it('le point d\'en-tête 0, 0 d\'une POLYLINE ne compte pas', () => {
+    const texte = genererDxf({ points: [], dessins: [{ ferme: false, lignes: true, points: [{ nom: 'a', est: 2500000, nord: 1117000, altitude: 400 }, { nom: 'b', est: 2500010, nord: 1117005, altitude: 400 }] }] });
+    const e = etendueDxf(texte);
+    expect(e.minX).toBeGreaterThan(2499000);
+    expect(e.minY).toBeGreaterThan(1116000);
   });
 });

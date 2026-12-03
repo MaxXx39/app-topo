@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.405.0 — Exporter, étape 3 : mesures, réseaux et métré ; coupes à côté du dessin dans le DXF (demande n° 39)
+
+- **Coupes dans un DXF avec des éléments en MN95** (demande du 03.12) : posées 20 m à droite du dessin, leur haut au niveau du sien (avant : près de 0,0, très loin du reste). Seules, elles restent à plat près de 0,0. `etendueDxf`, `deplacerDxf`, `coupesACote` (assemblage.js ; l'en-tête 0, 0 d'une POLYLINE ne compte pas).
+- **Mesures (longueurs, aires de Calculs)** (Intermédiaire) : PDF (leur plan, à la suite), DXF (calque MESURES), CSV (Expert, comme avant).
+- **Réseaux** (Expert) : DXF = une polyligne 3D au fil d'eau par réseau (calque RESEAU_<type>_<nom>, nom et Ø au 1er point) ; CSV = un point par ligne : réseau, type, Ø (mm), point, Est, Nord, FE, distance en plan depuis le début, pente vers le point suivant (%, positive en montant vers la fin, `pentesDesSegments`). Pas en PDF.
+- **Métré** (Intermédiaire) : CSV des postes de l'affaire ; « ⇩ CSV » du Métré ouvre la fenêtre Exporter commune réglée sur le métré.
+- Tests `export-reseaux.test.js` (DXF, CSV, catégories), `export-assemblage.test.js` (coupes à côté, étendue) ; essai d'écran `export-commun.ecran.js` (Métré › CSV) ; essai Playwright : coupe + liste en DXF (coupe à droite des points), Métré CSV.
+
 ## 0.404.0 — Exporter, étape 2 : la même fenêtre depuis les applis, format Image (demande n° 39)
 
 - **Fenêtre Exporter commune** (`export/fenetre-exporter.js`, décision d20 : « déjà réglée sur ce qu'on regarde ») : la page Projet › Exporter dans une fenêtre (barre de titre sombre, ✕), avec la liste complète par catégories mais **seulement ce qu'on regarde coché** ; ce choix n'est pas retenu (la page du projet garde le sien). Ouverte par : **Coupe** (« Exporter… » : les coupes tracées, PDF), **3D** (⇩ : la vue, Image), **Mesure rapide** (« Export » : la mesure en cours, PDF ; « Enregistrer dans le levé » à côté d'Exporter), **Plans de chantier** (PDF de la bande et DXF de la Présentation : le plan ouvert), **Gérer › Exporter** d'une liste de points, d'un dessin ou des points de contrôle (la liste seule ; Base garde l'ancienne petite fenêtre).

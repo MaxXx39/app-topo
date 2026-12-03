@@ -9,16 +9,18 @@
 // element.fabriquer = { pdf, dxf, png } → fonction ({ selection, dire }) qui renvoie un Blob (PDF, PNG), un texte (DXF)
 // ou { contenu, avertissement }. Ses morceaux viennent après ceux du projet.
 // Les morceaux viennent des exports d'avant (creerPdf, pdfPoints, genererDxf…) ; « sources » est donné par main.js.
-import { genererDxf } from './dxf.js';
-import { genererCsv } from './csv.js';
+import { genererDxf, genererDxfMesures } from './dxf.js';
+import { genererCsv, genererCsvMesures } from './csv.js';
 import { octetsDxf } from './dxf-recale.js';
 import { txtPoints } from './points.js';
-import { fusionnerDxf, csvListesReunies, assemblerCsv, fusionnerPdf, empilerImages } from './assemblage.js';
+import { fusionnerDxf, csvListesReunies, assemblerCsv, fusionnerPdf, empilerImages, coupesACote } from './assemblage.js';
 import { contenuDuNom } from './categories-export.js';
 import { lireCalquesPdf, dateSuisse, exporterGeotiff } from './ecran.js';
 import { lireMiseEnPage, texteFeuille } from './mise-en-page.js';
 import { lireCartouche } from './cartouche.js';
 import { ecrireLandXML, geometrieDeSurface } from '../topo/landxml.js';
+import { dxfReseaux, csvReseaux } from './reseaux-export.js';
+import { csvMetre } from '../topo/metre.js';
 import { plageAltitudes, equidistanceAuto } from '../topo/courbes.js';
 
 /**
@@ -30,6 +32,7 @@ import { plageAltitudes, equidistanceAuto } from '../topo/courbes.js';
  * - pdfControles() (promesse d'un Blob), csvControles(), csvImplantations() ;
  * - planDxf(id) : { texte (DXF R12), avertissement } d'un plan du projet ;
  * - dxfCoupes(ids) : texte DXF des coupes (à plat) ; imageCoupe(id) (promesse d'un Blob PNG) ;
+ * - mesures(ids) : { mesures: [{ mesure, resultat }] (calculées), points } ; reseaux(ids) ; postesMetre() (0.405.0) ;
  * - nomFichier(contenu, date) : nom sans extension (modèle affaire_contenu_date).
  * Renvoie { blob, nom, resume, quandFerme, avertissement } ; une erreur (Error) dit pourquoi rien n'est fabriqué.
  */
@@ -101,6 +104,22 @@ export async function fabriquerExport({ format, selection, categories, conteneur
       }
     }
     if (coches('controles').length) morceaux.push(await sources.pdfControles());
+    // 0.405.0 : mesures de Calculs (longueurs, aires) : leur propre plan, à la suite.
+    const lesMesures = coches('longueurs').length ? sources.mesures(coches('longueurs')) : null;
+    if (lesMesures?.mesures.length) {
+      dire('Plan des mesures…');
+      const { creerPdfMesures } = await import('./pdf-mesures.js');
+      const cartouche = lireCartouche(conteneur);
+      const { document: doc, messageFond } = await creerPdfMesures({
+        mesures: lesMesures.mesures,
+        points: lesMesures.points,
+        calques: { photo: selection.has('fond:photo'), cadastre: selection.has('fond:cadastre'), photoAttenuee: true },
+        cartouche: { affaire: donnees.cartouche.affaire ?? '', lieu: donnees.cartouche.lieu ?? '', date: dateSuisse(cartouche.date), dessinePar: cartouche.dessinePar, fichierPoints: donnees.fichierPoints },
+        ...lireMiseEnPage(conteneur),
+      });
+      morceaux.push(doc.output('blob'));
+      if (messageFond && !avertissements.includes(messageFond)) avertissements.push(messageFond);
+    }
     for (const { contenu } of await morceauxApplis()) morceaux.push(contenu);
     if (!morceaux.length) throw new Error(avertissement() ?? 'Rien à mettre dans le PDF : coche une liste, un volume, un dessin, une coupe ou les contrôles (et « Plan » ou « Tableaux des points » dans les réglages).');
     dire('Assemblage du PDF…');
@@ -139,21 +158,26 @@ export async function fabriquerExport({ format, selection, categories, conteneur
       morceaux.push({ texte: plan.texte });
       if (plan.avertissement) avertissements.push(plan.avertissement);
     }
-    // 0.404.0 : coupes (dessinées à plat : X = distance, Y = altitude, pas en MN95) et éléments des applis.
-    const enMN95 = morceaux.length > 0;
-    if (coches('coupes').length) {
-      morceaux.push({ texte: sources.dxfCoupes(coches('coupes')) });
-      if (enMN95) avertissements.push('Les coupes sont dessinées à plat près de 0,0 (pas en MN95), loin du reste du dessin.');
-    }
+    // 0.405.0 : réseaux (polylignes 3D au fil d'eau) et mesures de Calculs (calque MESURES).
+    if (coches('reseaux').length) morceaux.push({ texte: dxfReseaux(sources.reseaux(coches('reseaux'))) });
+    const lesMesures = coches('longueurs').length ? sources.mesures(coches('longueurs')) : null;
+    if (lesMesures?.mesures.length) morceaux.push({ texte: genererDxfMesures(lesMesures) });
+    // 0.404.0 : éléments des applis, puis les coupes (dessinées à plat : X = distance, Y = altitude). Avec un dessin en
+    // MN95, les coupes sont posées à sa droite (20 m du bord, même haut) au lieu de rester près de 0,0 (demande du 03.12).
     const applis = await morceauxApplis();
     for (const { contenu, element } of applis) morceaux.push({ texte: contenu, prefixe: element.prefixeDxf ?? '' });
-    const coupesSeules = !enMN95 && !applis.length;
-    if (!morceaux.length) throw new Error(avertissement() ?? 'Rien à mettre dans le DXF : coche une liste, une surface, un dessin, les parcelles, un plan ou une coupe.');
+    const enMN95 = morceaux.length > 0;
+    if (coches('coupes').length) {
+      const coupes = sources.dxfCoupes(coches('coupes'));
+      morceaux.push({ texte: enMN95 ? coupesACote(coupes, morceaux.map((m) => m.texte)) : coupes });
+    }
+    const coupesSeules = !enMN95;
+    if (!morceaux.length) throw new Error(avertissement() ?? 'Rien à mettre dans le DXF : coche une liste, une surface, un dessin, une mesure, un réseau, les parcelles, un plan ou une coupe.');
     const avecPhoto = conteneur.querySelector('[data-champ="geotiff"]')?.checked;
     return {
       blob: new Blob([octetsDxf(fusionnerDxf(morceaux))], { type: 'application/dxf' }),
       nom: `${nom}.dxf`,
-      resume: coupesSeules ? 'coupes dessinées à plat : distance, altitude' : 'coordonnées MN95, altitudes en Z, un calque par élément',
+      resume: coupesSeules ? 'coupes dessinées à plat : distance, altitude' : `coordonnées MN95, altitudes en Z, un calque par élément${coches('coupes').length ? ' ; coupes à plat, à droite du dessin' : ''}`,
       avertissement: avertissement(),
       quandFerme: avecPhoto ? () => exporterGeotiff(conteneur, tousLesPoints, nom, dire) : null,
     };
@@ -173,8 +197,18 @@ export async function fabriquerExport({ format, selection, categories, conteneur
     }
     if (coches('controles').length) sections.push({ titre: 'Contrôles', texte: sources.csvControles() });
     if (coches('implantations').length) sections.push({ titre: 'Implantations', texte: sources.csvImplantations() });
+    // 0.405.0 : mesures de Calculs, réseaux, métré.
+    if (coches('longueurs').length) {
+      const { mesures } = sources.mesures(coches('longueurs'));
+      if (mesures.length) sections.push({ titre: 'Mesures', texte: `${genererCsvMesures(mesures).replace(/(\r\n)+$/, '')}\r\n` });
+    }
+    if (coches('reseaux').length) sections.push({ titre: 'Réseaux', texte: csvReseaux(sources.reseaux(coches('reseaux'))) });
+    if (coches('metre').length) {
+      const postes = sources.postesMetre();
+      if (postes.length) sections.push({ titre: 'Métré', texte: `${csvMetre(postes)}\r\n` });
+    }
     const texte = assemblerCsv(sections);
-    if (!texte.trim()) throw new Error('Rien à mettre dans le CSV : coche une liste, un volume calculé, les contrôles ou les implantations.');
+    if (!texte.trim()) throw new Error('Rien à mettre dans le CSV : coche une liste, un volume calculé, une mesure, les contrôles, les implantations, un réseau ou le métré.');
     // Le caractère invisible au début aide Excel à lire les accents.
     return { blob: new Blob(['﻿' + texte], { type: 'text/csv;charset=utf-8' }), nom: `${nom}.csv`, resume: sections.length > 1 ? `${sections.length} tableaux l'un sous l'autre` : null };
   }

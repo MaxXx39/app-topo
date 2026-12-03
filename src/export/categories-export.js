@@ -28,9 +28,13 @@ export const CATEGORIES_EXPORT = [
   { cle: 'fond', titre: 'Fond du plan', niveau: 'intermediaire', mot: 'plan', formats: { pdf: '', dxf: '' } },
   { cle: 'listes', titre: 'Listes de points', niveau: 'intermediaire', mot: 'points', formats: { pdf: '', dxf: '', csv: '', txt: '' } },
   { cle: 'volumes', titre: 'Volumes et surfaces', niveau: 'intermediaire', mot: 'volumes', formats: { pdf: '', dxf: '', csv: 'expert', landxml: 'expert' } },
+  // 0.405.0 (étape 3) : mesures de Calculs (longueurs, aires), réseaux, métré.
+  { cle: 'longueurs', titre: 'Mesures (longueurs, aires)', niveau: 'intermediaire', mot: 'mesures', formats: { pdf: '', dxf: '', csv: 'expert' } },
   { cle: 'dessins', titre: 'Dessins', niveau: 'intermediaire', mot: 'dessins', formats: { pdf: '', dxf: '', csv: '', txt: '' } },
   { cle: 'controles', titre: 'Contrôles', niveau: '', mot: 'controles', formats: { pdf: '', csv: '' } },
   { cle: 'implantations', titre: 'Implantations', niveau: 'expert', mot: 'implantations', formats: { csv: '' } },
+  { cle: 'reseaux', titre: 'Réseaux', niveau: 'expert', mot: 'reseaux', formats: { dxf: '', csv: '' } },
+  { cle: 'metre', titre: 'Métré', niveau: 'intermediaire', mot: 'metre', formats: { csv: '' } },
   // 0.404.0 (étape 2) : coupes aussi en DXF (dessinées à plat) et en image ; ce que montrent les applis.
   { cle: 'coupes', titre: 'Coupes', niveau: 'intermediaire', mot: 'coupes', formats: { pdf: '', dxf: '', png: '' } },
   { cle: 'mesures', titre: 'Mesures rapides', niveau: 'intermediaire', mot: 'mesure-rapide', formats: { pdf: '', dxf: '' } },

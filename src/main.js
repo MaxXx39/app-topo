@@ -54,7 +54,7 @@ import { creerEcranTalusSurface } from './dessin/talus-surface.js';
 import { gisement, directionTournee, passerParSommet, altitudeProchainSommet, altitudeSelonChoix, pointSelonGisement, rectangle, airePolygone, longueursCotes, estFerme, altitudesDuDessin, nomDessin, pointsDuDessin, cotesDuDessin, coteSousLeDoigt, surfaceDuDessin } from './topo/dessin.js';
 import { creerModuleExport } from './export/module.js';
 import { calculerMesure } from './topo/mesure.js';
-import { NOM_TYPE } from './mesures/valeurs.js';
+import { NOM_TYPE, valeurPrincipale } from './mesures/valeurs.js';
 import { profilSurface, decalerProfil } from './topo/coupe.js';
 import { vueDuGuidage } from './leve/lame-ecran.js';
 import { guidageLame, TOLERANCES_LAME, pointDeProfil, bordsDeLaLame, sensCoupeLame, pointsGuidageLame, coupeEntre, coupeMilieuLame, avantDeLaLame, classeEcartLame, ecartAUneLigne } from './topo/lame.js';
@@ -111,7 +111,7 @@ import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
 import { altitudeSurSurface, ecartSurface, classeEcart, extremitesCoupe, chercheurAltitude, directionDeMarche, pointLePlusProche } from './topo/implantation.js';
 import { guidageTalus, zoneTalus, sourceAltitudeLigne, talusComplet, textePente } from './topo/talus.js';
 import { guidageLigne, sommetsChoisis, longueurPolyligne, ligneParallele, ecartAuBout, positionSurLigne, altitudeSurLigne } from './topo/ligne-implantation.js';
-import { tuyauxSurCoupe, croisementsSurAxe } from './topo/reseau.js';
+import { tuyauxSurCoupe, croisementsSurAxe, longueurReseau } from './topo/reseau.js';
 import { svgCoupeAxe } from './reseaux/coupe-svg.js';
 import { MODES_ACCROCHE, piedPerpendiculaire, accrocher, accrocherTrait, sourcesDesPlans, guidage, ecartsImplantation, classeDistance, nomPointAImplanter, csvImplantations } from './topo/accroche.js';
 import {
@@ -2274,8 +2274,12 @@ function ouvrirMetre() {
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
     enregistrer: (blob, nom) => enregistrerFichier(blob, nom),
     nomFichier: (contenu) => nomFichierExport(cartoucheActif(projet)?.affaire ?? nomDeFichierProjet(projet), contenu),
+    ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.405.0 : CSV dans la fenêtre Exporter commune
   });
 }
+
+/** Postes du métré de l'affaire choisie (0.405.0 : catégorie « Métré » de la fenêtre Exporter). */
+const postesMetreExport = () => (projet.postesMetre ?? []).filter((p) => dansAffaire(projet, p, 'metre'));
 
 let fenetreReglages = null;
 /** Fenêtre des réglages ⚙ (0.156.0 : tuile « Réglages » de la page Applications, ou la pyramide du mode). */
@@ -2438,6 +2442,14 @@ const actionsExport = {
     csvControles: () => csvControles(projet.controles),
     csvImplantations: () => csvImplantations(projet.implantations),
     planDxf: (id) => planDxfPourExport(id),
+    // 0.405.0 : mesures de Calculs (calculées, avec les points de leurs levés), réseaux, métré.
+    mesures: (ids) => {
+      const mesures = projet.mesures.filter((m) => ids.includes(m.id)).map((mesure) => ({ mesure, resultat: resultatsMesures.get(mesure.id) })).filter(({ resultat }) => resultat && !resultat.erreurs);
+      const points = [...new Set(mesures.map(({ mesure }) => mesure.leveId))].flatMap((id) => pointsDuLeve(id));
+      return { mesures, points };
+    },
+    reseaux: (ids) => (projet.canalisations ?? []).filter((r) => ids.includes(r.id)),
+    postesMetre: () => postesMetreExport(),
     // 0.404.0 : coupes en DXF (à plat) et en image, dessinées comme dans la fenêtre Coupe.
     dxfCoupes: (ids) => fenetreCoupes.dxfCoupes(projet.coupes.filter((c) => ids.includes(c.id))),
     imageCoupe: (id) => fenetreCoupes.imagePng(projet.coupes.find((c) => c.id === id)),
@@ -9168,6 +9180,13 @@ function elementsExport() {
     controles: projet.controles.length ? [{ id: 'controles', nom: 'Contrôles et refus', detail: `${projet.controles.length} ligne${projet.controles.length > 1 ? 's' : ''}`, defaut: true }] : [],
     implantations: projet.implantations.length ? [{ id: 'implantations', nom: 'Implantations enregistrées', detail: `${projet.implantations.length} ligne${projet.implantations.length > 1 ? 's' : ''}`, defaut: true }] : [],
     coupes: projet.coupes.filter((c) => c.debut && c.fin).map((c) => ({ id: c.id, nom: c.nom || 'Coupe', detail: '', defaut: Boolean(c.dansPdf) })),
+    // 0.405.0 (étape 3) : mesures de Calculs, réseaux, métré.
+    longueurs: projet.mesures.map((m) => {
+      const r = resultatsMesures.get(m.id);
+      return { id: m.id, nom: etiquetteMesure(m), detail: r && !r.erreurs ? valeurPrincipale(m, r) : 'pas calculée', defaut: false };
+    }),
+    reseaux: (projet.canalisations ?? []).map((r) => ({ id: r.id, nom: r.nom, detail: `${r.type ?? ''}${r.diametre ? ` Ø ${r.diametre}` : ''} · ${formaterNombre(longueurReseau(r))} m`, defaut: true })),
+    metre: postesMetreExport().length ? [{ id: 'metre', nom: 'Postes du métré', detail: `${postesMetreExport().length} poste${postesMetreExport().length > 1 ? 's' : ''}`, defaut: true }] : [],
     // 0.404.0 : un plan de chantier sort avec sa Présentation, depuis Plans de chantier (le plan ouvert).
     chantier: (projet.plansChantier ?? []).map((p) => ({ id: p.id, nom: p.nom || 'Plan de chantier', detail: '', defaut: false, raison: 'depuis Plans de chantier (plan ouvert)' })),
   };

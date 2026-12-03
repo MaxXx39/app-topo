@@ -43,7 +43,7 @@ const NOMS_SORTES = { tapee: 'tapée', longueur: 'longueur dessinée', surface: 
  */
 export function ouvrirMetre({
   projet: leProjet, modifie, plans = () => [], points = () => [], dansAffaire = () => true, nouvelId,
-  lectureSeule = () => false, quandRetour = null, message = () => {}, enregistrer = null, nomFichier = (c) => c,
+  lectureSeule = () => false, quandRetour = null, message = () => {}, enregistrer = null, nomFichier = (c) => c, ouvrirExporter = null,
 }) {
   const page = document.createElement('dialog');
   page.className = 'page-metre';
@@ -500,6 +500,8 @@ export function ouvrirMetre({
     if (a === 'tout-voir') return toutVoir();
     if (a === 'csv') {
       if (!postes().length) return message('Aucun poste à exporter.', 3000);
+      // 0.405.0 (demande n° 39, étape 3) : la fenêtre Exporter commune, réglée sur le métré (CSV).
+      if (ouvrirExporter) return ouvrirExporter({ format: 'csv', ids: ['metre'] });
       const blob = new Blob(['﻿', csvMetre(postes())], { type: 'text/csv;charset=utf-8' });
       return enregistrer?.(blob, `${nomFichier('metre')}.csv`);
     }
