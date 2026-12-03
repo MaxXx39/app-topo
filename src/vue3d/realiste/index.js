@@ -2,24 +2,32 @@
 // Chaque modèle : { cle (clé du symbole de la bibliothèque), machine (la vraie machine copiée, écrite sur la planche),
 // vue2D ('dessus' par défaut, 'face' pour les panneaux dessinés de face), creer({ couleur }) → THREE.Group }.
 // PAS ENCORE BRANCHÉ dans l'appli : à valider d'abord sur les planches (outils-dev/planches-realistes).
+import arbreFeuillu from './modeles/arbre-feuillu.js';
 import barriereLattes from './modeles/barriere-lattes.js';
 import baseVieBureau from './modeles/base-vie-bureau.js';
+import benneBeton from './modeles/benne-beton.js';
 import benneDechets from './modeles/benne-dechets.js';
 import bobineCable from './modeles/bobine-cable.js';
 import camionBenne from './modeles/camion-benne.js';
 import camionToupie from './modeles/camion-toupie.js';
 import chargeuse from './modeles/chargeuse.js';
+import compacteurPneus from './modeles/compacteur-pneus.js';
+import compacteurTandem from './modeles/compacteur-tandem.js';
 import cone from './modeles/cone.js';
 import dumper from './modeles/dumper.js';
 import feuChantier from './modeles/feu-chantier.js';
+import fourgonBenne from './modeles/fourgon-benne.js';
 import grueTour from './modeles/grue-tour.js';
+import manuscop from './modeles/manuscop.js';
+import matEclairage from './modeles/mat-eclairage.js';
 import miniPelle5t from './modeles/mini-pelle-5t.js';
+import paletteParpaings from './modeles/palette-parpaings.js';
 import pelle20t from './modeles/pelle-20t.js';
 import siloCiment from './modeles/silo-ciment.js';
 import voiture from './modeles/voiture.js';
 import wc from './modeles/wc.js';
 
-export const MODELES_REALISTES = [barriereLattes, baseVieBureau, benneDechets, bobineCable, camionBenne, camionToupie, chargeuse, cone, dumper, feuChantier, grueTour, miniPelle5t, pelle20t, siloCiment, voiture, wc];
+export const MODELES_REALISTES = [arbreFeuillu, barriereLattes, baseVieBureau, benneBeton, benneDechets, bobineCable, camionBenne, camionToupie, chargeuse, compacteurPneus, compacteurTandem, cone, dumper, feuChantier, fourgonBenne, grueTour, manuscop, matEclairage, miniPelle5t, paletteParpaings, pelle20t, siloCiment, voiture, wc];
 
 /** Modèle réaliste d'une clé de symbole, ou null. */
 export const modeleRealiste = (cle) => MODELES_REALISTES.find((m) => m.cle === cle) ?? null;
