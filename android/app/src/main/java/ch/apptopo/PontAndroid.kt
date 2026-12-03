@@ -188,6 +188,12 @@ class PontAndroid(private val ecran: EcranPrincipal) {
         ecran.runOnUiThread { ecran.finishAndRemoveTask() }
     }
 
+    /** 0.415.0 (demande n° 74) : réduit l'appli sans la fermer (comme le bouton rond de la tablette). */
+    @JavascriptInterface
+    fun reduireAppli() {
+        ecran.runOnUiThread { ecran.moveTaskToBack(true) }
+    }
+
     /** Modèle de l'appareil (« Crosscall Core-T4 »), proposé comme nom de l'appareil. */
     @JavascriptInterface
     fun modeleAppareil(): String = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()

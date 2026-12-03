@@ -35,6 +35,15 @@ export function appareil() {
   return nouveau;
 }
 
+/**
+ * Nom donné tout seul à l'appareil (0.415.0, demande n° 72) quand on se connecte à Drive sans lui avoir donné de nom :
+ * « Article 953 » s'il a un article du parc, sinon « Appareil » + 4 caractères de son identifiant (unique).
+ */
+export function nomAutomatique(a) {
+  const article = String(a?.article ?? '').trim();
+  return article ? `Article ${article}` : `Appareil ${String(a?.id ?? '').replace(/^app-/, '').slice(0, 4)}`.trim();
+}
+
 export function nommerAppareil(nom) {
   ecrire(CLE_APPAREIL, { ...appareil(), nom: String(nom).trim().slice(0, 40) });
 }

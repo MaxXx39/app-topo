@@ -53,7 +53,8 @@ const TREILLIS = grille(8, 1.2, 'rgba(176,181,186,1)');
 // 0.384.0 (demande du 01.12) : clôture opaque au choix (o.cloture3d) : 'ajouree' (Heras, au départ), 'bachee' (Heras +
 // bâche pleine) ou 'palissade' (panneaux pleins bois / tôle, 2 m) ; couleur de la bâche ou de la palissade : o.couleurOpaque.
 export const CLOTURES_3D = [['ajouree', 'Heras ajourée'], ['bachee', 'Heras bâchée (opaque)'], ['palissade', 'Palissade pleine (opaque)']];
-export const COULEUR_OPAQUE = { bachee: '#2f6b3a', palissade: '#8a6a45' };
+// 0.415.0 (demande n° 69) : bâche et palissade blanches au départ (couleur toujours modifiable).
+export const COULEUR_OPAQUE = { bachee: '#f4f4f2', palissade: '#f4f4f2' };
 LIGNES_3D.heras = (points, style, o = {}) => {
   if (o.cloture3d === 'palissade') return palissade(points, o.couleurOpaque || COULEUR_OPAQUE.palissade);
   const g = new THREE.Group(), CADRE = peinture(style.couleur === '#475569' ? '#aeb4ba' : style.couleur, { metal: 0.6, rugosite: 0.4 });

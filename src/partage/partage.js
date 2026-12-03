@@ -19,7 +19,7 @@
 import { creerDrive } from './drive.js';
 import { creerSynchro, choisirVersion, verrouActif, SIGNE_DE_VIE } from './synchro.js';
 import { creerConnexion, connexionPossible } from './connexion.js';
-import { appareil, nommerAppareil, nommerUtilisateur, choisirArticle, etaitConnecte, retenirConnexion, memoireProjet, retenirProjet } from './memoire.js';
+import { appareil, nomAutomatique, nommerAppareil, nommerUtilisateur, choisirArticle, etaitConnecte, retenirConnexion, memoireProjet, retenirProjet } from './memoire.js';
 import { estDansAppliAndroid } from '../android/pont.js';
 import { lireJournal, jourLocal } from '../recap/journal.js';
 import { ongletsDuRecap } from '../recap/recap.js';
@@ -352,10 +352,8 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
   }
 
   async function connecterUneFois() {
-    if (!appareil().nom) {
-      changer('erreur', 'donne d\'abord un nom à cet appareil');
-      return;
-    }
+    // 0.415.0 (demande n° 72) : plus besoin de nommer l'appareil avant : il prend un nom tout seul (Article 953, Appareil 1a2b).
+    if (!appareil().nom) nommerAppareil(nomAutomatique(appareil()));
     compterSynchro(1);
     changer('connexion', 'connexion à Google…');
     const connexion = creerConnexion();

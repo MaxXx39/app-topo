@@ -12064,6 +12064,10 @@ body.mode-telephone .tuile-appli .sous-tuile button { min-height: 26px; padding:
 body.mode-telephone .bouton-pied-applis { min-height: 42px; font-size: 13px; }
 /* 0.208.0 : pied de la page Applications : « Fermer l'appli » = 1/3 de la largeur, « Réglages » = 2/3 */
 .pied-applis .bouton-pied-applis.fermer { flex: 1 1 0; }
+.pied-applis .bouton-pied-applis.reduire { flex: 1 1 0; } /* 0.415.0 (n° 74) */
+/* Avec « Réduire » : Réglages moins large, « Fermer l'appli » sur une ligne. */
+.pied-applis:has(.reduire) .bouton-pied-applis[data-pied="reglages"] { flex: 1 1 0; }
+.pied-applis:has(.reduire) .bouton-pied-applis.fermer { flex: 1.3 1 0; white-space: nowrap; }
 .pied-applis .bouton-pied-applis[data-pied="reglages"] { flex: 2 1 0; }
 
 /* Pages du projet : une seule partie de l'onglet Projet à la fois (liste des projets, Import, Exporter, Contenu). */
@@ -16112,3 +16116,25 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 /* 0.409.0 (demande n° 58) : multiplicateur des textes d'un détail : ▼ [1,5] ▲ */
 .facteur-texte { display: inline-flex; align-items: center; gap: 4px; }
 .facteur-texte input { width: 4.5em; text-align: center; }
+
+/* 0.415.0 (demande n° 73) : tuile « Nouvel utilisateur » (nom, prénom), dans Matériel et « Qui utilise Topo ? » (Expert). */
+.tuile-nouvel-utilisateur { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border: 1px dashed var(--bord, #9aa3ad); border-radius: 8px; }
+.tuile-nouvel-utilisateur strong { flex: 1 0 100%; font-size: 0.9rem; }
+.tuile-nouvel-utilisateur input { flex: 1 1 120px; min-width: 0; }
+.nouvel-utilisateur-demarrage { margin-top: 10px; }
+.nouvel-utilisateur-demarrage summary { list-style: none; cursor: pointer; display: inline-block; }
+.nouvel-utilisateur-demarrage summary::-webkit-details-marker { display: none; }
+.nouvel-utilisateur-demarrage[open] summary { display: none; }
+.erreur-nouvel-utilisateur { color: var(--erreur, #b3261e); margin: 4px 0 0; }
+
+/* 0.415.0 (demande n° 70) : croix de visée à la souris, point accroché avant le clic, poignées (sommets, « + »). */
+.plan-cadre.plan-visee svg.plan { cursor: crosshair; }
+.poignees-plan .poignee-sommet { fill: #ffffff; stroke: #7c3aed; stroke-width: 2.5; }
+.poignees-plan .poignee-sommet.prise { fill: #ede9fe; }
+.poignees-plan .poignee-milieu circle { fill: #7c3aed; stroke: #ffffff; stroke-width: 1.5; opacity: 0.85; }
+.poignees-plan .poignee-milieu path { stroke: #ffffff; stroke-width: 2; stroke-linecap: round; }
+.poignees-plan .trait-poignee { stroke: #7c3aed; stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
+.poignees-plan .marque-survol circle { fill: none; stroke: #f97316; stroke-width: 2.5; }
+.poignees-plan .marque-survol path { stroke: #f97316; stroke-width: 2; }
+.poignees-plan .marque-survol text { fill: #f97316; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #ffffff; stroke-width: 3px; }
+.poignees-plan { pointer-events: none; }

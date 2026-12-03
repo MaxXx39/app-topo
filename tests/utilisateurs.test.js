@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nettoyerUtilisateurs, utilisateurNomme, groupesVisibles, separerNomPrenom, abreviationPour, abreviationsEnDouble, abreviationsALaNouvelleRegle } from '../src/topo/utilisateurs.js';
+import { nettoyerUtilisateurs, utilisateurNomme, groupesVisibles, separerNomPrenom, abreviationPour, abreviationsEnDouble, abreviationsALaNouvelleRegle, ajouterUtilisateur } from '../src/topo/utilisateurs.js';
 import { utilisateursDeDepart, ajouterDepart } from '../src/topo/utilisateurs-depart.js';
 
 describe('utilisateurs', () => {
@@ -112,5 +112,17 @@ describe('Abréviations : mise à la nouvelle règle (0.407.0, demande n° 37)',
     expect(liste.map((u) => u.abreviation)).toEqual(['MGO', 'QGA', 'STE', 'LZB', 'INV']);
     expect(changes).toBe(2);
     expect(abreviationsALaNouvelleRegle(liste).changes).toBe(0); // une 2e fois : rien ne change
+  });
+});
+
+describe('ajouterUtilisateur (0.415.0, demande n° 73)', () => {
+  it('ajoute NOM + prénom avec l\'abréviation MGO', () => {
+    const { liste, utilisateur } = ajouterUtilisateur([], 'goyard', 'Maxime', 'u1');
+    expect(utilisateur).toEqual({ id: 'u1', nom: 'GOYARD', prenom: 'Maxime', abreviation: 'MGO', dossiers: null, projets: [] });
+    expect(liste).toHaveLength(1);
+  });
+  it('refuse un nom vide ou déjà pris', () => {
+    expect(ajouterUtilisateur([], '  ', 'Max').erreur).toMatch(/nom/);
+    expect(ajouterUtilisateur([{ id: 'a', nom: 'GOYARD', prenom: 'Maxime' }], 'Goyard', 'maxime').erreur).toMatch(/existe déjà/);
   });
 });

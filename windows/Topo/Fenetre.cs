@@ -371,6 +371,7 @@ namespace Topo
                         break;
                     case "demanderJetonDrive": DemanderJetonDrive(args.Count > 0 && args[0] is bool && (bool)args[0]); break;
                     case "fermerAppli": Close(); break;
+                    case "reduireAppli": WindowState = FormWindowState.Minimized; break; // 0.415.0 (n° 74) : réduire sans fermer
                     case "ouvrirAnydesk": OuvrirAnydesk(); break;
                     case "lireAdresse": LireAdresse(Nombre(args, 0), Texte(args, 1)); break;
                     case "choisirDwg": ChoisirDwg(Nombre(args, 0)); break;

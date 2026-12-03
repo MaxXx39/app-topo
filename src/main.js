@@ -888,28 +888,76 @@ function toucherPourMesureRapide(position, tolerance) {
     plan.loupe.placerSur(position.est, position.nord);
     return;
   }
-  if (accroche === 'perpendiculaire') {
-    const dernier = mesureRapideEtat.points.at(-1);
-    if (!dernier) {
-      afficherMessage('Perpendiculaire : pose d\'abord un premier point (autre accroche)', 3500);
-      return;
-    }
-    const pied = piedPerpendiculaire(dernier, position, tolerance, avecToutesLesLignes('croisement', sourcesDesPlans(plansAccrochables(), position, tolerance)).lignes);
-    if (!pied) {
-      afficherMessage('Aucune ligne sous le doigt', 3000);
-      return;
-    }
-    ajouterPointMesure({ nom: '', est: pied.est, nord: pied.nord, altitude: pied.altitude });
+  const r = pointAccrocheMesure(position, tolerance);
+  if (r.message) {
+    afficherMessage(r.message, 3000);
     return;
+  }
+  ajouterPointMesure(r.point);
+}
+
+/**
+ * Point que prend la Mesure rapide à cet endroit, selon l'accroche (0.415.0 : commun au toucher, à la visée à la souris
+ * et aux poignées) : { point: { nom, est, nord, altitude } } ou { message } (rien trouvé). Accroches sans point
+ * (GNSS, Manuel, Centre pts) : { message: '' }. avant : point d'avant (perpendiculaire), le dernier par défaut.
+ */
+function pointAccrocheMesure(position, tolerance, avant = mesureRapideEtat.points.at(-1)) {
+  const accroche = mesureRapideEtat.accroche;
+  if (['gnss', 'centrepts', 'manuel', 'libre'].includes(accroche)) return { message: '' };
+  if (accroche === 'perpendiculaire') {
+    if (!avant) return { message: 'Perpendiculaire : pose d\'abord un premier point (autre accroche)' };
+    const pied = piedPerpendiculaire(avant, position, tolerance, avecToutesLesLignes('croisement', sourcesDesPlans(plansAccrochables(), position, tolerance)).lignes);
+    return pied ? { point: { nom: '', est: pied.est, nord: pied.nord, altitude: pied.altitude ?? null }, texte: 'Perpendiculaire' } : { message: 'Aucune ligne sous le doigt' };
   }
   const sources = accroche === 'point' ? { lignes: [], cercles: [], points: pointsDuProjet() } : sourcesDesPlans(plansAccrochables(), position, tolerance);
   const trouve = accrocher(accroche, position, tolerance, avecToutesLesLignes(accroche, sources));
   if (!trouve) {
     const quoi = { point: 'Aucun point du projet', sommet: 'Aucun sommet', milieu: 'Aucune ligne', ligne: 'Aucune ligne', croisement: 'Aucun croisement de lignes', centre: 'Aucun cercle' }[accroche];
-    afficherMessage(`${quoi} sous le doigt`, 3000);
-    return;
+    return { message: `${quoi} sous le doigt` };
   }
-  ajouterPointMesure({ nom: accroche === 'point' ? trouve.nom : '', est: trouve.est, nord: trouve.nord, altitude: trouve.altitude ?? null });
+  const nom = accroche === 'point' ? trouve.nom : '';
+  const texte = nom || { sommet: 'Sommet', milieu: 'Milieu', ligne: 'Sur ligne', croisement: 'Croisement', centre: 'Centre' }[accroche] || '';
+  return { point: { nom, est: trouve.est, nord: trouve.nord, altitude: trouve.altitude ?? null }, texte };
+}
+
+/** 0.415.0 (demande n° 70) : visée à la souris en Mesure rapide (undefined ailleurs : pas de croix). */
+function survolMesureRapide(position, tolerance) {
+  if (!mesureRapideActive() || mesureRapideEtat.accroche === 'gnss') return undefined;
+  const r = pointAccrocheMesure(position, tolerance);
+  return r.point ? { est: r.point.est, nord: r.point.nord, texte: r.texte } : null;
+}
+
+/**
+ * 0.415.0 (demande n° 70, « comme les dessins ») : poignées de la Mesure rapide : glisser un point le déplace (accroché
+ * selon l'accroche, sinon là où on lâche) ; « + » au milieu d'un côté ajoute un point entre les deux.
+ */
+function poigneesMesureRapide() {
+  if (!mesureRapideActive() || mesureRapideEtat.points.length === 0) return null;
+  const mm = (v) => Math.round(v * 1000) / 1000;
+  const placer = (ici, tolerance, avant) => {
+    const r = tolerance != null ? pointAccrocheMesure(ici, tolerance, avant) : {};
+    return r.point ?? { nom: '', est: ici.est, nord: ici.nord, altitude: null };
+  };
+  const fini = () => {
+    const mesure = mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee });
+    mesureRapideEtat.pages = { points: Math.min(mesureRapideEtat.pages.points, nombreDePages(mesure.points.length) - 1), cotes: Math.min(mesureRapideEtat.pages.cotes, nombreDePages(mesure.cotes.length) - 1) };
+    afficherMesureRapide();
+  };
+  return {
+    points: mesureRapideEtat.points,
+    ferme: mesureRapideEtat.fermee,
+    quandDeplacer: (i, ici, tolerance) => {
+      const p = placer(ici, tolerance, mesureRapideEtat.points[i - 1]);
+      mesureRapideEtat.points[i] = { nom: p.nom ?? '', est: mm(p.est), nord: mm(p.nord), altitude: p.altitude != null ? mm(p.altitude) : null };
+      fini();
+    },
+    quandInserer: (i, ici, tolerance) => {
+      const p = placer(ici, tolerance, mesureRapideEtat.points[i - 1]);
+      mesureRapideEtat.points.splice(i, 0, { nom: p.nom ?? '', est: mm(p.est), nord: mm(p.nord), altitude: p.altitude != null ? mm(p.altitude) : null });
+      vibrer(30);
+      fini();
+    },
+  };
 }
 
 /**
@@ -1903,6 +1951,8 @@ navigation = creerNavigation(document.querySelector('#bande-appli'), {
   // La page Applications s'ouvre par-dessus tout : la page des réglages se ferme.
   avantPage: () => fenetreReglages?.fermer?.(),
   fermerAppli: estDansAppliAndroid() && typeof window.AppliAndroid.fermerAppli === 'function' ? () => fermerAppli() : null,
+  // 0.415.0 (demande n° 74) : « Réduire » (Topo Android et Topo Tablette Windows ; Topo Bureau a sa fenêtre normale).
+  reduireAppli: estDansAppliAndroid() && !estDansAppliBureau() && typeof window.AppliAndroid.reduireAppli === 'function' ? () => window.AppliAndroid.reduireAppli() : null,
   importPermis: () => aAcces('expert'),
   agir: agirDepuisBande,
   choisir: champDepuisBande,
@@ -8783,6 +8833,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const plan = creerPlan(document.querySelector('#plan'), {
+  quandSurvol: (position, tolerance) => survolMesureRapide(position, tolerance), // 0.415.0 (n° 70)
+  lirePoignees: () => poigneesMesureRapide(), // 0.415.0 (n° 70)
   quandMessage: (texte) => afficherMessage(texte, 3500), // 0.408.0 (n° 53) : appui long sur Plan, Points, Surface
   dossiersDuProjet: () => lireSousDossiers(projet),
   // Z sous la souris : altitude de la surface choisie dans Implanter (rien si pas de surface ou hors surface).

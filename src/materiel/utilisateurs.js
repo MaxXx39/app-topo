@@ -5,8 +5,9 @@ import { echapper } from '../outils/echapper.js';
 import { aAcces } from '../reglages/reglages.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 import { lireDossiers, regrouperParDossier } from '../projet/dossiers.js';
-import { nettoyerUtilisateurs, separerNomPrenom, abreviationPour, abreviationsEnDouble, nomComplet, utilisateursTries, etatProjetsVisibles, cocherTout, cocherDossier, cocherProjet, resumeProjetsVisibles, estInvite } from '../topo/utilisateurs.js';
+import { nettoyerUtilisateurs, ajouterUtilisateur, abreviationsEnDouble, nomComplet, utilisateursTries, etatProjetsVisibles, cocherTout, cocherDossier, cocherProjet, resumeProjetsVisibles, estInvite } from '../topo/utilisateurs.js';
 import { ajouterDepart } from '../topo/utilisateurs-depart.js';
+import { tuileNouvelUtilisateur } from '../navigation/choix-utilisateur.js';
 import { listerProjets } from '../projet/stockage.js';
 import { titreProjet } from '../projet/projet.js';
 
@@ -150,7 +151,7 @@ export function htmlUtilisateurs(redessiner) {
     ? `<input type="text" data-utilisateur-${cle} value="${echapper(valeur)}" maxlength="40" aria-label="${etiquette}" ${largeur}>`
     : echapper(valeur));
   return `<div class="partie-utilisateurs">
-    ${expert ? `<div class="barre-materiel"><input type="text" data-utilisateur-nouveau placeholder="NOM Prénom (ex. GOYARD Maxime)" maxlength="80" aria-label="Nom et prénom du nouvel utilisateur"><button type="button" class="bouton" data-action="utilisateur-ajouter">＋ Utilisateur</button><button type="button" class="bouton-secondaire" data-action="utilisateur-depart">Ajouter la liste de départ</button></div>` : '<p class="aide">Modifier les utilisateurs : mode Expert.</p>'}
+    ${expert ? `<div class="barre-materiel">${tuileNouvelUtilisateur()}<button type="button" class="bouton-secondaire" data-action="utilisateur-depart">Ajouter la liste de départ</button></div>` : '<p class="aide">Modifier les utilisateurs : mode Expert.</p>'}
     ${Object.keys(doubles).length ? `<p class="aide">⚠ Même abréviation pour plusieurs personnes : ${Object.entries(doubles).map(([a, n]) => `${echapper(a)} (${n.map(echapper).join(', ')})`).join(' ; ')}.</p>` : ''}
     ${liste.length ? `<input type="search" class="recherche-utilisateurs" data-utilisateur-chercher value="${echapper(recherche)}" placeholder="Chercher (nom, prénom, abréviation)" aria-label="Chercher un utilisateur" autocomplete="off">
       <p class="vide" data-utilisateur-rien ${liste.some((u) => correspondARecherche(u, recherche)) ? 'hidden' : ''}>Aucun utilisateur ne correspond.</p>
@@ -177,11 +178,11 @@ export function gesteUtilisateurs(evenement, redessiner, message = () => {}) {
     const b = c.closest('button[data-action]');
     if (!b) return false;
     if (b.dataset.action === 'utilisateur-ajouter') {
-      const champ = c.closest('.partie-utilisateurs').querySelector('[data-utilisateur-nouveau]');
-      const { nom, prenom } = separerNomPrenom(champ.value);
-      if (!nom) return (message('Tapez le nom et le prénom (NOM Prénom).', 2500), true);
-      if (liste.some((x) => nomComplet(x).toLowerCase() === nomComplet({ nom, prenom }).toLowerCase())) return (message(`« ${nomComplet({ nom, prenom })} » existe déjà.`, 3000), true);
-      ecrire([...liste, { id: `util-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, nom, prenom, abreviation: abreviationPour(nom, prenom), dossiers: null, projets: [] }]);
+      const tuile = b.closest('.tuile-nouvel-utilisateur');
+      const res = ajouterUtilisateur(liste, tuile.querySelector('[data-nouveau-nom]').value, tuile.querySelector('[data-nouveau-prenom]').value);
+      if (res.erreur) return (message(res.erreur, 3000), true);
+      ecrire(res.liste);
+      message(`${nomComplet(res.utilisateur)} ajouté (${res.utilisateur.abreviation}).`, 2500);
     } else if (b.dataset.action === 'utilisateur-depart') {
       const apres = ajouterDepart(liste);
       ecrire(apres);

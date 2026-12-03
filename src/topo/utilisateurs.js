@@ -103,6 +103,21 @@ export function nettoyerUtilisateurs(liste) {
   return res;
 }
 
+/**
+ * Ajoute une personne (0.415.0, demande n° 73 : tuile « Nouvel utilisateur » avec nom et prénom, dans Matériel et dans
+ * « Qui utilise Topo ? », Expert). Renvoie { liste, utilisateur } ou { erreur } (nom vide, déjà dans la liste).
+ * L'abréviation suit la règle du 03.12 (GOYARD Maxime = MGO).
+ */
+export function ajouterUtilisateur(liste, nom, prenom, id = `util-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`) {
+  const n = String(nom ?? '').trim().toUpperCase().slice(0, 40);
+  const p = String(prenom ?? '').trim().slice(0, 40);
+  if (!n) return { erreur: 'Tapez au moins le nom.' };
+  const complet = nomComplet({ nom: n, prenom: p });
+  if ((liste ?? []).some((x) => nomComplet(x).toLowerCase() === complet.toLowerCase())) return { erreur: `« ${complet} » existe déjà.` };
+  const utilisateur = { id, nom: n, prenom: p, abreviation: abreviationPour(n, p), dossiers: null, projets: [] };
+  return { liste: [...(liste ?? []), utilisateur], utilisateur };
+}
+
 /** L'utilisateur qui porte ce nom (majuscules ignorées), ou null. */
 export function utilisateurNomme(liste, nom) {
   const n = String(nom ?? '').trim().toLowerCase();

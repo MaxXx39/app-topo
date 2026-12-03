@@ -120,6 +120,12 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
 
 /**
  * Crée le plan dans l'élément "conteneur" de la page.
+ * - quandSurvol({ est, nord }, tolerance) (0.415.0, demande n° 70) : à la souris (PC), sans bouton appuyé : rend
+ *   undefined (pas de visée : curseur normal), null (croix de visée, rien d'accroché) ou { est, nord, texte } (le point
+ *   qui serait pris au clic, montré avant le clic) ;
+ * - lirePoignees() (0.415.0, demande n° 70) : null ou { points: [{ est, nord }], ferme, quandDeplacer(i, { est, nord },
+ *   tolerance), quandInserer(i, { est, nord }, tolerance | null) } : poignées sur les sommets (on les glisse) et « + » au
+ *   milieu des côtés (toucher = un point au milieu ; glisser = un point là où on lâche), comme dans les dessins ;
  * - quandToucherPoint(nom) : appelé quand on touche un point pendant une modification
  * - quandToucherStock(index) : appelé quand on touche l'intérieur d'un stock (hors modification)
  * - quandToucherTriangle(triangle) : appelé quand on touche un triangle de la surface affichée,
@@ -143,7 +149,7 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
 // chaque geste sur le plan (poser, bouger, relâcher, molette) remet le délai de 5 s à zéro.
 const DELAI_RETOUR_SUIVI = 5000;
 
-export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire, quandMessage } = {}) {
+export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire, quandMessage, quandSurvol, lirePoignees } = {}) {
   // Réglage d'une liste : son choix, sinon celui de départ (en dessous d'Expert, les réglages d'Expert gardent leur valeur de départ).
   const reglageListe = (cle, id) => {
     const choix = id != null ? reglagesListe.get(id) : null;
@@ -736,6 +742,95 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     svg.append(groupe);
   }
 
+  // 0.415.0 (demande n° 70) : poignées des sommets (glisser) et « + » au milieu des côtés (ajouter), voir lirePoignees ;
+  // marque du point visé à la souris (quandSurvol). glissePoignee : { type: 'sommet' | 'milieu', i, pos (écran), bouge }.
+  let glissePoignee = null;
+  let survol = null; // { est, nord, texte } : le point qui serait pris au clic
+  /** Milieux des côtés : [{ i (côté de i à i + 1), est, nord }]. */
+  function milieuxPoignees(p) {
+    const res = [];
+    const n = p.points.length;
+    const cotes = p.ferme && n >= 3 ? n : n - 1;
+    for (let i = 0; i < cotes; i++) {
+      const a = p.points[i], b = p.points[(i + 1) % n];
+      res.push({ i, est: (a.est + b.est) / 2, nord: (a.nord + b.nord) / 2 });
+    }
+    return res;
+  }
+  function dessinerPoignees() {
+    svg.querySelector('g.poignees-plan')?.remove();
+    if (!vue) return;
+    const groupe = creerElement('g', { class: 'poignees-plan' });
+    const p = lirePoignees?.();
+    if (p?.points?.length) {
+      for (const m of milieuxPoignees(p)) {
+        if (glissePoignee?.bouge && glissePoignee.type === 'milieu' && glissePoignee.i === m.i) continue;
+        const e = versEcran(m.est, m.nord, vue);
+        const plus = creerElement('g', { class: 'poignee-milieu' });
+        plus.append(creerElement('circle', { cx: e.x, cy: e.y, r: 8 }), creerElement('path', { d: `M${e.x - 4} ${e.y}H${e.x + 4}M${e.x} ${e.y - 4}V${e.y + 4}` }));
+        groupe.append(plus);
+      }
+      p.points.forEach((s, i) => {
+        if (glissePoignee?.bouge && glissePoignee.type === 'sommet' && glissePoignee.i === i) return;
+        const e = versEcran(s.est, s.nord, vue);
+        groupe.append(creerElement('circle', { cx: e.x, cy: e.y, r: 7, class: 'poignee-sommet' }));
+      });
+      if (glissePoignee?.bouge) {
+        // Le côté (ou les 2 côtés) suit la souris / le doigt, en pointillé.
+        const { type, i, pos } = glissePoignee;
+        const n = p.points.length;
+        const voisins = type === 'milieu' ? [i, (i + 1) % n] : [i - 1, i + 1].map((j) => (p.ferme && n >= 3 ? (j + n) % n : j)).filter((j) => j >= 0 && j < n);
+        for (const j of voisins) {
+          const v = versEcran(p.points[j].est, p.points[j].nord, vue);
+          groupe.append(creerElement('path', { d: `M${v.x} ${v.y}L${pos.x} ${pos.y}`, class: 'trait-poignee' }));
+        }
+        groupe.append(creerElement('circle', { cx: pos.x, cy: pos.y, r: 9, class: 'poignee-sommet prise' }));
+      }
+    }
+    if (survol) {
+      const e = versEcran(survol.est, survol.nord, vue);
+      const marque = creerElement('g', { class: 'marque-survol' });
+      marque.append(creerElement('circle', { cx: e.x, cy: e.y, r: 9 }), creerElement('path', { d: `M${e.x - 14} ${e.y}H${e.x - 5}M${e.x + 5} ${e.y}H${e.x + 14}M${e.x} ${e.y - 14}V${e.y - 5}M${e.x} ${e.y + 5}V${e.y + 14}` }));
+      if (survol.texte) {
+        const texte = creerElement('text', { x: e.x + 12, y: e.y - 12 });
+        texte.textContent = survol.texte;
+        marque.append(texte);
+      }
+      groupe.append(marque);
+    }
+    if (groupe.childNodes.length) svg.append(groupe);
+  }
+  /** Poignée sous le doigt / la souris (écran) : { type, i } ou null. Les sommets passent avant les « + ». */
+  function poigneeSous(position) {
+    const p = lirePoignees?.();
+    if (!p?.points?.length || !vue) return null;
+    let meilleur = RAYON_TOUCHER * 0.7, trouve = null;
+    p.points.forEach((s, i) => {
+      const d = distance(position, versEcran(s.est, s.nord, vue));
+      if (d <= meilleur) { meilleur = d; trouve = { type: 'sommet', i }; }
+    });
+    if (trouve) return trouve;
+    meilleur = RAYON_TOUCHER * 0.6;
+    for (const m of milieuxPoignees(p)) {
+      const d = distance(position, versEcran(m.est, m.nord, vue));
+      if (d <= meilleur) { meilleur = d; trouve = { type: 'milieu', i: m.i, milieu: { est: m.est, nord: m.nord } }; }
+    }
+    return trouve;
+  }
+  /** Survol à la souris : demande à main.js le point visé (null : rien), undefined : pas de visée. */
+  let survolDemande = 0;
+  function survoler(position) {
+    if (!quandSurvol || !vue) return;
+    cancelAnimationFrame(survolDemande);
+    survolDemande = requestAnimationFrame(() => {
+      const r = position ? quandSurvol(versTerrain(position.x, position.y, vue), RAYON_TOUCHER / vue.echelle) : undefined;
+      cadre.classList.toggle('plan-visee', r !== undefined);
+      const avant = survol;
+      survol = r ?? null;
+      if (avant || survol || glissePoignee) dessinerPoignees();
+    });
+  }
+
   function dessinerImplantation() {
     dessinerZone();
     dessinerSelectionCalques();
@@ -972,6 +1067,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     if (geste) return; // redessinée à la fin du geste
     svg.querySelector('g.position')?.remove();
     dessinerLame();
+    dessinerPoignees(); // 0.415.0 : par-dessus l'implantation (poignées de la Mesure rapide, point visé)
     if (!position || !vue) return;
     const { x, y } = versEcran(position.est, position.nord, vue);
     const groupe = creerElement('g', { class: position.tablette ? 'position position-tablette' : position.prete ? 'position' : 'position pas-prete' });
@@ -2665,6 +2761,12 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     const position = positionDansPlan(evenement);
     pointeurs.set(evenement.pointerId, position);
     toucher = pointeurs.size === 1 ? position : null;
+    // 0.415.0 (demande n° 70) : un doigt posé sur une poignée (sommet ou « + ») la prend.
+    glissePoignee = null;
+    if (!zone && vue && pointeurs.size === 1) {
+      const p = poigneeSous(position);
+      if (p) glissePoignee = { ...p, pos: position, bouge: false };
+    }
     // Coupe (0.122.0) : un doigt posé sur le A, A', B ou B' d'une coupe le prend (il suit le doigt).
     glisseCoupe = null;
     if (!zone && !dessin.traceCoupe && vue && pointeurs.size === 1 && (dessin.coupes?.length ?? 0) > 0) {
@@ -2717,6 +2819,15 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     casesCoordonnees.hidden = false;
   });
   svg.addEventListener('pointerleave', () => { if (casesCoordonnees) casesCoordonnees.hidden = true; });
+  // 0.415.0 (demande n° 70) : à la souris, croix de visée et point accroché montré avant le clic (voir quandSurvol).
+  svg.addEventListener('pointermove', (evenement) => {
+    if (evenement.pointerType !== 'mouse' || evenement.buttons || geste) return;
+    survoler(positionDansPlan(evenement));
+  });
+  svg.addEventListener('pointerleave', () => {
+    cancelAnimationFrame(survolDemande);
+    if (survol) { survol = null; dessinerPoignees(); }
+  });
 
   svg.addEventListener('pointermove', (evenement) => {
     if (!vue || !pointeurs.has(evenement.pointerId)) return;
@@ -2741,6 +2852,19 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         glisseCoupe.bouge = true;
         rafraichirCoupes();
         quandGlisserCoupe?.(glisseCoupe.coupe.id); // 0.368.0 : la fenêtre Coupe suit en direct
+      }
+      return;
+    }
+    if (glissePoignee && pointeurs.size === 1) {
+      const position = positionDansPlan(evenement);
+      pointeurs.set(evenement.pointerId, position);
+      if (toucher && distance(toucher, position) > 6) toucher = null;
+      if (!toucher) {
+        glissePoignee.pos = position;
+        glissePoignee.bouge = true;
+        // Le point accroché là où on lâcherait (même règle que le clic).
+        survol = quandSurvol?.(versTerrain(position.x, position.y, vue), RAYON_TOUCHER / vue.echelle) ?? null;
+        dessinerPoignees();
       }
       return;
     }
@@ -2796,6 +2920,24 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       if (pointeurs.size === 0) finirLeGeste();
       return;
     }
+    if (glissePoignee && (glissePoignee.bouge || glissePoignee.type === 'milieu')) {
+      // 0.415.0 : poignée lâchée : le sommet va là (main.js l'accroche), ou un point s'ajoute (« + » touché : au milieu).
+      const fini = glissePoignee;
+      glissePoignee = null;
+      toucher = null;
+      survol = null;
+      const p = lirePoignees?.();
+      const tolerance = RAYON_TOUCHER / vue.echelle;
+      if (p && fini.bouge) {
+        const ici = versTerrain(fini.pos.x, fini.pos.y, vue);
+        if (fini.type === 'sommet') p.quandDeplacer?.(fini.i, ici, tolerance);
+        else p.quandInserer?.(fini.i + 1, ici, tolerance);
+      } else if (p) p.quandInserer?.(fini.i + 1, fini.milieu, null);
+      dessinerPoignees();
+      if (pointeurs.size === 0) finirLeGeste();
+      return;
+    }
+    glissePoignee = null; // sommet seulement touché : toucher comme d'habitude
     if (zone && glisse !== null) {
       // Fin du glissement d'un sommet (un simple toucher sur un sommet ne change rien).
       glisse = null;
@@ -2858,6 +3000,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   svg.addEventListener('pointercancel', (evenement) => {
     pointeurs.delete(evenement.pointerId);
     glisseCoupe = null;
+    if (glissePoignee) { glissePoignee = null; dessinerPoignees(); }
     toucher = null;
     if (pointeurs.size === 0) finirLeGeste();
   });
