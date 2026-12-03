@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.413.0 — « Qui utilise Topo ? » : le clavier ne cache plus les personnes trouvées
+
+- **Fenêtre « Qui utilise Topo ? » avec le clavier ouvert** (demande du 03.12, capture de Topo Tablette Windows) : le clavier de Topo cachait les personnes trouvées sous la recherche. Clavier ouvert (celui de Topo ou de la tablette) : la fenêtre monte en haut de l'écran, « Continuer comme … » et les 2 derniers se cachent, les personnes trouvées sont juste sous la recherche. Seulement du style (`style.css`, `body.clavier-ouvert .fenetre-utilisateur`). Essai d'écran dans `choix-utilisateur.ecran.js` (Topo Tablette Windows 1280 × 800).
+
 ## 0.412.0 — Topo Bureau : la 3D dans une fenêtre à part (demande n° 68)
 
 - **Topo Bureau (et Topo Tablette Windows) : « Autre fenêtre » de la 3D** (n° 68, même mode que la fenêtre 3D) : Topo Bureau envoyait toute nouvelle fenêtre vers le navigateur ; la fenêtre 3D (vide au départ) était donc refusée (« le navigateur a bloqué… »). Maintenant une fenêtre vide demandée par l'appli s'ouvre dans Topo (vraie fenêtre Windows, à glisser sur le 2e écran), avec les mêmes fichiers de l'appli ; elle se ferme avec Topo. Les liens vers d'autres sites s'ouvrent toujours dans le navigateur. `OuvrirFenetreAnnexe` dans `windows/Topo/Fenetre.cs`. La page voit aussi quand cette fenêtre est fermée (`w.closed`, `vue3d/fenetre.js`). Pas de Windows ici : compilé et essayé seulement par `windows.yml` et sur le PC.

@@ -15968,6 +15968,12 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .fenetre-demarrage .liste-utilisateurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 55vh; overflow: auto; margin-top: 10px; }
 .fenetre-demarrage .tuile-utilisateur { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; }
 .fenetre-demarrage .tuile-utilisateur strong { font-size: 1.3rem; }
+/* 0.413.0 : clavier ouvert (celui de Topo ou de la tablette) : la fenêtre monte en haut de l'écran, au-dessus du clavier,
+   « Continuer comme » et les 2 derniers se cachent : les personnes trouvées sont juste sous la recherche. */
+body.clavier-ouvert dialog.fenetre-utilisateur[open] { margin: 8px auto auto; max-height: calc(100dvh - var(--hauteur-clavier-topo, 0px) - 16px); overflow: auto; }
+body.clavier-ouvert .fenetre-utilisateur :is(.dernier-utilisateur, .derniers-utilisateurs, .etape-demarrage) { display: none; }
+body.clavier-ouvert .fenetre-utilisateur h2 { margin: 0 0 4px; font-size: 1.05rem; }
+body.clavier-ouvert .fenetre-demarrage .liste-utilisateurs { max-height: none; margin-top: 4px; }
 .fenetre-demarrage .tuile-utilisateur span { font-size: 0.75rem; text-align: center; }
 .fenetre-demarrage .grand-choix-utilisateur { width: 100%; margin-bottom: 8px; }
 .fenetre-demarrage [data-choix] { width: 100%; margin-top: 8px; }

@@ -33,3 +33,30 @@ test('Qui utilise Topo ? : derniers en haut, recherche par lettres', async ({ pa
   expect(app.utilisateursRecents).toEqual(['GAUSSET Quentin', 'ZBINDEN Luc', 'GARCIA Ana']);
   expect(erreurs).toEqual([]);
 });
+
+// 0.413.0 : clavier de Topo ouvert (Topo Tablette Windows, paysage) : les personnes trouvées restent au-dessus du clavier.
+test('Qui utilise Topo ? : le clavier de Topo ne cache pas les personnes trouvées', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript((u) => {
+    if (sessionStorage.getItem('essai-pret')) return;
+    sessionStorage.setItem('essai-pret', '1');
+    localStorage.setItem('topo-listes-partagees', JSON.stringify({ utilisateurs: u }));
+    localStorage.setItem('topo-appareil', JSON.stringify({ id: 'x', nom: 'Tablette essai', utilisateur: 'ZBINDEN Luc', utilisateursRecents: ['ZBINDEN Luc', 'GARCIA Ana', 'DE MATOS Stéphan'] }));
+  }, UTILISATEURS);
+  const erreurs = await ouvrirTopo(page, { appli: 'tablette-windows' });
+  const fenetre = page.locator('dialog.fenetre-utilisateur[open]');
+  await fenetre.locator('.recherche-utilisateur').click();
+  const clavier = page.locator('.clavier-topo');
+  await expect(clavier).toBeVisible();
+  for (const t of ['g', 'a', 'u']) await clavier.locator(`[data-touche="${t}"]`).click();
+  const trouve = fenetre.locator('.liste-utilisateurs [data-nom]', { hasText: 'GAUSSET Quentin' });
+  await expect(trouve).toBeVisible();
+  const bas = (await trouve.boundingBox()).y + (await trouve.boundingBox()).height;
+  const haut = (await clavier.boundingBox()).y;
+  await page.screenshot({ path: 'tests-ecran/tmp/clavier-utilisateur.png' });
+  expect(bas).toBeLessThanOrEqual(haut);
+  await trouve.click();
+  const app = await page.evaluate(() => JSON.parse(localStorage.getItem('topo-appareil')));
+  expect(app.utilisateur).toBe('GAUSSET Quentin');
+  expect(erreurs).toEqual([]);
+});
