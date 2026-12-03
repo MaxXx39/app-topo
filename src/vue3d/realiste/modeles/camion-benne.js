@@ -7,8 +7,9 @@ import { MAT, peinture, nuancer } from '../matieres.js';
 import { groupe, boite, cylindre, barre, profil, patiner } from '../formes.js';
 import { axe } from '../pieces.js';
 import { cabineCamion, chassis8x4, echappementVertical } from './commun-camion.js';
+import { tas } from './commun-charge.js';
 
-function creer({ couleur } = {}) {
+function creer({ couleur, charge = '' } = {}) {
   const g = new THREE.Group();
   const ZA = 4.19, ZR = -4.19; // pare-chocs avant, bout arrière
   const kCab = couleur ?? PERRIN_JAUNE, kBenne = couleur ?? PERRIN_ORANGE;
@@ -70,6 +71,9 @@ function creer({ couleur } = {}) {
   // échelle d'accès à la benne (côté gauche, à l'avant)
   for (let i = 0; i < 4; i++) barre(b, [lExt / 2 + 0.03, yF + 0.1 + i * 0.3, zAv - 0.55], [lExt / 2 + 0.03, yF + 0.1 + i * 0.3, zAv - 0.2], 0.022, MAT.acier, { rond: true });
   for (const z of [zAv - 0.55, zAv - 0.2]) barre(b, [lExt / 2 + 0.03, yF, z], [lExt / 2 + 0.03, yH - 0.05, z], 0.025, N, { rond: true });
+  // chargement : terre en tas qui dépasse des ridelles, ou enrobé (tas plus bas, lisse et noir)
+  if (charge === 'terre') tas(b, { l: lExt - 2 * ep - 0.02, L: zAv - zAr - 0.16, y: yH - 0.42, z: (zAv + zAr) / 2, h: 0.85, matiere: 'terre', cailloux: 70 });
+  if (charge === 'enrobe') tas(b, { l: lExt - 2 * ep - 0.02, L: zAv - zAr - 0.16, y: yH - 0.5, z: (zAv + zAr) / 2, h: 0.6, matiere: 'enrobe', bosses: 0.25, cailloux: 0, graine: 11 });
   return patiner(g, { hauteur: 1.5, force: 0.4 });
 }
 
@@ -79,3 +83,8 @@ export default {
   machine: 'Camion benne 8×4 à benne en acier (d\'après le Scania série P 8×4), vide',
   creer,
 };
+
+export const variantes = [
+  { plan2D: 'nouveau', cle: 'base:Camion Benne Plein', machine: 'Camion benne 8×4 à benne en acier (d\'après le Scania série P 8×4), chargé de terre', creer: (o = {}) => creer({ ...o, charge: 'terre' }) },
+  { plan2D: 'nouveau', cle: 'base:Camion Benne Enrobé', machine: 'Camion benne 8×4 à benne en acier (d\'après le Scania série P 8×4), chargé d\'enrobé', creer: (o = {}) => creer({ ...o, charge: 'enrobe' }) },
+];

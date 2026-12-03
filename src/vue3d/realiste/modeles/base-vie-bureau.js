@@ -81,7 +81,7 @@ function porte(mur, x, y, l, h) {
  * longueur × largeur (m) ; hauteur du conteneur seul ; sureleve : hauteur des plots de calage ; fenetres : nombre de fenêtres
  * de la façade (0 à 2) ; porteVitree : toujours vraie pour l'instant. Renvoie le groupe (pas encore patiné).
  */
-export function creerConteneur({ couleur = BLEU_CONTENEUR, texte = 'BUREAU', longueur = 6.04, largeur = 2.47, hauteur = 2.59, sureleve = 0.14, fenetres = 2, fenetreArriere = true } = {}) {
+export function creerConteneur({ couleur = BLEU_CONTENEUR, texte = 'BUREAU', longueur = 6.04, largeur = 2.47, hauteur = 2.59, sureleve = 0.14, fenetres = 2, fenetreArriere = true, texte2 = '', stockage = false } = {}) {
   const racine = new THREE.Group();
   const g = groupe(racine, 0, sureleve, 0);
   const L = longueur, W = largeur, H = hauteur;
@@ -143,28 +143,49 @@ export function creerConteneur({ couleur = BLEU_CONTENEUR, texte = 'BUREAU', lon
   };
   const lm = L - 2 * po, lc = W - 2 * po, zm = W / 2 - 0.045, xm = L / 2 - 0.045;
   const xPorte = -L / 2 + 0.92, lPorte = 0.94, hPorte = 2.03, lFen = 0.96, hFen = 1.2, yFen = 0.95;
-  const xFen = fenetres >= 2 ? [-0.35, 1.7] : fenetres === 1 ? [1.0] : [];
-  // façade (+z) : porte et fenêtres
-  const facade = mur(lm, [{ x: xPorte, y: yb, l: lPorte, h: hPorte }, ...xFen.map((x) => ({ x, y: yFen, l: lFen, h: hFen + 0.17 }))], 0, zm, 0);
-  porte(facade, xPorte, yb, lPorte, hPorte);
+  // conteneur double (texte2) : 2 portes, chacune avec sa fenêtre et sa plaque ; stockage : pas de porte en façade
+  const xPortes = stockage ? [] : texte2 ? [xPorte, 0.62] : [xPorte];
+  const xFen = stockage ? [] : texte2 ? [-0.95, 2.0] : fenetres >= 2 ? [-0.35, 1.7] : fenetres === 1 ? [Math.min(1.0, L / 2 - 0.85)] : [];
+  const ecrit = (t) => plaqueTexte(t, { fond: '#ffffff', encre: '#1e293b', l: 512, h: 120, bord: '#1e293b' });
+  // façade (+z) : portes et fenêtres
+  const facade = mur(lm, [...xPortes.map((x) => ({ x, y: yb, l: lPorte, h: hPorte })), ...xFen.map((x) => ({ x, y: yFen, l: lFen, h: hFen + 0.17 }))], 0, zm, 0);
+  xPortes.forEach((x, i) => {
+    porte(facade, x, yb, lPorte, hPorte);
+    const t = i ? texte2 : texte;
+    if (t) plaque(facade, 0.72, 0.17, ecrit(t), x, yb + hPorte + 0.1, 0.03);
+    boite(facade, 0.12, 0.08, 0.07, MAT.plastique, x + 0.6, yb + hPorte + 0.06, 0.05, 0.015); // applique au-dessus de la porte
+    boite(facade, 0.1, 0.02, 0.06, MAT.phare, x + 0.6, yb + hPorte + 0.015, 0.05, 0.004);
+  });
   for (const x of xFen) fenetre(facade, x, yFen, lFen, hFen);
-  if (texte) plaque(facade, 0.72, 0.17, plaqueTexte(texte, { fond: '#ffffff', encre: '#1e293b', l: 512, h: 120, bord: '#1e293b' }), xPorte, yb + hPorte + 0.1, 0.03);
-  { // applique au-dessus de la porte, à côté de la plaque
-    boite(facade, 0.12, 0.08, 0.07, MAT.plastique, xPorte + 0.6, yb + hPorte + 0.06, 0.05, 0.015);
-    boite(facade, 0.1, 0.02, 0.06, MAT.phare, xPorte + 0.6, yb + hPorte + 0.015, 0.05, 0.004);
-  }
+  if (stockage && texte) plaque(facade, 1.1, 0.26, ecrit(texte), 0, 1.75, 0.03);
   // arrière (−z) : une fenêtre
   const arriere = mur(lm, fenetreArriere ? [{ x: 0.9, y: yFen, l: lFen, h: hFen + 0.17 }] : [], 0, -zm, Math.PI);
   if (fenetreArriere) fenetre(arriere, 0.9, yFen, lFen, hFen, { volet: 0.55 });
-  if (texte) plaque(arriere, 0.72, 0.17, plaqueTexte(texte, { fond: '#ffffff', encre: '#1e293b', l: 512, h: 120, bord: '#1e293b' }), -2.3, 2.1, 0.03);
+  if (texte && !stockage) plaque(arriere, 0.72, 0.17, ecrit(texte), -(L / 2 - 0.72), 2.1, 0.03);
   // pignons
-  mur(lc, [], xm, 0, Math.PI / 2);
+  const pignon = mur(lc, [], xm, 0, Math.PI / 2);
+  if (stockage) { // conteneur de stockage : porte à 2 vantaux sur le pignon, 4 barres de fermeture, poignées, charnières
+    const hv = yh - yb - 0.06, yv = (yb + yh) / 2;
+    for (const s of [-1, 1]) {
+      boite(pignon, lc / 2 - 0.03, hv, 0.03, T, s * (lc / 4 + 0.002), yv, 0.05, 0.008); // vantail
+      boite(pignon, lc / 2 - 0.2, hv - 0.2, 0.012, TT, s * (lc / 4), yv, 0.068, 0.004); // panneau embouti
+      for (const y of [yb + 0.2, yv - 0.35, yv + 0.35, yh - 0.2]) { boite(pignon, 0.14, 0.05, 0.02, C, s * (lc / 2 - 0.06), y, 0.07, 0.006); cylindre(pignon, 0.018, 0.09, MAT.acier, 'y', s * (lc / 2 + 0.005), y, 0.07, { seg: 8 }); } // charnières
+      for (const x of [0.2, 0.62]) { // barres de fermeture, avec cames en haut et en bas
+        cylindre(pignon, 0.017, hv + 0.12, MAT.galva, 'y', s * x, yv, 0.092, { seg: 10 });
+        for (const y of [yb - 0.01, yh + 0.01]) boite(pignon, 0.07, 0.045, 0.04, MAT.galva, s * x, y, 0.09, 0.008);
+        for (const y of [yv - 0.6, yv + 0.5]) boite(pignon, 0.06, 0.05, 0.03, MAT.galva, s * x, y, 0.082, 0.006); // guides
+        boite(pignon, 0.3, 0.022, 0.012, MAT.galva, s * x - 0.12, yb + 0.95, 0.112, 0.004); // poignée couchée
+        boite(pignon, 0.06, 0.07, 0.02, MAT.galva, s * x - 0.24, yb + 0.95, 0.1, 0.006); // verrou de poignée
+      }
+    }
+    boite(pignon, 0.03, hv, 0.02, MAT.caoutchouc, 0, yv, 0.062, 0.004); // joint entre les vantaux
+  }
   mur(lc, [], -xm, 0, -Math.PI / 2);
   // intérieur clair (vu par les vitres), bureau, écran, chaise
   boite(g, L - 0.24, yh - yb + 0.02, W - 0.24, matInterieur(), 0, (yb + yh) / 2, 0, 0);
   const meuble = groupe(g, 0, yb, 0);
   const bois = peinture('#c9b28c', { rugosite: 0.6, vernis: 0.2 });
-  for (const [x, z] of [[-0.35, 0.68], [1.7, 0.68]]) {
+  for (const [x, z] of (fenetres >= 2 && !texte2 && !stockage ? [[-0.35, 0.68], [1.7, 0.68]] : [])) {
     boite(meuble, 1.4, 0.04, 0.7, bois, x, 0.74, z, 0.006).userData.plan = false;
     for (const s of [-1, 1]) boite(meuble, 0.04, 0.72, 0.6, MAT.plastiqueGris, x + s * 0.66, 0.36, z, 0.004).userData.plan = false;
     boite(meuble, 0.5, 0.32, 0.03, MAT.plastique, x, 1.02, z + 0.12, 0.01).userData.plan = false;
@@ -186,8 +207,8 @@ export function creerConteneur({ couleur = BLEU_CONTENEUR, texte = 'BUREAU', lon
     cylindre(e, 0.03, 0.05, peinture('#c8141b', { rugosite: 0.4, vernis: 0.4 }), 'x', 0.09, 1.99, 0.06, { seg: 12 });
     tube(e, [[0.15, 1.98, -0.04], [0.2, 1.9, -0.04], [0.17, 1.0, -0.02], [0.14, 0.12 - sureleve, 0.0], [0.16, 0.02 - sureleve, 0.2], [0.14, 0.02 - sureleve, 0.9], [0.1, 0.02 - sureleve, 1.5]], 0.014, peinture('#e06a10', { rugosite: 0.6, vernis: 0.1 }), { lisse: 0.4, seg: 6 });
   }
-  { // marche d'accès devant la porte : caillebotis sur deux limons
-    const m = groupe(racine, xPorte, 0, W / 2, 'marche');
+  for (const xp of xPortes) { // marche d'accès devant chaque porte : caillebotis sur deux limons
+    const m = groupe(racine, xp, 0, W / 2, 'marche');
     boite(m, 1.0, 0.03, 0.28, toleLarmee('#8f969c'), 0, sureleve + yb - 0.17, 0.15, 0.004);
     for (const s of [-1, 1]) { boite(m, 0.04, sureleve + yb - 0.18, 0.04, D, s * 0.46, (sureleve + yb - 0.18) / 2, 0.25, 0.004); boite(m, 0.04, 0.04, 0.28, D, s * 0.46, sureleve + yb - 0.205, 0.15, 0.004); }
   }
@@ -203,6 +224,23 @@ const y0Toit = true; // lumière du dessus des pièces de coin
 function creer({ couleur = BLEU_CONTENEUR } = {}) {
   return patiner(creerConteneur({ couleur, texte: 'BUREAU' }), { hauteur: 0.9, force: 0.35 });
 }
+
+/** Une variante de conteneur (même modèle, autre texte / autre façade). */
+const variante = (nom, machine, options) => ({ plan2D: 'nouveau+texte', cle: `base:${nom}`, machine, creer: ({ couleur = BLEU_CONTENEUR } = {}) => patiner(creerConteneur({ couleur, ...options }), { hauteur: 0.9, force: 0.35 }) });
+const C20 = 'Conteneur de chantier 20 pieds (type Containex / Condecta), 6,04 × 2,47 m, haut de 2,59 m';
+export const variantes = [
+  variante('Base Vie Refectoire', `${C20} : réfectoire`, { texte: 'RÉFECTOIRE' }),
+  variante('Base Vie Vestiaire', `${C20} : vestiaire, une fenêtre`, { texte: 'VESTIAIRE', fenetres: 1 }),
+  variante('Base Vie Bureau CM', `${C20} : bureau du contremaître`, { texte: 'BUREAU CM' }),
+  variante('Base Vie Bureau DT', `${C20} : bureau de la direction des travaux`, { texte: 'BUREAU DT' }),
+  variante('Douches', `${C20} : douches, une fenêtre`, { texte: 'DOUCHES', fenetres: 1 }),
+  variante('Base Vie double Vest Ref', `${C20} à 2 locaux (2 portes) : vestiaire et réfectoire`, { texte: 'VESTIAIRE', texte2: 'RÉFECTOIRE' }),
+  variante('Base Vie double Ref Bur', `${C20} à 2 locaux (2 portes) : réfectoire et bureau`, { texte: 'RÉFECTOIRE', texte2: 'BUREAU' }),
+  variante('Base Vie double Vest Bur', `${C20} à 2 locaux (2 portes) : vestiaire et bureau`, { texte: 'VESTIAIRE', texte2: 'BUREAU' }),
+  variante('Base Vie Outils', 'Conteneur de stockage 20 pieds (magasin à outils), porte à 2 vantaux sur le pignon, 6,04 × 2,47 m', { texte: 'OUTILS', stockage: true, fenetreArriere: false, fenetres: 0 }),
+  variante('Base Vie Outils petit', 'Conteneur de stockage 10 pieds (magasin à outils), porte à 2 vantaux sur le pignon, 3,14 × 2,47 m', { texte: 'OUTILS', stockage: true, fenetreArriere: false, fenetres: 0, longueur: 3.14 }),
+  variante('Base Vie Contenair', 'Conteneur de stockage 20 pieds, porte à 2 vantaux sur le pignon, 6,04 × 2,47 m', { texte: '', stockage: true, fenetreArriere: false, fenetres: 0 }),
+];
 
 export default {
   plan2D: 'nouveau+texte', 

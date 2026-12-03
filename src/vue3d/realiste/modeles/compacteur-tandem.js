@@ -6,17 +6,20 @@ import * as THREE from 'three';
 import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
 import { MAT, peinture, nuancer, grilleFentes } from '../matieres.js';
 import { groupe, boite, cylindre, profil, coque, sectionZ, tube, revolution, patiner } from '../formes.js';
-import { cabine, phareTravail, gyrophare, mainCourante, retroviseur, feuArriere, axe } from '../pieces.js';
+import { roue, cabine, phareTravail, gyrophare, mainCourante, retroviseur, feuArriere, axe } from '../pieces.js';
 import { echelle } from './commun-lot-a.js';
 
-function creer({ couleur = COULEUR_PERRIN } = {}) {
+function creer({ couleur = COULEUR_PERRIN, mixte = false } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.86)), N = MAT.chassis, G = MAT.grisEngin;
   const R = 0.6, L = 1.5, ZB = 1.47, PL = 1.3; // bille : rayon, largeur, position ; plancher du poste
 
   for (const s of [-1, 1]) { // ------------------------------------------------ billes, fourches, racleurs, arrosage
     const b = groupe(g, 0, 0, s * ZB, s > 0 ? 'bille-avant' : 'bille-arriere');
-    revolution(b, [[0, -L / 2 + 0.06], [R - 0.2, -L / 2 + 0.06], [R - 0.05, -L / 2 + 0.02], [R - 0.03, -L / 2], [R, -L / 2 + 0.015], [R, L / 2 - 0.015], [R - 0.03, L / 2], [R - 0.05, L / 2 - 0.02], [R - 0.2, L / 2 - 0.06], [0, L / 2 - 0.06]], MAT.acier, 'x', 0, R, 0, 48);
+    if (mixte && s < 0) { // compacteur mixte : 4 pneus lisses à la place de la bille arrière
+      for (const x of [-0.57, -0.19, 0.19, 0.57]) roue(b, R, 0.34, x, 0, { sculpture: 'lisse', jante: 'tole' });
+      cylindre(b, 0.09, L, N, 'x', 0, R, 0, { seg: 14 }).userData.plan = false; // essieu
+    } else revolution(b, [[0, -L / 2 + 0.06], [R - 0.2, -L / 2 + 0.06], [R - 0.05, -L / 2 + 0.02], [R - 0.03, -L / 2], [R, -L / 2 + 0.015], [R, L / 2 - 0.015], [R - 0.03, L / 2], [R - 0.05, L / 2 - 0.02], [R - 0.2, L / 2 - 0.06], [0, L / 2 - 0.06]], MAT.acier, 'x', 0, R, 0, 48);
     for (const c of [-1, 1]) {
       cylindre(b, 0.2, 0.1, N, 'x', c * (L / 2 - 0.0), R, 0, { seg: 20 }); // moyeu (moteur de vibration)
       cylindre(b, 0.11, 0.06, G, 'x', c * (L / 2 + 0.07), R, 0, { seg: 16 });
@@ -72,3 +75,5 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
 }
 
 export default { plan2D: 'bloc', cle: 'base:Compact Tandem', machine: 'Compacteur tandem à pivots (type Bomag BW 154 AP), aux dimensions de ton bloc', creer };
+
+export const variantes = [{ plan2D: 'bloc', cle: 'base:Compact Mixte', machine: 'Compacteur mixte (type Bomag BW 154 ACP : bille lisse devant, 4 pneus lisses derrière), aux dimensions de ton bloc', creer: (o = {}) => creer({ ...o, mixte: true }) }];

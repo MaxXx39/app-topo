@@ -34,6 +34,14 @@ const liste = fichier ? [{ m: (await import(`../../src/vue3d/realiste/modeles/${
   : MODELES_REALISTES.map((m, i) => ({ m, n: i + 1 })).filter((x) => (!cles || cles.includes(x.m.cle)) && (!seul || x.n === seul));
 // numéros des planches du 01.12 (déjà connus de l'utilisateur) : la planche d'un bloc garde son numéro
 const NUMEROS = { 'base:Compact pneu': 201, 'base:Pelle Chenille 20T': 18, 'base:Pelle Chenille 5t': 19, 'base:Chargeuse': 2, 'base:Dumper Vide': 10, 'base:Compact Tandem': 5, 'base:Manuscop (télescopique rotatif)': 14, 'base:Camion Benne Vide': 27, 'base:Camion Toupie': 32, 'base:Fourgon benne': 34, 'base:Voiture Grise': 37, 'grue:fiche:liebherr-172-ecb': 44, 'base:Benne à béton (grue)': 40, 'base:Base Vie Bureau': 48, 'base:WC homme / femme': 75, 'base:Benne à déchets': 61, 'base:Silo à ciment': 81, 'base:Mât d\'éclairage': 79, 'base:Palette de parpaings': 85, 'base:Bobine de câble': 84, 'base:Cône': 95, 'base:Barrière suisse 2 lattes rouge et blanc': 114, 'base:Feu de chantier': 115, 'dyn:arbre:feuillu:vert': 143 };
+// les autres blocs : même numéro que sur les planches du 01.12 (blocs triés par catégorie puis par nom, lignes ensuite)
+{
+  const ordreCat = ['Engins', 'Véhicules', 'Grues', 'Base-vie', 'Installations', 'Stockage', 'Sécurité', 'Signalisation', 'Arbres'];
+  const tri = entrees.filter((e) => e.symbole && e.cle !== 'base:Compacteur monocylindre (terrassement)')
+    .sort((a, b) => (ordreCat.indexOf(a.categorie) - ordreCat.indexOf(b.categorie)) || a.nom.localeCompare(b.nom, 'fr'));
+  tri.forEach((e, i) => { NUMEROS[e.cle] ??= i + 1; });
+  NUMEROS['base:Compacteur monocylindre (terrassement)'] ??= 164;
+}
 window.liste = MODELES_REALISTES.map((m) => ({ cle: m.cle, numero: NUMEROS[m.cle] ?? 0, nom: entrees.find((e) => e.cle === m.cle)?.nom ?? m.cle }));
 if (params.get('liste')) liste.length = 0; // ?liste=1 : seulement la liste (pour capturer.cjs)
 const gros = params.get('gros'); // ?gros=avant : une seule grande vue (pour regarder les détails)
@@ -56,27 +64,23 @@ for (const { m, n } of liste) {
   const bA = sym ? boitePrimitives(sym.primitives) : [-1, -1, 1, 1], bN = boitePrimitives(prims);
   const b3 = boiteModele(objet);
   const tris = (() => { let t = 0; objet.traverse((o) => { if (o.isMesh) t += ((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1); }); return Math.round(t); })();
-  const bx = [Math.min(bA[0], bN[0]), Math.min(bA[1], bN[1]), Math.max(bA[2], bN[2]), Math.max(bA[3], bN[3])];
+  const bx = bA;
   const lB = bx[2] - bx[0], hB = bx[3] - bx[1], empile = lB > hB * 1.15;
   const pl = document.createElement('section'); pl.className = 'planche';
   const dim = (b) => `${(b[2] - b[0]).toFixed(2)} × ${(b[3] - b[1]).toFixed(2)} m`;
   pl.innerHTML = `<header><b>${NUMEROS[m.cle] ?? n}</b><h1>${entree?.nom ?? m.cle}</h1><span>${m.machine ?? ''}</span><small>${entree?.categorie ?? ''} · hauteur ${(b3.max.y).toFixed(2)} m</small></header>
-  <div class="corps"><div class="deuxd ${empile ? 'empile' : 'cote-a-cote'}">
-    <div class="case"><canvas data-v="ancien"></canvas><label>Ton 2D <i>(bibliothèque actuelle)</i></label><span class="dim">${dim(bA)}</span></div>
-    <div class="case"><canvas data-v="traits"></canvas><label>Nouveau 2D en traits <i>(part dans le DXF)</i></label><span class="dim">${dim(bN)}</span></div>
-    <div class="case"><canvas data-v="image"></canvas><label>Nouveau 2D en image <i>(le 3D vu ${vue === 'face' ? 'de face' : 'de dessus'})</i></label></div>
+  <div class="corps"><div class="deuxd">
+    <div class="case"><canvas data-v="ancien"></canvas><label>Ton 2D <i>(bibliothèque actuelle, gardé)</i></label><span class="dim">${dim(bA)}</span></div>
   </div><div class="troisd">
     <div class="case"><canvas data-v="avant"></canvas><label>3D · trois-quarts avant</label></div>
     <div class="bas"><div class="case"><canvas data-v="cote"></canvas><label>3D · de côté</label></div><div class="case"><canvas data-v="arriere"></canvas><label>3D · trois-quarts arrière</label></div></div>
   </div></div>`;
   zone.append(pl);
   const c = (v) => pl.querySelector(`[data-v="${v}"]`);
-  // les trois 2D à la même échelle, centrés sur la même boîte
-  const ca = c('ancien'), e = Math.min((ca.clientWidth * 2 * 0.86) / lB, (ca.clientHeight * 2 * 0.84) / hB);
+  // le 2D de la bibliothèque (demande du 03.12 : plus de nouveau 2D vu de dessus sur les planches)
+  const ca = c('ancien'), e = Math.min((ca.clientWidth * 2 * 0.86) / lB, (ca.clientHeight * 2 * 0.84) / hB, 260);
   const cx = (bx[0] + bx[2]) / 2, cy = (bx[1] + bx[3]) / 2;
   if (sym) dessiner2D(ca, sym.primitives, e, cx, cy); else preparer(ca);
-  dessiner2D(c('traits'), prims, e, cx, cy);
-  preparer(c('image')); rendreDessus(c('image'), objet, e, cx, cy, { vue });
   for (const v of ['avant', 'cote', 'arriere']) { preparer(c(v)); rendreVue(c(v), objet, v); }
   window.infos.push(`${m.cle} : ${prims.length} primitives 2D (${dt} ms), ${tris} triangles, 3D ${(b3.max.x - b3.min.x).toFixed(2)} × ${(b3.max.z - b3.min.z).toFixed(2)} × ${b3.max.y.toFixed(2)} m, bloc ${dim(bA)}, nouveau 2D ${dim(bN)}`);
 }

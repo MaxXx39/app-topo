@@ -119,3 +119,6 @@ export function creerVoiture({ couleur = '#9ea3a8' } = {}) {
 }
 
 export default { plan2D: 'bloc', cle: 'base:Voiture Grise', machine: 'Citadine 5 portes (type Renault Clio IV, d\'après les images du 03.12), sans logo', creer: creerVoiture };
+
+const CLIO = 'Citadine 5 portes (type Renault Clio IV), sans logo';
+export const variantes = [['Blanche', '#eef0ee'], ['Rouge', '#b8151b'], ['Verte', '#2e6f4a']].map(([nom, teinte]) => ({ plan2D: 'bloc', cle: `base:Voiture ${nom}`, machine: `${CLIO}, ${nom.toLowerCase()}`, creer: ({ couleur = teinte } = {}) => creerVoiture({ couleur }) }));

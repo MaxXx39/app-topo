@@ -8,9 +8,10 @@ import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
 import { MAT, peinture, nuancer, grilleFentes, toleLarmee } from '../matieres.js';
 import { groupe, boite, cylindre, barre, tube, profil, dessus, plaque, sphere, patiner } from '../formes.js';
 import { roue, verin, flexible, axe, siege, phareTravail, gyrophare, marche, mainCourante, feuArriere } from '../pieces.js';
+import { tas } from './commun-charge.js';
 import { arcDessus, volant, toleProfil, tole3d, phareRoute, arceau } from './commun-lot-a.js';
 
-function creer({ couleur = COULEUR_PERRIN } = {}) {
+function creer({ couleur = COULEUR_PERRIN, charge = '' } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.88)), G = MAT.grisEngin, N = MAT.chassis;
   const R = 0.48, W = 0.34, XR = 0.8; // roue : rayon, largeur, demi-voie
@@ -115,6 +116,7 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
   }
   gyrophare(rops, 0, 2.66, -1.6);
 
+  if (charge) tas(g, { l: 1.42, L: 1.62, y: 1.24, z: 0.96, h: 0.62, matiere: charge, cailloux: 45, graine: 5 }); // benne pleine de terre
   return patiner(g, { hauteur: 1.2, force: 0.55 });
 }
 
@@ -124,3 +126,5 @@ export default {
   machine: 'Dumper articulé de 5 t (type Wacker Neuson DW50), benne vide, aux dimensions de ton bloc',
   creer,
 };
+
+export const variantes = [{ plan2D: 'bloc', cle: 'base:Dumper plein', machine: 'Dumper articulé de 5 t (type Wacker Neuson DW50), benne pleine de terre, aux dimensions de ton bloc', creer: (o = {}) => creer({ ...o, charge: 'terre' }) }];
