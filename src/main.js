@@ -40,6 +40,7 @@ import { versEcran as versEcranVue } from './plan/vue.js';
 import { ouvrirMiseEnPage } from './export/fenetre-mise-en-page.js';
 import { reglagesMiseEnPage } from './topo/mise-en-page.js';
 import { ouvrirFenetreExport } from './export/fenetre-export.js';
+import { ouvrirFenetreExporter } from './export/fenetre-exporter.js';
 import { FORMATS_POINTS, fichierPoints } from './export/points.js';
 import { creerEcranProjet, blocPartage, projetsReunis } from './projet/ecran.js';
 import { ouvrirCarteProjets } from './projet/carte.js';
@@ -1710,32 +1711,35 @@ async function fondDuCroquisMesure(mesure, { photo, plans }) {
   return toile.toDataURL('image/jpeg', 0.85);
 }
 
-/** « Exporter » : PDF (croquis + tableaux) ou DXF (points, lignes, textes), puis la fenêtre Exporter. */
+/**
+ * « Exporter » : PDF (croquis + tableaux) ou DXF (points, lignes, textes).
+ * 0.404.0 (demande n° 39, étape 2) : dans la fenêtre Exporter commune (catégorie « Mesures rapides »). Fond du croquis
+ * du PDF : « Photo aérienne swisstopo » (Fond du plan) ; « Enregistrer dans le levé » reste dans la petite fenêtre.
+ */
 function exporterMesureRapide() {
   const mesure = mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee });
   if (mesure.points.length === 0) return;
-  const base = nomFichierExport(nomDeFichierProjet(projet), 'mesure-rapide');
-  const avecPlans = plansDuProjet().some((p) => p.visible !== false);
-  ouvrirFenetreExport({
-    titre: 'Mesure rapide',
-    formats: [['pdf', 'PDF', 'croquis et tableaux'], ['dxf', 'DXF', 'points, lignes et textes']],
-    // 0.159.0 : fond du croquis du PDF : photo swisstopo et plans DXF affichés.
+  const element = {
+    id: 'mesure-rapide:en-cours',
+    nom: 'Mesure en cours',
+    detail: `${mesure.points.length} point${mesure.points.length > 1 ? 's' : ''}`,
+    defaut: true,
+    prefixeDxf: 'MR',
+    fabriquer: {
+      pdf: async ({ selection }) => {
+        const { pdfMesureRapide } = await import('./export/mesure-rapide.js');
+        const fond = selection.has('fond:photo') ? await fondDuCroquisMesure(mesure, { photo: true, plans: false }) : null;
+        return pdfMesureRapide({ mesure, fond, titre: `Mesure rapide · ${titreProjet(projet)}`, cartouche: { affaire: cartoucheActif(projet).affaire ?? '', date: new Date().toLocaleDateString('fr-CH') } });
+      },
+      dxf: async () => (await import('./export/mesure-rapide.js')).dxfMesureRapide(mesure),
+    },
+  };
+  ouvrirExporter({
+    format: 'pdf',
+    ids: [element.id],
+    extras: { mesures: [element] },
     // 0.171.0 : « Enregistrer dans le levé » (avant : bouton « Enreg. » de la bande, pris par le point GNSS).
     boutonsEnPlus: [{ titre: 'Enregistrer dans le levé', detail: 'LV-Mesures rapides (points MR-n)', faire: enregistrerMesureRapide }],
-    options: [
-      { cle: 'photo', texte: 'Photo aérienne swisstopo en fond', formats: ['pdf'] },
-      ...(avecPlans ? [{ cle: 'plans', texte: 'Plans DXF affichés en fond', formats: ['pdf'] }] : []),
-    ],
-    fabriquer: async (format, choix = {}) => {
-      const { pdfMesureRapide, dxfMesureRapide } = await import('./export/mesure-rapide.js');
-      if (format === 'pdf') {
-        const fond = choix.photo || choix.plans ? await fondDuCroquisMesure(mesure, { photo: choix.photo, plans: choix.plans }) : null;
-        return { blob: pdfMesureRapide({ mesure, fond, titre: `Mesure rapide · ${titreProjet(projet)}`, cartouche: { affaire: cartoucheActif(projet).affaire ?? '', date: new Date().toLocaleDateString('fr-CH') } }), nom: `${base}.pdf` };
-      }
-      return { blob: new Blob([octetsDxf(dxfMesureRapide(mesure))], { type: 'application/dxf' }), nom: `${base}.dxf` };
-    },
-    enregistrer: enregistrerFichier,
-    message: (texte) => afficherMessage(texte, 5000),
   });
 }
 
@@ -2176,6 +2180,7 @@ function ouvrirPlansChantier() {
     // 0.370.0 : coupes de la fenêtre Coupe, à poser sur une feuille (cadre « coupe du projet »).
     coupesProjet: () => projet.coupes.filter((c) => c.debut && c.fin).map((c) => fenetreCoupes?.pourPdf(c) ?? { ...c, profils: profilsDeCoupe(c) }),
     outilsPlan, // 0.383.0 : bouton « 3D » : la fenêtre 3D commune, dans la page
+    ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.404.0 : PDF / DXF dans la fenêtre Exporter commune
   });
 }
 
@@ -2420,7 +2425,8 @@ document.querySelector('.onglets-projet').addEventListener('click', (evenement) 
 });
 
 // 0.403.0 (demande n° 39) : une seule fenêtre Exporter : format, puis « Quoi ? » par catégories, tout dans un seul fichier.
-const moduleExport = creerModuleExport(document.querySelector('#exporter-projet'), {
+// 0.404.0 (étape 2) : les mêmes actions servent la fenêtre Exporter ouverte depuis les applis (ouvrirExporter).
+const actionsExport = {
   elements: () => elementsExport(),
   idProjet: () => projet?.id ?? '',
   sources: {
@@ -2432,6 +2438,9 @@ const moduleExport = creerModuleExport(document.querySelector('#exporter-projet'
     csvControles: () => csvControles(projet.controles),
     csvImplantations: () => csvImplantations(projet.implantations),
     planDxf: (id) => planDxfPourExport(id),
+    // 0.404.0 : coupes en DXF (à plat) et en image, dessinées comme dans la fenêtre Coupe.
+    dxfCoupes: (ids) => fenetreCoupes.dxfCoupes(projet.coupes.filter((c) => ids.includes(c.id))),
+    imageCoupe: (id) => fenetreCoupes.imagePng(projet.coupes.find((c) => c.id === id)),
     nomFichier: (contenu, date) => nomFichierExport(cartoucheActif(projet).affaire || nomDeFichierProjet(projet), contenu, date),
   },
   // Cadastre · Swisstopo · photo en un clic (0.121.0) : ZIP avec le DXF et le GeoTIFF.
@@ -2453,7 +2462,17 @@ const moduleExport = creerModuleExport(document.querySelector('#exporter-projet'
     const complet = completerProjet(projet);
     telecharger(new Blob([ecrireFichierProjet(complet)], { type: 'application/json' }), `${nomDeFichierProjet(complet)}.topo.json`);
   },
-});
+};
+const moduleExport = creerModuleExport(document.querySelector('#exporter-projet'), actionsExport);
+
+/**
+ * Fenêtre Exporter depuis une appli (0.404.0, étape 2 de la demande n° 39) : la page Exporter, déjà réglée sur ce qu'on
+ * regarde. reglage : { format, ids (cochés), extras ({ cle: [éléments de l'appli] }), boutonsEnPlus }.
+ */
+function ouvrirExporter(reglage = {}) {
+  if (!projet) return;
+  ouvrirFenetreExporter(actionsExport, projet, reglage);
+}
 
 /** Retire un point de contrôle (et ses photos) après confirmation. 0.209.0 : partagé par la page Gérer et le tableau de points. */
 function retirerPointControleConfirme(id) {
@@ -4289,6 +4308,8 @@ function donneesListe(type, id) {
 function exporterListe(type, id) {
   const donnees = donneesListe(type, id);
   if (!donnees) return;
+  // 0.404.0 (demande n° 39, étape 2) : la fenêtre Exporter commune, cette liste seule cochée (format : celui retenu).
+  if (aAcces('intermediaire')) return ouvrirExporter({ ids: [type === 'controle' ? 'controle:points' : id] });
   const { titre, points, roles, photos, chantier } = donnees;
   // Nom du fichier : projet_liste, sans l'extension du fichier importé (« stock.csv » -> « stock »).
   const base = nomFichierExport(nomDeFichierProjet(projet), titre.replace(/\.[a-z0-9]{2,4}$/i, ''));
@@ -9049,6 +9070,7 @@ fenetreCoupes = creerFenetreCoupes({
   traceEnCours: () => (contexteOutils ? contexteOutils.traceEnCours() : traceCoupe),
   lectureSeule: () => refuserEnLectureSeule(),
   quandChange: () => modifie(),
+  ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.404.0 : la fenêtre Exporter commune
 });
 
 // 0.371.0 : fenêtre 3D (bouton « 3D » du plan) : ce qui est montré sur le plan, en vraie 3D.
@@ -9072,6 +9094,7 @@ fenetre3d = creerFenetre3d({
   lectureSeule: () => refuserEnLectureSeule(),
   quandChange: () => modifie(),
   auteur: () => appareilDuJournal().utilisateur || appareilDuJournal().nom || '',
+  ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.404.0 : la fenêtre Exporter commune
 });
 
 // --- Mesures (onglet Calculs › Mesures) : longueurs et aires, à part des surfaces et des volumes ---
@@ -9145,6 +9168,8 @@ function elementsExport() {
     controles: projet.controles.length ? [{ id: 'controles', nom: 'Contrôles et refus', detail: `${projet.controles.length} ligne${projet.controles.length > 1 ? 's' : ''}`, defaut: true }] : [],
     implantations: projet.implantations.length ? [{ id: 'implantations', nom: 'Implantations enregistrées', detail: `${projet.implantations.length} ligne${projet.implantations.length > 1 ? 's' : ''}`, defaut: true }] : [],
     coupes: projet.coupes.filter((c) => c.debut && c.fin).map((c) => ({ id: c.id, nom: c.nom || 'Coupe', detail: '', defaut: Boolean(c.dansPdf) })),
+    // 0.404.0 : un plan de chantier sort avec sa Présentation, depuis Plans de chantier (le plan ouvert).
+    chantier: (projet.plansChantier ?? []).map((p) => ({ id: p.id, nom: p.nom || 'Plan de chantier', detail: '', defaut: false, raison: 'depuis Plans de chantier (plan ouvert)' })),
   };
 }
 

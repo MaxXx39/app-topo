@@ -124,6 +124,7 @@ export function ouvrirPlansChantier({
   auteur = () => '', lectureSeule = () => false, quandRetour = null, message = () => {},
   coupesProjet = () => [], // 0.370.0 : coupes tracées de la fenêtre Coupe [{ ...coupe, profils, optionsDessin }] (cadres « coupe du projet »)
   outilsPlan = null, // 0.383.0 : fenêtre 3D commune du plan (main.js), ouverte dans cette page
+  ouvrirExporter = null, // 0.404.0 : la fenêtre Exporter commune (main.js), réglée sur le plan ouvert
 }) {
   // Le projet est relu à chaque fois (projet() ou objet) : l'appli peut le remplacer (Drive, Annuler général).
   const leProjet = typeof projetDonne === 'function' ? projetDonne : () => projetDonne;
@@ -2683,6 +2684,10 @@ export function ouvrirPlansChantier({
       return majPanneauFeuille();
     }
     if (b.dataset.logoRetirer !== undefined) return changerLogos((l) => { l.splice(Number(b.dataset.logoRetirer), 1); });
+    // 0.404.0 (demande n° 39, étape 2) : PDF et DXF dans la fenêtre Exporter commune, réglée sur ce plan (sa Présentation).
+    if ((b.dataset.action === 'feuille-pdf' || b.dataset.action === 'feuille-dxf') && ouvrirExporter) {
+      return ouvrirExporter({ format: b.dataset.action === 'feuille-pdf' ? 'pdf' : 'dxf', ids: [p.id], extras: { chantier: [elementExport(p)] } });
+    }
     if (b.dataset.action === 'feuille-pdf') {
       b.disabled = true;
       try {
@@ -2705,6 +2710,29 @@ export function ouvrirPlansChantier({
       return;
     }
     return false;
+  }
+
+  /**
+   * Le plan ouvert pour la fenêtre Exporter (0.404.0) : il sort avec sa Présentation (PDF : ses pages, une par phase si
+   * choisi ; DXF : un calque par phase et par genre, symboles en blocs).
+   */
+  function elementExport(p) {
+    return {
+      id: p.id,
+      nom: p.nom || 'Plan de chantier',
+      detail: 'avec sa Présentation',
+      defaut: true,
+      fabriquer: {
+        pdf: async ({ dire }) => {
+          const { blob, remarques } = await creerPdfChantier(donneesFeuille(), dire);
+          return { contenu: blob, avertissement: remarques.length ? `${p.nom} : ${remarques.join(' ; ')}.` : null };
+        },
+        dxf: () => {
+          const objets = pagesDeLaFeuille(p).length > 1 ? p.objets : null; // une page par phase : toutes les phases
+          return dxfPlanChantier(p, bib(), objets);
+        },
+      },
+    };
   }
 
   /** Image du logo choisie (réduite à 600 px, gardée dans le plan, part sur Drive avec le projet). */

@@ -2,6 +2,15 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.404.0 — Exporter, étape 2 : la même fenêtre depuis les applis, format Image (demande n° 39)
+
+- **Fenêtre Exporter commune** (`export/fenetre-exporter.js`, décision d20 : « déjà réglée sur ce qu'on regarde ») : la page Projet › Exporter dans une fenêtre (barre de titre sombre, ✕), avec la liste complète par catégories mais **seulement ce qu'on regarde coché** ; ce choix n'est pas retenu (la page du projet garde le sien). Ouverte par : **Coupe** (« Exporter… » : les coupes tracées, PDF), **3D** (⇩ : la vue, Image), **Mesure rapide** (« Export » : la mesure en cours, PDF ; « Enregistrer dans le levé » à côté d'Exporter), **Plans de chantier** (PDF de la bande et DXF de la Présentation : le plan ouvert), **Gérer › Exporter** d'une liste de points, d'un dessin ou des points de contrôle (la liste seule ; Base garde l'ancienne petite fenêtre).
+- **Format Image** (PNG, tous les modes) : les coupes et la vue 3D cochées, l'une sous l'autre dans une seule image ; pas de réglages.
+- **Nouvelles catégories** : Mesures rapides (PDF, DXF, Intermédiaire), Vues 3D (PDF, DXF 3D, Image), Plans de chantier (PDF avec sa Présentation, DXF ; Expert) ; dans Projet › Exporter, un plan de chantier est grisé « depuis Plans de chantier (plan ouvert) ». **Coupes** aussi en DXF (à plat : distance, altitude ; Topo prévient si elles sont avec des éléments en MN95) et en image ; des coupes seules en PDF = leurs feuilles A4 (3 par feuille), sans page de plan.
+- Un élément d'appli porte sa propre fabrication (`element.fabriquer = { pdf, dxf, png }`), ses morceaux vont après ceux du projet dans le même fichier.
+- Pas encore : réseaux, Métré (CSV direct) et mesures (étape 3).
+- Tests `export-assemblage.test.js` (Image, catégories des applis, raison d'un élément) ; essais d'écran `export-commun.ecran.js` (Gérer › Exporter : seulement la liste, Image grisée, CSV de la seule liste, rien de retenu) et `export-chantier.ecran.js` (PDF et DXF d'un plan de chantier) ; essai Playwright Coupe (PDF 1 feuille, DXF, PNG), 3D (PNG, PDF, DXF) et Mesure rapide (PDF, DXF, Enregistrer dans le levé).
+
 ## 0.403.0 — Exporter refait, étape 1 : le format, puis « Quoi ? » par catégories, tout dans un seul fichier (demande n° 39)
 
 - **Projet › Exporter** (maquette validée le 02.12, décisions d20 et d22 de l'Atelier) : 1) **Format** (PDF, DXF, CSV / TXT ; LandXML, Paquet et Projet en Expert) ; 2) **Quoi ?** : liste par catégories (Fond du plan, Listes de points, Volumes et surfaces, Dessins, Contrôles, Implantations, Coupes), une case par catégorie (tout), ▾ pour replier, Tout / Rien / Comme le plan ; ce qui n'existe pas dans le format est **grisé avec la raison** (« pas en CSV », « CSV : mode Expert ») ; 3) **Réglages du format** ; puis « Exporter » ouvre la petite fenêtre Aperçu / Enregistrer / Mail / Envoyer.

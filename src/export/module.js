@@ -4,6 +4,8 @@
 //    est coché va dans UN SEUL fichier (fabrication.js) ;
 // 3) Réglages du format (ecran.js), puis « Exporter » : la petite fenêtre Enregistrer / mail / envoyer (fenetre-export.js).
 // Le format et les cases touchées sont retenus par projet (categories-export.js). Paquet et Projet gardent leur panneau.
+// 0.404.0 (étape 2) : la même page s'ouvre aussi en fenêtre depuis les applis (fenetre-exporter.js), déjà réglée sur ce
+// qu'on regarde (format et cases données, rien n'est retenu), avec les éléments propres à l'appli (« extras »).
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { aAcces } from '../reglages/reglages.js';
@@ -19,9 +21,12 @@ import { fabriquerExport } from './fabrication.js';
  * - elements() : { fond, listes, volumes, dessins, controles, implantations, coupes } → [{ id, nom, detail, defaut, formats?, niveau?, plan? }] ;
  * - idProjet() ; sources : voir fabrication.js ;
  * - exporterPaquet(options, dire), exporterProjet().
+ * reglage (fenêtre ouverte depuis une appli, 0.404.0) : { format, ids (cochés, le reste décoché), extras ({ cle de
+ *   catégorie: [éléments avec fabriquer, voir fabrication.js] }), boutonsEnPlus ([{ titre, detail, faire }] : autres
+ *   actions de l'appli, à côté d'Exporter) } ou null.
  * Renvoie { afficher(projet), rafraichir() }.
  */
-export function creerModuleExport(conteneur, actions) {
+export function creerModuleExport(conteneur, actions, reglage = null) {
   let projetActuel = null;
   let format = 'pdf';
   let coches = {};
@@ -30,7 +35,7 @@ export function creerModuleExport(conteneur, actions) {
 
   conteneur.innerHTML = `
     <div class="carte-section panneau-onglet-projet module-export">
-      <p class="titre-panneau-projet">Exporter ${bulle('exporterProjet')}</p>
+      ${reglage ? '' : `<p class="titre-panneau-projet">Exporter ${bulle('exporterProjet')}</p>`}
       <p class="titre-choix titre-etape">Format</p>
       <div class="tuiles-export tuiles-formats-export" role="radiogroup" aria-label="Format">
         ${FORMATS_EXPORT.map(([cle, titre, detail, niveau]) => `<button type="button" class="tuile-export ${niveau ? `seulement-${niveau}` : ''}" data-format-export="${cle}" role="radio"><strong>${titre}</strong><small>${detail}</small></button>`).join('')}
@@ -52,6 +57,7 @@ export function creerModuleExport(conteneur, actions) {
       <div class="panneau-export" data-panneau="projet" hidden></div>
       <div class="pied-export" data-zone="pied">
         <span class="nom-fichier-export" data-zone="nom-fichier"></span>
+        ${(reglage?.boutonsEnPlus ?? []).map((b, i) => `<button type="button" class="bouton-secondaire" data-plus-export="${i}" title="${echapper(b.detail ?? '')}">${echapper(b.titre)}</button>`).join('')}
         <button type="button" class="bouton bouton-exporter" data-action="exporter">Exporter</button>
       </div>
       <p class="aide" data-zone="message"></p>
@@ -62,13 +68,21 @@ export function creerModuleExport(conteneur, actions) {
   };
   remettreReglages(conteneur);
 
-  /** Catégories du projet, avec leurs éléments (les catégories vides ne sont pas montrées). */
+  /**
+   * Catégories du projet, avec leurs éléments (les catégories vides ne sont pas montrées). Un élément d'une appli
+   * remplace celui du projet qui a le même id (ex. le plan de chantier ouvert, qui sait se fabriquer).
+   */
   const categories = () => {
     const parCle = actions.elements();
-    return CATEGORIES_EXPORT.map((c) => ({ ...c, elements: parCle[c.cle] ?? [] }));
+    return CATEGORIES_EXPORT.map((c) => {
+      const extras = reglage?.extras?.[c.cle] ?? [];
+      const ids = new Set(extras.map((e) => e.id));
+      return { ...c, elements: [...(parCle[c.cle] ?? []).filter((e) => !ids.has(e.id)), ...extras] };
+    });
   };
   const selection = () => selectionPossible(categories(), coches, format, niveauOk);
-  const retenir = () => retenirChoixExport(actions.idProjet(), { format, coches });
+  // Fenêtre d'une appli : rien n'est retenu (la page Exporter du projet garde son propre choix).
+  const retenir = () => (reglage ? null : retenirChoixExport(actions.idProjet(), { format, coches }));
 
   /** Le format est-il permis dans ce mode ? (sinon : PDF) */
   const formatPermis = (f) => {
@@ -105,7 +119,7 @@ export function creerModuleExport(conteneur, actions) {
   function dessinerNom() {
     if (!FORMATS_AVEC_LISTE.includes(format)) return;
     const sel = selection();
-    const extension = { pdf: 'pdf', dxf: 'dxf', csv: 'csv', txt: 'txt', landxml: 'xml' }[format];
+    const extension = { pdf: 'pdf', dxf: 'dxf', csv: 'csv', txt: 'txt', png: 'png', landxml: 'xml' }[format];
     const nom = actions.sources.nomFichier(contenuDuNom(categories(), sel), lireCartouche(conteneur).date);
     zone('nom-fichier').innerHTML = sel.size ? `Fichier : <strong>${echapper(nom)}.${extension}</strong>` : '<span class="aide">Rien de coché</span>';
   }
@@ -121,7 +135,7 @@ export function creerModuleExport(conteneur, actions) {
     for (const b of conteneur.querySelectorAll('[data-sous-format]')) b.classList.toggle('actif', b.dataset.sousFormat === format);
     const avecListe = FORMATS_AVEC_LISTE.includes(format);
     zone('quoi').hidden = !avecListe;
-    zone('reglages').hidden = !avecListe;
+    zone('reglages').hidden = !avecListe || format === 'png'; // l'image n'a pas de réglages : telle qu'à l'écran
     zone('pied').hidden = !avecListe;
     for (const p of conteneur.querySelectorAll('[data-panneau]')) p.hidden = p.dataset.panneau !== format;
     for (const bloc of zone('reglages').querySelectorAll('[data-pour]')) bloc.hidden = !bloc.dataset.pour.split(' ').includes(format);
@@ -141,7 +155,7 @@ export function creerModuleExport(conteneur, actions) {
     const tuile = ev.target.closest('[data-format-export]');
     if (tuile) {
       // CSV / TXT : la tuile reprend le dernier des deux choisi.
-      format = tuile.dataset.formatExport === 'csv' ? (lireChoixExport(actions.idProjet()).format === 'txt' ? 'txt' : 'csv') : tuile.dataset.formatExport;
+      format = tuile.dataset.formatExport === 'csv' ? (format === 'txt' || (!reglage && lireChoixExport(actions.idProjet()).format === 'txt') ? 'txt' : 'csv') : tuile.dataset.formatExport;
       retenir();
       return montrerFormat();
     }
@@ -169,6 +183,12 @@ export function creerModuleExport(conteneur, actions) {
     if (bouton?.dataset.export === 'projet') return actions.exporterProjet();
     if (bouton?.dataset.export === 'paquet') return actions.exporterPaquet({ ...choixPaquet }, (texte) => { const z = conteneur.querySelector('[data-zone="message-paquet"]'); if (z) z.textContent = texte; });
     if (ev.target.closest('[data-action="exporter"]')) return exporter();
+    // Autre action de l'appli (0.404.0 : « Enregistrer dans le levé » de la Mesure rapide) : la fenêtre se ferme.
+    const plus = ev.target.closest('[data-plus-export]')?.dataset.plusExport;
+    if (plus != null) {
+      conteneur.closest('dialog')?.close();
+      reglage?.boutonsEnPlus?.[Number(plus)]?.faire();
+    }
   });
 
   conteneur.addEventListener('change', (ev) => {
@@ -251,8 +271,14 @@ export function creerModuleExport(conteneur, actions) {
     // Autre projet : son propre choix retenu (format et cases).
     if (projet !== projetActuel && projet?.id !== projetActuel?.id) {
       const retenu = lireChoixExport(actions.idProjet());
-      format = retenu.format && formatPermis(retenu.format) ? retenu.format : 'pdf';
+      const voulu = reglage?.format ?? retenu.format;
+      format = voulu && formatPermis(voulu) ? voulu : 'pdf';
       coches = { ...retenu.coches };
+      if (reglage) {
+        // Déjà réglée sur ce qu'on regarde : seulement ces éléments cochés.
+        const ids = new Set(reglage.ids ?? []);
+        coches = Object.fromEntries(categories().flatMap((c) => c.elements).map((e) => [e.id, ids.has(e.id)]));
+      }
     }
     projetActuel = projet;
     dessinerPanneaux(projet);

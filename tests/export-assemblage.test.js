@@ -1,4 +1,5 @@
 // 0.403.0 (demande n° 39) : nouvelle fenêtre Exporter : formats, catégories, un seul fichier.
+// 0.404.0 (étape 2) : format Image, catégories des applis (Mesures rapides, Vues 3D, Plans de chantier).
 import { describe, it, expect } from 'vitest';
 import { jsPDF } from 'jspdf';
 import { PDFDocument } from 'pdf-lib';
@@ -22,6 +23,17 @@ describe('formats et catégories', () => {
     expect(etatExport(cat('volumes'), { id: 's', formats: ['dxf'] }, 'pdf', expert).raison).toBe('pas en PDF');
     expect(etatExport(cat('listes'), null, 'txt', expert).possible).toBe(true);
     expect(etatExport(cat('controles'), null, 'txt', expert).raison).toBe('pas en TXT');
+  });
+  it('0.404.0 : image, catégories des applis, élément seulement depuis son appli', () => {
+    expect(etatExport(cat('coupes'), null, 'png', base).visible).toBe(false);
+    expect(etatExport(cat('coupes'), null, 'png', intermediaire).possible).toBe(true);
+    expect(etatExport(cat('coupes'), null, 'dxf', intermediaire).possible).toBe(true);
+    expect(etatExport(cat('listes'), null, 'png', expert).raison).toBe('pas en image');
+    expect(etatExport(cat('vues3d'), null, 'png', base).possible).toBe(true);
+    expect(etatExport(cat('mesures'), null, 'png', expert).possible).toBe(false);
+    expect(etatExport(cat('chantier'), null, 'pdf', intermediaire).visible).toBe(false);
+    expect(etatExport(cat('chantier'), { id: 'c', raison: 'depuis Plans de chantier' }, 'pdf', expert)).toEqual({ visible: true, possible: false, raison: 'depuis Plans de chantier' });
+    expect(etatExport(cat('chantier'), { id: 'c', raison: 'depuis Plans de chantier' }, 'csv', expert).raison).toBe('pas en CSV');
   });
   it('sélection : cases touchées, sinon comme le plan ; seulement le possible', () => {
     const categories = [

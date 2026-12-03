@@ -16011,3 +16011,16 @@ body.edition-test { box-shadow: inset 0 3px 0 #b42318; }
 .choix-format-export .puce-choix small { font-weight: 400; opacity: 0.75; margin-left: 4px; }
 body.mode-telephone .tuiles-formats-export { grid-template-columns: repeat(3, 1fr); }
 .module-export .titre-etape { margin-top: 14px; }
+
+/* 0.404.0 : fenêtre Exporter des applis (la page Projet › Exporter dans une fenêtre, barre de titre sombre). */
+.fenetre-exporter { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 32px); margin: auto; padding: 0; border: 1px solid var(--bordure); border-radius: var(--rayon); background: var(--surface); color: var(--texte); box-shadow: 0 8px 28px rgba(16, 24, 20, 0.28); overflow: hidden; }
+.fenetre-exporter[open] { display: flex; flex-direction: column; }
+.fenetre-exporter::backdrop { background: rgba(16, 24, 20, 0.45); }
+.barre-exporter { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: var(--sombre); color: #ffffff; flex: none; }
+.barre-exporter .espace { flex: 1; }
+.barre-exporter .bouton-barre { min-width: 40px; min-height: 36px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.14); color: #ffffff; font: inherit; font-weight: 800; cursor: pointer; }
+.corps-exporter { overflow: auto; padding: 0 12px 12px; min-height: 0; }
+.corps-exporter .module-export { border: 0; box-shadow: none; padding: 0; margin: 0; }
+@media (max-width: 600px) {
+  .fenetre-exporter { width: 100vw; max-width: none; height: 100%; max-height: none; border-radius: 0; border: 0; }
+}

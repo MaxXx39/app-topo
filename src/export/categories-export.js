@@ -8,19 +8,21 @@ export const FORMATS_EXPORT = [
   ['pdf', 'PDF', 'plan, tableaux', ''],
   ['dxf', 'DXF', 'dessin AutoCAD', 'intermediaire'],
   ['csv', 'CSV / TXT', 'tableaux', ''],
+  ['png', 'Image', 'PNG', ''],
   ['landxml', 'LandXML', 'surfaces', 'expert'],
   ['paquet', 'Paquet', 'cadastre · swisstopo', 'expert'],
   ['projet', 'Projet', '.topo.json', 'expert'],
 ];
 /** Formats qui ont une liste « Quoi ? » (Paquet et Projet ont leur propre panneau). */
-export const FORMATS_AVEC_LISTE = ['pdf', 'dxf', 'csv', 'txt', 'landxml'];
+export const FORMATS_AVEC_LISTE = ['pdf', 'dxf', 'csv', 'txt', 'png', 'landxml'];
 
 /** Titre d'un format (TXT : « TXT », sinon le titre de sa tuile). */
-export const titreFormat = (format) => (format === 'txt' ? 'TXT' : format === 'csv' ? 'CSV' : FORMATS_EXPORT.find(([c]) => c === format)?.[1] ?? format);
+export const titreFormat = (format) => (format === 'txt' ? 'TXT' : format === 'csv' ? 'CSV' : format === 'png' ? 'image' : FORMATS_EXPORT.find(([c]) => c === format)?.[1] ?? format);
 
 /**
  * Catégories, dans l'ordre de la liste. formats : { format: mode minimum } (absent = impossible dans ce format) ;
- * mot : pour le nom du fichier. Un élément peut encore se limiter (element.formats : liste de formats ; element.niveau).
+ * mot : pour le nom du fichier. Un élément peut encore se limiter (element.formats : liste de formats ; element.niveau ;
+ * element.raison : impossible ici, avec cette raison).
  */
 export const CATEGORIES_EXPORT = [
   { cle: 'fond', titre: 'Fond du plan', niveau: 'intermediaire', mot: 'plan', formats: { pdf: '', dxf: '' } },
@@ -29,7 +31,11 @@ export const CATEGORIES_EXPORT = [
   { cle: 'dessins', titre: 'Dessins', niveau: 'intermediaire', mot: 'dessins', formats: { pdf: '', dxf: '', csv: '', txt: '' } },
   { cle: 'controles', titre: 'Contrôles', niveau: '', mot: 'controles', formats: { pdf: '', csv: '' } },
   { cle: 'implantations', titre: 'Implantations', niveau: 'expert', mot: 'implantations', formats: { csv: '' } },
-  { cle: 'coupes', titre: 'Coupes', niveau: 'intermediaire', mot: 'coupes', formats: { pdf: '' } },
+  // 0.404.0 (étape 2) : coupes aussi en DXF (dessinées à plat) et en image ; ce que montrent les applis.
+  { cle: 'coupes', titre: 'Coupes', niveau: 'intermediaire', mot: 'coupes', formats: { pdf: '', dxf: '', png: '' } },
+  { cle: 'mesures', titre: 'Mesures rapides', niveau: 'intermediaire', mot: 'mesure-rapide', formats: { pdf: '', dxf: '' } },
+  { cle: 'vues3d', titre: 'Vues 3D', niveau: '', mot: 'vue-3d', formats: { pdf: '', dxf: '', png: '' } },
+  { cle: 'chantier', titre: 'Plans de chantier', niveau: 'expert', mot: 'plan-chantier', formats: { pdf: '', dxf: '' } },
 ];
 
 const NOMS_MODES = { intermediaire: 'Intermédiaire', expert: 'Expert' };
@@ -46,6 +52,8 @@ export function etatExport(categorie, element, format, aAcces) {
   if (!(format in categorie.formats)) return { visible: true, possible: false, raison: `pas en ${titre}` };
   if (!ok(categorie.formats[format])) return { visible: true, possible: false, raison: `${titre} : mode ${NOMS_MODES[categorie.formats[format]]}` };
   if (element?.formats && !element.formats.includes(format)) return { visible: true, possible: false, raison: `pas en ${titre}` };
+  // 0.404.0 : un élément qui ne peut sortir que depuis son appli (ex. un plan de chantier) dit où aller.
+  if (element?.raison) return { visible: true, possible: false, raison: element.raison };
   return { visible: true, possible: true, raison: '' };
 }
 

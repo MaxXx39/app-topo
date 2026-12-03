@@ -13,9 +13,6 @@ import { mosaiqueOrtho, zoneDesSommets } from './ortho.js';
 import { trianglesMaquette } from '../topo/ifc.js';
 import { couleurDuType } from '../topo/reseau.js';
 import { couleurCoupe } from '../coupes/dessin.js';
-import { ouvrirFenetreExport } from '../export/fenetre-export.js';
-import { enregistrer } from '../export/ecran.js';
-import { nomFichierExport } from '../outils/nom-fichier.js';
 import { demanderTexte } from '../outils/choix.js';
 import { genererDxf3d } from './dxf-3d.js';
 import { nouvelleVue3d, reglagesDeLaVue } from './vues.js';
@@ -84,7 +81,7 @@ function signatureDe(d) {
  *   auteur() : nom de l'appareil ou de l'utilisateur (noté dans la vue)
  * Renvoie { ouvrir(), fermer(), rafraichir(), estOuverte() }.
  */
-export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDonnees, altitudeReference, obtenirCartouche = () => ({}), message = () => {}, obtenirProjet = () => null, lectureSeule = () => false, quandChange = () => {}, auteur = () => '' }) {
+export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDonnees, altitudeReference, obtenirCartouche = () => ({}), message = () => {}, obtenirProjet = () => null, lectureSeule = () => false, quandChange = () => {}, auteur = () => '', ouvrirExporter = null }) {
   let fenetre = null;
   let moteur = null; // scène three.js (moteur-3d.js)
   let elements = [];
@@ -640,32 +637,35 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     for (const c of fenetre.querySelectorAll('[data-partiel="oui"]')) c.indeterminate = true;
   }
 
-  /** Exporter (0.373.0) : image PNG ou PDF de ce que l'on voit, ou DXF 3D (MN95) des éléments montrés. */
+  /**
+   * Exporter (0.373.0) : image PNG ou PDF de ce que l'on voit, ou DXF 3D (MN95) des éléments montrés.
+   * 0.404.0 (demande n° 39, étape 2) : dans la fenêtre Exporter commune (catégorie « Vues 3D »), réglée sur l'image.
+   */
   function exporter() {
-    const nomDe = (contenu, extension) => `${nomFichierExport(obtenirCartouche()?.affaire, contenu)}.${extension}`;
-    ouvrirFenetreExport({
-      titre: 'Vue 3D',
-      formats: [['png', 'Image', 'ce que l\'on voit'], ['pdf', 'PDF', 'l\'image + cartouche (A4)'], ['dxf', 'DXF 3D', 'éléments montrés, en MN95']],
-      enregistrer,
-      message,
-      fabriquer: async (format) => {
-        if (format === 'dxf') {
-          const texte = genererDxf3d(elements, new Set(reglages.cachees));
-          return { blob: new Blob([texte], { type: 'application/dxf' }), nom: nomDe('vue_3d', 'dxf') };
-        }
-        const png = await moteur.imagePng();
-        if (format === 'png') return { blob: png, nom: nomDe('vue_3d', 'png') };
-        const image = await new Promise((resoudre) => {
-          const lecteur = new FileReader();
-          lecteur.onload = () => resoudre(lecteur.result);
-          lecteur.readAsDataURL(png);
-        });
-        const toile = fenetre.querySelector('.toile-vue3d');
-        const { creerPdfVue3d } = await import('../export/pdf.js');
-        const doc = creerPdfVue3d({ image, largeur: toile.width, hauteur: toile.height, cartouche: obtenirCartouche() ?? {}, titre: 'Vue 3D', note: reglages.exageration > 1 ? `Hauteurs ×${reglages.exageration}.` : '' });
-        return { blob: doc.output('blob'), nom: nomDe('vue_3d', 'pdf') };
+    const imagePng = () => moteur.imagePng();
+    const vue = {
+      id: 'vue3d:ecran',
+      nom: 'Vue 3D (ce que l\'on voit)',
+      detail: reglages.exageration > 1 ? `hauteurs ×${reglages.exageration}` : '',
+      defaut: true,
+      fabriquer: {
+        png: imagePng,
+        dxf: () => genererDxf3d(elements, new Set(reglages.cachees)),
+        pdf: async () => {
+          const png = await imagePng();
+          const image = await new Promise((resoudre) => {
+            const lecteur = new FileReader();
+            lecteur.onload = () => resoudre(lecteur.result);
+            lecteur.readAsDataURL(png);
+          });
+          const toile = fenetre.querySelector('.toile-vue3d');
+          const { creerPdfVue3d } = await import('../export/pdf.js');
+          const doc = creerPdfVue3d({ image, largeur: toile.width, hauteur: toile.height, cartouche: obtenirCartouche() ?? {}, titre: 'Vue 3D', note: reglages.exageration > 1 ? `Hauteurs ×${reglages.exageration}.` : '' });
+          return doc.output('blob');
+        },
       },
-    });
+    };
+    ouvrirExporter?.({ format: 'png', ids: [vue.id], extras: { vues3d: [vue] } });
   }
 
   return { ouvrir, fermer, rafraichir, estOuverte: () => Boolean(fenetre?.open) };

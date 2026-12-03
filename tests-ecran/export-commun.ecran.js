@@ -56,3 +56,44 @@ test('Exporter : format, liste par catégories, un seul fichier (PDF, DXF, CSV, 
   expect(Object.values(retenu.coches)).toContain(false);
   expect(erreurs).toEqual([]);
 });
+
+// 0.404.0 (demande n° 39, étape 2) : depuis une appli, la même fenêtre Exporter, déjà réglée sur ce qu'on regarde.
+test('Exporter depuis une liste (Gérer) : la fenêtre commune, seulement cette liste cochée ; format Image', async ({ page }) => {
+  // Expert pour importer les listes (le bouton Exporter de Gérer est là dès Intermédiaire).
+  const erreurs = await ouvrirTopo(page, { appli: 'android', mode: 'expert' });
+  await page.evaluate(() => { window.AppliAndroid.enregistrerFichier = (nom, type, base64) => { window.__fichier = { nom, base64 }; }; });
+  const ligne = (n, e, no) => `${n}\t${e}\t${no}\t400.000`;
+  for (const [nom, decal, prefixe] of [['stock.txt', 0, 'S'], ['terrain.txt', 50, 'T']]) {
+    const txt = [ligne(`${prefixe}1`, 2500000 + decal, 1117000), ligne(`${prefixe}2`, 2500010 + decal, 1117000), ligne(`${prefixe}3`, 2500010 + decal, 1117010)].join('\r\n');
+    await page.locator('input[data-champ="fichier-points"]').setInputFiles({ name: nom, mimeType: 'text/plain', buffer: Buffer.from(txt) });
+    await page.locator('dialog[open] button', { hasText: 'Liste de points' }).click();
+  }
+  const applis = page.locator('.grille-parties-projet button', { hasText: 'Liste de points' });
+  if (await applis.isVisible()) await applis.click();
+  await page.locator('[data-action="gerer-ouvrir"]').click();
+  await page.locator('.bouton-engrenage[aria-label*="terrain"]').click();
+  await page.locator('[data-action="exporter-liste"]:visible').first().click();
+  const fenetre = page.locator('dialog.fenetre-exporter[open]');
+  await expect(fenetre.locator('.barre-exporter')).toContainText('Exporter');
+  // Seulement « terrain » coché.
+  const cases = fenetre.locator('.categorie-export[data-cle="listes"] [data-element-export]');
+  await expect(cases).toHaveCount(2);
+  await expect(fenetre.locator('.categorie-export[data-cle="listes"] label', { hasText: 'terrain' }).locator('input')).toBeChecked();
+  await expect(fenetre.locator('.categorie-export[data-cle="listes"] label', { hasText: 'stock' }).locator('input')).not.toBeChecked();
+  // Format Image : une liste de points n'existe pas en image (grisée avec la raison).
+  await fenetre.locator('[data-format-export="png"]').click();
+  await expect(fenetre.locator('.categorie-export[data-cle="listes"] .raison-export')).toHaveText('pas en image');
+  // CSV : seulement la liste « terrain » (colonne « Liste »).
+  await fenetre.locator('[data-format-export="csv"]').click();
+  await fenetre.locator('[data-action="exporter"]').click();
+  await page.locator('dialog.fenetre-export[open] button[data-cle="enregistrer"]').click();
+  await expect.poll(() => page.evaluate(() => window.__fichier?.nom ?? ''), { timeout: 15_000 }).toMatch(/\.csv$/);
+  const csv = Buffer.from(await page.evaluate(() => window.__fichier.base64), 'base64').toString('utf8');
+  expect(csv).toContain('terrain');
+  expect(csv).not.toContain('stock');
+  // Rien n'est retenu pour la page Exporter du projet.
+  expect(await page.evaluate(() => localStorage.getItem('topo-export-choix'))).toBeNull();
+  await fenetre.locator('[data-fermer-exporter]').click();
+  await expect(page.locator('dialog.fenetre-exporter')).toHaveCount(0);
+  expect(erreurs).toEqual([]);
+});

@@ -1,7 +1,8 @@
 // Tout dans UN SEUL fichier (0.403.0, demande n° 39, décision d20) : plusieurs morceaux déjà fabriqués sont réunis.
 // - DXF : les calques et les entités de plusieurs DXF R12, un préfixe par élément (« LV-STOCK_20.05-POINTS ») ;
 // - CSV : les listes de points dans un seul tableau avec une colonne « Liste », puis les autres tableaux à la suite ;
-// - PDF : les pages de plusieurs PDF les unes après les autres (pdf-lib, chargé seulement à ce moment).
+// - PDF : les pages de plusieurs PDF les unes après les autres (pdf-lib, chargé seulement à ce moment) ;
+// - image (0.404.0) : plusieurs PNG l'une sous l'autre.
 import { ecrireDxf } from './dxf.js';
 import { nomsDeCalques } from './dxf-recale.js';
 import { entitesDeDxf } from './pack-dxf.js';
@@ -114,4 +115,27 @@ export async function fusionnerPdf(morceaux) {
     for (const page of pages) final.addPage(page);
   }
   return new Blob([await final.save()], { type: 'application/pdf' });
+}
+
+/**
+ * Une seule image PNG à partir de plusieurs (0.404.0, format Image) : l'une sous l'autre, fond blanc, 40 pixels entre
+ * deux, centrées sur la plus large. Une seule image = telle quelle. images : Blob PNG. Renvoie un Blob PNG.
+ */
+export async function empilerImages(images) {
+  if (images.length === 1) return images[0];
+  const ECART = 40;
+  const dessins = await Promise.all(images.map((blob) => createImageBitmap(blob)));
+  const largeur = Math.max(...dessins.map((d) => d.width));
+  const hauteur = dessins.reduce((h, d) => h + d.height, 0) + ECART * (dessins.length - 1);
+  const toile = document.createElement('canvas');
+  [toile.width, toile.height] = [largeur, hauteur];
+  const ctx = toile.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, largeur, hauteur);
+  let y = 0;
+  for (const d of dessins) {
+    ctx.drawImage(d, Math.round((largeur - d.width) / 2), y);
+    y += d.height + ECART;
+  }
+  return new Promise((resoudre, refuser) => toile.toBlob((blob) => (blob ? resoudre(blob) : refuser(new Error('Image trop grande pour cet appareil.'))), 'image/png'));
 }

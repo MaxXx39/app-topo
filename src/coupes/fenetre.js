@@ -19,9 +19,6 @@ import { nouvelleCoupe, DISTANCES_POINTS, DISTANCE_POINTS_DEPART, PROFONDEURS } 
 import { altitudeAUtiliser } from '../topo/altitude-reference.js';
 import { preparerDessinCoupe, coupeEnSvg, texteEchellesCoupe, couleurCoupe, EXAGERATIONS_COUPE } from './dessin.js';
 import { fenetreEnPleinEcran, installerFenetreFlottante } from '../outils/fenetre-flottante.js';
-import { ouvrirFenetreExport } from '../export/fenetre-export.js';
-import { enregistrer } from '../export/ecran.js';
-import { nomFichierExport } from '../outils/nom-fichier.js';
 import { genererDxfCoupes } from './dxf-coupe.js';
 
 // Styles du dessin écrits dans l'image PNG (les couleurs de style.css, sans variables).
@@ -62,7 +59,7 @@ const CLE_POSITION = 'topo-fenetre-coupe'; // position et taille de la fenêtre 
  * Renvoie { ouvrir(idCoupe?), fermer(), rafraichir(), estOuverte(), reduire(), restaurer() }.
  */
 export function creerFenetreCoupes(options) {
-  const { obtenirCartouche, message, obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, obtenirMaquettes = () => [], obtenirReseaux = () => [], obtenirLimites = () => [], commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange, obtenirParent = () => document.body } = options;
+  const { obtenirCartouche, message, obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, obtenirMaquettes = () => [], obtenirReseaux = () => [], obtenirLimites = () => [], commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange, obtenirParent = () => document.body, ouvrirExporter = null } = options;
   let fenetre = null;
   let choisie = null; // id de la coupe réglée dans le panneau
   let reduite = false;
@@ -312,32 +309,17 @@ export function creerFenetreCoupes(options) {
   }
 
   /**
-   * Exporter (0.370.0) : PDF (toutes les coupes, A4, 3 par feuille), DXF (toutes, l'une sous l'autre) ou image PNG
-   * (la coupe choisie, telle qu'elle se voit). Nom « affaire_coupes_date ».
+   * Exporter (0.370.0) : 0.404.0 (demande n° 39, étape 2) : la fenêtre Exporter commune, réglée sur les coupes tracées
+   * (PDF : 3 coupes par feuille A4 ; DXF : l'une sous l'autre, à plat ; Image : l'une sous l'autre).
    */
   function exporter() {
     const tracees = coupes().filter((c) => c.debut && c.fin);
     if (tracees.length === 0) return message?.('Aucune coupe tracée à exporter');
-    const coupe = coupeChoisie();
-    const nomDe = (contenu, extension) => `${nomFichierExport(obtenirCartouche?.()?.affaire, contenu)}.${extension}`;
-    ouvrirFenetreExport({
-      titre: 'Coupes',
-      formats: [['pdf', 'PDF', 'toutes les coupes'], ['dxf', 'DXF', 'toutes les coupes'], ['png', 'Image', `la coupe ${coupe?.nom ?? ''}`]],
-      enregistrer,
-      message: message ?? (() => {}),
-      fabriquer: async (format) => {
-        if (format === 'dxf') {
-          const texte = genererDxfCoupes(tracees.map((c) => ({ coupe: c, ...donneesDe(c) })));
-          return { blob: new Blob([texte], { type: 'application/dxf' }), nom: nomDe('coupes', 'dxf') };
-        }
-        if (format === 'png') return { blob: await imagePng(coupe), nom: nomDe(`coupe_${coupe.nom}`, 'png') };
-        const { creerPdfCoupes } = await import('../export/pdf.js');
-        const doc = creerPdfCoupes({ coupes: tracees.map((c) => pourPdf(c)), cartouche: obtenirCartouche?.() ?? {} });
-        if (!doc) throw new Error('Rien à dessiner dans les coupes (aucune surface, aucun point ni objet traversé).');
-        return { blob: doc.output('blob'), nom: nomDe('coupes', 'pdf') };
-      },
-    });
+    ouvrirExporter?.({ format: 'pdf', ids: tracees.map((c) => c.id) });
   }
+
+  /** Texte DXF des coupes données (dessinées à plat, l'une sous l'autre). */
+  const dxfCoupes = (liste) => genererDxfCoupes(liste.filter((c) => c.debut && c.fin).map((c) => ({ coupe: c, ...donneesDe(c) })));
 
   /** Coupe prête pour le PDF : { ...coupe, profils, optionsDessin } (aussi pour le PDF du plan, case « Dans le PDF du plan »). */
   function pourPdf(coupe) {
@@ -347,6 +329,7 @@ export function creerFenetreCoupes(options) {
 
   /** Image PNG de la coupe (dessin de l'écran, styles écrits dedans, fond blanc, 10 pixels par mm). */
   async function imagePng(coupe) {
+    if (!coupe) throw new Error('Coupe introuvable.');
     const donnees = donneesDe(coupe);
     const dessin = donnees && preparerDessinCoupe(coupe, donnees.profils, DESSIN.largeur, DESSIN.hauteur, donnees.options);
     if (!dessin) throw new Error(`La coupe ${coupe.nom} n'a rien à dessiner.`);
@@ -529,5 +512,5 @@ export function creerFenetreCoupes(options) {
     if (vues) vues.scrollTop = defilement;
   }
 
-  return { ouvrir, fermer, reduire, restaurer, rafraichir, apresTrace, pourPdf, estOuverte: () => Boolean(fenetre?.open) };
+  return { ouvrir, fermer, reduire, restaurer, rafraichir, apresTrace, pourPdf, dxfCoupes, imagePng, estOuverte: () => Boolean(fenetre?.open) };
 }

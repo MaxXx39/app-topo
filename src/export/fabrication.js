@@ -3,13 +3,17 @@
 // - PDF : le plan (levés, volumes, dessins, coupes, fond), puis les tableaux des points, puis les contrôles ;
 // - DXF : un calque par liste de points (préfixe = nom de la liste), les surfaces / dessins / parcelles, les plans du projet ;
 // - CSV : les points dans un seul tableau (colonne « Liste »), puis volumes, contrôles, implantations ; TXT : les points ;
-// - LandXML : les surfaces.
+// - LandXML : les surfaces ;
+// - Image (0.404.0) : les coupes et les vues 3D cochées, l'une sous l'autre dans une seule image PNG.
+// 0.404.0 (étape 2) : un élément venu d'une appli (vue 3D, mesure rapide, plan de chantier…) porte sa propre fabrication :
+// element.fabriquer = { pdf, dxf, png } → fonction ({ selection, dire }) qui renvoie un Blob (PDF, PNG), un texte (DXF)
+// ou { contenu, avertissement }. Ses morceaux viennent après ceux du projet.
 // Les morceaux viennent des exports d'avant (creerPdf, pdfPoints, genererDxf…) ; « sources » est donné par main.js.
 import { genererDxf } from './dxf.js';
 import { genererCsv } from './csv.js';
 import { octetsDxf } from './dxf-recale.js';
 import { txtPoints } from './points.js';
-import { fusionnerDxf, csvListesReunies, assemblerCsv, fusionnerPdf } from './assemblage.js';
+import { fusionnerDxf, csvListesReunies, assemblerCsv, fusionnerPdf, empilerImages } from './assemblage.js';
 import { contenuDuNom } from './categories-export.js';
 import { lireCalquesPdf, dateSuisse, exporterGeotiff } from './ecran.js';
 import { lireMiseEnPage, texteFeuille } from './mise-en-page.js';
@@ -25,6 +29,7 @@ import { plageAltitudes, equidistanceAuto } from '../topo/courbes.js';
  * - photosAvecDessins(photos) (promesse) ; pointsDesSurfaces(stocks) : points des levés des surfaces (contours du DXF) ;
  * - pdfControles() (promesse d'un Blob), csvControles(), csvImplantations() ;
  * - planDxf(id) : { texte (DXF R12), avertissement } d'un plan du projet ;
+ * - dxfCoupes(ids) : texte DXF des coupes (à plat) ; imageCoupe(id) (promesse d'un Blob PNG) ;
  * - nomFichier(contenu, date) : nom sans extension (modèle affaire_contenu_date).
  * Renvoie { blob, nom, resume, quandFerme, avertissement } ; une erreur (Error) dit pourquoi rien n'est fabriqué.
  */
@@ -33,22 +38,44 @@ export async function fabriquerExport({ format, selection, categories, conteneur
   const date = lireCartouche(conteneur).date;
   const nom = sources.nomFichier(contenuDuNom(categories, selection), date);
   const listes = () => [...coches('listes'), ...coches('dessins')].map((id) => sources.liste(id)).filter((l) => l?.points?.length);
+  const avertissements = [];
+  // Éléments des applis cochés qui savent se fabriquer dans ce format (dans l'ordre de la liste).
+  const elementsApplis = categories.flatMap((c) => c.elements).filter((e) => selection.has(e.id) && typeof e.fabriquer?.[format] === 'function');
+  async function morceauxApplis() {
+    const morceaux = [];
+    for (const e of elementsApplis) {
+      dire(`${e.nom}…`);
+      const r = await e.fabriquer[format]({ selection, dire });
+      const contenu = r?.contenu ?? r;
+      if (r?.avertissement) avertissements.push(r.avertissement);
+      if (contenu) morceaux.push({ contenu, element: e });
+    }
+    return morceaux;
+  }
+  const avertissement = () => avertissements.join(' ') || null;
 
   if (format === 'pdf') return fabriquerPdf();
   if (format === 'dxf') return fabriquerDxf();
   if (format === 'csv' || format === 'txt') return fabriquerTableaux();
+  if (format === 'png') return fabriquerImage();
   if (format === 'landxml') return fabriquerLandXml();
   throw new Error('Ce format ne se fabrique pas ici.');
 
   async function fabriquerPdf() {
     const morceaux = [];
     let resume = null;
-    let avertissement = null;
     const champ = (cle) => conteneur.querySelector(`[data-champ="${cle}"]`)?.checked !== false;
     const avecPlan = champ('pdf-plan');
     const donnees = sources.donneesPlan(avecPlan ? selection : new Set());
-    const rienAuPlan = !donnees.resultats.length && !donnees.points.length && !donnees.dessins.length && !donnees.levesSeuls.length && !donnees.coupes.length;
-    if (avecPlan && !rienAuPlan) {
+    const rienAuPlan = !donnees.resultats.length && !donnees.comparaisons.length && !donnees.points.length && !donnees.dessins.length && !donnees.levesSeuls.length;
+    // 0.404.0 : des coupes seules (rien d'autre sur le plan) = seulement leurs feuilles, comme l'ancien export de la fenêtre Coupe.
+    const coupesSeules = rienAuPlan ? sources.donneesPlan(new Set(coches('coupes'))).coupes : [];
+    if (coupesSeules.length) {
+      const { creerPdfCoupes } = await import('./pdf.js');
+      const doc = creerPdfCoupes({ coupes: coupesSeules, cartouche: donnees.cartouche });
+      if (doc) morceaux.push(doc.output('blob'));
+      else avertissements.push('Rien à dessiner dans les coupes (aucune surface, aucun point ni objet traversé).');
+    } else if (avecPlan && !rienAuPlan) {
       dire('Préparation du plan…');
       // La bibliothèque PDF n'est chargée qu'au premier export (l'appli démarre plus vite).
       const { creerPdf } = await import('./pdf.js');
@@ -63,7 +90,7 @@ export async function fabriquerExport({ format, selection, categories, conteneur
       });
       morceaux.push(document.output('blob'));
       resume = texteFeuille(papier, orientation, echelle);
-      if (messageFond) avertissement = messageFond;
+      if (messageFond) avertissements.push(messageFond);
     }
     if (champ('pdf-tableaux')) {
       const { pdfPoints } = await import('./pdf-points.js');
@@ -74,14 +101,14 @@ export async function fabriquerExport({ format, selection, categories, conteneur
       }
     }
     if (coches('controles').length) morceaux.push(await sources.pdfControles());
-    if (!morceaux.length) throw new Error('Rien à mettre dans le PDF : coche une liste, un volume, un dessin, une coupe ou les contrôles (et « Plan » ou « Tableaux des points » dans les réglages).');
+    for (const { contenu } of await morceauxApplis()) morceaux.push(contenu);
+    if (!morceaux.length) throw new Error(avertissement() ?? 'Rien à mettre dans le PDF : coche une liste, un volume, un dessin, une coupe ou les contrôles (et « Plan » ou « Tableaux des points » dans les réglages).');
     dire('Assemblage du PDF…');
-    return { blob: await fusionnerPdf(morceaux), nom: `${nom}.pdf`, resume, avertissement };
+    return { blob: await fusionnerPdf(morceaux), nom: `${nom}.pdf`, resume, avertissement: avertissement() };
   }
 
-  function fabriquerDxf() {
+  async function fabriquerDxf() {
     const morceaux = [];
-    const avertissements = [];
     const tousLesPoints = [];
     // Une liste = ses propres calques (« LV-STOCK_20.05-POINTS », « …-NOMS », Levé chantier compris).
     for (const id of coches('listes')) {
@@ -112,13 +139,22 @@ export async function fabriquerExport({ format, selection, categories, conteneur
       morceaux.push({ texte: plan.texte });
       if (plan.avertissement) avertissements.push(plan.avertissement);
     }
-    if (!morceaux.length) throw new Error('Rien à mettre dans le DXF : coche une liste, une surface, un dessin, les parcelles ou un plan du projet.');
+    // 0.404.0 : coupes (dessinées à plat : X = distance, Y = altitude, pas en MN95) et éléments des applis.
+    const enMN95 = morceaux.length > 0;
+    if (coches('coupes').length) {
+      morceaux.push({ texte: sources.dxfCoupes(coches('coupes')) });
+      if (enMN95) avertissements.push('Les coupes sont dessinées à plat près de 0,0 (pas en MN95), loin du reste du dessin.');
+    }
+    const applis = await morceauxApplis();
+    for (const { contenu, element } of applis) morceaux.push({ texte: contenu, prefixe: element.prefixeDxf ?? '' });
+    const coupesSeules = !enMN95 && !applis.length;
+    if (!morceaux.length) throw new Error(avertissement() ?? 'Rien à mettre dans le DXF : coche une liste, une surface, un dessin, les parcelles, un plan ou une coupe.');
     const avecPhoto = conteneur.querySelector('[data-champ="geotiff"]')?.checked;
     return {
       blob: new Blob([octetsDxf(fusionnerDxf(morceaux))], { type: 'application/dxf' }),
       nom: `${nom}.dxf`,
-      resume: 'coordonnées MN95, altitudes en Z, un calque par élément',
-      avertissement: avertissements.join(' ') || null,
+      resume: coupesSeules ? 'coupes dessinées à plat : distance, altitude' : 'coordonnées MN95, altitudes en Z, un calque par élément',
+      avertissement: avertissement(),
       quandFerme: avecPhoto ? () => exporterGeotiff(conteneur, tousLesPoints, nom, dire) : null,
     };
   }
@@ -141,6 +177,22 @@ export async function fabriquerExport({ format, selection, categories, conteneur
     if (!texte.trim()) throw new Error('Rien à mettre dans le CSV : coche une liste, un volume calculé, les contrôles ou les implantations.');
     // Le caractère invisible au début aide Excel à lire les accents.
     return { blob: new Blob(['﻿' + texte], { type: 'text/csv;charset=utf-8' }), nom: `${nom}.csv`, resume: sections.length > 1 ? `${sections.length} tableaux l'un sous l'autre` : null };
+  }
+
+  async function fabriquerImage() {
+    const images = [];
+    for (const id of coches('coupes')) {
+      dire('Image de la coupe…');
+      try {
+        images.push(await sources.imageCoupe(id));
+      } catch (erreur) {
+        avertissements.push(erreur?.message ?? 'Une coupe n\'a pas pu être dessinée.');
+      }
+    }
+    for (const { contenu } of await morceauxApplis()) images.push(contenu);
+    const pleines = images.filter(Boolean);
+    if (!pleines.length) throw new Error(avertissement() ?? 'Rien à mettre dans l\'image : coche une coupe ou une vue 3D.');
+    return { blob: await empilerImages(pleines), nom: `${nom}.png`, resume: pleines.length > 1 ? `${pleines.length} images l'une sous l'autre` : null, avertissement: avertissement() };
   }
 
   function fabriquerLandXml() {
