@@ -22,6 +22,7 @@ import cone from './modeles/cone.js';
 import dumperChenille from './modeles/dumper-chenille.js';
 import dumper, { variantes as dumpers } from './modeles/dumper.js';
 import feuChantier from './modeles/feu-chantier.js';
+import finisseur, { variantes as finisseurs } from './modeles/finisseur.js';
 import fourgonBenne from './modeles/fourgon-benne.js';
 import grueTour from './modeles/grue-tour.js';
 import manuscop from './modeles/manuscop.js';
@@ -35,7 +36,7 @@ import voiture, { variantes as voitures } from './modeles/voiture.js';
 import wc from './modeles/wc.js';
 
 export const MODELES_REALISTES = [arbreFeuillu, barriereLattes, baseVieBureau, benneBeton, benneDechets, bobineCable, camionBenne, camionToupie, chargeuse, compacteurPneus, compacteurTandem, cone, dumper, feuChantier, fourgonBenne, grueTour, manuscop, matEclairage, miniPelle5t, paletteParpaings, pelle20t, siloCiment, voiture, wc,
-  ...voitures, ...camionsBenne, ...dumpers, ...bennes, ...conteneurs, ...compacteurs, compacteurMonocylindre, compacteur2t, ...pelles, dumperChenille, niveleuse]; // variantes d'un même modèle (lot 2)
+  ...voitures, ...camionsBenne, ...dumpers, ...bennes, ...conteneurs, ...compacteurs, compacteurMonocylindre, compacteur2t, ...pelles, dumperChenille, niveleuse, finisseur, ...finisseurs]; // variantes d'un même modèle (lot 2)
 
 /** Modèle réaliste d'une clé de symbole, ou null. */
 export const modeleRealiste = (cle) => MODELES_REALISTES.find((m) => m.cle === cle) ?? null;
