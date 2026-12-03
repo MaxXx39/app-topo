@@ -7,6 +7,8 @@
 // PAS ENCORE BRANCHÉ dans l'appli : à valider d'abord sur les planches (outils-dev/planches-realistes).
 import arbreFeuillu from './modeles/arbre-feuillu.js';
 import barriereLattes from './modeles/barriere-lattes.js';
+import signalChantier, { variantes as signaux } from './modeles/signal.js';
+import ouvrier, { variantes as ouvriers } from './modeles/ouvrier.js';
 import baseVieEtage from './modeles/base-vie-etage.js';
 import baseVieBureau, { variantes as conteneurs } from './modeles/base-vie-bureau.js';
 import benneBeton from './modeles/benne-beton.js';
@@ -44,7 +46,7 @@ import voiture, { variantes as voitures } from './modeles/voiture.js';
 import wc from './modeles/wc.js';
 
 export const MODELES_REALISTES = [arbreFeuillu, barriereLattes, baseVieBureau, baseVieEtage, benneBeton, benneDechets, bobineCable, camionBenne, camionToupie, chargeuse, compacteurPneus, compacteurTandem, cone, dumper, feuChantier, fourgonBenne, grueTour, manuscop, matEclairage, miniPelle5t, paletteParpaings, pelle20t, siloCiment, voiture, wc,
-  ...voitures, ...camionsBenne, ...dumpers, ...bennes, ...conteneurs, ...compacteurs, compacteurMonocylindre, compacteur2t, ...pelles, dumperChenille, niveleuse, finisseur, ...finisseurs, raboteuse, ...raboteuses, nacelle, ...nacelles, elevateurCiseaux, compresseur, betonniere, camionCiterne, ...camionsCiterne, ...toupies, tracteurBenne]; // variantes d'un même modèle (lot 2)
+  ...voitures, ...camionsBenne, ...dumpers, ...bennes, ...conteneurs, ...compacteurs, compacteurMonocylindre, compacteur2t, ...pelles, dumperChenille, niveleuse, finisseur, ...finisseurs, raboteuse, ...raboteuses, nacelle, ...nacelles, elevateurCiseaux, compresseur, betonniere, camionCiterne, ...camionsCiterne, ...toupies, tracteurBenne, signalChantier, ...signaux, ouvrier, ...ouvriers]; // variantes d'un même modèle (lot 2)
 
 /** Modèle réaliste d'une clé de symbole, ou null. */
 export const modeleRealiste = (cle) => MODELES_REALISTES.find((m) => m.cle === cle) ?? null;
