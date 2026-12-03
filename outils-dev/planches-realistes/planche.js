@@ -1,0 +1,79 @@
+// Planches de validation des modèles « réalistes » (outil de développement, demande du 03.12) : une planche par bloc, avec
+// le 2D de la bibliothèque (« ton 2D »), le nouveau 2D en traits (tiré du modèle 3D), le nouveau 2D en image (le modèle vu
+// de dessus) et le modèle 3D sous 3 angles (trois-quarts avant, de côté, trois-quarts arrière).
+// ?cles=cle1,cle2 : seulement ces blocs. ?n=3 : seulement le 3e de la liste.
+import { dessinerPrimitives } from '../../src/plans-chantier/dessin.js';
+import { entreesBibliotheque } from '../../src/plans-chantier/bibliotheque.js';
+import { MODELES_REALISTES } from '../../src/vue3d/realiste/index.js';
+import { primitivesDuModele, boitePrimitives } from '../../src/vue3d/realiste/plan-2d.js';
+import { rendreVue, rendreDessus, boiteModele, VUES } from './studio.js';
+import base from '../../src/plans-chantier/symboles-base.json';
+
+const params = new URLSearchParams(location.search);
+const cles = params.get('cles')?.split(',') ?? null, seul = params.get('n') ? Number(params.get('n')) : null;
+const entrees = entreesBibliotheque(base.symboles);
+const zone = document.getElementById('planches');
+window.infos = [];
+
+function preparer(canvas) {
+  canvas.width = Math.round(canvas.clientWidth * 2);
+  canvas.height = Math.round(canvas.clientHeight * 2);
+  return canvas.getContext('2d');
+}
+/** Dessine des primitives centrées sur (cx, cy) à l'échelle e (px par m). */
+function dessiner2D(canvas, prims, e, cx, cy) {
+  const ctx = preparer(canvas);
+  ctx.save(); ctx.translate(canvas.width / 2, canvas.height / 2); ctx.scale(e, -e); ctx.translate(-cx, -cy);
+  dessinerPrimitives(ctx, prims, e, e * 0.2);
+  ctx.restore();
+}
+
+// ?fichier=pelle-20t : un modèle pas encore inscrit dans index.js (fichier de src/vue3d/realiste/modeles)
+const fichier = params.get('fichier');
+const liste = fichier ? [{ m: (await import(`../../src/vue3d/realiste/modeles/${fichier}.js`)).default, n: 0 }]
+  : MODELES_REALISTES.map((m, i) => ({ m, n: i + 1 })).filter((x) => (!cles || cles.includes(x.m.cle)) && (!seul || x.n === seul));
+const gros = params.get('gros'); // ?gros=avant : une seule grande vue (pour regarder les détails)
+for (const { m, n } of liste) {
+  if (gros) {
+    const cv = document.createElement('canvas'); cv.className = 'planche'; cv.style.cssText = 'width:1800px;height:1150px;padding:0;display:block';
+    zone.append(cv); cv.width = 1800; cv.height = 1150;
+    const o = m.creer({ pose: entreesBibliotheque(base.symboles).find((e) => e.cle === m.cle)?.pose });
+    if (params.get('dir')) VUES.libre = { dir: params.get('dir').split(',').map(Number) };
+    rendreVue(cv, o, params.get('dir') ? 'libre' : gros, { zoom: Number(params.get('zoom') || 1), vise: params.get('vise')?.split(',').map(Number) });
+    continue;
+  }
+  const entree = entrees.find((e) => e.cle === m.cle);
+  const sym = entree?.symbole;
+  const objet = m.creer({ pose: entree?.pose });
+  const vue = m.vue2D ?? 'dessus';
+  const t0 = performance.now();
+  const prims = primitivesDuModele(objet, { vue });
+  const dt = Math.round(performance.now() - t0);
+  const bA = sym ? boitePrimitives(sym.primitives) : [-1, -1, 1, 1], bN = boitePrimitives(prims);
+  const b3 = boiteModele(objet);
+  const tris = (() => { let t = 0; objet.traverse((o) => { if (o.isMesh) t += ((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1); }); return Math.round(t); })();
+  const bx = [Math.min(bA[0], bN[0]), Math.min(bA[1], bN[1]), Math.max(bA[2], bN[2]), Math.max(bA[3], bN[3])];
+  const lB = bx[2] - bx[0], hB = bx[3] - bx[1], empile = lB > hB * 1.15;
+  const pl = document.createElement('section'); pl.className = 'planche';
+  const dim = (b) => `${(b[2] - b[0]).toFixed(2)} × ${(b[3] - b[1]).toFixed(2)} m`;
+  pl.innerHTML = `<header><b>${m.numero ?? n}</b><h1>${entree?.nom ?? m.cle}</h1><span>${m.machine ?? ''}</span><small>${entree?.categorie ?? ''} · hauteur ${(b3.max.y).toFixed(2)} m</small></header>
+  <div class="corps"><div class="deuxd ${empile ? 'empile' : 'cote-a-cote'}">
+    <div class="case"><canvas data-v="ancien"></canvas><label>Ton 2D <i>(bibliothèque actuelle)</i></label><span class="dim">${dim(bA)}</span></div>
+    <div class="case"><canvas data-v="traits"></canvas><label>Nouveau 2D en traits <i>(part dans le DXF)</i></label><span class="dim">${dim(bN)}</span></div>
+    <div class="case"><canvas data-v="image"></canvas><label>Nouveau 2D en image <i>(le 3D vu ${vue === 'face' ? 'de face' : 'de dessus'})</i></label></div>
+  </div><div class="troisd">
+    <div class="case"><canvas data-v="avant"></canvas><label>3D · trois-quarts avant</label></div>
+    <div class="bas"><div class="case"><canvas data-v="cote"></canvas><label>3D · de côté</label></div><div class="case"><canvas data-v="arriere"></canvas><label>3D · trois-quarts arrière</label></div></div>
+  </div></div>`;
+  zone.append(pl);
+  const c = (v) => pl.querySelector(`[data-v="${v}"]`);
+  // les trois 2D à la même échelle, centrés sur la même boîte
+  const ca = c('ancien'), e = Math.min((ca.clientWidth * 2 * 0.86) / lB, (ca.clientHeight * 2 * 0.84) / hB);
+  const cx = (bx[0] + bx[2]) / 2, cy = (bx[1] + bx[3]) / 2;
+  if (sym) dessiner2D(ca, sym.primitives, e, cx, cy); else preparer(ca);
+  dessiner2D(c('traits'), prims, e, cx, cy);
+  preparer(c('image')); rendreDessus(c('image'), objet, e, cx, cy, { vue });
+  for (const v of ['avant', 'cote', 'arriere']) { preparer(c(v)); rendreVue(c(v), objet, v); }
+  window.infos.push(`${m.cle} : ${prims.length} primitives 2D (${dt} ms), ${tris} triangles, 3D ${(b3.max.x - b3.min.x).toFixed(2)} × ${(b3.max.z - b3.min.z).toFixed(2)} × ${b3.max.y.toFixed(2)} m, bloc ${dim(bA)}, nouveau 2D ${dim(bN)}`);
+}
+window.pret = true;

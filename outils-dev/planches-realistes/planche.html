@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Planches des modèles réalistes</title>
+<style>
+  body { margin: 0; background: #fff; font-family: system-ui, sans-serif; color: #1b2b36; }
+  .planche { width: 1800px; height: 1150px; box-sizing: border-box; padding: 16px 20px 14px; display: grid; grid-template-rows: auto 1fr; gap: 10px; border-bottom: 1px solid #ccc; }
+  .planche > header { display: flex; align-items: baseline; gap: 14px; }
+  .planche > header b { font-size: 30px; color: #ea580c; }
+  .planche > header h1 { margin: 0; font-size: 24px; }
+  .planche > header span { color: #475569; font-size: 15px; flex: 1; }
+  .planche > header small { color: #64748b; font-size: 14px; }
+  .corps { display: grid; grid-template-columns: 41fr 59fr; gap: 12px; min-height: 0; }
+  .deuxd { display: grid; gap: 10px; min-height: 0; }
+  .deuxd.cote-a-cote { grid-template-columns: repeat(3, 1fr); }
+  .deuxd.empile { grid-template-rows: repeat(3, 1fr); }
+  .troisd { display: grid; grid-template-rows: 58fr 42fr; gap: 10px; min-height: 0; }
+  .troisd .bas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 0; }
+  .case { position: relative; border: 1px solid #d5dbe1; border-radius: 10px; overflow: hidden; min-height: 0; min-width: 0; background: #fff; }
+  .case canvas { width: 100%; height: 100%; display: block; }
+  .case label { position: absolute; left: 0; top: 0; padding: 4px 10px; font-size: 13px; font-weight: 600; background: rgba(241,245,249,0.92); border-bottom-right-radius: 8px; }
+  .case label i { font-style: normal; font-weight: 400; color: #64748b; }
+  .case .dim { position: absolute; left: 8px; bottom: 6px; font-size: 12px; color: #64748b; background: rgba(255,255,255,0.8); padding: 0 4px; border-radius: 4px; }
+</style></head>
+<body><div id="planches"></div><script type="module" src="./planche.js"></script></body></html>
