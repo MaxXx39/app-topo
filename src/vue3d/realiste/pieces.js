@@ -320,29 +320,30 @@ export function bandeDanger(parent, l, h, x, y, z, rotY = 0, c1, c2) {
 
 /**
  * Godet de pelle en tôle : largeur en x ; la charnière (axe du balancier) est à l'origine du groupe renvoyé, le godet est
- * dessous, son fond est à plat (y = −hauteur) et sa lame en avant (+z), dents vers +z. Tourner le groupe pour le poser.
+ * dessous, son fond est à plat (y = −hauteur), godet rétro : lame et dents vers −z (côté cabine). Tourner le groupe pour le poser.
  */
 export function godetPelle(parent, largeur, { profondeur = 1.0, hauteur = 0.95, dents = 5, mat = MAT.chassis } = {}) {
   const g = groupe(parent, 0, 0, 0, 'godet');
   const P = profondeur, H = hauteur, ep = 0.03;
+  const c = groupe(g, 0, 0, 0, 'godet'); c.rotation.y = Math.PI; // godet rétro : ouverture et dents du côté de la cabine (−z), oreilles de l'autre côté
   // profil de côté de la coque : dos arrondi sous la charnière, fond plat, lame à l'avant
   const dos = [[0.16, 0.03]];
   for (let i = 0; i <= 14; i++) { const a = Math.PI * (0.95 + (0.55 * i) / 14); dos.push([P * 0.36 + Math.cos(a) * P * 0.46, -H * 0.52 + Math.sin(a) * H * 0.48]); }
   dos.push([P, -H]);
   const coquePts = [...dos, ...[...dos].reverse().map(([z, y], i) => (i === 0 ? [z, y + ep * 0.6] : [z + (y < -H * 0.6 ? 0 : ep), y + (y < -H * 0.6 ? ep : ep * 0.3)]))];
-  profil(g, coquePts, largeur, mat, { arrondi: 0.005 });
+  profil(c, coquePts, largeur, mat, { arrondi: 0.005 });
   const flasque = [...dos, [P * 0.6, -H * 0.12], [0.34, 0.07]];
-  for (const s of [-1, 1]) profil(g, flasque, 0.028, mat, { x: s * (largeur / 2 - 0.014), arrondi: 0.004 });
-  for (const s of [-1, 1]) profil(g, [[P * 0.58, -H * 0.2], [P * 0.72, -H * 0.16], [P * 1.03, -H * 0.98], [P * 0.9, -H * 0.98]], 0.03, MAT.acier, { x: s * (largeur / 2 + 0.012), arrondi: 0.004 }); // lames de côté
-  boite(g, largeur + 0.04, 0.035, 0.22, MAT.acier, 0, -H + 0.012, P * 0.93, 0.006); // lame d'attaque
+  for (const s of [-1, 1]) profil(c, flasque, 0.028, mat, { x: s * (largeur / 2 - 0.014), arrondi: 0.004 });
+  for (const s of [-1, 1]) profil(c, [[P * 0.58, -H * 0.2], [P * 0.72, -H * 0.16], [P * 1.03, -H * 0.98], [P * 0.9, -H * 0.98]], 0.03, MAT.acier, { x: s * (largeur / 2 + 0.012), arrondi: 0.004 }); // lames de côté
+  boite(c, largeur + 0.04, 0.035, 0.22, MAT.acier, 0, -H + 0.012, P * 0.93, 0.006); // lame d'attaque
   for (let i = 0; i < dents; i++) { // dents : porte-dent + pointe, dans le prolongement du fond
     const x = -largeur / 2 + 0.08 + (i * (largeur - 0.16)) / Math.max(1, dents - 1);
-    const d = groupe(g, x, -H + 0.02, P * 1.0); d.rotation.x = Math.PI / 2 + 0.12;
+    const d = groupe(c, x, -H + 0.02, P * 1.0); d.rotation.x = Math.PI / 2 + 0.12;
     boite(d, 0.085, 0.17, 0.065, MAT.acierSombre, 0, 0.03, 0, 0.01);
     const pt = ajouter(d, new THREE.CylinderGeometry(0.03, 0.058, 0.17, 4), MAT.acier, 0, 0.19, 0); pt.rotation.y = Math.PI / 4; pt.scale.set(1.15, 1, 0.3); // pointe en biseau (pas une aiguille)
   }
   for (const s of [-1, 1]) profil(g, [[-0.1, 0.1], [0.42, 0.1], [0.5, -0.02], [0.34, -0.14], [0.0, -0.12]], 0.035, mat, { x: s * 0.17, arrondi: 0.006 }); // oreilles de fixation
-  boite(g, largeur, 0.05, 0.07, mat, 0, -0.02, 0.3, 0.01); // renfort du dos
-  for (const z of [P * 0.45, P * 0.7]) boite(g, largeur * 0.96, 0.02, 0.06, MAT.acier, 0, -H - 0.006, z, 0.004); // bandes d'usure sous le fond
+  boite(c, largeur, 0.05, 0.07, mat, 0, -0.02, 0.3, 0.01); // renfort du dos
+  for (const z of [P * 0.45, P * 0.7]) boite(c, largeur * 0.96, 0.02, 0.06, MAT.acier, 0, -H - 0.006, z, 0.004); // bandes d'usure sous le fond
   return g;
 }

@@ -110,7 +110,7 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
   // vérin de balancier (sur le dos de la flèche)
   { const a = Bp(2.5, 1.02), b = Sp(-0.68, 0.02); verin(haut, [-0.05, a[1], a[0]], [-0.05, b[1], b[0]], 0.085, J, { part: 0.6 }); }
   // godet et biellettes
-  const Bg = Sp(LS, 0), tg = 0.125;
+  const Bg = Sp(LS, 0), tg = 0;
   const god = godetPelle(haut, 0.95, { profondeur: 1.0, hauteur: 0.92, dents: 5, mat: N });
   god.position.set(-0.05, Bg[1], Bg[0]); god.rotation.x = tg;
   const Gp = (z, y) => [Bg[0] + y * Math.sin(tg) + z * Math.cos(tg), Bg[1] + y * Math.cos(tg) - z * Math.sin(tg)];
