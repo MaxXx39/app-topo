@@ -17,9 +17,7 @@ import {
 } from '../topo/feuille-chantier.js';
 import { boiteSymbole, primitivesEtage } from '../topo/symboles.js';
 import { texteWinAnsi } from '../topo/comparaison-pdf.js';
-import logoPerrin from '../assets/logo-perrin.jpg?inline';
-import logoNatalini from '../assets/logo-natalini.jpg?inline';
-import logoRonchi from '../assets/logo-ronchi.jpg?inline';
+import { entreprise, imageLogo } from '../topo/entreprise.js';
 
 const DPI_PDF = { a4: 220, a3: 200, a2: 160, a1: 130 };
 
@@ -37,14 +35,18 @@ export function chargerImage(adresse) {
   }
   return images.get(adresse);
 }
-/** Logos livrés (0.327.0 : + Natalini et Ronchi) ; sinon une image choisie (data:…). */
-export const LOGOS_LIVRES = { perrin: logoPerrin, natalini: logoNatalini, ronchi: logoRonchi };
+/** Logos du fichier entreprise (0.406.0, demande n° 42 : avant, Perrin, Natalini et Ronchi livrés) : { id: nom }. */
+export const logosEntreprise = () => Object.fromEntries(entreprise().logos.map((l) => [l.id, l.nom]));
+/** Vrai si le logo est une image choisie à la main (data:…) et non un logo de l'entreprise. */
+export const estImageChoisie = (l) => /^data:/.test(String(l));
 /** Images de tous les logos du cartouche (0.362.0 : plusieurs logos), dans l'ordre ; une image illisible est ignorée. */
 export async function chargerLogos(r) {
   const images = await Promise.all(r.logos.map((l) => chargerImage(adresseLogo(l))));
   return images.filter(Boolean);
 }
-export const adresseLogo = (logo) => (logo === 'aucun' ? null : !logo ? logoPerrin : LOGOS_LIVRES[logo] ?? logo);
+// Logo d'un réglage : 'aucun' = rien ; vide = le logo par défaut de l'entreprise ; un id = ce logo de l'entreprise (null s'il n'y
+// est pas : appli neutre) ; sinon une image choisie (data:…).
+export const adresseLogo = (logo) => (logo === 'aucun' ? null : !logo || logo === 'defaut' ? imageLogo('defaut') : estImageChoisie(logo) ? logo : imageLogo(logo));
 
 /**
  * Prépare une page : mise en page, vue du cadre, légende. donnees : { plan, plans, points, surfaces, bib, projet, auteur }.

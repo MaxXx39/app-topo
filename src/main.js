@@ -2290,6 +2290,7 @@ function ouvrirFenetreReglages(page = null) {
   fenetreReglages = ouvrirReglages({
     enPage: true,
     page,
+    message: (texte) => afficherMessage(texte, 3000, { ok: true }), // 0.406.0 : fenêtre Entreprise
     quandRetour: () => navigation.ouvrirPage(),
     aideActive: document.body.classList.contains('aide-active'),
     basculerAide: () => document.querySelector('#bouton-aide').click(),

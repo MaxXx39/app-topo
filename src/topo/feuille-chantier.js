@@ -2,6 +2,7 @@
 // Feuille A4 / A3 / A1 paysage ou portrait, plan à l'échelle du plan de chantier (plan.echelle), cartouche avec logo,
 // légende automatique (genres et symboles utilisés), nord, barre d'échelle ; une page par phase ou toutes sur une page.
 // Unités : mm de papier (origine en haut à gauche de la feuille, y vers le bas).
+import { couleursEntreprise } from './entreprise.js';
 import { libellePhase } from './phases-chantier.js';
 import { modeleDe } from './grue-modele.js';
 import { detailsDe } from './details-feuille.js';
@@ -33,7 +34,7 @@ export function reglagesFeuille(plan) {
     ...reglagesElements(f),
     format: f.format ?? 'a3', orientation: f.orientation ?? 'paysage', pages: f.pages ?? 'une', phase: f.phase ?? '',
     centre: f.centre ?? null, legende: f.legende !== false, nord: f.nord !== false, barre: f.barre !== false,
-    cartouchePerso: cartouchePersoDe(f.cartouchePerso), texteCartouche: texteCartoucheDe(f.texteCartouche), titrePage: titrePageDe(f.titrePage), logos: listeLogos(f), plans: f.plans ?? null, situation: situationDe(f.situation), planning: Boolean(f.planning), coupe: Boolean(f.coupe), indice: f.indice ?? 'A', auteur: f.auteur ?? '', date: f.date ?? '', titre: f.titre ?? '', chantier: f.chantier ?? '', cartouche: ['bd', 'bg', 'hd', 'hg'].includes(f.cartouche) ? f.cartouche : 'bd', positions: f.positions ?? {}, rotation: rotationDeFeuille(f.rotation), details: detailsDe(f), logo: f.logo ?? 'perrin',
+    cartouchePerso: cartouchePersoDe(f.cartouchePerso), texteCartouche: texteCartoucheDe(f.texteCartouche), titrePage: titrePageDe(f.titrePage), logos: listeLogos(f), plans: f.plans ?? null, situation: situationDe(f.situation), planning: Boolean(f.planning), coupe: Boolean(f.coupe), indice: f.indice ?? 'A', auteur: f.auteur ?? '', date: f.date ?? '', titre: f.titre ?? '', chantier: f.chantier ?? '', cartouche: ['bd', 'bg', 'hd', 'hg'].includes(f.cartouche) ? f.cartouche : 'bd', positions: f.positions ?? {}, rotation: rotationDeFeuille(f.rotation), details: detailsDe(f), logo: f.logo ?? 'defaut',
   };
 }
 
@@ -89,7 +90,7 @@ export function hauteurTexteCartouche(tc, k) {
 /** Logos du cartouche, dans l'ordre : le réglage « logos » s'il existe, sinon l'ancien réglage « logo » (aucun = liste vide). 4 au plus. */
 export function listeLogos(f) {
   if (Array.isArray(f?.logos)) return f.logos.filter((x) => typeof x === 'string' && x).slice(0, 4);
-  const l = f?.logo ?? 'perrin';
+  const l = f?.logo ?? 'defaut'; // 0.406.0 : le logo par défaut du fichier entreprise (avant : Perrin)
   return l === 'aucun' ? [] : [l];
 }
 
@@ -108,7 +109,7 @@ export function titrePageDe(f) {
     style: STYLES_TITRE.some(([c]) => c === t.style) ? t.style : 'bandeau',
     taille: Number.isFinite(taille) && taille > 0 ? Math.min(40, Math.max(8, taille)) : 16,
     couleur: couleur(t.couleur, '#1b2b36'),
-    couleurFond: couleur(t.couleurFond, '#f5c518'),
+    couleurFond: couleur(t.couleurFond, couleursEntreprise().pdf), // 0.406.0 : couleur du fichier entreprise (avant : jaune Perrin)
     alignement: ALIGNEMENTS_TITRE.some(([c]) => c === t.alignement) ? t.alignement : 'c',
     elements: Array.isArray(t.elements) ? ELEMENTS_TITRE.map(([c]) => c).filter((c) => t.elements.includes(c)) : ['nom', 'phase'],
     texteLibre: String(t.texteLibre ?? '').slice(0, 120),

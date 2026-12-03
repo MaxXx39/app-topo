@@ -9,10 +9,9 @@ import { reglagesMiseEnPage, champsDuCartouche, CHAMPS_ETIQUETTE, STYLES_ETIQUET
 import { demanderChoix, demanderTexte } from '../outils/choix.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 import { gabaritsMiseEnPageDe, creerGabaritMiseEnPage, ajouterGabaritMiseEnPage, retirerGabaritMiseEnPage, appliquerGabaritMiseEnPage } from '../topo/gabarits-mise-en-page.js';
-import { dessinerApercuCartouche, chargerLogos, chargerImage, LOGOS_LIVRES } from '../plans-chantier/feuille.js';
+import { dessinerApercuCartouche, chargerLogos, chargerImage, logosEntreprise, estImageChoisie } from '../plans-chantier/feuille.js';
 
 const gabaritsPartages = () => lireListesPartagees().gabaritsMiseEnPage ?? [];
-const NOMS_LOGOS = { perrin: 'Perrin', natalini: 'Natalini', ronchi: 'Ronchi' };
 
 /** Ouvre la fenêtre. projet() : le projet ouvert ; modifie() : à appeler après un changement ; message(texte, durée). */
 export function ouvrirMiseEnPage({ projet, modifie, message = () => {}, lectureSeule = () => false }) {
@@ -61,8 +60,8 @@ export function ouvrirMiseEnPage({ projet, modifie, message = () => {}, lectureS
           <td><input type="checkbox" data-mp-champ="${c}" data-quoi="visible" ${perso[c]?.visible !== false ? 'checked' : ''} aria-label="Voir ${echapper(nom)}"></td>
           <td><input type="number" data-mp-champ="${c}" data-quoi="taille" value="${perso[c]?.taille ?? taille}" min="4" max="16" step="0.5" aria-label="Taille de ${echapper(nom)}"></td>
           <td><input type="color" data-mp-champ="${c}" data-quoi="couleur" value="${echapper(perso[c]?.couleur ?? COULEURS_DEFAUT_CARTOUCHE[c] ?? COULEUR_TEXTE_CARTOUCHE)}" aria-label="Couleur de ${echapper(nom)}"></td></tr>`).join('')}</tbody></table>`)}
-      ${section('logos', `Logos (${r.logos.length})`, `${Object.keys(LOGOS_LIVRES).map((l) => caseC(`logo:${l}`, r.logos.includes(l), NOMS_LOGOS[l] ?? l)).join('')}
-        ${r.logos.filter((l) => !LOGOS_LIVRES[l]).map((l, i) => `<div class="ligne-mp"><img class="logo-mp" src="${echapper(l)}" alt="Logo choisi ${i + 1}"><button type="button" class="bouton-lien" data-action-mp="retirer-logo" data-i="${i}">Retirer</button></div>`).join('')}
+      ${section('logos', `Logos (${r.logos.length})`, `${(Object.keys(logosEntreprise()).length ? [['defaut', 'Logo par défaut de l\'entreprise'], ...Object.entries(logosEntreprise())] : []).map(([l, nom]) => caseC(`logo:${l}`, r.logos.includes(l), nom)).join('') || '<p class="aide-calage">Aucun logo dans le fichier entreprise.</p>'}
+        ${r.logos.filter(estImageChoisie).map((l, i) => `<div class="ligne-mp"><img class="logo-mp" src="${echapper(l)}" alt="Logo choisi ${i + 1}"><button type="button" class="bouton-lien" data-action-mp="retirer-logo" data-i="${i}">Retirer</button></div>`).join('')}
         <button type="button" class="bouton-secondaire" data-action-mp="ajouter-logo">＋ Autre image…</button>`)}
       ${section('texte', 'Texte au-dessus du cartouche', `<textarea data-mp="texteCartouche.texte" rows="3" maxlength="300">${echapper(r.texteCartouche.texte)}</textarea>
         <div class="ligne-mp">${champ('Taille (pt)', nombre('texteCartouche.taille', r.texteCartouche.taille, 4, 20, 0.5))}${champ('Couleur', couleur('texteCartouche.couleur', r.texteCartouche.couleur))}</div>
@@ -197,7 +196,7 @@ export function ouvrirMiseEnPage({ projet, modifie, message = () => {}, lectureS
       }
     }
     if (a === 'retirer-logo') {
-      const autres = reglagesMiseEnPage(projet()).logos.filter((l) => !LOGOS_LIVRES[l]);
+      const autres = reglagesMiseEnPage(projet()).logos.filter(estImageChoisie);
       const enlever = autres[Number(b.dataset.i)];
       return changer((x) => { x.logos = reglagesMiseEnPage(projet()).logos.filter((l) => l !== enlever); });
     }

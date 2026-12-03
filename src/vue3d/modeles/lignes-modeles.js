@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { LIGNES_3D } from './lignes.js';
 import { peinture, M, ajouter, boite, barre, cylindre } from './outils3d.js';
-import logoPerrin from '../../assets/logo-perrin.jpg?inline';
+import { imageLogo } from '../../topo/entreprise.js';
 
 /** Morceaux réguliers le long de la polyligne : [{ x, y, angle (rad, depuis +x), l (longueur du morceau) }] de longueur ~ pas. */
 function morceaux(points, pas) {
@@ -21,16 +21,21 @@ const grille = (pas, ep, couleur) => { const c = document.createElement('canvas'
 // 0.386.0 : treillis sans reflet métallique (il prenait la couleur bleue du ciel), couleurs en sRGB.
 const panneauGrille = (g, l, h, y, texture, rep, opts = {}) => { const t = texture.clone(); t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(l * rep, h * rep); t.needsUpdate = true; return ajouter(g, new THREE.PlaneGeometry(l, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.02, depthWrite: false, side: THREE.DoubleSide, metalness: 0, roughness: 0.7, ...opts }), 0, y, 0); };
 
-// Logo Perrin sur les bâches (0.386.0, demande du 02.12) : une texture chargée une fois (image du cartouche, 406 × 104 px).
-const RAPPORT_LOGO = 406 / 104;
+// Logo sur les bâches (0.386.0, demande du 02.12 ; 0.406.0 : le logo par défaut du fichier entreprise, rien sans fichier) :
+// une texture chargée une fois par image ; le rapport largeur / hauteur est lu sur l'image (406 / 104 en attendant).
+let RAPPORT_LOGO = 406 / 104;
 let textureLogo = null;
+let imageDeLaTexture = null;
 function logoBache() {
-  if (textureLogo || typeof Image === 'undefined') return textureLogo;
+  const adresse = imageLogo('defaut');
+  if (!adresse || typeof Image === 'undefined') return null;
+  if (textureLogo && imageDeLaTexture === adresse) return textureLogo;
   const img = new Image();
   textureLogo = new THREE.Texture(img);
   textureLogo.colorSpace = THREE.SRGBColorSpace;
-  img.onload = () => { textureLogo.needsUpdate = true; };
-  img.src = logoPerrin;
+  imageDeLaTexture = adresse;
+  img.onload = () => { if (img.naturalHeight) RAPPORT_LOGO = img.naturalWidth / img.naturalHeight; textureLogo.needsUpdate = true; };
+  img.src = adresse;
   return textureLogo;
 }
 logoBache(); // chargée dès l'ouverture de la 3D : prête avant le 1er dessin des clôtures

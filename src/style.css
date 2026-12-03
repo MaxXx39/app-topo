@@ -7568,6 +7568,56 @@ body.lecture-seule .bouton-photo-levee {
   font: inherit;
 }
 
+/* Fenêtre Entreprise (0.406.0, demande n° 42) */
+.fenetre-entreprise label.titre-choix {
+  display: grid;
+  gap: 4px;
+}
+.fenetre-entreprise input[type="text"], .fenetre-entreprise textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+.ligne-logo-entreprise {
+  display: grid;
+  grid-template-columns: 96px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.ligne-logo-entreprise img {
+  max-width: 96px;
+  max-height: 40px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--bordure);
+  border-radius: 4px;
+}
+.ligne-logo-entreprise .choix-defaut {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.couleurs-entreprise {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 12px;
+  align-items: center;
+}
+.couleurs-entreprise label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.couleurs-entreprise .bouton-lien {
+  justify-self: start;
+}
+.fenetre-entreprise .ligne-outils {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 .reglage-swipos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

@@ -19,7 +19,7 @@ import { preparerDessinCoupe, texteEchellesCoupe } from '../coupes/dessin.js';
 import { longueurCoupe } from '../topo/coupe.js';
 import { lireLibelles, couleurDuNom, couleurDeLigne } from '../leve/libelles.js';
 // Logo Perrin, dans le fichier PDF (image JPEG de 406 × 104 pixels, écrite dans le code).
-import logoPerrin from '../assets/logo-perrin.jpg?inline';
+import { imageLogo } from '../topo/entreprise.js';
 import { contenuDuPlan, zoneDe } from './zone-plan.js';
 // 0.377.0 : mise en page commune des PDF (mêmes cartouche, Nord, barre d'échelle et titre que Plans de chantier, en vrais traits)
 import { miseCommune, nordCommun, barreCommune, cartoucheCommun, titreCommun } from './feuille-commune.js';
@@ -45,7 +45,7 @@ const DPI_FOND = 150;
 
 // Cartouche en bas de la colonne : le logo (case de 12 mm), puis 7 lignes de 6 mm.
 const HAUTEUR_LOGO_CARTOUCHE = 12;
-const LOGO = { hauteur: 8, largeur: (8 * 406) / 104 }; // mm, proportions de l'image
+const LOGO = { hauteur: 8 }; // mm, hauteur du logo du cartouche
 const LIGNES_CARTOUCHE = 7;
 const HAUTEUR_LIGNE_CARTOUCHE = 6;
 
@@ -1021,7 +1021,17 @@ export function dessinerCartouche(doc, cartouche) {
   trait(doc, COULEURS.texte, 0.3);
   // Case du logo, en haut du cartouche
   doc.rect(x, Y_CARTOUCHE, COLONNE.largeur, HAUTEUR_LOGO_CARTOUCHE);
-  doc.addImage(logoPerrin, 'JPEG', x + 2, Y_CARTOUCHE + (HAUTEUR_LOGO_CARTOUCHE - LOGO.hauteur) / 2, LOGO.largeur, LOGO.hauteur);
+  // 0.406.0 : logo par défaut du fichier entreprise (aucun sans fichier), à ses proportions, 8 mm de haut au plus.
+  const logo = imageLogo('defaut');
+  if (logo) {
+    try {
+      const { width, height } = doc.getImageProperties(logo);
+      const h = Math.min(LOGO.hauteur, ((COLONNE.largeur - 4) * height) / width);
+      doc.addImage(logo, x + 2, Y_CARTOUCHE + (HAUTEUR_LOGO_CARTOUCHE - h) / 2, (h * width) / height, h);
+    } catch {
+      // image illisible : la case reste vide
+    }
+  }
   const yCartouche = Y_CARTOUCHE + HAUTEUR_LOGO_CARTOUCHE;
   doc.rect(x, yCartouche, COLONNE.largeur, lignesCartouche.length * hauteurLigne);
   lignesCartouche.forEach(([titre, valeur], i) => {

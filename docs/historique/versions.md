@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.406.0 — Fichier entreprise : Réglages › Entreprise, appli neutre sans fichier (demande n° 42)
+
+- **Réglages › Entreprise** (Expert + code de sécurité ; décisions d21 et d23) : nom, adresse, **logos** (images PNG / JPEG, un « par défaut »), **couleurs** (bandeau de titre des PDF, engins et camions en 3D, engins et cabines sur le plan, bennes sur le plan, bande des toupies en 3D). « Enreg. » = cet appareil + Drive (partie `entreprise` des listes partagées : tous les appareils du compte). **Exporter le fichier** : un `.json` avec l'entreprise ET les listes partagées (adresses, swipos, utilisateurs, dossiers, sous-dossiers, catégories d'affaires, types DXF, libellés, bibliothèque du Levé chantier, gabarits, structures) ; **Importer un fichier** : remet tout sur tous les appareils (après confirmation) ; **Retirer l'entreprise** : appli neutre (les listes restent).
+- **Sans fichier, l'appli est neutre** : aucun logo dans les cartouches (PDF, Plans de chantier, Mise en page) ni sur les bâches ; engins, camions, bennes et toupies gris (`COULEURS_NEUTRES`) ; bandeau de titre gris clair ; sous-dossiers de départ sans PERRIN1, PERRIN2, GEOPERRIN. Les couleurs ne changent PAS l'allure de l'appli.
+- **Fichier Perrin** (`outils-dev/fichier-entreprise-perrin.mjs`, logos dans `outils-dev/entreprise-perrin/`, plus dans l'appli) : logos Perrin (par défaut), Natalini, Ronchi (mêmes ids : les anciens plans les retrouvent), couleurs Perrin d'avant, sous-dossiers de départ d'avant ; aucune liste (l'importer ne remplace aucune liste).
+- Code : `topo/entreprise.js` (nettoyage, fichier, `imageLogo`, `couleursEntreprise`, `symbolesAuxCouleurs` : les jaunes / orange Perrin des blocs Véhicules, Engins et des bennes prennent les couleurs de l'entreprise, grues, signaux et clôtures gardent les leurs), `reglages/fenetre-entreprise.js` ; logo des cartouches : « defaut » = le logo par défaut de l'entreprise (avant : « perrin ») ; `topo/couleur-perrin.js` retiré.
+- Tests `entreprise.test.js` (neutre, nettoyage, fichier aller-retour, couleurs des blocs, listes, sous-dossiers, logo du cartouche), `export.test.js` (logo du cartouche avec / sans fichier) ; essai d'écran `entreprise.ecran.js` (neutre, import, logo par défaut, Enreg.).
+
 ## 0.405.0 — Exporter, étape 3 : mesures, réseaux et métré ; coupes à côté du dessin dans le DXF (demande n° 39)
 
 - **Coupes dans un DXF avec des éléments en MN95** (demande du 03.12) : posées 20 m à droite du dessin, leur haut au niveau du sien (avant : près de 0,0, très loin du reste). Seules, elles restent à plat près de 0,0. `etendueDxf`, `deplacerDxf`, `coupesACote` (assemblage.js ; l'en-tête 0, 0 d'une POLYLINE ne compte pas).

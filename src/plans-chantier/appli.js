@@ -43,7 +43,7 @@ import { CLE_PARKING } from '../topo/parking-dynamique.js';
 import { CLE_PORTAIL, GENRES_PORTAIL, PASSAGE_PORTAIL, reglagesPortail } from '../topo/portail-dynamique.js';
 import { CLE_POMPE, LONGUEUR_POMPE } from '../topo/pompe-dynamique.js';
 import { aCouleurDeBase } from '../topo/couleur-bloc.js';
-import { COULEUR_PERRIN } from '../topo/couleur-perrin.js';
+import { imageLogo, couleursEntreprise } from '../topo/entreprise.js';
 import { CLE_ARBRE, GENRES_ARBRE, TEINTES_ARBRE, DIAMETRE_ARBRE, CLOTURE_ARBRE, reglagesArbre } from '../topo/arbre-dynamique.js';
 import { ouvrirGestionPhases } from './gestion-phases.js';
 import { ouvrirFenetrePhases } from './fenetre-phases.js';
@@ -63,7 +63,7 @@ import { surLeSymbole, poigneeRotation, rotationVers, coinsSymbole, POSES_ETAGE,
 import { inverserSens, pointsDuRond, rectangleTroisPoints, changerRayon, pointDeBase, estRectangle, poigneeDecalageCote, decalageCoteDepuis, poigneesDe, categorieZone, TRAITS_CONTOUR, MOTIFS_HACHURE, HACHURE_ANGLE, HACHURE_PAS_MM, milieuxDesCotes, ajouterPointAuMilieu, arcSurCote, courberCote, poigneesArcs, recourber, arcsDe, pointsDe, poigneesEtirerRectangle, etirerRectangle } from '../topo/plan-chantier.js';
 import { estPose, changerOrdre, angleDeLaLigne, volumeDuTas, MATERIAUX_TAS, TAS_HAUTEUR, TAS_TALUS, TAILLE_TEXTE_MM, segmentLePlusProche, segmentProcheAvecOrigine, segmentConstruction, pointALaDistance, angleVers } from '../topo/plan-chantier.js';
 import { accrocherBoite, positionDeBoite, rotationDeFeuille, rotationPourAligner, COINS_CARTOUCHE, plansDeLaFeuille, reglagesFeuille, nomChantierCartouche, pagesDeLaFeuille, centreDeDepart, FORMATS_FEUILLE, STYLES_NORD, STYLES_BARRE, COLONNES_LEGENDE, miseEnPageFeuille, COINS_SITUATION, CHAMPS_CARTOUCHE, COULEUR_TEXTE_CARTOUCHE, COULEURS_DEFAUT_CARTOUCHE, texteCartoucheDe, TAILLE_CARTOUCHE_MIN, TAILLE_CARTOUCHE_MAX, cartouchePersoDe, listeLogos, ELEMENTS_TITRE, STYLES_TITRE, ALIGNEMENTS_TITRE, titrePageDe } from '../topo/feuille-chantier.js';
-import { preparerPage, dessinerPage, creerPdfChantier, chargerImage, adresseLogo, chargerLogos, dessinerApercuCartouche } from './feuille.js';
+import { preparerPage, dessinerPage, creerPdfChantier, chargerImage, adresseLogo, chargerLogos, dessinerApercuCartouche, logosEntreprise, estImageChoisie } from './feuille.js';
 import { dxfPlanChantier } from '../topo/plan-chantier-dxf.js';
 import { nomFichierExport } from '../outils/nom-fichier.js';
 import { PALEUR_ORTHO } from './tuiles.js';
@@ -2380,12 +2380,12 @@ export function ouvrirPlansChantier({
 
   /** 0.362.0 : logos du cartouche : plusieurs possibles (4 au plus), ajouter un logo livré ou importer une image. */
   function htmlLogos(r) {
-    const noms = { perrin: 'Perrin', natalini: 'Natalini', ronchi: 'Ronchi' };
+    const noms = logosEntreprise(); // 0.406.0 : logos du fichier entreprise
     let images = 0;
-    const lignes = r.logos.map((l, i) => `<div class="ligne-logo"><span>${echapper(noms[l] ?? `Image importée ${++images}`)}</span>
+    const lignes = r.logos.map((l, i) => `<div class="ligne-logo"><span>${echapper(noms[l] ?? (l === 'defaut' ? 'Logo de l\'entreprise' : estImageChoisie(l) ? `Image importée ${++images}` : `${l} (pas dans le fichier entreprise)`))}</span>
       <button type="button" class="bouton-secondaire petit" data-logo-retirer="${i}" aria-label="Retirer ce logo" title="Retirer ce logo">✕</button></div>`).join('');
     return `<div class="cartouche-perso"><b>Logos (${r.logos.length}/4)</b>${lignes || '<p class="aide-calage">Aucun logo.</p>'}
-      ${r.logos.length < 4 ? `<label class="champ-calage"><span>Ajouter un logo</span><select data-logo-ajout><option value="">— choisir —</option><option value="perrin">Perrin</option><option value="natalini">Natalini</option><option value="ronchi">Ronchi</option><option value="image">Importer une image…</option></select></label>` : ''}</div>`;
+      ${r.logos.length < 4 ? `<label class="champ-calage"><span>Ajouter un logo</span><select data-logo-ajout><option value="">— choisir —</option>${Object.keys(noms).length ? '<option value="defaut">Logo de l\'entreprise (par défaut)</option>' : ''}${Object.entries(noms).map(([id, nom]) => `<option value="${echapper(id)}">${echapper(nom)}</option>`).join('')}<option value="image">Importer une image…</option></select></label>` : ''}</div>`;
   }
 
   /** 0.362.0 : texte au-dessus du cartouche (texte, taille, couleur, fond blanc plus ou moins transparent). */
@@ -3396,7 +3396,7 @@ export function ouvrirPlansChantier({
           ${['palplanches', 'berlinoise', 'pieux'].includes(styleLigne(o.style).cle) ? champNombre('Hauteur de la paroi (3D)', 'prop', 'hauteurParoi', o.hauteurParoi ?? 3, 0.5, 40, 0.5, 'm') : ''}
           ${['cloture', 'heras'].includes(styleLigne(o.style).cle) ? `<label class="champ-calage"><span>Clôture en 3D</span><select data-prop="cloture3d">${[['ajouree', 'Heras ajourée'], ['bachee', 'Heras bâchée (opaque)'], ['palissade', 'Palissade pleine (opaque)']].map(([v, t]) => `<option value="${v}" ${(o.cloture3d ?? 'ajouree') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
             ${o.cloture3d === 'bachee' || o.cloture3d === 'palissade' ? `<label class="champ-calage"><span>Couleur ${o.cloture3d === 'bachee' ? 'de la bâche' : 'de la palissade'} (3D)</span><input type="color" value="${echapper(o.couleurOpaque || (o.cloture3d === 'bachee' ? '#2f6b3a' : '#8a6a45'))}" data-prop="couleurOpaque"></label>` : ''}
-            ${o.cloture3d === 'bachee' ? `${champCase('Logo Perrin sur la bâche (3D)', 'prop-case', 'logoBache', Boolean(o.logoBache))}
+            ${o.cloture3d === 'bachee' && imageLogo('defaut') ? `${champCase('Logo de l\'entreprise sur la bâche (3D)', 'prop-case', 'logoBache', Boolean(o.logoBache))}
               ${o.logoBache ? `${champNombre('Largeur du logo', 'prop', 'logoLargeur', o.logoLargeur ?? 1.5, 0.3, 3.3, 0.1, 'm')}
               ${champNombre('Un logo tous les … panneaux', 'prop', 'logoFrequence', o.logoFrequence ?? 1, 1, 20, 1, '')}` : ''}` : ''}` : ''}
           ${styleLigne(o.style).motif?.largeurM ? champNombre('Largeur de la bande', 'prop', 'largeurM', o.largeurM ?? styleLigne(o.style).motif.largeurM, 0.1, 20, 0.1, 'm') : champNombre('Épaisseur', 'prop', 'epaisseurMm', epaisseurLigneMm(o), 0.05, 5, 0.05, 'mm')}
@@ -3650,7 +3650,7 @@ export function ouvrirPlansChantier({
     const tourelle = sy?.pivote ? champNombre(sy.pivote.libelle ?? 'Rotation de la tourelle (par rapport au châssis)', 'prop', 'tourelle', o.tourelle ?? 0, -360, 360, 1, '°') : '';
     const etiq = `<label class="champ-calage"><span>Texte sur le bloc</span><input type="text" maxlength="40" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Bureaux" data-prop="etiquette"></label>`;
     // 0.380.0 : couleur de base (le jaune des engins) : change le bloc en 2D et en 3D
-    const couleurBase = sy && aCouleurDeBase(sy.primitives) ? `<label class="champ-calage"><span>Couleur de base</span><span class="ligne-couleur-outil"><input type="color" value="${echapper(o.couleurBase ?? COULEUR_PERRIN)}" data-prop="couleurBase"><button type="button" class="bouton-secondaire petit" data-action="couleur-base-origine" title="Couleur d'origine du bloc">↺</button></span></label>` : '';
+    const couleurBase = sy && aCouleurDeBase(sy.primitives) ? `<label class="champ-calage"><span>Couleur de base</span><span class="ligne-couleur-outil"><input type="color" value="${echapper(o.couleurBase ?? couleursEntreprise().engins)}" data-prop="couleurBase"><button type="button" class="bouton-secondaire petit" data-action="couleur-base-origine" title="Couleur d'origine du bloc">↺</button></span></label>` : '';
     return `<p class="resume-chantier">${echapper(sy?.nom ?? 'Symbole introuvable')}</p>${dims}${tourelle}${couleurBase}${etiq}${rotation}${orienter}`;
   }
 

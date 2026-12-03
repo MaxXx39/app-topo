@@ -12,11 +12,19 @@ import { arbreDynamique, CLE_ARBRE, GENRES_ARBRE, TEINTES_ARBRE, DIAMETRE_ARBRE 
 import { grueFiche } from '../topo/grue-fiche.js';
 import { tousLesModeles } from '../topo/grue-modele.js';
 import { texteDuDxf } from '../topo/dxf-plan.js';
+import { symbolesAuxCouleurs, couleursEntreprise } from '../topo/entreprise.js';
 
 let promesse = null;
-/** Bibliothèque livrée (chargée une fois, gardée hors ligne par le cache de l'appli). */
+let couleursDeLaPromesse = null;
+/**
+ * Bibliothèque livrée (chargée une fois, gardée hors ligne par le cache de l'appli), aux couleurs du fichier entreprise
+ * (0.406.0 : engins et camions ; refaite si les couleurs changent).
+ */
 export function chargerBibliothequeBase() {
-  promesse ??= import('./symboles-base.json').then((m) => m.default.symboles).catch(() => []);
+  const couleurs = couleursEntreprise();
+  if (couleursDeLaPromesse !== couleurs) promesse = null;
+  couleursDeLaPromesse = couleurs;
+  promesse ??= import('./symboles-base.json').then((m) => symbolesAuxCouleurs(m.default.symboles, couleurs)).catch(() => []);
   return promesse;
 }
 

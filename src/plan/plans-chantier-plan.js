@@ -6,6 +6,7 @@ import { objetsVus } from '../topo/plan-chantier.js';
 import { dessinerObjets, symboleDeLObjet } from '../plans-chantier/dessin.js';
 import { planAccrochableDuChantier } from '../topo/accroches-chantier.js';
 import { chargerBibliothequeBase } from '../plans-chantier/bibliotheque.js';
+import { couleursEntreprise } from '../topo/entreprise.js';
 import { metresParMm } from '../topo/plan-chantier.js';
 
 const CLE = 'topo-plans-chantier-plan';
@@ -70,12 +71,21 @@ export function preparerPlansChantier(plans, choix) {
 
 let bibliotheque = null; // symboles livrés (chargés une fois)
 let chargement = null;
+let couleursChargees = null;
+/** 0.406.0 : les couleurs du fichier entreprise ont changé : les symboles livrés sont rechargés à leurs nouvelles couleurs. */
+function verifierCouleurs() {
+  if (couleursChargees === couleursEntreprise()) return;
+  couleursChargees = couleursEntreprise();
+  bibliotheque = null;
+  chargement = null;
+}
 
 /**
  * Dessine les plans de chantier sur le canvas du plan (ctx réglé en pixels CSS). symbolesProjet : projet.symboles.
  * Les symboles livrés sont chargés à la première fois : quandCharge() est alors appelé pour redessiner.
  */
 export function dessinerPlansChantierSurPlan(ctx, vue, liste, symbolesProjet, quandCharge) {
+  verifierCouleurs();
   if (!bibliotheque) {
     chargement ??= chargerBibliothequeBase().then((b) => {
       bibliotheque = b;
@@ -91,6 +101,7 @@ export function dessinerPlansChantierSurPlan(ctx, vue, liste, symbolesProjet, qu
  * quandCharge() est alors appelé (la 3D se refait).
  */
 export function bibliothequePlansChantier(symbolesProjet, quandCharge) {
+  verifierCouleurs();
   if (!bibliotheque) {
     chargement ??= chargerBibliothequeBase().then((b) => {
       bibliotheque = b;

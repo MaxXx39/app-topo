@@ -23,6 +23,7 @@ import { lireListesPartagees, ecrireListesPartagees } from './listes-partagees.j
 import { nettoyerUtilisateurs, separerNomPrenom, abreviationPour, nomComplet } from '../topo/utilisateurs.js';
 import { modifierLibellesDeSorte } from '../leve/fenetre-libelles.js';
 import { ouvrirFenetreListes } from './fenetre-listes.js';
+import { ouvrirFenetreEntreprise, resumeEntreprise } from './fenetre-entreprise.js';
 import { apkPublie, exePublie, exeBureauPublie, miseAJourDisponible, EDITION_TEST } from '../outils/mise-a-jour.js';
 
 const CLE = 'topo-reglages';
@@ -158,6 +159,7 @@ const PAGES_REGLAGES = [
   ['libelles', 'Libellés', 'seulement-intermediaire'],
   ['drive', 'Utilisateur', ''], // 0.379.0 : « Drive » devient « Utilisateur » (même page : l'utilisateur, la liste, puis le Drive)
   ['recepteur', 'Récepteur', ''],
+  ['entreprise', 'Entreprise', 'seulement-expert'], // 0.406.0 (demande n° 42) : fichier entreprise
 ];
 let pageOuverte = 'affichage';
 
@@ -180,7 +182,7 @@ function compteListes() {
  */
 // 0.160.0 (demande du 08.11) : enPage = vraie page plein écran (entre l'en-tête et la bande du bas) au lieu
 // d'une fenêtre ; « ← » en haut la ferme et appelle quandRetour (retour à la page Applications).
-export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage, changerMode, recepteur = null, enPage = false, quandRetour = null, page = null }) {
+export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage, changerMode, recepteur = null, enPage = false, quandRetour = null, page = null, message = () => {} }) {
   const reglages = lireReglages();
   // 0.213.0 : page à montrer d'office (le nuage Drive de l'en-tête ouvre la page « Drive »).
   if (page && PAGES_REGLAGES.some(([cle]) => cle === page)) pageOuverte = page;
@@ -245,6 +247,12 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
         </div>
         <div class="partage-reglages" data-zone="partage">${partage ? '' : '<p class="aide">Google Drive n\'est pas disponible ici.</p>'}</div>
         <p class="seulement-expert"><a class="bouton-lien bouton-lien-neutre" href="guide-github-google.html" target="_blank" rel="noopener">Guide : GitHub et Google (changer de compte)</a></p>
+      </div>
+      <div class="page-reglages" data-page="entreprise">
+        <div class="case-reglage listes-reglages seulement-expert">
+          <span><strong>Entreprise</strong><span class="aide" data-zone="resume-entreprise">${echapper(resumeEntreprise())}</span></span>
+          <button type="button" class="bouton-secondaire" data-action="entreprise">Modifier</button>
+        </div>
       </div>
       ${recepteur ? `<div class="page-reglages" data-page="recepteur">
         <button type="button" class="bouton-secondaire bouton-large" data-action="recepteur">Récepteur GNSS, corrections, hauteur de canne…</button>
@@ -382,6 +390,10 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
       modifierListes();
       return;
     }
+    if (evenement.target.closest('[data-action="entreprise"]')) {
+      modifierEntreprise();
+      return;
+    }
     // 0.266.0 (appli Windows) : apprendre les boutons + / − de la tablette (le prochain bouton appuyé est retenu).
     const apprendre = evenement.target.closest('[data-action="apprendre-bouton"]');
     if (apprendre) {
@@ -459,6 +471,17 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
     appliquerReglages(reglages);
     for (const puce of fenetre.querySelectorAll('.puce-mode')) puce.classList.toggle('actif', puce.contains(choix));
     changerMode?.();
+  }
+
+  /** Fichier entreprise (0.406.0, demande n° 42) : protégé par le code de sécurité. */
+  async function modifierEntreprise() {
+    if (!deverrouille && !(await demanderCode('Entreprise'))) return;
+    deverrouille = true;
+    const { telecharger } = await import('../export/ecran.js');
+    ouvrirFenetreEntreprise({ telecharger, message }, () => {
+      const zone = fenetre.querySelector('[data-zone="resume-entreprise"]');
+      if (zone) zone.textContent = resumeEntreprise();
+    });
   }
 
   /** Listes partagées (adresses mail, réglages swipos) : protégées par le code de sécurité. */

@@ -6,10 +6,10 @@
 import * as THREE from 'three';
 import { peinture, M, ajouter, boite, cylindre, barre, profil, vitre, roue, chenille, verin, gyrophare, retroviseur, plaqueTexte, godet } from './outils3d.js';
 
-/** Jaune Perrin (jaune à peine orangé) : couleur de base des engins au départ ; un bloc peut en avoir une autre (couleurBase). */
-export { COULEUR_PERRIN } from '../../topo/couleur-perrin.js';
-import { COULEUR_PERRIN } from '../../topo/couleur-perrin.js';
-let BASE = COULEUR_PERRIN; // couleur de base du modèle en cours de fabrication (voir avecCouleur)
+/** Couleur de base des engins au départ : celle du fichier entreprise ; un bloc peut en avoir une autre (couleurBase). */
+import { couleursEntreprise } from '../../topo/entreprise.js';
+// 0.406.0 (demande n° 42) : couleur de base = celle du fichier entreprise (jaune Perrin avec le fichier Perrin, gris sans fichier).
+let BASE = couleursEntreprise().engins; // couleur de base du modèle en cours de fabrication (voir avecCouleur)
 const assombrir = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
 const JAUNE = () => peinture(BASE, { rugosite: 0.42, vernis: 0.2 });
 const JAUNE_SOMBRE = () => peinture(assombrir(BASE, 0.85), { rugosite: 0.45, vernis: 0.3 });
@@ -317,15 +317,16 @@ function camionBenne({ plein = true, contenu = '#8d8173' } = {}) {
 function camionToupie() {
   const g = new THREE.Group(), L = 8.49;
   const avant = chassisCamion(g, L);
-  cabineCamion(g, '#f1f2f0', avant); // toupies Perrin : blanc et bleu (demande du 01.12)
-  const BL = peinture('#f3f4f2', { rugosite: 0.25, vernis: 0.7, metal: 0.2 }), BLEU = peinture('#2a55a8', { rugosite: 0.3, vernis: 0.6 });
+  cabineCamion(g, '#f1f2f0', avant); // toupies blanches, bande de la couleur de l'entreprise (Perrin : bleu, demande du 01.12)
+  const TOUPIE = couleursEntreprise().toupie;
+  const BL = peinture('#f3f4f2', { rugosite: 0.25, vernis: 0.7, metal: 0.2 }), BLEU = peinture(TOUPIE, { rugosite: 0.3, vernis: 0.6 });
   // tambour : profil tourné (lathe) incliné vers l'arrière, bandes et galets
   const pts = [[0.25, -2.4], [0.72, -2.25], [1.12, -1.4], [1.18, -0.6], [1.15, 0.3], [0.9, 1.4], [0.55, 2.1], [0.4, 2.25]].map(([r, y]) => new THREE.Vector2(r, y));
   const tb = new THREE.Group(); tb.position.set(0, 2.3, avant - 4.95); tb.rotation.x = -Math.PI / 2 + 0.24; g.add(tb);
   ajouter(tb, new THREE.LatheGeometry(pts, 48), BL);
   const bande = ajouter(tb, new THREE.CylinderGeometry(1.19, 1.19, 0.55, 48, 1, true), BLEU, 0, -0.3, 0); bande.material.side = THREE.DoubleSide;
   for (const y of [-1.6, 1.2]) ajouter(tb, new THREE.TorusGeometry(y > 0 ? 0.98 : 1.0, 0.04, 8, 48), M.acierSombre, 0, y, 0).rotation.x = Math.PI / 2;
-  plaqueTexte(g, 'BÉTON', 1.2, 0.3, 1.2, 2.45, avant - 5.0, Math.PI / 2, { fond: '#2a55a8', encre: '#ffffff' });
+  plaqueTexte(g, 'BÉTON', 1.2, 0.3, 1.2, 2.45, avant - 5.0, Math.PI / 2, { fond: TOUPIE, encre: '#ffffff' });
   // trémie, goulotte, plate-forme, échelle, réservoir d'eau, boîte de transmission
   const zr = -L / 2 + 0.35;
   ajouter(g, new THREE.CylinderGeometry(0.5, 0.25, 0.6, 16, 1, true), M.acier, 0, 3.0, zr + 0.05).material.side = THREE.DoubleSide;
@@ -1075,7 +1076,7 @@ function voitureCompacte() {
 }
 
 /** Fabrique un modèle avec la couleur de base voulue (couleur du bloc, sinon jaune Perrin). */
-const avecCouleur = (fabrique) => ({ couleur, pose } = {}) => { BASE = couleur || COULEUR_PERRIN; try { return fabrique(pose ?? {}); } finally { BASE = COULEUR_PERRIN; } };
+const avecCouleur = (fabrique) => ({ couleur, pose } = {}) => { BASE = couleur || couleursEntreprise().engins; try { return fabrique(pose ?? {}); } finally { BASE = couleursEntreprise().engins; } };
 
 export const MODELES_3D = {
   'base:Pelle Chenille 20T': { creer: avecCouleur(() => pelle()) },

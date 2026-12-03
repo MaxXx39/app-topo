@@ -274,7 +274,7 @@ describe('feuille', () => {
   });
   it('réglages de départ et centre', () => {
     const plan = nouveauPlanChantier('PIC');
-    expect(reglagesFeuille(plan)).toMatchObject({ format: 'a3', orientation: 'paysage', pages: 'une', logo: 'perrin', indice: 'A' });
+    expect(reglagesFeuille(plan)).toMatchObject({ format: 'a3', orientation: 'paysage', pages: 'une', logo: 'defaut', indice: 'A' });
     expect(centreDeDepart(plan, [])).toBeNull();
     ajouterObjet(plan, { type: 'zone', points: [[0, 0], [10, 0], [10, 4]], categorie: 'stockage' });
     expect(centreDeDepart(plan)).toEqual([5, 2]);
