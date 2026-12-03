@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.416.0 — Mesures rapides enregistrées ; photo placée par son GPS dans Annotation (demandes n° 77, 78)
+
+- **Mesures rapides enregistrées** (n° 77, Intermédiaire comme Mesure rapide) : « Enreg. » (dès 2 points) garde la mesure dans le projet sous « Mesure 1 », « Mesure 2 »… (`projet.mesuresRapides`, `topo/mesures-enregistrees.js`) ; visibles seulement dans Mesure rapide (sur le plan en trait fin de leur couleur, avec leur nom ; liste « Mesures enregistrées ») et dans Exporter (catégorie Mesures rapides, PDF et DXF). Toucher son nom : nom, couleur, « ✎ Modifier » (ses points reviennent dans la mesure en cours, « Enreg. (nom) » la remplace), « ✕ Supprimer » (demandé avant). Essai d'écran dans `mesure-rapide-poignees.ecran.js`.
+- **Photo GPS** (n° 78, Intermédiaire comme Annotation) : Annotation › « Photo GPS » : la position GPS écrite dans la photo (EXIF, JPEG et HEIC, lue sans bibliothèque : `import/exif-gps.js`) devient la position du prochain point, convertie en MN95 par les formules approchées de swisstopo (~1 m, `topo/position-photo.js`, hors de Suisse refusé) ; le plan s'y centre, la photo va avec le point, « Enreg. point » (source « GPS de la photo »). Sans position : message. Le GPS d'un téléphone est à quelques mètres : pour placer une photo, pas pour implanter. Essai d'écran `photo-gps.ecran.js`.
+- **Tranchée commune** (n° 76) : pas encore codée ; question sur la forme de la fouille posée dans l'Atelier.
+
 ## 0.415.0 — Mesure rapide : visée à la souris et poignées ; Nouvel utilisateur ; Réduire ; article ou appareil ; bâche blanche (demandes n° 69, 70, 72, 73, 74)
 
 - **Mesure rapide** (n° 70, même mode que Mesure rapide = Intermédiaire) : sur PC, croix de visée sous la souris et point qui sera pris au clic montré avant (rond orange + nom ou « Sommet », « Milieu »…) ; comme les dessins : glisser un point le déplace (accroché selon l'accroche, sinon là où on lâche ; la marque orange suit pendant le glissement), « + » au milieu d'un côté = un point de plus au milieu (glisser le « + » : là où on le lâche). Brique commune du plan : options `quandSurvol` et `lirePoignees` de `creerPlan` (`plan/plan.js`) ; `pointAccrocheMesure`, `survolMesureRapide`, `poigneesMesureRapide` (`main.js`). Essai d'écran `mesure-rapide-poignees.ecran.js`.

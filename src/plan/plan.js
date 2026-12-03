@@ -7,7 +7,7 @@ import { cadrerSurPoints, cadrerSurPointsTourne, versEcran, versTerrain, deplace
 import { bulle } from '../aide/bulles.js';
 import { aAcces, rayonFormes, echelleTexte } from '../reglages/reglages.js';
 import { dessinerDessins } from './dessins.js';
-import { dessinerMesureRapide } from './mesure-rapide.js';
+import { dessinerMesureRapide, dessinerMesuresEnregistrees } from './mesure-rapide.js';
 import { dessinerReseaux } from './reseaux.js';
 import { placerEtiquettes, pointInterieur } from './etiquettes.js';
 import { texteDuPoint } from '../topo/chantier.js';
@@ -1028,6 +1028,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     // Dessins (Calculs › Dessin) et, pour celui en cours, le pilote.
     dessinerDessins(groupe, implantation, (est, nord) => versEcran(est, nord, vue), creerElement, 1 / vue.echelle, calques.noms, rayonFormes());
     // Mesure rapide (0.158.0) : points, côtés, longueurs et surface.
+    // 0.416.0 (demande n° 77) : mesures enregistrées (seulement dans Mesure rapide), en trait fin de leur couleur, avec leur nom.
+    dessinerMesuresEnregistrees(groupe, implantation.mesureRapide?.enregistrees, (est, nord) => versEcran(est, nord, vue), creerElement);
     dessinerMesureRapide(groupe, implantation.mesureRapide, (est, nord) => versEcran(est, nord, vue), creerElement);
     // Réseaux (0.235.0, Expert) : canalisations, tranchées, coupe en travers.
     dessinerReseaux(groupe, implantation.reseaux, (est, nord) => versEcran(est, nord, vue), creerElement);

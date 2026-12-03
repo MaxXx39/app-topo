@@ -33,3 +33,36 @@ test('Mesure rapide : visée à la souris, glisser un point, ＋ au milieu', asy
   await expect(ecran.locator('tr', { hasText: '2500010.000' })).toContainText('1117005.000');
   expect(erreurs).toEqual([]);
 });
+
+// 0.416.0 (demande n° 77) : Enreg. une mesure (« Mesure 1 »), la renommer, la reprendre, la voir dans Exporter.
+test('Mesure rapide : Enreg., renommer, modifier, Exporter', async ({ page }) => {
+  const erreurs = await ouvrirTopo(page, { mode: 'expert', appli: 'bureau' });
+  const txt = ['1\t2500000.000\t1117000.000\t400.000', '2\t2500020.000\t1117000.000\t399.800', '3\t2500040.000\t1117000.000\t399.600', '4\t2500020.000\t1117010.000\t401.000'].join('\r\n');
+  await page.locator('input[data-champ="fichier-points"]').setInputFiles({ name: 'cana.txt', mimeType: 'text/plain', buffer: Buffer.from(txt) });
+  await page.locator('dialog[open] button', { hasText: 'Liste de points' }).click();
+  await page.keyboard.press('Escape');
+  await page.locator('.tuile-appli[data-appli="mesure"]').click();
+  const ecran = page.locator('#mesure-rapide');
+  for (const x of [574, 904]) await cliquer(page, x, 560);
+  await ecran.locator('[data-action="enregistrer-mesure"]').click();
+  await expect(ecran.locator('.titre-mesure-enregistree')).toContainText('Mesure 1');
+  await expect(ecran).toContainText('Touche un point');
+  await expect(page.locator('g.mesure-enregistree')).toHaveCount(1);
+  // Renommer « Bord », puis la reprendre et lui ajouter le point 3.
+  await ecran.locator('[data-action="ouvrir-mesure-enregistree"]').click();
+  const nom = ecran.locator('[data-champ="nom-mesure-enregistree"]');
+  await nom.fill('Bord');
+  await nom.press('Tab');
+  await expect(ecran.locator('.titre-mesure-enregistree strong')).toHaveText('Bord');
+  await ecran.locator('[data-action="modifier-mesure-enregistree"]').click();
+  await expect(ecran).toContainText('Points (2)');
+  await cliquer(page, 1234, 560);
+  await expect(ecran.locator('[data-action="enregistrer-mesure"]')).toHaveText('Enreg. (Bord)');
+  await ecran.locator('[data-action="enregistrer-mesure"]').click();
+  await expect(ecran.locator('.titre-mesure-enregistree')).toContainText('3 pts');
+  // Fenêtre Exporter (bouton Export de la bande, avec un nouveau point) : « Bord » est dans Mesures rapides.
+  await cliquer(page, 574, 560);
+  await page.locator('.bouton-bande-mesure.export').click();
+  await expect(page.locator('dialog[open]').first()).toContainText('Bord');
+  expect(erreurs).toEqual([]);
+});

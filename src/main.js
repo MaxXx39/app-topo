@@ -185,6 +185,9 @@ import { peutConvertirDwg } from './android/pont.js';
 import { recepteur2Disponible, ecouterRecepteur2, choisirRecepteur2, deconnecterRecepteur2, choisirModeCorrections2, lireReglagesCorrections2, demarrerCorrections2, arreterCorrections2 } from './android/pont.js';
 import { creerNavigation } from './navigation/bande.js';
 import { mesureRapide } from './topo/mesure-rapide.js';
+import { enregistrerMesure } from './topo/mesures-enregistrees.js';
+import { gpsDeLaPhoto } from './import/exif-gps.js';
+import { positionPhotoMn95 } from './topo/position-photo.js';
 import { rangerMesureRapide } from './topo/mesure-rapide-levee.js';
 import { htmlMesureRapide, nombreDePages } from './mesure-rapide/ecran.js';
 import { creerReseaux } from './reseaux/reseaux.js';
@@ -855,6 +858,7 @@ function afficherMesureRapide() {
   document.querySelector('#mesure-rapide').innerHTML = htmlMesureRapide({
     mesure, accroche: mesureRapideEtat.accroche, accroches: accrochesMesure(), pages: mesureRapideEtat.pages,
     centre: mesureRapideEtat.accroche === 'centrepts' ? { points: centrePts.points.length, pret: centrePtsCalcule() != null } : null, manuel: { candidat: Boolean(mesureRapideEtat.candidat), zoom: terrain.zoomLoupe ?? 4 }, fermee: mesureRapideEtat.fermee, afficherAngles: mesureRapideEtat.angles, accrochesOuvertes: Boolean(mesureRapideEtat.accrochesOuvertes),
+    enregistrees: projet.mesuresRapides ?? [], ouverteId: mesureRapideEtat.ouverteId ?? null, enCoursId: mesureRapideEtat.enCoursId ?? null,
   });
   envoyerImplantationAuPlan();
   plan.rafraichirImplantation();
@@ -997,6 +1001,7 @@ async function remettreMesureAZero() {
   }
   centrePtsVider();
   mesureRapideEtat.points = [];
+  mesureRapideEtat.enCoursId = null; // 0.416.0 : on n'est plus en train de modifier une mesure enregistrée
   mesureRapideEtat.fermee = true;
   mesureRapideEtat.pages = { points: 0, cotes: 0 };
   afficherMesureRapide();
@@ -1282,6 +1287,31 @@ async function ajouterPhotosBandeauAnnotation(fichiers) {
     afficherAnnotation();
     await dessinerSurPhoto(photo);
   }
+  afficherAnnotation();
+}
+
+/**
+ * 0.416.0 (demande n° 78) : « Photo GPS » : la position GPS écrite dans la photo (EXIF) devient la position du prochain
+ * point (MN95 par les formules approchées de swisstopo, ~1 m ; le GPS du téléphone est à quelques mètres), le plan s'y
+ * centre et la photo va avec le point ; « Enreg. point » l'enregistre comme les autres.
+ */
+async function importerPhotoGpsAnnotation(fichier) {
+  let octets;
+  try {
+    octets = new Uint8Array(await fichier.arrayBuffer());
+  } catch {
+    afficherMessage(`Photo illisible : ${fichier.name}`, 5000);
+    return;
+  }
+  const position = positionPhotoMn95(gpsDeLaPhoto(octets));
+  if (position.erreur) {
+    afficherMessage(`${fichier.name} : ${position.erreur} (activer la localisation de l'appareil photo, ou placer le point en Manuel)`, 7000);
+    return;
+  }
+  poserPositionAnnotation({ ...position, altitude: null, source: 'photo', precision: null });
+  plan.cadrerSur([{ est: position.est - 20, nord: position.nord - 20 }, { est: position.est + 20, nord: position.nord + 20 }]);
+  await ajouterPhotosBandeauAnnotation([fichier]);
+  lireBandeauAnnotation();
   afficherAnnotation();
 }
 
@@ -1587,6 +1617,14 @@ document.querySelector('#annotation').addEventListener('change', (evenement) => 
     afficherAnnotation();
     return;
   }
+  // 0.416.0 (demande n° 78) : photo importée placée sur le plan à sa position GPS.
+  const photoGps = evenement.target.closest('input[data-champ="photo-gps-annotation"]');
+  if (photoGps) {
+    const fichier = photoGps.files[0];
+    photoGps.value = '';
+    if (fichier) importerPhotoGpsAnnotation(fichier);
+    return;
+  }
   const bandeau = evenement.target.closest('input[data-champ="photo-annotation-bandeau"]');
   if (bandeau) {
     const fichiers = [...bandeau.files];
@@ -1727,8 +1765,73 @@ document.querySelector('#mesure-rapide').addEventListener('click', (evenement) =
   } else if (action === 'page-mesure') {
     mesureRapideEtat.pages[bouton.dataset.tableau] += Number(bouton.dataset.sens);
     afficherMesureRapide();
-  }
+  } else if (action === 'enregistrer-mesure') enregistrerMesureDansProjet();
+  else if (action === 'ouvrir-mesure-enregistree') {
+    mesureRapideEtat.ouverteId = mesureRapideEtat.ouverteId === bouton.dataset.id ? null : bouton.dataset.id;
+    afficherMesureRapide();
+  } else if (action === 'modifier-mesure-enregistree') modifierMesureEnregistree(bouton.dataset.id);
+  else if (action === 'supprimer-mesure-enregistree') supprimerMesureEnregistree(bouton.dataset.id);
 });
+// 0.416.0 (demande n° 77) : nom et couleur d'une mesure enregistrée.
+document.querySelector('#mesure-rapide').addEventListener('change', (evenement) => {
+  const champ = evenement.target;
+  const m = (projet.mesuresRapides ?? []).find((x) => x.id === champ.dataset.id);
+  if (!m || refuserEnLectureSeule()) return;
+  if (champ.dataset.champ === 'nom-mesure-enregistree') {
+    const nom = champ.value.trim().slice(0, 40);
+    if (!nom) { afficherMessage('Le nom ne peut pas être vide', 3000); afficherMesureRapide(); return; }
+    m.nom = nom;
+  } else if (champ.dataset.champ === 'couleur-mesure-enregistree' && /^#[0-9a-f]{6}$/i.test(champ.value)) m.couleur = champ.value;
+  else return;
+  modifie();
+  afficherMesureRapide();
+});
+
+/**
+ * 0.416.0 (demande n° 77) : « Enreg. » : la mesure en cours va dans le projet (« Mesure N », ou remplace celle qu'on
+ * modifie) ; elle se voit ensuite dans Mesure rapide (plan + liste) et dans Exporter. La mesure en cours est vidée.
+ */
+function enregistrerMesureDansProjet() {
+  if (refuserEnLectureSeule()) return;
+  const r = enregistrerMesure(projet.mesuresRapides ?? [], { id: mesureRapideEtat.enCoursId, points: mesureRapideEtat.points, fermee: mesureRapideEtat.fermee });
+  if (r.erreur) { afficherMessage(`Mesure non enregistrée : ${r.erreur}`, 3500); return; }
+  projet.mesuresRapides = r.liste;
+  modifie();
+  afficherMessage(`« ${r.mesure.nom} » enregistrée`, 3000);
+  centrePtsVider();
+  mesureRapideEtat.points = [];
+  mesureRapideEtat.enCoursId = null;
+  mesureRapideEtat.fermee = true;
+  mesureRapideEtat.pages = { points: 0, cotes: 0 };
+  afficherMesureRapide();
+}
+
+/** « ✎ Modifier » : les points de la mesure enregistrée deviennent la mesure en cours (« Enreg. » la remplace). */
+async function modifierMesureEnregistree(id) {
+  const m = (projet.mesuresRapides ?? []).find((x) => x.id === id);
+  if (!m) return;
+  if (mesureRapideEtat.points.length && mesureRapideEtat.enCoursId !== id) {
+    const choix = await demanderChoix({ titre: 'La mesure en cours n\'est pas enregistrée', boutons: [{ cle: 'oui', texte: `Modifier « ${m.nom} » quand même`, principal: true }, { cle: 'non', texte: 'Garder la mesure en cours' }] });
+    if (choix !== 'oui') return;
+  }
+  mesureRapideEtat.points = m.points.map((p) => ({ ...p }));
+  mesureRapideEtat.fermee = m.fermee !== false;
+  mesureRapideEtat.enCoursId = id;
+  mesureRapideEtat.pages = { points: 0, cotes: 0 };
+  afficherMesureRapide();
+}
+
+/** « ✕ Supprimer » une mesure enregistrée (demandé avant). */
+async function supprimerMesureEnregistree(id) {
+  const m = (projet.mesuresRapides ?? []).find((x) => x.id === id);
+  if (!m || refuserEnLectureSeule()) return;
+  const choix = await demanderChoix({ titre: `Supprimer « ${m.nom} » ?`, boutons: [{ cle: 'oui', texte: 'Supprimer', principal: true }, { cle: 'non', texte: 'Garder' }] });
+  if (choix !== 'oui') return;
+  projet.mesuresRapides = projet.mesuresRapides.filter((x) => x.id !== id);
+  if (mesureRapideEtat.enCoursId === id) mesureRapideEtat.enCoursId = null;
+  modifie();
+  afficherMesureRapide();
+}
 
 /** « Enregistrer » : la mesure va dans le levé libre « LV-Mesures rapides » (points MR-n-…, ligne fermée dès 3 points). */
 function enregistrerMesureRapide() {
@@ -1789,24 +1892,32 @@ async function fondDuCroquisMesure(mesure, { photo, plans }) {
  * 0.404.0 (demande n° 39, étape 2) : dans la fenêtre Exporter commune (catégorie « Mesures rapides »). Fond du croquis
  * du PDF : « Photo aérienne swisstopo » (Fond du plan) ; « Enregistrer dans le levé » reste dans la petite fenêtre.
  */
-function exporterMesureRapide() {
-  const mesure = mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee });
-  if (mesure.points.length === 0) return;
-  const element = {
-    id: 'mesure-rapide:en-cours',
-    nom: 'Mesure en cours',
+/**
+ * Élément de la fenêtre Exporter pour une mesure rapide (celle en cours, ou une enregistrée : 0.416.0, demande n° 77) :
+ * PDF (croquis + tableaux) et DXF. titre : écrit sur le PDF.
+ */
+function elementMesureRapide({ id, nom, points, fermee, defaut }) {
+  const mesure = mesureRapide(points, { fermee });
+  return {
+    id,
+    nom,
     detail: `${mesure.points.length} point${mesure.points.length > 1 ? 's' : ''}`,
-    defaut: true,
+    defaut,
     prefixeDxf: 'MR',
     fabriquer: {
       pdf: async ({ selection }) => {
         const { pdfMesureRapide } = await import('./export/mesure-rapide.js');
         const fond = selection.has('fond:photo') ? await fondDuCroquisMesure(mesure, { photo: true, plans: false }) : null;
-        return pdfMesureRapide({ mesure, fond, titre: `Mesure rapide · ${titreProjet(projet)}`, cartouche: { affaire: cartoucheActif(projet).affaire ?? '', date: new Date().toLocaleDateString('fr-CH') } });
+        return pdfMesureRapide({ mesure, fond, titre: `${id === 'mesure-rapide:en-cours' ? 'Mesure rapide' : nom} · ${titreProjet(projet)}`, cartouche: { affaire: cartoucheActif(projet).affaire ?? '', date: new Date().toLocaleDateString('fr-CH') } });
       },
       dxf: async () => (await import('./export/mesure-rapide.js')).dxfMesureRapide(mesure),
     },
   };
+}
+
+function exporterMesureRapide() {
+  if (mesureRapideEtat.points.length === 0) return;
+  const element = elementMesureRapide({ id: 'mesure-rapide:en-cours', nom: 'Mesure en cours', points: mesureRapideEtat.points, fermee: mesureRapideEtat.fermee, defaut: true });
   ouvrirExporter({
     format: 'pdf',
     ids: [element.id],
@@ -4307,7 +4418,7 @@ function envoyerImplantationAuPlan() {
         // Ligne : la ligne choisie (début, fin), sa parallèle s'il y a un décalage, les points en préparation.
         ligne: sommets ? { sommets, parallele: implanter.ligne.decalage && !enTalus() ? ligneParallele(sommets, implanter.ligne.decalage) : null, talus: enTalus() ? { zone: zoneDuTalus(), cote: terrain.talus.cote, ligneEst: terrain.talus.ligneEst } : null } : null,
         pointsLigne: enLigne ? implanter.pointsLigne : centrePtsActif() ? centrePts.points : [],
-        mesureRapide: mesureRapideActive() ? { ...mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee }), afficherAngles: mesureRapideEtat.angles } : null,
+        mesureRapide: mesureRapideActive() ? { ...mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee }), afficherAngles: mesureRapideEtat.angles, enregistrees: (projet.mesuresRapides ?? []).filter((m) => m.id !== mesureRapideEtat.enCoursId) } : null,
         reseaux: reseauxActif() ? reseaux.donneesPlan() : null,
       }
     : null);
@@ -9342,6 +9453,8 @@ function elementsExport() {
     metre: postesMetreExport().length ? [{ id: 'metre', nom: 'Postes du métré', detail: `${postesMetreExport().length} poste${postesMetreExport().length > 1 ? 's' : ''}`, defaut: true }] : [],
     // 0.404.0 : un plan de chantier sort avec sa Présentation, depuis Plans de chantier (le plan ouvert).
     chantier: (projet.plansChantier ?? []).map((p) => ({ id: p.id, nom: p.nom || 'Plan de chantier', detail: '', defaut: false, raison: 'depuis Plans de chantier (plan ouvert)' })),
+    // 0.416.0 (demande n° 77) : mesures rapides enregistrées (« Mesure 1 »…).
+    mesures: (projet.mesuresRapides ?? []).map((m) => elementMesureRapide({ id: m.id, nom: m.nom, points: m.points, fermee: m.fermee !== false, defaut: false })),
   };
 }
 

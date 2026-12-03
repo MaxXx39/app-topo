@@ -16138,3 +16138,21 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 .poignees-plan .marque-survol path { stroke: #f97316; stroke-width: 2; }
 .poignees-plan .marque-survol text { fill: #f97316; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #ffffff; stroke-width: 3px; }
 .poignees-plan { pointer-events: none; }
+
+/* 0.416.0 (demande n° 77) : mesures rapides enregistrées. */
+.bouton-enregistrer-mesure { margin: 8px 0; }
+.mesures-enregistrees { margin-top: 14px; }
+.mesures-enregistrees h3 { font-size: 0.95rem; margin: 0 0 6px; }
+.ligne-mesure-enregistree { border-top: 1px solid var(--bord, #e2e8f0); padding: 4px 0; }
+.titre-mesure-enregistree { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
+.titre-mesure-enregistree small { margin-left: auto; opacity: 0.7; }
+.pastille-mesure { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.ligne-mesure-enregistree.en-cours .titre-mesure-enregistree strong { font-style: italic; }
+.reglages-mesure-enregistree { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0 4px 22px; }
+.reglages-mesure-enregistree input[type="text"] { flex: 1 1 140px; min-width: 0; }
+.reglages-mesure-enregistree input[type="color"] { width: 44px; height: 36px; padding: 2px; }
+.nom-mesure-enregistree { font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #ffffff; stroke-width: 3px; }
+
+/* 0.416.0 (demande n° 78) : bouton « Photo GPS » d'Annotation. */
+.entete-annotation .bouton-photo-gps-annotation { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; flex: none; padding: 6px 10px; min-height: 0; cursor: pointer; }
+.entete-annotation .bouton-photo-gps-annotation svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
