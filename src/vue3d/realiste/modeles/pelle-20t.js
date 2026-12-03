@@ -81,7 +81,7 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
   marche(haut, 0.28, 0.2, C + 0.3, 0.02, 1.42, { h: 0.01, mat: N });
 
   // ---------------------------------------------------------------- équipement : flèche, balancier, godet
-  const FZ = 0.35, FY = 0.78, alpha = (22 * Math.PI) / 180, ca = Math.cos(alpha), sa = Math.sin(alpha), LB = 5.1;
+  const FZ = 0.35, FY = 0.78, alpha = (22.9 * Math.PI) / 180, ca = Math.cos(alpha), sa = Math.sin(alpha), LB = 5.1;
   const Bp = (s, n) => [FZ + s * ca - n * sa, FY + s * sa + n * ca]; // point de la flèche : s le long de la corde, n au-dessus
   // chape du pied de flèche (deux flasques) et pieds des vérins
   for (const s of [-1, 1]) profil(haut, [[-0.35, 0.14], [1.05, 0.14], [1.05, 0.42], [0.55, 0.98], [0.15, 0.98], [-0.35, 0.5]], 0.05, J, { x: -0.05 + s * 0.27, arrondi: 0.012 });
@@ -110,7 +110,7 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
   // vérin de balancier (sur le dos de la flèche)
   { const a = Bp(2.5, 1.02), b = Sp(-0.68, 0.02); verin(haut, [-0.05, a[1], a[0]], [-0.05, b[1], b[0]], 0.085, J, { part: 0.6 }); }
   // godet et biellettes
-  const Bg = Sp(LS, 0), tg = 0.42;
+  const Bg = Sp(LS, 0), tg = 0.25;
   const god = godetPelle(haut, 0.95, { profondeur: 1.0, hauteur: 0.92, dents: 5, mat: N });
   god.position.set(-0.05, Bg[1], Bg[0]); god.rotation.x = tg;
   const Gp = (z, y) => [Bg[0] + y * Math.sin(tg) + z * Math.cos(tg), Bg[1] + y * Math.cos(tg) - z * Math.sin(tg)];

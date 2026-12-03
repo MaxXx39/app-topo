@@ -32,6 +32,10 @@ function dessiner2D(canvas, prims, e, cx, cy) {
 const fichier = params.get('fichier');
 const liste = fichier ? [{ m: (await import(`../../src/vue3d/realiste/modeles/${fichier}.js`)).default, n: 0 }]
   : MODELES_REALISTES.map((m, i) => ({ m, n: i + 1 })).filter((x) => (!cles || cles.includes(x.m.cle)) && (!seul || x.n === seul));
+// numéros des planches du 01.12 (déjà connus de l'utilisateur) : la planche d'un bloc garde son numéro
+const NUMEROS = { 'base:Pelle Chenille 20T': 18, 'base:Pelle Chenille 5t': 19, 'base:Chargeuse': 2, 'base:Dumper Vide': 10, 'base:Compact Tandem': 5, 'base:Manuscop (télescopique rotatif)': 14, 'base:Camion Benne Vide': 27, 'base:Camion Toupie': 32, 'base:Fourgon benne': 34, 'base:Voiture Grise': 37, 'grue:fiche:liebherr-172-ecb': 44, 'base:Benne à béton (grue)': 40, 'base:Base Vie Bureau': 48, 'base:WC homme / femme': 75, 'base:Benne à déchets': 61, 'base:Silo à ciment': 81, 'base:Mât d\'éclairage': 79, 'base:Palette de parpaings': 85, 'base:Bobine de câble': 84, 'base:Cône': 95, 'base:Barrière suisse 2 lattes rouge et blanc': 114, 'base:Feu de chantier': 115, 'dyn:arbre:feuillu:vert': 143 };
+window.liste = MODELES_REALISTES.map((m) => ({ cle: m.cle, numero: NUMEROS[m.cle] ?? 0, nom: entrees.find((e) => e.cle === m.cle)?.nom ?? m.cle }));
+if (params.get('liste')) liste.length = 0; // ?liste=1 : seulement la liste (pour capturer.cjs)
 const gros = params.get('gros'); // ?gros=avant : une seule grande vue (pour regarder les détails)
 for (const { m, n } of liste) {
   if (gros) {
@@ -56,7 +60,7 @@ for (const { m, n } of liste) {
   const lB = bx[2] - bx[0], hB = bx[3] - bx[1], empile = lB > hB * 1.15;
   const pl = document.createElement('section'); pl.className = 'planche';
   const dim = (b) => `${(b[2] - b[0]).toFixed(2)} × ${(b[3] - b[1]).toFixed(2)} m`;
-  pl.innerHTML = `<header><b>${m.numero ?? n}</b><h1>${entree?.nom ?? m.cle}</h1><span>${m.machine ?? ''}</span><small>${entree?.categorie ?? ''} · hauteur ${(b3.max.y).toFixed(2)} m</small></header>
+  pl.innerHTML = `<header><b>${NUMEROS[m.cle] ?? n}</b><h1>${entree?.nom ?? m.cle}</h1><span>${m.machine ?? ''}</span><small>${entree?.categorie ?? ''} · hauteur ${(b3.max.y).toFixed(2)} m</small></header>
   <div class="corps"><div class="deuxd ${empile ? 'empile' : 'cote-a-cote'}">
     <div class="case"><canvas data-v="ancien"></canvas><label>Ton 2D <i>(bibliothèque actuelle)</i></label><span class="dim">${dim(bA)}</span></div>
     <div class="case"><canvas data-v="traits"></canvas><label>Nouveau 2D en traits <i>(part dans le DXF)</i></label><span class="dim">${dim(bN)}</span></div>
