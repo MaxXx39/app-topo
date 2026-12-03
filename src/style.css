@@ -14125,6 +14125,14 @@ body.mode-telephone .pastille-hors-ligne { top: 4px; right: 6px; width: 60px; mi
 .points-reseau .bouton-meme-pente { margin-left: 4px; min-width: 32px; min-height: 32px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--fond-carte, #fff); font-weight: 800; }
 .champ-diametre-reseau { display: inline-flex; gap: 6px; align-items: center; }
 .champ-diametre-reseau select { min-height: 36px; }
+/* 0.414.0 (demande n° 66) : Réseaux : « ＋ Type » (nom + couleur), Ø par tronçon, coupe sur un point. */
+.ecran-reseaux .nouveau-type-reseau { border-style: dashed; }
+.formulaire-type-reseau { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.formulaire-type-reseau input[type="text"] { flex: 1 1 140px; min-height: 36px; }
+.formulaire-type-reseau input[type="color"] { width: 44px; height: 36px; padding: 2px; }
+.points-reseau .cellule-diametre input { width: 4.5em; }
+.troncons-reseau { margin-top: 8px; }
+.puces-points-coupe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 /* 0.267.0 (demande du 17.11, photo de la tablette Windows CC180 en paysage) : dans l'appli Windows, le panneau de gauche prend
    la MOITIÉ de l'écran (le plan un peu moins) ; Topo.exe agrandit aussi toute l'appli de 15 % (Fenetre.cs, FACTEUR_AGRANDI). */
 @media (min-width: 900px) {

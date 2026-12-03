@@ -1615,7 +1615,8 @@ const reseaux = creerReseaux({
   },
   message: (texte, duree) => afficherMessage(texte, duree),
   vibrer: (ms) => vibrer(ms),
-  surfaces: () => projet.surfaces.filter((s) => estMontre(projet, s, 'surface') && trianglesDeSurface(s.id).length > 0).map((s) => ({ id: s.id, nom: s.nom })),
+  // 0.414.0 (n° 66) : le terrain Swisstopo est proposé même caché sur le plan (surface de référence par défaut).
+  surfaces: () => projet.surfaces.filter((s) => (estMontre(projet, s, 'surface') || s.type === 'swisstopo') && trianglesDeSurface(s.id).length > 0).map((s) => ({ id: s.id, nom: s.nom, type: s.type })),
   trianglesDe: (id) => trianglesDeSurface(id),
   altitudeDe: (id) => altitudeDeSurface(id),
   // 0.262.0 : maquettes IFC affichées, coupées en travers ou le long du réseau.
@@ -9187,7 +9188,7 @@ fenetreCoupes = creerFenetreCoupes({
 fenetre3d = creerFenetre3d({
   obtenirParent: () => contexteOutils?.parent ?? document.body,
   obtenirDonnees: () => ({
-    surfaces: surfacesDesOutils().filter((s) => contexteOutils?.idsSurfaces || estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
+    surfaces: surfacesDesOutils().filter((s) => contexteOutils?.idsSurfaces || estMontre(projet, s, 'surface') || s.type === 'swisstopo') /* 0.414.0 (n° 67) : terrain Swisstopo toujours dans la 3D */.map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
     maquettes: maquettesPourCoupe(projet.plansDxf),
     points: pointsAffiches ?? [],
     plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({ id: p.id, nom: p.nom, lignes: lignesDesPlans([p]) })),
@@ -9285,7 +9286,7 @@ function elementsExport() {
       const r = resultatsMesures.get(m.id);
       return { id: m.id, nom: etiquetteMesure(m), detail: r && !r.erreurs ? valeurPrincipale(m, r) : 'pas calculée', defaut: false };
     }),
-    reseaux: (projet.canalisations ?? []).map((r) => ({ id: r.id, nom: r.nom, detail: `${r.type ?? ''}${r.diametre ? ` Ø ${r.diametre}` : ''} · ${formaterNombre(longueurReseau(r))} m`, defaut: true })),
+    reseaux: (projet.canalisations ?? []).map((r) => ({ id: r.id, nom: r.nom, detail: `${r.type ?? ''}${r.diametre ? ` Ø ${Math.round(r.diametre * 1000)}` : ''} · ${formaterNombre(longueurReseau(r))} m`, defaut: true })),
     metre: postesMetreExport().length ? [{ id: 'metre', nom: 'Postes du métré', detail: `${postesMetreExport().length} poste${postesMetreExport().length > 1 ? 's' : ''}`, defaut: true }] : [],
     // 0.404.0 : un plan de chantier sort avec sa Présentation, depuis Plans de chantier (le plan ouvert).
     chantier: (projet.plansChantier ?? []).map((p) => ({ id: p.id, nom: p.nom || 'Plan de chantier', detail: '', defaut: false, raison: 'depuis Plans de chantier (plan ouvert)' })),

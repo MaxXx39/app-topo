@@ -1,6 +1,6 @@
 // Navigation 0.156.0 : liste des applications, application en cours, favoris de la roue (par tablette).
 import { describe, it, expect } from 'vitest';
-import { APPLIS, applisDisponibles, appliCourante, lireFavoris, ecrireFavoris, basculerFavori, FAVORIS_DEPART, MAX_FAVORIS, CLE_FAVORIS, lireOrdre, ecrireOrdre, ordonner, CLE_ORDRE } from '../src/navigation/applis.js';
+import { APPLIS, applisDisponibles, appliCourante, lireFavoris, ecrireFavoris, basculerFavori, favorisVisibles, FAVORIS_DEPART, MAX_FAVORIS, CLE_FAVORIS, lireOrdre, ecrireOrdre, ordonner, CLE_ORDRE } from '../src/navigation/applis.js';
 
 /** Petite mémoire qui imite localStorage. */
 function memoire(depart = {}) {
@@ -101,5 +101,14 @@ describe('ordre des tuiles (appui long pour déplacer)', () => {
     ecrireOrdre(['plan', 'lever'], m);
     expect(lireOrdre(m)).toEqual(['plan', 'lever']);
     expect(lireOrdre(memoire({ [CLE_ORDRE]: 'abîmé' }))).toEqual([]);
+  });
+});
+
+describe('favorisVisibles (n° 71)', () => {
+  it('ne compte pas un favori dont la tuile n\'est pas montrée', () => {
+    const liste = ['lever', 'implanter', 'plan', 'reseaux'];
+    const montrees = ['lever', 'implanter', 'reseaux', 'calculatrice'];
+    expect(favorisVisibles(liste, montrees)).toEqual(['lever', 'implanter', 'reseaux']);
+    expect(basculerFavori(favorisVisibles(liste, montrees), 'calculatrice')).toEqual({ liste: ['lever', 'implanter', 'reseaux', 'calculatrice'], refuse: false });
   });
 });

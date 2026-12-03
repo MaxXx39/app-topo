@@ -9,9 +9,9 @@ import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { fenetreEnPleinEcran, installerFenetreFlottante } from '../outils/fenetre-flottante.js';
 import { cadreDesSommets, pointsPoses, lignesPosees, CHOIX_FONDS, EXAGERATIONS_3D } from './preparation.js';
-import { mosaiqueOrtho, zoneDesSommets } from './ortho.js';
+import { mosaiqueOrtho, zoneDesSommets, imageDeLElement } from './ortho.js';
 import { trianglesMaquette } from '../topo/ifc.js';
-import { couleurDuType } from '../topo/reseau.js';
+import { couleurDuReseau, diametreDuSegment } from '../topo/reseau.js';
 import { couleurCoupe } from '../coupes/dessin.js';
 import { demanderTexte } from '../outils/choix.js';
 import { genererDxf3d } from './dxf-3d.js';
@@ -62,7 +62,7 @@ function signatureDe(d) {
     (d.maquettes ?? []).map((m) => [m.id, m.cache?.size ?? 0]),
     (d.points ?? []).length,
     (d.plans ?? []).map((p) => [p.id, p.lignes?.length ?? 0]),
-    (d.reseaux ?? []).map((r) => [r.id, r.sommets?.length ?? 0, r.diametre]),
+    (d.reseaux ?? []).map((r) => [r.id, r.sommets?.length ?? 0, r.diametre, r.couleur, (r.sommets ?? []).map((s) => s.diametre ?? '').join()]),
     (d.coupes ?? []).map((c) => [c.id, c.debut, c.fin, c.couleur]),
     (d.chantiers ?? []).map((c) => [c.id, JSON.stringify(c.objets ?? [])]),
     (d.bib ?? []).length,
@@ -306,7 +306,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     const sousPlateformes = (d.surfaces ?? []).filter((s) => s.type === 'plateforme').flatMap((s) => s.triangles);
     for (const s0 of d.surfaces ?? []) {
       const s = s0.type === 'plateforme' || !sousPlateformes.length ? s0 : { ...s0, triangles: trianglesHorsEmprise(s0.triangles, sousPlateformes) };
-      if (s.triangles.length) elements.push({ id: `s:${s.id}`, nom: s.nom, sorte: 'surface', plateforme: s.type === 'plateforme', etape: s.etape ?? null, couleur: RVB_EN_HEX(couleurCoupe(s.nature)), triangles: s.triangles });
+      if (s.triangles.length) elements.push({ id: `s:${s.id}`, nom: s.nom, sorte: 'surface', plateforme: s.type === 'plateforme', swisstopo: s.type === 'swisstopo', etape: s.etape ?? null, couleur: RVB_EN_HEX(couleurCoupe(s.nature)), triangles: s.triangles });
     }
     for (const m of d.maquettes ?? []) {
       const triangles = trianglesMaquette(m.maquette, { cachees: m.cache }).map((x) => x.t);
@@ -318,7 +318,12 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     if (reseaux.length) {
       elements.push({
         id: 'reseaux', nom: 'Réseaux', sorte: 'reseaux', couleur: '#db2777',
-        tubes: reseaux.map((r) => ({ couleur: couleurDuType(r.type), rayon: (r.diametre ?? 0.2) / 2, points: r.sommets.map((p) => ({ est: p.est, nord: p.nord, altitude: p.fe + (r.diametre ?? 0.2) / 2 })) })),
+        // 0.414.0 (n° 66) : un tube par tronçon (le diamètre peut changer d'un tronçon à l'autre).
+        tubes: reseaux.flatMap((r) => r.sommets.slice(1).map((b, i) => {
+          const a = r.sommets[i];
+          const d = diametreDuSegment(r, i) ?? 0.2;
+          return { couleur: couleurDuReseau(r), rayon: d / 2, points: [a, b].map((p) => ({ est: p.est, nord: p.nord, altitude: p.fe + d / 2 })) };
+        })),
       });
     }
     const coupes = (d.coupes ?? []).filter((c) => c.debut && c.fin);
@@ -369,7 +374,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     const fine = !fenetreEnPleinEcran(); // PC : 4096 pixels de côté au plus ; tablette : 2048 (mémoire)
     for (const e of elements) {
       if (!(e.sorte === 'surface' || e.sorte === 'maquette')) continue;
-      if (reglages.images?.[e.id] !== 'ortho') {
+      if (imageDeLElement(e, reglages.images) !== 'ortho') {
         moteur?.habiller(e.id, null);
         continue;
       }
@@ -619,7 +624,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
       : onglet === 'images'
       ? (habillables.length === 0 ? '<p class="vide">Aucune surface ni maquette.</p>' : htmlCategories(habillables, (e) => `
         <div class="ligne-coupe"><span>${echapper(e.nom)}${e.sorte === 'maquette' ? ' (toits)' : ''}</span>
-          <select data-champ="image" data-id="${echapper(e.id)}">${options([['', 'Aucune'], ['ortho', 'Photo aérienne swisstopo']], reglages.images?.[e.id] ?? '')}</select></div>`, (c) => `
+          <select data-champ="image" data-id="${echapper(e.id)}">${options([['', 'Aucune'], ['ortho', 'Photo aérienne swisstopo']], imageDeLElement(e, reglages.images))}</select></div>`, (c) => `
         <div class="ligne-coupe tete-categorie-3d"><span>Toute la catégorie</span>
           <select data-champ="image-categorie" data-cle="${c.cle}"><option value="">…</option><option value="aucune">Aucune</option><option value="ortho">Photo aérienne swisstopo</option></select></div>`))
       : onglet === 'elements'

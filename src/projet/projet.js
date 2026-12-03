@@ -44,6 +44,7 @@ import { TOLERANCES_PAR_DEFAUT } from '../topo/controle.js';
 import { retirerMetreEtRecollement } from './retrait-metre-recollement.js';
 import { completerCoupes } from '../coupes/donnees.js';
 import { retirerDessins } from './retrait-dessins.js';
+import { nomsSansNumero } from '../topo/fusion-plans.js';
 import { centreDuProjet } from '../topo/centre-projet.js';
 import { numeroAffaireActif, affairesDe, migrerAffaires, affaireChoisie } from '../topo/affaires.js';
 
@@ -185,6 +186,7 @@ export function completerProjet(projet) {
   complet.leves ??= [];
   migrerAffaires(complet); // 0.346.0 : l'affaire d'un élément devient une pastille de catégorie
   complet.plansDxf ??= [];
+  nomsSansNumero(complet); // 0.414.0 (n° 59) : « Bâtiment Swisstopo 1 » → « Bâtiments », « Cadastre 1 » → « Cadastre »
   complet.archives ??= []; // éléments archivés (0.119.0)
   complet.aImplanter ??= [];
   complet.talus ??= [];

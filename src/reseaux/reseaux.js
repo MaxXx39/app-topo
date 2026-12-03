@@ -2,7 +2,7 @@
 // les données envoyées au plan. main.js lui donne ce dont elle a besoin (projet, surfaces, touchers…) : voir creerReseaux.
 import { htmlReseaux } from './ecran.js';
 import { svgCoupeEnTravers, svgCoupeAxe } from './coupe-svg.js';
-import { nouveauReseau, erreurReseau, coupeEnTravers, croisementsSurAxe, longueurReseau, ligneAImplanterDuReseau, TYPES_RESEAU, fesDuTrace, nomProposeReseau, lireNomCalque, tronconsDeLignes } from '../topo/reseau.js';
+import { nouveauReseau, erreurReseau, coupeEnTravers, croisementsSurAxe, longueurReseau, ligneAImplanterDuReseau, TYPES_RESEAU, fesDuTrace, nomProposeReseau, lireNomCalque, tronconsDeLignes, typesDuProjet, coupeAuToucher, abscissesDesSommets } from '../topo/reseau.js';
 import { tableauPoints } from './ecran.js';
 import { profilSurface } from '../topo/coupe.js';
 
@@ -18,7 +18,7 @@ const TRONCONS_MAX = 50;
 // 0.266.0 : accroche du mode « Point par point » (Sommet au départ) ; troncons : mode « Par calque » ([{ sommets }], un réseau chacun).
 const brouillonVide = () => ({
   // nomTouche (0.267.0) : le nom a été tapé (sinon il suit le type : EU-1, EU-2…).
-  mode: 'dxf', type: TYPES_RESEAU[1].cle, nom: '', nomTouche: false, diametre: '', sommets: [], troncons: [], calque: '', accroche: 'sommet', surfaceId: '', message: '',
+  mode: 'dxf', type: TYPES_RESEAU[1].cle, nom: '', nomTouche: false, diametre: '', sommets: [], troncons: [], calque: '', accroche: 'sommet', surfaceId: '', surfaceTouchee: false, message: '',
   tranchee: { actif: false, hauteur: '', largeur: '', talus: '', droit: false },
 });
 
@@ -34,13 +34,16 @@ const brouillonVide = () => ({
  */
 export function creerReseaux(deps) {
   const { conteneur } = deps;
-  const etat = { vue: 'creer', brouillon: brouillonVide(), selectionId: null, abscisse: 0, coupe: 'perp', cible: 'axe', altitude: 'fe', afficher: { tranchees: true, bords: false } };
+  // nouveauType (0.414.0, n° 66) : formulaire « ＋ Type » ouvert ({ nom, couleur }) ou null.
+  const etat = { vue: 'creer', nouveauType: null, brouillon: brouillonVide(), selectionId: null, abscisse: 0, coupe: 'perp', cible: 'axe', altitude: 'fe', afficher: { tranchees: true, bords: false } };
   const liste = () => {
     const projet = deps.projet();
     projet.canalisations ??= [];
     return projet.canalisations;
   };
   const choisi = () => liste().find((r) => r.id === etat.selectionId) ?? liste()[0] ?? null;
+  /** Types proposés : ceux de départ + ceux créés dans ce projet (projet.typesReseau, 0.414.0). */
+  const types = () => typesDuProjet(deps.projet().typesReseau ?? []);
 
   /** Profil du terrain le long d'une droite debut → fin : [{ x, z }] (morceaux mis bout à bout). */
   function profilTerrain(surfaceId, debut, fin) {
@@ -82,9 +85,10 @@ export function creerReseaux(deps) {
   /** Redessine l'écran et le plan. */
   function afficher() {
     proposerNom();
+    proposerSurface();
     const { coupeSvg, exageration } = etat.vue === 'voir' ? construireCoupe() : { coupeSvg: '', exageration: 1 };
     conteneur.innerHTML = htmlReseaux({
-      vue: etat.vue, brouillon: etat.brouillon, surfaces: deps.surfaces(), reseaux: liste(), selectionId: choisi()?.id ?? null,
+      vue: etat.vue, brouillon: etat.brouillon, surfaces: deps.surfaces(), types: types(), nouveauType: etat.nouveauType, reseaux: liste(), selectionId: choisi()?.id ?? null,
       abscisse: etat.abscisse, coupe: etat.coupe, cible: etat.cible, altitude: etat.altitude, afficher: etat.afficher, coupeSvg, exageration,
     });
     deps.majPlan();
@@ -105,6 +109,16 @@ export function creerReseaux(deps) {
 
   // --- Toucher du plan (page « Créer ») ---
   function toucher(position, tolerance) {
+    // 0.414.0 (n° 66) : page « Voir » : la coupe en travers se met à l'endroit touché (réseau sous le doigt, sinon le choisi).
+    if (etat.vue === 'voir') {
+      const c = coupeAuToucher(liste(), choisi()?.id, position, tolerance);
+      if (!c) return;
+      etat.selectionId = c.reseauId;
+      etat.abscisse = c.abscisse;
+      etat.coupe = 'perp';
+      afficher();
+      return;
+    }
     if (etat.vue !== 'creer') return;
     const b = etat.brouillon;
     if (b.mode === 'dxf') {
@@ -166,7 +180,18 @@ export function creerReseaux(deps) {
   /** Sommets avec leur FE : tapé, calculé par la pente tapée (0.267.0), sinon interpolé entre deux FE (0.266.0, marqué « interpole »). */
   function sommetsAvecFe(sommets) {
     const calcules = fesDuTrace(sommets.map((s) => ({ est: s.est, nord: s.nord, fe: nombreTape(s.fe), pente: nombreTape(s.pente) })));
-    return sommets.map((s, k) => ({ est: s.est, nord: s.nord, fe: calcules[k].fe, ...(calcules[k].source === 'interpole' ? { interpole: true } : {}) }));
+    return sommets.map((s, k) => {
+      const d = k > 0 ? nombreTape(s.diametre) : null; // 0.414.0 (n° 66) : Ø du tronçon tapé en mm
+      return { est: s.est, nord: s.nord, fe: calcules[k].fe, ...(calcules[k].source === 'interpole' ? { interpole: true } : {}), ...(d != null ? { diametre: d / 1000 } : {}) };
+    });
+  }
+
+  /** Surface de référence proposée (0.414.0, n° 66) : le terrain Swisstopo du projet s'il y en a un, tant qu'on n'a rien choisi. */
+  function proposerSurface() {
+    const b = etat.brouillon;
+    if (b.surfaceTouchee || b.surfaceId) return;
+    const swisstopo = deps.surfaces().find((s) => s.type === 'swisstopo');
+    if (swisstopo) b.surfaceId = swisstopo.id;
   }
 
   /** Nom proposé (0.267.0) tant que le nom n'a pas été tapé : « type-n », premier numéro libre. */
@@ -178,7 +203,8 @@ export function creerReseaux(deps) {
   function lireBrouillon(sommets = etat.brouillon.sommets, nom = etat.brouillon.nom.trim()) {
     const b = etat.brouillon;
     const t = b.tranchee;
-    return nouveauReseau({
+    const typeCree = types().find((t) => t.cle === b.type && t.ajoute);
+    const reseau = nouveauReseau({
       type: b.type,
       nom,
       diametre: nombreTape(b.diametre) == null ? null : nombreTape(b.diametre) / 1000,
@@ -187,6 +213,8 @@ export function creerReseaux(deps) {
       surfaceId: b.surfaceId || null,
       source: b.mode,
     });
+    if (typeCree) reseau.couleur = typeCree.couleur; // type créé par l'utilisateur : sa couleur suit le réseau
+    return reseau;
   }
 
   function enregistrer() {
@@ -250,6 +278,32 @@ export function creerReseaux(deps) {
         break;
       }
       case 'type-reseau': b.type = valeur; break;
+      case 'nouveau-type-reseau': etat.nouveauType = { nom: '', couleur: '#9333ea' }; break;
+      case 'annuler-type-reseau': etat.nouveauType = null; break;
+      case 'ajouter-type-reseau': {
+        const nom = etat.nouveauType?.nom.trim() ?? '';
+        if (!nom) {
+          deps.message('Tape d\'abord le nom du type', 3000);
+          return;
+        }
+        if (types().some((t) => t.cle.toLowerCase() === nom.toLowerCase())) {
+          deps.message(`Le type « ${nom} » existe déjà`, 3000);
+          return;
+        }
+        const projet = deps.projet();
+        projet.typesReseau = [...(projet.typesReseau ?? []), { cle: nom, couleur: etat.nouveauType.couleur }];
+        b.type = nom;
+        etat.nouveauType = null;
+        deps.modifie();
+        deps.message(`Type « ${nom} » ajouté au projet`, 2500);
+        break;
+      }
+      case 'coupe-sommet-reseau': {
+        const r = choisi();
+        if (!r) return;
+        etat.abscisse = abscissesDesSommets(r)[Number(valeur)] ?? 0;
+        break;
+      }
       case 'tranchee-reseau': b.tranchee.actif = !b.tranchee.actif; break;
       case 'bords-droits-reseau': b.tranchee.droit = !b.tranchee.droit; break;
       case 'enlever-point-reseau': b.sommets.pop(); break;
@@ -319,6 +373,13 @@ export function creerReseaux(deps) {
       b.nom = v;
       b.nomTouche = v.trim() !== ''; // effacé : le nom proposé revient au prochain affichage
     } else if (champ === 'diametre-reseau') b.diametre = v;
+    else if (champ === 'nom-type-reseau' && etat.nouveauType) etat.nouveauType.nom = v;
+    else if (champ === 'couleur-type-reseau' && etat.nouveauType) etat.nouveauType.couleur = v;
+    else if (champ === 'diametre-point-reseau') {
+      const t = evenement.target.dataset.troncon;
+      const sommets = t != null ? b.troncons[Number(t)].sommets : b.sommets;
+      sommets[Number(evenement.target.dataset.index)].diametre = v;
+    }
     else if (champ === 'hauteur-tranchee') b.tranchee.hauteur = v;
     else if (champ === 'largeur-tranchee') b.tranchee.largeur = v;
     else if (champ === 'talus-tranchee') b.tranchee.talus = v;
@@ -346,7 +407,26 @@ export function creerReseaux(deps) {
   });
   conteneur.addEventListener('change', (evenement) => {
     const champ = evenement.target.dataset?.champ;
-    if (champ === 'surface-reseau') etat.brouillon.surfaceId = evenement.target.value;
+    if (champ === 'surface-reseau') {
+      etat.brouillon.surfaceId = evenement.target.value;
+      etat.brouillon.surfaceTouchee = true;
+    }
+    else if (champ === 'diametre-troncon-reseau') {
+      // 0.414.0 (n° 66) : Ø d'un tronçon d'un réseau déjà enregistré (vide = celui du réseau).
+      const r = choisi();
+      const s = r?.sommets[Number(evenement.target.dataset.index)];
+      if (!s) return;
+      const d = nombreTape(evenement.target.value);
+      if (d != null && d <= 0) {
+        deps.message('Le diamètre doit être plus grand que 0', 3000);
+        afficher();
+        return;
+      }
+      if (d == null) delete s.diametre;
+      else s.diametre = d / 1000;
+      deps.modifie();
+      afficher();
+    }
     else if (champ === 'diametre-liste-reseau' && evenement.target.value) {
       // 0.267.0 : diamètre choisi dans la liste (celle du Levé chantier) ; on peut toujours le taper.
       etat.brouillon.diametre = evenement.target.value;

@@ -10,7 +10,7 @@
 // - page Applications = menu de départ ; appui long sur une tuile = la déplacer (ordre gardé par tablette).
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
-import { appliDeCle, lireFavoris, ecrireFavoris, basculerFavori, MAX_FAVORIS, lireOrdre, ecrireOrdre, ordonner, lireMasquees, ecrireMasquees, changerMasquee, sansMasquees } from './applis.js';
+import { appliDeCle, favorisVisibles, lireFavoris, ecrireFavoris, basculerFavori, MAX_FAVORIS, lireOrdre, ecrireOrdre, ordonner, lireMasquees, ecrireMasquees, changerMasquee, sansMasquees } from './applis.js';
 import { demanderChoix } from '../outils/choix.js';
 
 const DUREE_APPUI_LONG = 500; // ms avant que la roue des favoris s'ouvre
@@ -288,7 +288,8 @@ export function creerNavigation(nav, actions) {
     const favori = evenement.target.closest('[data-favori]');
     if (favori) {
       evenement.stopPropagation();
-      const { liste, refuse } = basculerFavori(lireFavoris(), favori.dataset.favori);
+      const montrees = sansMasquees(actions.applis(), lireMasquees()).map((a) => a.cle);
+      const { liste, refuse } = basculerFavori(favorisVisibles(lireFavoris(), montrees), favori.dataset.favori);
       if (refuse) actions.message(`${MAX_FAVORIS} favoris au plus : décoche d'abord une autre application.`);
       else ecrireFavoris(liste);
       dessinerPage();

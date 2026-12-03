@@ -109,3 +109,36 @@ export function pointsCadastreEnPlus(existants, nouveaux, prefixe) {
   }
   return ajout;
 }
+
+/**
+ * Anciens noms numérotés (avant la 0.411.0) → noms sans numéro (demande n° 59, essai du 03.12 : « enlever le 1 ») :
+ * le plan des bâtiments utilisé pour les ajouts « Bâtiment Swisstopo 1 » → « Bâtiments », sa 3D « … (3D) » →
+ * « Bâtiments (3D) » ; la liste du cadastre « Cadastre 1 » et son plan → « Cadastre ». Seulement si le nouveau nom est
+ * libre. Modifie le projet ; renvoie vrai si un nom a changé.
+ */
+export function nomsSansNumero(projet) {
+  const plans = projet.plansDxf ?? [];
+  const pris = new Set([...(projet.leves ?? []).map((l) => l.nom), ...plans.map((p) => p.nom)]);
+  let change = false;
+  const renommer = (objet, nouveau) => {
+    if (!objet || objet.nom === nouveau || pris.has(nouveau)) return;
+    pris.add(nouveau);
+    objet.nom = nouveau;
+    change = true;
+  };
+  const batiments = plans.filter((p) => p.batiments);
+  const plan2d = batiments.find((p) => !p.contenu?.maquette);
+  const plan3d = batiments.find((p) => p.contenu?.maquette);
+  if (/^Bâtiment Swisstopo \d+$/.test(plan2d?.nom ?? '')) renommer(plan2d, 'Bâtiments');
+  const m3d = /^Bâtiment Swisstopo \d+ (\(3D.*\))$/.exec(plan3d?.nom ?? '');
+  if (m3d) renommer(plan3d, `Bâtiments ${m3d[1]}`);
+  const cadastre = (projet.leves ?? []).find((l) => l.cadastre);
+  if (/^Cadastre \d+$/.test(cadastre?.nom ?? '')) {
+    const planCadastre = plans.find((p) => p.cadastre === cadastre.id);
+    renommer(cadastre, 'Cadastre');
+    if (cadastre.nom === 'Cadastre' && planCadastre && /^Cadastre \d+$/.test(planCadastre.nom ?? '')) {
+      planCadastre.nom = 'Cadastre';
+    }
+  }
+  return change;
+}

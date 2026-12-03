@@ -5,7 +5,7 @@
 // les actions passent par data-action (voir main.js « Réseaux »).
 import { echapper } from '../outils/echapper.js';
 import { formaterNombre } from '../topo/format.js';
-import { TYPES_RESEAU, couleurDuType, pentesDesSegments, longueurReseau, CIBLES_RESEAU, ALTITUDES_RESEAU, fesDuTrace } from '../topo/reseau.js';
+import { couleurDuReseau, pentesDesSegments, longueurReseau, CIBLES_RESEAU, ALTITUDES_RESEAU, fesDuTrace, diametreDuSegment, diametresVariables } from '../topo/reseau.js';
 import { DIAMETRES_LISTE } from '../topo/chantier.js';
 import { ACCROCHES } from '../leve/ecran.js';
 import { bulle } from '../aide/bulles.js';
@@ -13,8 +13,19 @@ import { ICONES_LIGNE } from '../outils/icones.js';
 
 const nombre = (v) => (v == null ? '—' : formaterNombre(v));
 
-function puces(types, actif) {
-  return `<div class="puces-types" role="group" aria-label="Type de réseau">${types.map((t) => `<button type="button" class="puce-type ${t.cle === actif ? 'actif' : ''}" style="--couleur:${t.couleur}" data-action="type-reseau" data-valeur="${echapper(t.cle)}" aria-pressed="${t.cle === actif}">${echapper(t.cle)}</button>`).join('')}</div>`;
+/**
+ * Puces des types (ceux de départ + ceux créés dans le projet) et « ＋ Type » (0.414.0, demande n° 66) : un petit
+ * formulaire (nom, couleur) pour créer un nouveau type de réseau, gardé dans le projet.
+ */
+function puces(types, actif, nouveauType = null) {
+  const liste = types.map((t) => `<button type="button" class="puce-type ${t.cle === actif ? 'actif' : ''}" style="--couleur:${t.couleur}" data-action="type-reseau" data-valeur="${echapper(t.cle)}" aria-pressed="${t.cle === actif}">${echapper(t.cle)}</button>`).join('');
+  const plus = nouveauType ? '' : '<button type="button" class="puce-type nouveau-type-reseau" data-action="nouveau-type-reseau" title="Nouveau type de réseau" aria-label="Nouveau type de réseau">＋ Type</button>';
+  const formulaire = nouveauType ? `<div class="formulaire-type-reseau">
+      <input type="text" data-champ="nom-type-reseau" value="${echapper(nouveauType.nom)}" placeholder="Nom du type (ex. Fibre)" autocomplete="off" aria-label="Nom du nouveau type" />
+      <input type="color" data-champ="couleur-type-reseau" value="${echapper(nouveauType.couleur)}" aria-label="Couleur du nouveau type" />
+      <button type="button" class="bouton" data-action="ajouter-type-reseau">Ajouter</button>
+      <button type="button" class="bouton-secondaire" data-action="annuler-type-reseau" aria-label="Fermer">✕</button></div>` : '';
+  return `<div class="puces-types" role="group" aria-label="Type de réseau">${liste}${plus}</div>${formulaire}`;
 }
 
 // Accroches du mode « Point par point » (0.266.0, comme Implanter).
@@ -32,7 +43,7 @@ const nombreTape = (texte) => {
  * segment d'avant. Un FE calculé (par la pente, ou interpolé entre deux FE) est écrit en gris italique dans le champ vide
  * (texte d'exemple) avec « pente » ou « interpolé » à côté ; la pente calculée aussi. troncon : n° du tronçon (« Par calque »).
  */
-export function tableauPoints(sommets, troncon = null) {
+export function tableauPoints(sommets, troncon = null, diametre = '') {
   const calcules = fesDuTrace(sommets.map((s) => ({ est: s.est, nord: s.nord, fe: nombreTape(s.fe), pente: nombreTape(s.pente) })));
   const attributTroncon = troncon == null ? '' : ` data-troncon="${troncon}"`;
   const lignes = sommets.map((s, i) => {
@@ -41,11 +52,13 @@ export function tableauPoints(sommets, troncon = null) {
     const note = c.source === 'pente' ? 'pente' : 'interpolé';
     const penteCalculee = c.pente != null && nombreTape(s.pente) == null;
     const pente = i === 0 ? '<td></td>' : `<td class="cellule-pente"><input data-clavier="chiffres" type="text" inputmode="text" data-champ="pente-point-reseau" data-index="${i}"${attributTroncon} value="${echapper(s.pente ?? '')}" placeholder="${penteCalculee ? c.pente.toFixed(2) : '%'}" class="${penteCalculee ? 'fe-interpole' : ''}" aria-label="Pente vers le point ${i + 1} (%)" />${i >= 2 ? `<button type="button" class="bouton-meme-pente" data-action="meme-pente" data-index="${i}"${attributTroncon} title="Même pente que le segment d'avant" aria-label="Même pente que le segment d'avant">=</button>` : ''}</td>`;
+    // 0.414.0 (demande n° 66) : Ø du tronçon qui arrive à ce point (vide = celui du réseau).
+    const dm = i === 0 ? '<td></td>' : `<td class="cellule-diametre"><input data-clavier="chiffres" type="text" inputmode="decimal" data-champ="diametre-point-reseau" data-index="${i}"${attributTroncon} value="${echapper(s.diametre ?? '')}" placeholder="${echapper(String(diametre ?? '').trim() || 'Ø')}" aria-label="Diamètre du tronçon vers le point ${i + 1} (mm)" /></td>`;
     return `<tr><td>${i + 1}</td><td class="coord-reseau">${nombre(s.est)}<br />${nombre(s.nord)}</td>
       <td class="cellule-fe"><input type="text" inputmode="decimal" data-champ="fe-point-reseau" data-index="${i}"${attributTroncon} value="${echapper(s.fe)}" placeholder="${calcule ? c.fe.toFixed(3) : 'FE'}" class="${calcule ? 'fe-interpole' : ''}" aria-label="Fil d'eau du point ${i + 1}" />
-        <small class="note-interpole" ${calcule ? '' : 'hidden'}>${note}</small></td>${pente}</tr>`;
+        <small class="note-interpole" ${calcule ? '' : 'hidden'}>${note}</small></td>${pente}${dm}</tr>`;
   }).join('');
-  return `<table class="points-reseau"><thead><tr><th>#</th><th>Est · Nord</th><th>FE</th><th>Pente %</th></tr></thead><tbody>${lignes}</tbody></table>`;
+  return `<table class="points-reseau"><thead><tr><th>#</th><th>Est · Nord</th><th>FE</th><th>Pente %</th><th>Ø mm</th></tr></thead><tbody>${lignes}</tbody></table>`;
 }
 
 /** Barre d'accroches du mode « Point par point » (mêmes dessins que dans Implanter). */
@@ -56,7 +69,7 @@ function barreAccroches(active) {
   }).join('')}</div>`;
 }
 
-function htmlCreer(b, surfaces) {
+function htmlCreer(b, surfaces, types, nouveauType) {
   const mode = (cle, titre) => `<button type="button" data-action="mode-reseau" data-valeur="${cle}" class="${b.mode === cle ? 'actif' : ''}" aria-pressed="${b.mode === cle}">${titre}</button>`;
   const selection = `<div class="choix-segment-reseau" role="group" aria-label="Façon de choisir le tracé">
       ${mode('dxf', 'Clic sur le DXF')}${mode('points', 'Point par point')}${mode('calque', 'Par calque')}</div>
@@ -68,17 +81,17 @@ function htmlCreer(b, surfaces) {
     : b.message ? `<p class="ok-reseau">${echapper(b.message)}</p>` : '';
   let points = '';
   if (b.mode === 'calque' && b.troncons.length > 0) {
-    points = b.troncons.map((t, k) => `<div class="cadre-reseau"><h3>Tronçon ${k + 1}${b.troncons.length > 1 ? ` / ${b.troncons.length}` : ''} (fil d'eau en m)</h3>${tableauPoints(t.sommets, k)}</div>`).join('');
+    points = b.troncons.map((t, k) => `<div class="cadre-reseau"><h3>Tronçon ${k + 1}${b.troncons.length > 1 ? ` / ${b.troncons.length}` : ''} (fil d'eau en m)</h3>${tableauPoints(t.sommets, k, b.diametre)}</div>`).join('');
   } else if (b.sommets.length > 0) {
     points = `<div class="cadre-reseau"><h3>Points du tracé (fil d'eau en m)</h3>
-        ${tableauPoints(b.sommets)}
+        ${tableauPoints(b.sommets, null, b.diametre)}
         <p class="note-reseau">${b.mode === 'points' ? 'Touche un autre point du plan pour continuer. ' : ''}<button type="button" class="bouton-lien" data-action="enlever-point-reseau" ${b.mode === 'points' ? '' : 'hidden'}>enlever le dernier</button></p></div>`;
   }
   const t = b.tranchee;
   const options = surfaces.map((s) => `<option value="${echapper(s.id)}" ${b.surfaceId === s.id ? 'selected' : ''}>${echapper(s.nom)}</option>`).join('');
   return `<div class="cadre-reseau"><h3>Tracé ${bulle('reseaux')}</h3>${selection}${invite}</div>
     ${points}
-    <div class="cadre-reseau"><h3>Réseau</h3>${puces(TYPES_RESEAU, b.type)}
+    <div class="cadre-reseau"><h3>Réseau</h3>${puces(types, b.type, nouveauType)}
       <label class="ligne-champ-reseau">Nom<input type="text" data-champ="nom-reseau" value="${echapper(b.nom)}" placeholder="ex. EU-1" autocomplete="off" /></label>
       <label class="ligne-champ-reseau">Diamètre extérieur (mm)<span class="champ-diametre-reseau"><input type="text" inputmode="decimal" data-champ="diametre-reseau" value="${echapper(b.diametre)}" placeholder="ex. 315" />
         <select data-champ="diametre-liste-reseau" aria-label="Choisir le diamètre dans la liste"><option value="">liste</option>${DIAMETRES_LISTE.map((d) => `<option value="${d}" ${String(d) === String(b.diametre).trim() ? 'selected' : ''}>${d}</option>`).join('')}</select></span></label>
@@ -98,25 +111,49 @@ function htmlVoir(e) {
   if (reseaux.length === 0) return '<div class="cadre-reseau"><p class="invite-reseau">Aucun réseau : crée-en un dans « Créer »</p></div>';
   const choisi = reseaux.find((r) => r.id === selectionId) ?? reseaux[0];
   const liste = reseaux.map((r) => `<div class="ligne-reseau ${r.id === choisi.id ? 'choisi' : ''}">
-      <span class="pastille-reseau" style="--couleur:${couleurDuType(r.type)}"></span>
-      <button type="button" class="bouton-lien nom" data-action="choisir-reseau" data-id="${echapper(r.id)}">${echapper(r.nom)} <small>${echapper(r.type)} · Ø${Math.round(r.diametre * 1000)}</small></button>
+      <span class="pastille-reseau" style="--couleur:${couleurDuReseau(r)}"></span>
+      <button type="button" class="bouton-lien nom" data-action="choisir-reseau" data-id="${echapper(r.id)}">${echapper(r.nom)} <small>${echapper(r.type)} · Ø${texteDiametre(r)}</small></button>
       <small>${nombre(r.sommets[0].fe)} → ${nombre(r.sommets.at(-1).fe)}</small></div>`).join('');
   const L = longueurReseau(choisi);
   const pentes = pentesDesSegments(choisi).map((p) => (p == null ? '—' : `${p >= 0 ? '+' : '−'}${Math.abs(p).toFixed(2)} %`)).join(' · ');
   const case_ = (cle, texte, actif) => `<button type="button" class="case-reseau ${actif ? 'actif' : ''}" data-action="afficher-reseau" data-valeur="${cle}" role="switch" aria-checked="${actif}">${actif ? ICONES_LIGNE.caseCochee : ICONES_LIGNE.caseVide} ${texte}</button>`;
   const coupe = (cle, texte) => `<button type="button" class="${e.coupe === cle ? 'actif' : ''}" data-action="coupe-reseau" data-valeur="${cle}" aria-pressed="${e.coupe === cle}">${texte}</button>`;
   return `<div class="cadre-reseau liste-reseaux"><h3>Réseaux (${reseaux.length})</h3>${liste}</div>
-    <div class="cadre-reseau"><h3>${echapper(choisi.nom)} · ${echapper(choisi.type)} · Ø${Math.round(choisi.diametre * 1000)}</h3>
+    <div class="cadre-reseau"><h3>${echapper(choisi.nom)} · ${echapper(choisi.type)} · Ø${texteDiametre(choisi)}</h3>
       <p class="note-reseau">Longueur ${nombre(L)} m · FE ${nombre(choisi.sommets[0].fe)} → ${nombre(choisi.sommets.at(-1).fe)} · pentes ${pentes}${choisi.tranchee ? ` · tranchée ${nombre(choisi.tranchee.largeur)} m au fond, ${choisi.tranchee.talus === 0 ? 'bords droits' : `talus ${nombre(choisi.tranchee.talus)}`}` : ''}</p>
-      <div class="cases-reseau">${case_('tranchees', 'Tranchées', e.afficher.tranchees)}${case_('bords', 'Bords G / D du fond', e.afficher.bords)}</div></div>
+      <div class="cases-reseau">${case_('tranchees', 'Tranchées', e.afficher.tranchees)}${case_('bords', 'Bords G / D du fond', e.afficher.bords)}</div>
+      ${tableauTroncons(choisi)}</div>
     <div class="cadre-reseau"><div class="choix-segment-reseau" role="group" aria-label="Coupe">${coupe('perp', 'Perpendiculaire')}${coupe('axe', 'Dans l\'axe')}</div>
       ${e.coupe === 'perp' ? `<div class="barre-abscisse" style="margin-top:8px"><button type="button" class="bouton-secondaire" data-action="abscisse-reseau" data-valeur="-1" aria-label="Reculer d'un mètre">◀</button>
         <input type="range" min="0" max="${L.toFixed(3)}" step="0.1" value="${Math.min(e.abscisse, L).toFixed(1)}" data-champ="abscisse-reseau" aria-label="Place de la coupe sur le réseau" />
         <button type="button" class="bouton-secondaire" data-action="abscisse-reseau" data-valeur="1" aria-label="Avancer d'un mètre">▶</button>
-        <strong>${nombre(Math.min(e.abscisse, L))} m</strong></div>` : ''}
+        <strong>${nombre(Math.min(e.abscisse, L))} m</strong></div>
+      <div class="puces-points-coupe" role="group" aria-label="Coupe sur un point du réseau">${choisi.sommets.map((s, k) => `<button type="button" class="puce-choix" data-action="coupe-sommet-reseau" data-valeur="${k}" title="Coupe sur le point ${k + 1}">${echapper(String(s.nom ?? k + 1))}</button>`).join('')}</div>` : ''}
       <div style="margin-top:8px">${e.coupeSvg || '<p class="note-reseau">Pas de coupe à cet endroit.</p>'}</div>
       <p class="note-reseau">${e.coupe === 'axe' ? `Hauteurs ×${e.exageration ?? 1} par rapport aux longueurs. ` : ''}${choisi.surfaceId ? '' : 'Pas de surface de référence : le terrain n\'est pas dessiné. '}</p>
       <button type="button" class="bouton-secondaire suppression-vraie" data-action="supprimer-reseau" data-id="${echapper(choisi.id)}">Supprimer ce réseau</button></div>`;
+}
+
+/** Ø d'un réseau en mm : « 200 », ou « 160–315 » si les tronçons n'ont pas tous le même. */
+function texteDiametre(r) {
+  if (!diametresVariables(r)) return String(Math.round(r.diametre * 1000));
+  const ds = r.sommets.slice(1).map((_, i) => Math.round(diametreDuSegment(r, i) * 1000));
+  return `${Math.min(...ds)}–${Math.max(...ds)}`;
+}
+
+/**
+ * Tronçons du réseau choisi (0.414.0, demande n° 66) : de point en point, pente et Ø modifiable tronçon par tronçon
+ * (vide = le Ø du réseau). Gardé tout de suite dans le projet.
+ */
+function tableauTroncons(r) {
+  const pentes = pentesDesSegments(r);
+  const lignes = r.sommets.slice(1).map((s, i) => {
+    const d = r.sommets[i + 1].diametre;
+    return `<tr><td>${echapper(String(r.sommets[i].nom ?? i + 1))} → ${echapper(String(s.nom ?? i + 2))}</td>
+      <td>${pentes[i] == null ? '—' : `${pentes[i] >= 0 ? '+' : '−'}${Math.abs(pentes[i]).toFixed(2)} %`}</td>
+      <td class="cellule-diametre"><input data-clavier="chiffres" type="text" inputmode="decimal" data-champ="diametre-troncon-reseau" data-index="${i + 1}" value="${d > 0 ? Math.round(d * 1000) : ''}" placeholder="${Math.round(r.diametre * 1000)}" aria-label="Diamètre du tronçon ${i + 1} (mm)" /></td></tr>`;
+  }).join('');
+  return `<table class="points-reseau troncons-reseau"><thead><tr><th>Tronçon</th><th>Pente</th><th>Ø mm</th></tr></thead><tbody>${lignes}</tbody></table>`;
 }
 
 /** Page « Implanter » : quel réseau, quelle ligne suivre (axe ou bords du fond de tranchée) et quelle altitude viser. */
@@ -144,6 +181,6 @@ export function htmlReseaux(e) {
   const onglet = (cle, titre) => `<button type="button" class="${e.vue === cle ? 'actif' : ''}" data-action="vue-reseaux" data-valeur="${cle}" aria-pressed="${e.vue === cle}">${titre}</button>`;
   return `<div class="ecran-reseaux">
     <div class="choix-segment-reseau" role="group" aria-label="Page">${onglet('creer', 'Créer')}${onglet('voir', 'Voir')}${onglet('implanter', 'Implanter')}</div>
-    ${e.vue === 'creer' ? htmlCreer(e.brouillon, e.surfaces) : e.vue === 'implanter' ? htmlImplanter(e) : htmlVoir(e)}
+    ${e.vue === 'creer' ? htmlCreer(e.brouillon, e.surfaces, e.types, e.nouveauType) : e.vue === 'implanter' ? htmlImplanter(e) : htmlVoir(e)}
   </div>`;
 }

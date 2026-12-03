@@ -14,7 +14,7 @@ import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { longueurCoupe, pointsPresDeCoupe, croisementsAvecLignes, lignesDeProfondeur, mesureDansCoupe } from '../topo/coupe.js';
 import { coupeVerticale } from '../topo/ifc.js';
-import { tuyauxSurCoupe, couleurDuType } from '../topo/reseau.js';
+import { tuyauxSurCoupe, couleurDuReseau } from '../topo/reseau.js';
 import { nouvelleCoupe, DISTANCES_POINTS, DISTANCE_POINTS_DEPART, PROFONDEURS } from './donnees.js';
 import { altitudeAUtiliser } from '../topo/altitude-reference.js';
 import { preparerDessinCoupe, coupeEnSvg, texteEchellesCoupe, couleurCoupe, EXAGERATIONS_COUPE } from './dessin.js';
@@ -292,7 +292,7 @@ export function creerFenetreCoupes(options) {
       return altitudeReference(ici.est, ici.nord);
     };
     const tuyaux = reseaux.length === 0 ? [] : tuyauxSurCoupe(reseaux, coupe.debut, coupe.fin, terrainEn)
-      .map((t) => ({ x: t.x, fe: t.fe, diametre: t.reseau.diametre, etirement: t.etirement, couleur: couleurDuType(t.reseau.type), forme: t.forme }));
+      .map((t) => ({ x: t.x, fe: t.fe, diametre: t.diametre ?? t.reseau.diametre, etirement: t.etirement, couleur: couleurDuReseau(t.reseau), forme: t.forme }));
     // Limites du cadastre : à plat (Z 0) dans le plan, donc posées sur la surface de référence.
     // 0.374.0 : chaque limite garde la couleur de son cadastre sur le plan.
     const limites = masques.has('cadastre') ? [] : obtenirLimites().flatMap((ligne) => croisementsAvecLignes([ligne], coupe.debut, coupe.fin)

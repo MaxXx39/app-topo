@@ -270,6 +270,15 @@ export function basculerFavori(liste, cle) {
   return { liste: [...liste, cle], refuse: false };
 }
 
+/**
+ * 0.414.0 (demande n° 71) : favoris comptés = ceux dont la tuile est montrée (appli masquée, ou absente de ce mode /
+ * cet appareil : son étoile ne se voit pas, elle ne doit pas prendre une des 4 places). cles = tuiles montrées.
+ */
+export function favorisVisibles(liste, cles) {
+  const montrees = new Set(cles);
+  return liste.filter((c) => montrees.has(c));
+}
+
 // --- Ordre des tuiles (0.157.0 : appui long sur une tuile pour la déplacer), gardé par tablette ---
 
 export const CLE_ORDRE = 'topo-ordre-applis';

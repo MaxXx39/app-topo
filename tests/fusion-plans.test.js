@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fusionnerPlans2d, fusionnerMaquettes, pointsCadastreEnPlus } from '../src/topo/fusion-plans.js';
+import { fusionnerPlans2d, fusionnerMaquettes, pointsCadastreEnPlus, nomsSansNumero } from '../src/topo/fusion-plans.js';
 import { lirePlanDxf } from '../src/topo/dxf-plan.js';
 import { dxfDuCadastre } from '../src/topo/cadastre.js';
 import { batimentsEnPlus, cleBatiment } from '../src/topo/batiments.js';
@@ -60,5 +60,27 @@ describe('export du cadastre sans les numéros (n° 62)', async () => {
     expect(sans.contenu.textes).toHaveLength(0);
     expect(sans.contenu.traits).toHaveLength(1);
     expect(plan.contenu.textes).toHaveLength(1);
+  });
+});
+
+describe('nomsSansNumero (n° 59, essai du 03.12)', () => {
+  it('enlève le numéro des anciens plans de bâtiments et du cadastre', () => {
+    const projet = {
+      leves: [{ id: 'c', nom: 'Cadastre 1', cadastre: true }],
+      plansDxf: [
+        { nom: 'Bâtiment Swisstopo 1', batiments: true, contenu: {} },
+        { nom: 'Bâtiment Swisstopo 1 (3D, toit réel)', batiments: true, contenu: { maquette: {} } },
+        { nom: 'Cadastre 1', cadastre: 'c', contenu: {} },
+      ],
+    };
+    expect(nomsSansNumero(projet)).toBe(true);
+    expect(projet.plansDxf.map((p) => p.nom)).toEqual(['Bâtiments', 'Bâtiments (3D, toit réel)', 'Cadastre']);
+    expect(projet.leves[0].nom).toBe('Cadastre');
+    expect(nomsSansNumero(projet)).toBe(false);
+  });
+  it('ne touche pas un nom déjà pris', () => {
+    const projet = { leves: [{ nom: 'Bâtiments' }], plansDxf: [{ nom: 'Bâtiment Swisstopo 2', batiments: true, contenu: {} }] };
+    expect(nomsSansNumero(projet)).toBe(false);
+    expect(projet.plansDxf[0].nom).toBe('Bâtiment Swisstopo 2');
   });
 });

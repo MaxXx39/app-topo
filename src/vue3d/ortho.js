@@ -92,3 +92,12 @@ async function assembler(tuiles, progres) {
   if (manquantes === tuiles.length) throw new Error('photo aérienne swisstopo indisponible (pas de connexion ?)');
   return { toile, emprise, manquantes };
 }
+
+/**
+ * Image d'un élément de la 3D (0.414.0, demande n° 67) : le choix de l'onglet Images s'il y en a un (même « Aucune » = '') ;
+ * sinon la photo aérienne d'office pour le terrain Swisstopo et les bâtiments swisstopo, rien pour le reste.
+ */
+export function imageDeLElement(e, images = {}) {
+  if (Object.hasOwn(images ?? {}, e.id)) return images[e.id] ?? '';
+  return e.swisstopo || e.batiments ? 'ortho' : '';
+}

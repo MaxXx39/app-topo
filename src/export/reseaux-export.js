@@ -5,14 +5,17 @@
 //   vers le point suivant (%, positive en montant vers la fin : pentesDesSegments de topo/reseau.js).
 // FE = fil d'eau = bas extérieur du tuyau (décision de l'utilisateur), tel qu'il est rangé dans le réseau.
 import { ecrireDxf, polyligne3D, texteCentre, nomDeCalque, texteAscii } from './dxf.js';
-import { pentesDesSegments } from '../topo/reseau.js';
+import { pentesDesSegments, diametreAuSommet } from '../topo/reseau.js';
 import { fixe3 } from '../topo/format.js';
 
 // Couleur DXF (ACI) de chaque type ; 7 (blanc / noir) pour les autres.
 const COULEURS_TYPES = { Drainage: 3, EU: 32, EC: 5, AEP: 4, Gaz: 2 };
 
 /** Texte du réseau écrit sur le plan : « EU 1 Ø 200 ». */
-const etiquette = (r) => `${r.nom}${r.diametre ? ` Ø ${r.diametre}` : ''}`;
+const etiquette = (r) => `${r.nom}${r.diametre ? ` Ø ${enMm(r.diametre)}` : ''}`;
+
+/** Diamètre en mm (0.414.0 : le réseau le garde en m ; un nombre déjà en mm, plus de 5, est laissé tel quel). */
+export const enMm = (d) => (Number.isFinite(d) && d > 0 ? Math.round(d < 5 ? d * 1000 : d) : '');
 
 /** Texte DXF R12 des réseaux [{ type, nom, diametre, sommets: [{ est, nord, fe }] }]. */
 export function dxfReseaux(reseaux) {
@@ -47,7 +50,7 @@ export function csvReseaux(reseaux) {
     sommets.forEach((s, i) => {
       if (i > 0) distance += Math.hypot(s.est - sommets[i - 1].est, s.nord - sommets[i - 1].nord);
       const pente = pentes[i];
-      lignes.push([champ(r.nom), champ(r.type), champ(r.diametre ?? ''), champ(s.nom ?? i + 1), nombre(s.est), nombre(s.nord), nombre(s.fe), nombre(distance), Number.isFinite(pente) ? pente.toFixed(2) : ''].join(';'));
+      lignes.push([champ(r.nom), champ(r.type), champ(enMm(diametreAuSommet(r, i)))  /* 0.414.0 (n° 66) : Ø du tronçon qui arrive au point */, champ(s.nom ?? i + 1), nombre(s.est), nombre(s.nord), nombre(s.fe), nombre(distance), Number.isFinite(pente) ? pente.toFixed(2) : ''].join(';'));
     });
   }
   return `${lignes.join('\r\n')}\r\n`;
