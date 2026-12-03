@@ -14,7 +14,7 @@ function demiTube(parent, r, L, mat, r2 = r) {
   return ajouter(parent, new THREE.LatheGeometry(pts, 14, Math.PI / 2, Math.PI), mat);
 }
 
-function creer({ couleur } = {}) {
+function creer({ couleur, depliee = false } = {}) {
   const g = new THREE.Group();
   const ZA = 4.25, ZR = -4.25; // pare-chocs avant, bout de la goulotte
   const kBlanc = couleur ?? '#f3f4f1', kBleu = '#3a62b0';
@@ -111,11 +111,19 @@ function creer({ couleur } = {}) {
   coque(bec, tranchesB, GR, { bouchons: false });
   coque(bec, [...tranchesB].reverse().map((s) => s.map(([x, y, z]) => [x * 0.96, y, -3.45 + (z + 3.45) * 0.96])), BET, { bouchons: false });
   // goulotte pivotante (droit vers l'arrière), rallonge repliée dessus, vérin de réglage
-  const go = groupe(g, 0, 1.96, -3.47, 'goulotte'); go.rotation.x = -(Math.PI / 2 + 0.44); // y local = le long de la goulotte, vers l'arrière et le bas
+  const go = groupe(g, 0, 1.96, -3.47, 'goulotte'); go.rotation.x = -(Math.PI / 2 + (depliee ? 0.2 : 0.44)); // y local = le long de la goulotte, vers l'arrière et le bas
   cylindre(go, 0.27, 0.05, N, 'y', 0, -0.02, -0.02, { seg: 20 }); // couronne de pivot
   demiTube(go, 0.24, 0.7, GR, 0.21);
-  const ra = groupe(go, 0, 0.7, 0.03, 'rallonge'); ra.rotation.x = Math.PI; // retournée sur la goulotte
-  demiTube(ra, 0.21, 0.62, GR, 0.19);
+  if (depliee) { // goulotte dépliée : 3 rallonges bout à bout jusqu'au sol, loin derrière (comme sur ton bloc)
+    for (let i = 0; i < 3; i++) {
+      const ra = groupe(go, 0, 0.7 + i * 2.3, 0, 'rallonge');
+      demiTube(ra, 0.21 - i * 0.012, 2.3, GR, 0.2 - i * 0.012);
+      for (const s of [-1, 1]) boite(ra, 0.03, 0.1, 0.1, N, s * 0.2, 0.02, 0.01, 0.006); // crochets d'assemblage
+    }
+  } else {
+    const ra = groupe(go, 0, 0.7, 0.03, 'rallonge'); ra.rotation.x = Math.PI; // retournée sur la goulotte
+    demiTube(ra, 0.21, 0.62, GR, 0.19);
+  }
   for (const s of [-1, 1]) { boite(go, 0.03, 0.1, 0.12, N, s * 0.22, 0.68, 0.01, 0.006); cylindre(go, 0.012, 0.06, MAT.acier, 'x', s * 0.22, 0.68, 0.015, { seg: 8 }); } // charnières
   barre(g, [0, 1.36, -3.56], [0, 1.9, -3.5], 0.09, N, { rond: true }); // colonne du pivot
   boite(g, 0.5, 0.08, 0.12, N, 0, 1.3, -3.6, 0.01);
@@ -149,3 +157,5 @@ export default {
   machine: 'Camion malaxeur à béton 8×4, cuve de 9 m³ blanche à bande bleue (porteur d\'après le Scania série P 8×4)',
   creer,
 };
+
+export const variantes = [{ plan2D: 'bloc', cle: 'base:Camion toupie (goulotte dépliée)', machine: 'Camion toupie 8×4 (même camion), goulotte dépliée avec 3 rallonges jusqu\'au sol', creer: (o = {}) => creer({ ...o, depliee: true }) }];

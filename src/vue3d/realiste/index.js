@@ -13,7 +13,7 @@ import benneDechets, { variantes as bennes } from './modeles/benne-dechets.js';
 import bobineCable from './modeles/bobine-cable.js';
 import camionBenne, { variantes as camionsBenne } from './modeles/camion-benne.js';
 import camionCiterne, { variantes as camionsCiterne } from './modeles/camion-citerne.js';
-import camionToupie from './modeles/camion-toupie.js';
+import camionToupie, { variantes as toupies } from './modeles/camion-toupie.js';
 import chargeuse from './modeles/chargeuse.js';
 import compacteurPneus from './modeles/compacteur-pneus.js';
 import compacteur2t from './modeles/compacteur-2t.js';
@@ -38,11 +38,12 @@ import paletteParpaings from './modeles/palette-parpaings.js';
 import pelle20t, { variantes as pelles } from './modeles/pelle-20t.js';
 import raboteuse, { variantes as raboteuses } from './modeles/raboteuse.js';
 import siloCiment from './modeles/silo-ciment.js';
+import tracteurBenne from './modeles/tracteur-benne.js';
 import voiture, { variantes as voitures } from './modeles/voiture.js';
 import wc from './modeles/wc.js';
 
 export const MODELES_REALISTES = [arbreFeuillu, barriereLattes, baseVieBureau, benneBeton, benneDechets, bobineCable, camionBenne, camionToupie, chargeuse, compacteurPneus, compacteurTandem, cone, dumper, feuChantier, fourgonBenne, grueTour, manuscop, matEclairage, miniPelle5t, paletteParpaings, pelle20t, siloCiment, voiture, wc,
-  ...voitures, ...camionsBenne, ...dumpers, ...bennes, ...conteneurs, ...compacteurs, compacteurMonocylindre, compacteur2t, ...pelles, dumperChenille, niveleuse, finisseur, ...finisseurs, raboteuse, ...raboteuses, nacelle, ...nacelles, elevateurCiseaux, compresseur, betonniere, camionCiterne, ...camionsCiterne]; // variantes d'un même modèle (lot 2)
+  ...voitures, ...camionsBenne, ...dumpers, ...bennes, ...conteneurs, ...compacteurs, compacteurMonocylindre, compacteur2t, ...pelles, dumperChenille, niveleuse, finisseur, ...finisseurs, raboteuse, ...raboteuses, nacelle, ...nacelles, elevateurCiseaux, compresseur, betonniere, camionCiterne, ...camionsCiterne, ...toupies, tracteurBenne]; // variantes d'un même modèle (lot 2)
 
 /** Modèle réaliste d'une clé de symbole, ou null. */
 export const modeleRealiste = (cle) => MODELES_REALISTES.find((m) => m.cle === cle) ?? null;
