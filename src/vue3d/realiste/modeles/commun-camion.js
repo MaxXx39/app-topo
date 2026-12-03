@@ -111,38 +111,40 @@ export function cabineCamion(parent, zAvant, couleur) {
  * zAvant : pare-chocs ; zArriere : bout du châssis. garde-boue arrière : 'arc' (benne) ou 'plat' (toupie). couleurJante : matière.
  * Renvoie { essieux: [z1, z2, z3, z4], haut: hauteur du dessus des longerons }.
  */
-export function chassis8x4(parent, zAvant, zArriere, { gardeBoue = 'arc', couleurGardeBoue = MAT.plastique } = {}) {
+export function chassis8x4(parent, zAvant, zArriere, { gardeBoue = 'arc', couleurGardeBoue = MAT.plastique, essieu2 = true, ponts = [5.75, 7.12] } = {}) {
+  // essieu2 : faux = un seul essieu avant (camion 6×4 ou 4×2) ; ponts : distances du pare-chocs aux ponts arrière (1 ou 2)
   const g = groupe(parent, 0, 0, 0, 'chassis');
   const N = MAT.chassis, R = 0.54, H = 1.02;
-  const z1 = zAvant - 1.45, z2 = zAvant - 3.4, z3 = zAvant - 5.75, z4 = zAvant - 7.12;
+  const z1 = zAvant - 1.45, z2 = zAvant - 3.4, z3 = zAvant - ponts[0], z4 = zAvant - ponts[ponts.length - 1];
+  const av = essieu2 ? [z1, z2] : [z1], ar = z3 === z4 ? [z3] : [z3, z4];
   // longerons en U et traverses
   for (const s of [-1, 1]) boite(g, 0.08, 0.28, zAvant - 0.5 - zArriere, N, s * 0.4, H - 0.14, (zAvant - 0.5 + zArriere) / 2, 0.01);
   for (const z of [zAvant - 0.9, z1 - 0.9, z2 - 0.8, (z2 + z3) / 2, z3 + 0.68, z4 - 0.7, zArriere + 0.1]) boite(g, 0.74, 0.2, 0.09, N, 0, H - 0.15, z, 0.01);
   // essieux avant (poutres), amortisseurs, lames
-  for (const z of [z1, z2]) {
+  for (const z of av) {
     boite(g, 1.9, 0.12, 0.14, N, 0, R - 0.02, z, 0.03);
     for (const s of [-1, 1]) { boite(g, 0.09, 0.1, 1.5, N, s * 0.48, R + 0.14, z, 0.02); barre(g, [s * 0.62, R + 0.05, z + 0.2], [s * 0.5, H - 0.05, z + 0.32], 0.07, MAT.acierSombre, { rond: true }); }
   }
   // ponts arrière : carter rond, trompettes, arbre de transmission, balancier
-  for (const z of [z3, z4]) {
+  for (const z of ar) {
     cylindre(g, 0.09, 1.6, N, 'x', 0, R, z, { seg: 14 });
     sphere(g, 0.26, N, 0, R, z, { ez: 1.05, seg: 16 });
   }
   cylindre(g, 0.055, z2 - 0.4 - z3, MAT.acierSombre, 'z', 0, R + 0.1, (z2 - 0.4 + z3) / 2, { seg: 10 });
-  cylindre(g, 0.05, z3 - z4, MAT.acierSombre, 'z', 0, R + 0.05, (z3 + z4) / 2, { seg: 10 });
+  if (z3 !== z4) cylindre(g, 0.05, z3 - z4, MAT.acierSombre, 'z', 0, R + 0.05, (z3 + z4) / 2, { seg: 10 });
   for (const s of [-1, 1]) { boite(g, 0.1, 0.16, 1.5, N, s * 0.52, R + 0.2, (z3 + z4) / 2, 0.03); boite(g, 0.14, 0.3, 0.24, N, s * 0.52, H - 0.3, (z3 + z4) / 2, 0.03); }
   // roues
   for (const s of [-1, 1]) {
-    for (const z of [z1, z2]) roue(g, R, 0.315, s * 1.09, z, { cote: s, sculpture: 'route', jante: 'camion' });
-    for (const z of [z3, z4]) roue(g, R, 0.3, s * 0.92, z, { cote: s, sculpture: 'route', jante: 'creuse', jumelee: true });
+    for (const z of av) roue(g, R, 0.315, s * 1.09, z, { cote: s, sculpture: 'route', jante: 'camion' });
+    for (const z of ar) roue(g, R, 0.3, s * 0.92, z, { cote: s, sculpture: 'route', jante: 'creuse', jumelee: true });
   }
   // garde-boue du 2e essieu et des essieux arrière
   for (const s of [-1, 1]) {
-    profil(g, arcEpais(z2, R, 0.6, 0.64, 15, 165), 0.38, couleurGardeBoue, { x: s * 1.06, arrondi: 0.01 });
-    if (gardeBoue === 'arc') for (const z of [z3, z4]) profil(g, arcEpais(z, R, 0.6, 0.64, z === z3 ? 60 : 12, z === z3 ? 168 : 120), 0.66, couleurGardeBoue, { x: s * 0.92, arrondi: 0.01 });
+    if (essieu2) profil(g, arcEpais(z2, R, 0.6, 0.64, 15, 165), 0.38, couleurGardeBoue, { x: s * 1.06, arrondi: 0.01 });
+    if (gardeBoue === 'arc') for (const z of ar) profil(g, arcEpais(z, R, 0.6, 0.64, ar.length === 1 ? 12 : z === z3 ? 60 : 12, z === z3 ? 168 : 120), 0.66, couleurGardeBoue, { x: s * 0.92, arrondi: 0.01 });
     else profil(g, [[z3 + 0.72, R - 0.1], [z3 + 0.62, R + 0.55], [z3 + 0.45, R + 0.66], [z4 - 0.45, R + 0.66], [z4 - 0.62, R + 0.55], [z4 - 0.72, R - 0.1], [z4 - 0.68, R - 0.1], [z4 - 0.58, R + 0.52], [z4 - 0.43, R + 0.62], [z3 + 0.43, R + 0.62], [z3 + 0.58, R + 0.52], [z3 + 0.68, R - 0.1]], 0.68, couleurGardeBoue, { x: s * 0.92, arrondi: 0.01 });
     boite(g, 0.62, 0.34, 0.02, MAT.caoutchouc, s * 0.92, 0.36, z4 - 0.7, 0.004); // bavette arrière
-    boite(g, 0.38, 0.3, 0.02, MAT.caoutchouc, s * 1.06, 0.38, z2 - 0.66, 0.004);
+    if (essieu2) boite(g, 0.38, 0.3, 0.02, MAT.caoutchouc, s * 1.06, 0.38, z2 - 0.66, 0.004);
   }
   // entre le 2e essieu et le pont : réservoir (à droite, x < 0), pot d'échappement et AdBlue (à gauche)
   const zm = (z2 + z3) / 2;
