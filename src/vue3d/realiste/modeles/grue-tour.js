@@ -536,6 +536,7 @@ function creer({ couleur = COULEUR_PERRIN, pose = null } = {}) {
 }
 
 export default {
+  plan2D: 'a-decider', 
   cle: 'grue:fiche:liebherr-172-ecb',
   machine: 'Grue à tour à flèche plate, type Liebherr 172 EC-B 8 : cotes de la fiche technique (flèche, mât, contre-flèche, contrepoids, hauteur sous crochet)',
   creer,

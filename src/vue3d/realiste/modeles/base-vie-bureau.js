@@ -205,6 +205,7 @@ function creer({ couleur = BLEU_CONTENEUR } = {}) {
 }
 
 export default {
+  plan2D: 'nouveau+texte', 
   cle: 'base:Base Vie Bureau',
   machine: 'Conteneur de bureau de chantier 20 pieds (type Containex / Condecta), 6,04 × 2,47 m, haut de 2,59 m',
   creer,

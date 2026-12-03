@@ -93,6 +93,7 @@ function creer({ couleur = BLEU_WC } = {}) {
 }
 
 export default {
+  plan2D: 'bloc', 
   cle: 'base:WC homme / femme',
   machine: 'Cabine WC mobile de chantier en plastique moulé (type Toi Toi), 1,20 × 1,20 m, haute de 2,3 m',
   creer,

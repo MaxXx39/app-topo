@@ -144,6 +144,7 @@ function creer({ couleur = GRIS_SILO } = {}) {
 }
 
 export default {
+  plan2D: 'nouveau', 
   cle: 'base:Silo à ciment',
   machine: 'Silo à ciment vertical de chantier d\'environ 22 m³ (Ø 2,60 m, haut de 7 m, 8 m avec le garde-corps), sur dalle de 3,70 m',
   creer,

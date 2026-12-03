@@ -74,6 +74,7 @@ function creer({ couleur } = {}) {
 }
 
 export default {
+  plan2D: 'nouveau', 
   cle: 'base:Camion Benne Vide',
   machine: 'Camion benne 8×4 à benne en acier (d\'après le Scania série P 8×4), vide',
   creer,

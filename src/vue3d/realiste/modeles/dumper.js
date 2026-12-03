@@ -119,6 +119,7 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
 }
 
 export default {
+  plan2D: 'bloc', 
   cle: 'base:Dumper Vide',
   machine: 'Dumper articulé de 5 t (type Wacker Neuson DW50), benne vide, aux dimensions de ton bloc',
   creer,

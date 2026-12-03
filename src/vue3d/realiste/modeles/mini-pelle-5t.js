@@ -34,12 +34,12 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
 
   // lame de remblayage (devant) : tôle cintrée, bras, vérin
   const lame = groupe(g, 0, 0, 0, 'lame');
-  profil(lame, [[0.6, 0.0], [0.67, 0.0], [0.7, 0.08], [0.69, 0.24], [0.64, 0.38], [0.6, 0.42], [0.57, 0.42], [0.57, 0.36], [0.62, 0.24], [0.63, 0.1]], 1.96, J, { arrondi: 0.01 });
+  profil(lame, [[0.6, 0.0], [0.67, 0.0], [0.7, 0.08], [0.69, 0.24], [0.64, 0.38], [0.6, 0.42], [0.57, 0.42], [0.57, 0.36], [0.62, 0.24], [0.63, 0.1]], 1.96, N, { arrondi: 0.01 });
   boite(lame, 1.96, 0.03, 0.09, MAT.acier, 0, 0.018, 0.665, 0.004); // lame d'usure
   for (const s of [-1, 1]) {
-    boite(lame, 0.03, 0.4, 0.14, J, s * 0.965, 0.21, 0.63, 0.006); // joues
+    boite(lame, 0.03, 0.4, 0.14, N, s * 0.965, 0.21, 0.63, 0.006); // joues
     profil(lame, [[-0.42, 0.28], [-0.3, 0.4], [0.6, 0.3], [0.6, 0.1], [0.3, 0.1]], 0.07, N, { x: s * 0.44, arrondi: 0.015 }); // bras
-    boite(lame, 0.07, 0.2, 0.05, J, s * 0.44, 0.22, 0.585, 0.008);
+    boite(lame, 0.07, 0.2, 0.05, N, s * 0.44, 0.22, 0.585, 0.008);
   }
   boite(lame, 0.95, 0.07, 0.07, N, 0, 0.26, 0.3, 0.015); // entretoise des bras
   verin(lame, [0, 0.5, -0.38], [0, 0.3, 0.56], 0.045, N, { part: 0.5 });
@@ -139,6 +139,7 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
 }
 
 export default {
+  plan2D: 'nouveau', 
   cle: 'base:Pelle Chenille 5t',
   machine: 'Mini-pelle de 5 t (type Kubota U55), aux dimensions de ton bloc',
   creer,

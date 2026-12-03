@@ -22,4 +22,4 @@ function creer({ couleur = '#a9a8a2' } = {}) {
   return patiner(g, { hauteur: 0.4, force: 0.5 });
 }
 
-export default { cle: 'base:Palette de parpaings', machine: 'Palette de blocs de béton creux 50 × 20 × 20 cm', creer };
+export default { plan2D: 'nouveau', cle: 'base:Palette de parpaings', machine: 'Palette de blocs de béton creux 50 × 20 × 20 cm', creer };

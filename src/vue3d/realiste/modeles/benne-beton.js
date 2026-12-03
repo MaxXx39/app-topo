@@ -20,4 +20,4 @@ function creer({ couleur = '#e2e2dc' } = {}) {
   return patiner(g, { hauteur: 1.6, force: 0.7 });
 }
 
-export default { cle: 'base:Benne à béton (grue)', machine: 'Benne à béton de grue de 1 m³, debout, avec goulotte', creer };
+export default { plan2D: 'bloc', cle: 'base:Benne à béton (grue)', machine: 'Benne à béton de grue de 1 m³, debout, avec goulotte', creer };

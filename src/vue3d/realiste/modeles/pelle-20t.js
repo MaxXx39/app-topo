@@ -134,6 +134,7 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
 }
 
 export default {
+  plan2D: 'nouveau', 
   cle: 'base:Pelle Chenille 20T',
   machine: 'Pelle sur chenilles de 20 à 22 t (type Cat 320), ramenée aux dimensions de ton bloc',
   creer,

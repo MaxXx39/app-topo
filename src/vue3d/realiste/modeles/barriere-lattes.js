@@ -21,7 +21,7 @@ function creer() {
   for (const [i, y] of [[0, 0.58], [1, 0.9]]) {
     const l = groupe(g, 0, y, 0.045);
     boite(l, 1.996, 0.2, 0.026, PVC, 0, 0, -0.004, 0.008).userData.plan = false;
-    for (let k = 0; k < 8; k++) boite(l, 0.249, 0.192, 0.008, (k + i) % 2 ? B : R, -0.875 + k * 0.25, 0, 0.012, 0.002);
+    for (let k = 0; k < 8; k++) boite(l, 0.249, 0.192, 0.008, k % 2 ? B : R, -0.875 + k * 0.25, 0, 0.012, 0.002);
     for (const s of [-1, 1]) boite(l, 0.012, 0.204, 0.034, MAT.plastique, s * 0.996, 0, -0.004, 0.004).userData.plan = false; // bouchons
   }
   for (const s of [-1, 1]) {
@@ -53,6 +53,7 @@ function creer() {
 }
 
 export default {
+  plan2D: 'bloc', 
   cle: 'base:Barrière suisse 2 lattes rouge et blanc',
   machine: 'Barrière de chantier à 2 lattes PVC rouge / blanc de 2,00 m, montants galvanisés, pieds caoutchouc, lampe orange',
   vue2D: 'face',

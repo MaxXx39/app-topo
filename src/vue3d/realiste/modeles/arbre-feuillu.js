@@ -25,4 +25,4 @@ export function creerArbre({ diametre = 8, hauteur = null, verts = ['#4d8f3a', '
   return patiner(g, { hauteur: 0.5, force: 0.1 });
 }
 
-export default { cle: 'dyn:arbre:feuillu:vert', machine: 'Arbre feuillu, couronne de 8 m', creer: () => creerArbre() };
+export default { plan2D: 'bloc', cle: 'dyn:arbre:feuillu:vert', machine: 'Arbre feuillu, couronne de 8 m', creer: () => creerArbre() };

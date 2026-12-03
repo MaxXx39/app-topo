@@ -78,6 +78,7 @@ function creer({ couleur = ORANGE_BENNE } = {}) {
 }
 
 export default {
+  plan2D: 'nouveau+texte', 
   cle: 'base:Benne à déchets',
   machine: 'Benne multibenne de 7 m³ (benne à chaînes pour camion multibenne), 3,50 × 1,75 m, haute de 1,45 m',
   creer,

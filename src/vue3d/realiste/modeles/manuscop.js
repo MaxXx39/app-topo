@@ -46,4 +46,4 @@ function creer({ couleur = '#c8102e' } = {}) {
   return patiner(g, { hauteur: 1.3, force: 0.4 });
 }
 
-export default { cle: 'base:Manuscop (télescopique rotatif)', machine: 'Chariot télescopique rotatif (type Manitou MRT 2660), stabilisateurs sortis, aux dimensions de ton bloc', creer };
+export default { plan2D: 'bloc', cle: 'base:Manuscop (télescopique rotatif)', machine: 'Chariot télescopique rotatif (type Manitou MRT 2660), stabilisateurs sortis, aux dimensions de ton bloc', creer };

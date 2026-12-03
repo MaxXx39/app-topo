@@ -91,6 +91,7 @@ function creer({ couleur = '#f2c300' } = {}) {
 }
 
 export default {
+  plan2D: 'bloc', 
   cle: 'base:Feu de chantier',
   machine: 'Feu tricolore de chantier mobile à LED sur chariot-batterie (matériel de location courant)',
   vue2D: 'face',

@@ -84,6 +84,7 @@ function creer() {
 }
 
 export default {
+  plan2D: 'nouveau', 
   cle: 'base:Bobine de câble',
   machine: 'Touret de câble en bois Ø 1,70 m, câble électrique noir, calé par des coins en bois',
   creer,

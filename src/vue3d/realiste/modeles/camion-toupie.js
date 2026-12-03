@@ -144,6 +144,7 @@ function creer({ couleur } = {}) {
 }
 
 export default {
+  plan2D: 'nouveau', 
   cle: 'base:Camion Toupie',
   machine: 'Camion malaxeur à béton 8×4, cuve de 9 m³ blanche à bande bleue (porteur d\'après le Scania série P 8×4)',
   creer,

@@ -135,6 +135,7 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
 }
 
 export default {
+  plan2D: 'nouveau', 
   cle: 'base:Chargeuse',
   avant: [1, 0, 0], // la machine regarde vers +x (bloc dessiné couché) : utile pour choisir les angles de vue
   machine: 'Chargeuse sur pneus compacte articulée (type Liebherr L 506 / Volvo L30), aux dimensions de ton bloc',

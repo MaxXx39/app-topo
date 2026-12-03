@@ -29,6 +29,7 @@ function creer({ couleur = '#f2590c' } = {}) {
 }
 
 export default {
+  plan2D: 'bloc', 
   cle: 'base:Cône',
   machine: 'Cône de signalisation de 75 cm, socle en caoutchouc recyclé, 2 bandes rétroréfléchissantes',
   creer,

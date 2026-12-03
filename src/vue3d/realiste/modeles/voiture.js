@@ -136,6 +136,7 @@ export function creerVoiture({ couleur = '#8a9096' } = {}) {
 }
 
 export default {
+  plan2D: 'bloc', 
   cle: 'base:Voiture Grise',
   machine: 'Citadine 5 portes (type Renault Clio), sans logo',
   creer: ({ couleur } = {}) => creerVoiture({ couleur: couleur ?? '#8a9096' }),
