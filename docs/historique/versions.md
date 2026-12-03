@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.410.0 — Icône de l'accroche Manuel : doigt qui pointe (demande n° 54)
+
+- **Accroche « Manuel »** (Implanter, et Calage de plans) : un doigt qui pointe, avec un repère orange au bout (choix B du 03.12). Avant : une main, la même que la main Drive de l'en-tête. La poignée de la loupe garde sa main (elle sert à déplacer la loupe).
+- Essai d'écran ajouté dans `chef-equipe.ecran.js`.
+
 ## 0.409.0 — Altitude en Base, Plans calés dans Exporter, textes d'un détail, cartouche A4 (demandes n° 44, 49, 57, 58) ; bulles Base à valider (n° 46)
 
 - **Implanter en Base** (n° 49) : l'altitude du point à implanter (et l'altitude cible) se lit mais ne se change plus (champ figé, `altitudeFigee` dans `leve/ecran.js`).

@@ -97,3 +97,15 @@ test('Mesure rapide : « Tout effacer » demande avant de vider, « ↶ Retirer 
   await expect(effacer).toBeDisabled();
   expect(erreurs).toEqual([]);
 });
+
+test('Implanter : accroche Manuel = doigt qui pointe (n° 54)', async ({ page }) => {
+  const erreurs = await ouvrirTopo(page, { appli: 'android', mode: 'intermediaire' });
+  await page.locator('.tuile-appli[data-appli="implanter"]').click();
+  await page.waitForTimeout(800);
+  const manuel = page.locator('.bouton-accroche[data-valeur="manuel"]').first();
+  await expect(manuel).toBeVisible();
+  // doigt (ongle orange en haut), plus la main de Drive
+  await expect(manuel.locator('circle.repere')).toHaveCount(1);
+  if (process.env.IMAGES) await manuel.locator('..').screenshot({ path: `${process.env.IMAGES}/manuel.png` });
+  expect(erreurs).toEqual([]);
+});

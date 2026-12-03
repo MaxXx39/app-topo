@@ -116,7 +116,8 @@ function pointTouche(candidat) {
 }
 
 // Main de l'accroche « Manuel » (0.130.0).
-const MAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0" /><path d="M14 10V4a2 2 0 0 0-4 0v2" /><path d="M10 10.5V6a2 2 0 0 0-4 0v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></svg>';
+// 0.410.0 (n° 54) : accroche Manuel = doigt qui pointe (avant : main, comme celle de Drive)
+const MAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21v-3.5L5.6 14a1.6 1.6 0 0 1 2.3-2.2L10 13.6V5.5a1.5 1.5 0 0 1 3 0v5.2l4.6.9a2 2 0 0 1 1.6 2.2L18.6 18c-.2 1.7-1.1 3-2.6 3Z" fill="#ffffff" /><path d="M5 3.5h4M7 1.5v4" stroke="#b45309" stroke-width="1.6" /><circle class="repere" cx="11.5" cy="2.2" r="1.2" /></svg>';
 // Zooms de la loupe proposés.
 export const ZOOMS_LOUPE = [2, 4, 8];
 
