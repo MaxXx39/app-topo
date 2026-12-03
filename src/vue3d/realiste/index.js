@@ -2,7 +2,8 @@
 // Chaque modèle : { cle (clé du symbole de la bibliothèque), machine (la vraie machine copiée, écrite sur la planche),
 // vue2D ('dessus' par défaut, 'face' pour les panneaux dessinés de face), creer({ couleur }) → THREE.Group }.
 // plan2D (choix de l'utilisateur le 03.12) : 'bloc' = on garde son 2D, 'nouveau' = le 2D en traits tiré du 3D, 'nouveau+texte' = le
-// nouveau 2D avec le texte de son bloc, 'a-decider'. Jamais le 2D « en image ».
+// nouveau 2D avec le texte de son bloc, 'les-deux' = deux blocs identiques dans la bibliothèque,
+// l'un avec son 2D, l'autre avec le nouveau (grue, décision du 03.12). Jamais le 2D « en image ».
 // PAS ENCORE BRANCHÉ dans l'appli : à valider d'abord sur les planches (outils-dev/planches-realistes).
 import arbreFeuillu from './modeles/arbre-feuillu.js';
 import barriereLattes from './modeles/barriere-lattes.js';
