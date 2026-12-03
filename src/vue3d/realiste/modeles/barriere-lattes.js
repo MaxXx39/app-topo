@@ -14,7 +14,7 @@ function creer() {
   const B = peinture('#f3f3ee', { rugosite: 0.32, vernis: 0.55, carte: texReflechissant(4, 3) });
   const PVC = peinture('#e6e6e0', { rugosite: 0.5, vernis: 0.2, carte: texUsure(21, { griffes: 50 }) });
   const N = peinture('#1d1e20', { rugosite: 0.88, vernis: 0, genre2D: 'caoutchouc', salete: 0.05, carte: texUsure(5, { griffes: 30 }) });
-  const JA = peinture('#f2c300', { rugosite: 0.45, vernis: 0.3, carte: texUsure(9) });
+  const JA = peinture('#f2c300', { rugosite: 0.45, vernis: 0.3, carte: texUsure(9, { griffes: 40, taches: 3 }) });
   const XM = 0.8; // montants à ± 0,80 m
 
   // lattes : profilé PVC creux (dos blanc) et, devant, 8 champs rouges / blancs de 25 cm
@@ -46,7 +46,7 @@ function creer() {
   boite(la, 0.16, 0.1, 0.085, JA, 0, 0.09, 0, 0.018);
   cylindre(la, 0.092, 0.07, JA, 'z', 0, 0.225, 0, { seg: 28 });
   for (const sz of [-1, 1]) {
-    revolution(la, [[0.0, 0.016], [0.045, 0.012], [0.074, 0.0], [0.08, -0.006]], MAT.clignotant, 'z', 0, 0.225, sz * 0.036, 24).rotation.x = sz > 0 ? Math.PI / 2 : -Math.PI / 2;
+    revolution(la, [[0.082, -0.004], [0.074, 0.004], [0.045, 0.016], [0.0, 0.02]], MAT.clignotant, 'z', 0, 0.225, sz * 0.034, 24).rotation.x = sz > 0 ? Math.PI / 2 : -Math.PI / 2;
   }
   sphere(la, 0.012, MAT.plastique, 0.06, 0.145, 0.044, { seg: 8 }); // interrupteur
   return patiner(g, { hauteur: 0.5, force: 0.5 });

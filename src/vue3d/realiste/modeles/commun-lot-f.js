@@ -54,3 +54,23 @@ export function branche(parent, a, b, r0, r1, mat, seg = 8) {
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
   return m;
 }
+
+/** Bois brut de sciage (planches de touret, de palette) : fil le long de u, nœuds, taches grises. tourne : fil le long de v. */
+export function texBoisBrut(graine = 1, tourne = false) {
+  const t = texture(`boisBrut|${graine}`, 256, 256, (g, l, h) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, l, h);
+    const r = suite(graine * 7 + 1);
+    for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(90,86,80,${0.05 + r() * 0.08})`; g.fillRect(0, r() * h, l, 10 + r() * 40); }
+    for (let i = 0; i < 320; i++) {
+      g.strokeStyle = `rgba(${80 + r() * 60},${52 + r() * 40},${26 + r() * 20},${0.07 + r() * 0.16})`;
+      g.lineWidth = 0.5 + r() * 1.5;
+      const y = r() * h;
+      g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(l * 0.3, y + (r() - 0.5) * 7, l * 0.7, y + (r() - 0.5) * 7, l, y); g.stroke();
+    }
+    for (let i = 0; i < 4; i++) { const x = r() * l, y = r() * h; g.fillStyle = 'rgba(70,44,22,0.4)'; g.beginPath(); g.ellipse(x, y, 5 + r() * 5, 2.5 + r() * 2, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(70,44,22,0.25)'; g.beginPath(); g.ellipse(x, y, 11, 5, 0, 0, 7); g.stroke(); }
+  }, { repeter: true });
+  if (!t || !tourne) return t;
+  const cle = `${t.uuid}|tourne`;
+  if (!repetees.has(cle)) { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.rotation = Math.PI / 2; c.needsUpdate = true; repetees.set(cle, c); }
+  return repetees.get(cle);
+}

@@ -40,6 +40,7 @@ export function cabineCamion(parent, zAvant, couleur) {
   coque(g, [tranche(2.6, zf - 0.27, zr, L - 0.06, 0.16), tranche(2.72, zf - 0.3, zr, L - 0.04, 0.17), tranche(2.88, zf - 0.38, zr + 0.03, L - 0.12, 0.2), tranche(2.95, zf - 0.55, zr + 0.12, L - 0.4, 0.22)], C);
   boite(g, L - 0.06, 0.86, 0.06, C, 0, 2.19, zr + 0.03, 0.02); // paroi arrière
   boite(g, 0.5, 0.34, 0.01, MAT.verre, 0, 2.25, zr - 0.004, 0.002).castShadow = false; // petite lunette arrière
+  const gb = groupe(g, 0, 0, 0, 'garde-boue avant');
   for (const s of [-1, 1]) {
     barre(g, [s * (L / 2 - 0.09), 1.76, zf - 0.06], [s * (L / 2 - 0.12), 2.62, zf - 0.31], 0.11, C); // montant de pare-brise
     barre(g, [s * (L / 2 - 0.05), 1.76, zr + 0.06], [s * (L / 2 - 0.07), 2.62, zr + 0.06], 0.11, C); // montant arrière
@@ -52,8 +53,8 @@ export function cabineCamion(parent, zAvant, couleur) {
     boite(g, 0.025, 0.035, 0.16, N, s * (L / 2 + 0.012), 1.55, zf - 1.0, 0.008);
     boite(g, 0.012, 0.06, 1.7, CF, s * (L / 2 + 0.003), 1.32, zf - 1.0, 0.004); // baguette de flanc
     // garde-boue avant (arc en plastique) au-dessus de la roue
-    profil(g, arcEpais(zAvant - 1.45, 0.54, 0.6, 0.66, 5, 178), 0.4, N, { x: s * 1.05, arrondi: 0.01 });
-    boite(g, 0.38, 0.3, 0.02, MAT.caoutchouc, s * 1.05, 0.36, zAvant - 2.1, 0.004); // bavette
+    profil(gb, arcEpais(zAvant - 1.45, 0.54, 0.6, 0.66, 5, 178), 0.4, N, { x: s * 1.05, arrondi: 0.01 });
+    boite(gb, 0.38, 0.3, 0.02, MAT.caoutchouc, s * 1.05, 0.36, zAvant - 2.1, 0.004); // bavette
   }
   // pare-brise incliné + pare-soleil + essuie-glaces
   { const a = Math.atan2(0.25, 0.84);
@@ -62,33 +63,45 @@ export function cabineCamion(parent, zAvant, couleur) {
     for (const x of [-0.5, 0.45]) { barre(g, [x, 1.82, zf - 0.02], [x + 0.42, 2.25, zf - 0.14], 0.02, N, { rond: true }); cylindre(g, 0.03, 0.04, N, 'z', x, 1.82, zf - 0.01, { seg: 10 }); }
   }
   // face avant : calandre à lamelles, panneau haut, pare-chocs, phares
-  boite(g, 1.9, 0.62, 0.03, MAT.ombre, 0, 1.3, zf + 0.008, 0.01);
-  for (let i = 0; i < 5; i++) boite(g, 1.86 - (i > 3 ? 0.1 : 0), 0.075, 0.05, G, 0, 1.06 + i * 0.12, zf + 0.03, 0.02);
-  boite(g, 2.0, 0.14, 0.035, CF, 0, 1.69, zf + 0.012, 0.012); // bandeau au-dessus de la calandre
-  boite(g, 0.5, 0.012, 0.012, N, 0, 1.69, zf + 0.032, 0.002);
+  const ca = groupe(g, 0, 0, 0, 'calandre');
+  boite(ca, 1.9, 0.62, 0.03, MAT.ombre, 0, 1.3, zf + 0.008, 0.01);
+  for (let i = 0; i < 5; i++) boite(ca, 1.86 - (i > 3 ? 0.1 : 0), 0.075, 0.05, G, 0, 1.06 + i * 0.12, zf + 0.03, 0.02);
+  boite(ca, 2.0, 0.14, 0.035, CF, 0, 1.69, zf + 0.012, 0.012); // bandeau au-dessus de la calandre
+  boite(ca, 0.5, 0.012, 0.012, N, 0, 1.69, zf + 0.032, 0.002);
+  // pare-chocs en acier gris : blocs de phares dans les coins, prise d'air basse, marche centrale, plaque
   const pc = groupe(g, 0, 0, 0, 'pare-chocs');
-  dessus(pc, [[-1.25, zAvant - 0.42], [-1.25, zAvant - 0.1], [-1.1, zAvant], [1.1, zAvant], [1.25, zAvant - 0.1], [1.25, zAvant - 0.42]], 0.42, G, { y: 0.5, arrondi: 0.03 });
-  boite(pc, 2.3, 0.14, 0.2, N, 0, 0.42, zAvant - 0.18, 0.03); // bas de pare-chocs
+  const zp = zAvant - 0.04; // face du pare-chocs (son arrondi ajoute 3 cm)
+  dessus(pc, [[-1.21, zAvant - 0.42], [-1.21, zp - 0.13], [-1.07, zp], [1.07, zp], [1.21, zp - 0.13], [1.21, zAvant - 0.42]], 0.4, G, { y: 0.5, arrondi: 0.03 });
+  boite(pc, 2.3, 0.14, 0.2, N, 0, 0.42, zAvant - 0.2, 0.03); // bas de pare-chocs
+  boite(pc, 1.0, 0.025, 0.2, toleLarmee('#4a4e52'), 0, 0.915, zAvant - 0.13, 0.005); // marche centrale (pour laver le pare-brise)
+  boite(pc, 0.96, 0.1, 0.02, MAT.ombre, 0, 0.8, zAvant - 0.012, 0.004); // prise d'air basse
+  for (const y of [0.78, 0.82]) boite(pc, 0.94, 0.012, 0.02, N, 0, y, zAvant - 0.006, 0.002);
   for (const s of [-1, 1]) {
-    boite(pc, 0.34, 0.17, 0.03, MAT.phare, s * 0.92, 0.76, zAvant + 0.005, 0.01); // phare
-    boite(pc, 0.4, 0.23, 0.02, N, s * 0.92, 0.76, zAvant - 0.004, 0.012);
-    boite(pc, 0.12, 0.09, 0.03, MAT.clignotant, s * 1.17, 0.76, zAvant - 0.045, 0.01).rotation.y = s * 0.6;
-    cylindre(pc, 0.055, 0.03, MAT.phare, 'z', s * 0.6, 0.6, zAvant + 0.002, { seg: 14 }); // antibrouillard
-    boite(pc, 0.1, 0.04, 0.012, MAT.clignotant, s * 1.1, 2.84, zf - 0.37, 0.004); // feu de gabarit du toit
+    boite(pc, 0.44, 0.26, 0.03, N, s * 0.82, 0.72, zAvant - 0.008, 0.012); // bloc optique
+    for (const dx of [-0.1, 0.1]) { cylindre(pc, 0.085, 0.03, MAT.chrome, 'z', s * 0.82 + dx, 0.72, zAvant + 0.002, { seg: 18 }); cylindre(pc, 0.07, 0.03, MAT.phare, 'z', s * 0.82 + dx, 0.72, zAvant + 0.008, { seg: 18 }); } // deux phares ronds
+    boite(pc, 0.13, 0.1, 0.03, MAT.clignotant, s * 1.165, 0.74, zAvant - 0.1, 0.01).rotation.y = s * 0.75; // clignotant dans le coin
+    cylindre(pc, 0.05, 0.03, MAT.phare, 'z', s * 0.5, 0.58, zAvant - 0.002, { seg: 14 }); // antibrouillard
   }
-  plaque(pc, 0.5, 0.11, plaqueTexte('VD · 271 828', { l: 512, h: 112, bord: '#111111' }), 0, 0.62, zAvant + 0.004, 0);
-  cylindre(pc, 0.03, 0.08, MAT.acier, 'z', 0.3, 0.52, zAvant + 0.01, { seg: 10 }); // axe de remorquage
-  // rétroviseurs (grands, sur bras), gyrophares, phares de travail sur une rampe de toit
-  for (const s of [-1, 1]) retroviseur(g, s * (L / 2 - 0.02), 2.2, zf - 0.2, s, { grand: true, portee: 0.3 });
-  tube(g, [[-0.95, 2.86, zf - 0.6], [-0.95, 3.02, zf - 0.6], [0.95, 3.02, zf - 0.6], [0.95, 2.86, zf - 0.6]], 0.02, MAT.chrome, { lisse: 0.1, seg: 8 });
-  for (const s of [-1, 1]) { gyrophare(g, s * 0.75, 3.03, zf - 0.6); boite(g, 0.13, 0.09, 0.06, MAT.phare, s * 0.35, 3.08, zf - 0.58, 0.01); boite(g, 0.15, 0.11, 0.05, N, s * 0.35, 3.08, zf - 0.6, 0.012); }
+  plaque(pc, 0.5, 0.11, plaqueTexte('VD · 271 828', { l: 512, h: 112, bord: '#111111' }), 0, 0.62, zAvant + 0.002, 0);
+  cylindre(pc, 0.03, 0.08, MAT.acier, 'z', 0.3, 0.535, zAvant, { seg: 10 }); // axe de remorquage
+  // rétroviseurs (grands, sur bras)
+  const rv = groupe(g, 0, 0, 0, 'rétroviseurs');
+  for (const s of [-1, 1]) retroviseur(rv, s * (L / 2 - 0.02), 2.2, zf - 0.2, s, { grand: true, portee: 0.3 });
+  // rampe de toit : arceau chromé, gyrophares, phares de travail, feux de gabarit
+  const rt = groupe(g, 0, 0, 0, 'rampe de toit');
+  tube(rt, [[-0.95, 2.86, zf - 0.6], [-0.95, 3.02, zf - 0.6], [0.95, 3.02, zf - 0.6], [0.95, 2.86, zf - 0.6]], 0.02, MAT.chrome, { lisse: 0.1, seg: 8 });
+  for (const s of [-1, 1]) {
+    gyrophare(rt, s * 0.75, 3.03, zf - 0.6); boite(rt, 0.13, 0.09, 0.06, MAT.phare, s * 0.35, 3.08, zf - 0.58, 0.01); boite(rt, 0.15, 0.11, 0.05, N, s * 0.35, 3.08, zf - 0.6, 0.012);
+    boite(rt, 0.1, 0.04, 0.012, MAT.clignotant, s * 1.1, 2.84, zf - 0.37, 0.004); // feu de gabarit du toit
+  }
   // intérieur : plancher sombre, planche de bord, volant (à gauche : x > 0), deux sièges
-  boite(g, L - 0.16, 0.03, 1.8, MAT.ombre, 0, 1.76, (zf + zr) / 2, 0.004);
-  boite(g, L - 0.3, 0.26, 0.4, MAT.plastiqueGris, 0, 1.86, zf - 0.33, 0.06); // planche de bord
-  boite(g, 0.5, 0.12, 0.22, MAT.plastique, 0.55, 2.0, zf - 0.36, 0.04); // combiné d'instruments
-  { const vol = ajouter(g, new THREE.TorusGeometry(0.21, 0.02, 8, 28), MAT.plastique, 0.55, 2.0, zf - 0.66); vol.rotation.x = -1.1;
-    barre(g, [0.55, 1.9, zf - 0.5], [0.55, 2.0, zf - 0.66], 0.045, MAT.plastique, { rond: true }); barre(g, [0.38, 2.02, zf - 0.67], [0.72, 2.02, zf - 0.67], 0.03, MAT.plastique); }
-  for (const x of [-0.6, 0.55]) siege(g, x, 1.42, zf - 1.3);
+  const it = groupe(g, 0, 0, 0, 'intérieur');
+  boite(it, L - 0.16, 0.03, 1.8, MAT.ombre, 0, 1.76, (zf + zr) / 2, 0.004);
+  boite(it, L - 0.3, 0.26, 0.4, MAT.plastiqueGris, 0, 1.86, zf - 0.33, 0.06); // planche de bord
+  boite(it, 0.5, 0.12, 0.22, MAT.plastique, 0.55, 2.0, zf - 0.36, 0.04); // combiné d'instruments
+  { const vol = ajouter(it, new THREE.TorusGeometry(0.21, 0.02, 8, 28), MAT.plastique, 0.55, 2.0, zf - 0.66); vol.rotation.x = -1.1;
+    barre(it, [0.55, 1.9, zf - 0.5], [0.55, 2.0, zf - 0.66], 0.045, MAT.plastique, { rond: true }); barre(it, [0.38, 2.02, zf - 0.67], [0.72, 2.02, zf - 0.67], 0.03, MAT.plastique); }
+  for (const x of [-0.6, 0.55]) siege(it, x, 1.42, zf - 1.3);
   return g;
 }
 

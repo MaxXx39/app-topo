@@ -23,12 +23,13 @@ function creer({ couleur } = {}) {
   const b = groupe(g, 0, 0, 0, 'benne');
   const zAv = 1.84, zAr = -4.08, yF = H + 0.22, yH = 2.52, lExt = 2.5, ep = 0.06;
   // faux-châssis et articulation arrière
-  for (const s of [-1, 1]) boite(b, 0.1, 0.18, zAv - zAr - 0.3, N, s * 0.4, H + 0.09, (zAv + zAr) / 2 + 0.1, 0.01);
-  for (const s of [-1, 1]) profil(b, [[zAr + 0.2, H - 0.25], [zAr + 0.62, H - 0.25], [zAr + 0.7, H + 0.18], [zAr + 0.12, H + 0.18]], 0.05, N, { x: s * 0.48, arrondi: 0.01 });
-  axe(b, 0, H - 0.08, zAr + 0.4, 1.1, 0.045);
+  const ds = groupe(b, 0, 0, 0, 'dessous de benne');
+  for (const s of [-1, 1]) boite(ds, 0.1, 0.18, zAv - zAr - 0.3, N, s * 0.4, H + 0.09, (zAv + zAr) / 2 + 0.1, 0.01);
+  for (const s of [-1, 1]) profil(ds, [[zAr + 0.2, H - 0.25], [zAr + 0.62, H - 0.25], [zAr + 0.7, H + 0.18], [zAr + 0.12, H + 0.18]], 0.05, N, { x: s * 0.48, arrondi: 0.01 });
+  axe(ds, 0, H - 0.08, zAr + 0.4, 1.1, 0.045);
   // fond, traverses sous le fond
   boite(b, lExt - 0.04, 0.05, zAv - zAr, BI, 0, yF, (zAv + zAr) / 2, 0.006);
-  for (let z = zAr + 0.35; z < zAv - 0.1; z += 0.52) boite(b, lExt - 0.1, 0.12, 0.07, BF, 0, yF - 0.08, z, 0.008);
+  for (let z = zAr + 0.35; z < zAv - 0.1; z += 0.52) boite(ds, lExt - 0.1, 0.12, 0.07, BF, 0, yF - 0.08, z, 0.008);
   // côtés : tôle, bas en biais, lisse haute, raidisseurs verticaux
   for (const s of [-1, 1]) {
     boite(b, ep, yH - yF, zAv - zAr, B, s * (lExt / 2 - ep / 2), (yH + yF) / 2, (zAv + zAr) / 2, 0.008);
@@ -40,13 +41,14 @@ function creer({ couleur } = {}) {
   }
   // face avant haute et casquette au-dessus de la cabine
   const yC = 3.06, zC = 2.52;
-  boite(b, lExt, yC - yF, ep, B, 0, (yC + yF) / 2, zAv - ep / 2, 0.008);
+  const cq = groupe(b, 0, 0, 0, 'casquette');
+  boite(cq, lExt, yC - yF, ep, B, 0, (yC + yF) / 2, zAv - ep / 2, 0.008);
   boite(b, lExt - 0.14, yH - yF - 0.1, 0.012, BI, 0, (yH + yF) / 2, zAv - ep - 0.004, 0.002);
-  for (const x of [-0.85, -0.3, 0.3, 0.85]) boite(b, 0.07, yC - yF - 0.1, 0.06, B, x, (yC + yF) / 2, zAv + 0.03, 0.012); // raidisseurs de la face avant
-  boite(b, lExt, 0.05, zC - zAv + 0.04, B, 0, yC, (zC + zAv) / 2, 0.01); // casquette
-  boite(b, lExt, 0.14, 0.05, B, 0, yC - 0.05, zC, 0.015); // retour de la casquette
-  for (const s of [-1, 1]) profil(b, [[zAv, yC], [zC, yC], [zC, yC - 0.1], [zAv + 0.05, yH + 0.05], [zAv, yH + 0.05]], 0.05, B, { x: s * (lExt / 2 - 0.025), arrondi: 0.008 }); // joues
-  for (const x of [-0.6, 0, 0.6]) boite(b, 0.06, 0.05, zC - zAv, BF, x, yC + 0.04, (zC + zAv) / 2, 0.01);
+  for (const x of [-0.85, -0.3, 0.3, 0.85]) boite(cq, 0.07, yC - yF - 0.1, 0.06, B, x, (yC + yF) / 2, zAv + 0.03, 0.012); // raidisseurs de la face avant
+  boite(cq, lExt, 0.05, zC - zAv + 0.04, B, 0, yC, (zC + zAv) / 2, 0.01); // casquette
+  boite(cq, lExt, 0.14, 0.05, B, 0, yC - 0.05, zC, 0.015); // retour de la casquette
+  for (const s of [-1, 1]) profil(cq, [[zAv, yC], [zC, yC], [zC, yC - 0.1], [zAv + 0.05, yH + 0.05], [zAv, yH + 0.05]], 0.05, B, { x: s * (lExt / 2 - 0.025), arrondi: 0.008 }); // joues
+  for (const x of [-0.6, 0, 0.6]) boite(cq, 0.06, 0.05, zC - zAv, BF, x, yC + 0.04, (zC + zAv) / 2, 0.01);
   // porte arrière : panneau à raidisseurs, pendue par deux bras, verrous en bas
   const p = groupe(b, 0, 0, 0, 'porte arrière');
   boite(p, lExt - 0.02, yH - yF + 0.06, 0.05, B, 0, (yH + yF) / 2 + 0.02, zAr - 0.03, 0.008);

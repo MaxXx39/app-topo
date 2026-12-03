@@ -1,7 +1,7 @@
 // Pièces communes aux modèles du lot A (mini-pelle, chargeuse, dumper, compacteur tandem).
 import * as THREE from 'three';
 import { MAT } from '../matieres.js';
-import { profil, boite, cylindre, barre, tube, groupe } from '../formes.js';
+import { ajouter, profil, boite, cylindre, barre, tube, groupe } from '../formes.js';
 
 /**
  * Bande d'une chenille en caoutchouc : la pièce commune chenille(..., { type: 'caoutchouc' }) dessine une plaque pleine
@@ -52,4 +52,57 @@ export function arceau(parent, points, rayon, mat) {
   return tube(parent, points, rayon, mat, { lisse: 0.05, seg: 10 });
 }
 
-export { cylindre };
+/** Arc vu de côté [[z, y]…] : centre (cz, cy), rayon r, de a0 à a1 (degrés, 0 = vers l'avant +z, 90 = vers le haut). */
+export function arcProfil(cz, cy, r, a0, a1, n = 16) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) { const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180; pts.push([cz + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+  return pts;
+}
+
+/**
+ * Contour d'une tôle vue de côté : la tôle suit le chemin [[z, y]…] et prend son épaisseur ep du côté gauche du sens de
+ * marche (ep négatif : côté droit). Donne le polygone à passer à profil() : godets, bennes, garde-boue.
+ */
+export function toleProfil(chemin, ep) {
+  const n = chemin.length, autre = [];
+  for (let i = 0; i < n; i++) {
+    const a = chemin[Math.max(0, i - 1)], b = chemin[Math.min(n - 1, i + 1)];
+    const dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy) || 1;
+    autre.push([chemin[i][0] - (dy / l) * ep, chemin[i][1] + (dz / l) * ep]);
+  }
+  return [...chemin, ...autre.reverse()];
+}
+
+/** Garde-boue : tôle cintrée au-dessus d'une roue (centre z, rayon r), de l'angle a0 à a1 (degrés), large de l, en x. */
+export function gardeBoue(parent, x, z, r, a0, a1, l, mat, { y = null, ep = 0.025 } = {}) {
+  return profil(parent, toleProfil(arcProfil(z, y ?? r, r, a0, a1, 18), ep), l, mat, { x, arrondi: 0.006 });
+}
+
+/** Phare de route dans son boîtier (face vers +z) avec un clignotant orange à côté (côté s = ±1 vers le dehors). */
+export function phareRoute(parent, x, y, z, s = 1) {
+  const g = groupe(parent, x, y, z, 'phare');
+  boite(g, 0.24, 0.15, 0.12, MAT.chassis, 0, 0, 0, 0.02);
+  boite(g, 0.13, 0.11, 0.02, MAT.phare, -s * 0.04, 0, 0.055, 0.008);
+  boite(g, 0.05, 0.11, 0.02, MAT.clignotant, s * 0.075, 0, 0.055, 0.006);
+  return g;
+}
+
+/**
+ * Tôle plane entre 4 coins [x, y, z] donnés en tournant (un triangle : répéter un coin), épaisse de ep (moitié de chaque
+ * côté), à arêtes vives. Pour les bennes aux côtés évasés, qu'on ne peut pas faire avec un profil de côté.
+ */
+export function tole3d(parent, coins, ep, mat) {
+  const [a, b, c, d] = coins.map((p) => new THREE.Vector3(...p));
+  const n = new THREE.Vector3().crossVectors(c.clone().sub(a), d.clone().sub(b)).normalize().multiplyScalar(ep / 2);
+  const haut = [a, b, c, d].map((p) => p.clone().add(n)), bas = [a, b, c, d].map((p) => p.clone().sub(n));
+  const tri = [];
+  const face = (p, q, r) => tri.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z);
+  face(haut[0], haut[1], haut[2]); face(haut[0], haut[2], haut[3]);
+  face(bas[0], bas[2], bas[1]); face(bas[0], bas[3], bas[2]);
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(bas[i], bas[j], haut[j]); face(bas[i], haut[j], haut[i]); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tri), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((tri.length / 3) * 2), 2));
+  geo.computeVertexNormals();
+  return ajouter(parent, geo, mat);
+}

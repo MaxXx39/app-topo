@@ -2,9 +2,24 @@
 // Chaque modèle : { cle (clé du symbole de la bibliothèque), machine (la vraie machine copiée, écrite sur la planche),
 // vue2D ('dessus' par défaut, 'face' pour les panneaux dessinés de face), creer({ couleur }) → THREE.Group }.
 // PAS ENCORE BRANCHÉ dans l'appli : à valider d'abord sur les planches (outils-dev/planches-realistes).
+import barriereLattes from './modeles/barriere-lattes.js';
+import baseVieBureau from './modeles/base-vie-bureau.js';
+import benneDechets from './modeles/benne-dechets.js';
+import bobineCable from './modeles/bobine-cable.js';
+import camionBenne from './modeles/camion-benne.js';
+import camionToupie from './modeles/camion-toupie.js';
+import chargeuse from './modeles/chargeuse.js';
+import cone from './modeles/cone.js';
+import dumper from './modeles/dumper.js';
+import feuChantier from './modeles/feu-chantier.js';
+import grueTour from './modeles/grue-tour.js';
+import miniPelle5t from './modeles/mini-pelle-5t.js';
 import pelle20t from './modeles/pelle-20t.js';
+import siloCiment from './modeles/silo-ciment.js';
+import voiture from './modeles/voiture.js';
+import wc from './modeles/wc.js';
 
-export const MODELES_REALISTES = [pelle20t];
+export const MODELES_REALISTES = [barriereLattes, baseVieBureau, benneDechets, bobineCable, camionBenne, camionToupie, chargeuse, cone, dumper, feuChantier, grueTour, miniPelle5t, pelle20t, siloCiment, voiture, wc];
 
 /** Modèle réaliste d'une clé de symbole, ou null. */
 export const modeleRealiste = (cle) => MODELES_REALISTES.find((m) => m.cle === cle) ?? null;

@@ -90,7 +90,7 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
   const pivot = groupe(haut, 0, 0, 0, 'pivot');
   for (const s of [-1, 1]) profil(pivot, [[PZ - 0.1, 0.14], [PZ + 0.34, 0.1], [PZ + 0.4, 0.2], [PZ + 0.22, 0.5], [PZ + 0.02, 0.5], [PZ - 0.1, 0.4]], 0.045, J, { x: X0 + s * 0.13, arrondi: 0.012 });
   boite(pivot, 0.22, 0.3, 0.12, J, X0, 0.3, PZ - 0.04, 0.03);
-  const FZ = PZ + 0.1, alpha = (32 * Math.PI) / 180, ca = Math.cos(alpha), sa = Math.sin(alpha), LB = 2.85, ks = 2.6 / 2.85; // flèche de 2,60 m (dessinée pour 2,85 m puis réduite en longueur)
+  const FZ = PZ + 0.1, alpha = (30 * Math.PI) / 180, ca = Math.cos(alpha), sa = Math.sin(alpha), LB = 2.85, ks = 2.6 / 2.85; // flèche de 2,60 m (dessinée pour 2,85 m puis réduite en longueur)
   const Bp = (s, n) => [FZ + s * ks * ca - n * sa, FY + s * ks * sa + n * ca]; // point de la flèche : s le long de la corde, n au-dessus
   axe(haut, X0, FY, FZ, 0.34, 0.035);
   // flèche (col de cygne)
@@ -106,7 +106,7 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
     verin(haut, [X0, pied[1], pied[0]], [X0, tete[1], tete[0]], 0.06, J, { part: 0.55 });
     axe(haut, X0, tete[1], tete[0], 0.26, 0.03); axe(haut, X0, pied[1], pied[0], 0.3, 0.03); }
   // balancier
-  const T = Bp(LB, 0), th = (-2 * Math.PI) / 180, st = Math.sin(th), ct = Math.cos(th), LS = 1.55;
+  const T = Bp(LB, 0), th = (-6 * Math.PI) / 180, st = Math.sin(th), ct = Math.cos(th), LS = 1.55;
   const Sp = (s, n) => [T[0] + s * st + n * ct, T[1] - s * ct + n * st]; // s vers le godet, n vers l'avant
   const bal = [[-0.42, 0.07], [-0.12, 0.17], [0.18, 0.17], [1.5, 0.08], [1.62, 0.01], [1.55, -0.08], [0.25, -0.17], [0.0, -0.17], [-0.3, -0.1], [-0.46, -0.05], [-0.47, 0.02]];
   profil(haut, bal.map(([s, n]) => Sp(s, n)), 0.16, J, { x: X0, arrondi: 0.018 });
@@ -114,7 +114,9 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
   axe(haut, X0, T[1], T[0], 0.27, 0.035);
   { const a = Bp(1.5, 0.62), b = Sp(-0.4, 0.01); verin(haut, [X0, a[1], a[0]], [X0, b[1], b[0]], 0.055, J, { part: 0.6 }); } // vérin de balancier
   // godet (le grand godet, réduit) et biellettes
-  const Bg = Sp(LS, 0), tg = 0.5, k = 0.63;
+  const Bg = Sp(LS, 0), k = 0.63;
+  // inclinaison du godet : juste ce qu'il faut pour que le bout des dents touche le sol (la tourelle est à 0,62 m)
+  const tg = Math.atan2(1.273, 0.95) - Math.acos(Math.min(1, (Bg[1] + 0.62 - 0.03) / k / Math.hypot(1.273, 0.95)));
   const god = godetPelle(haut, 0.95, { profondeur: 1.0, hauteur: 0.92, dents: 4, mat: N });
   god.position.set(X0, Bg[1], Bg[0]); god.rotation.x = tg; god.scale.setScalar(k);
   const Gp = (z, y) => [Bg[0] + (y * Math.sin(tg) + z * Math.cos(tg)) * k, Bg[1] + (y * Math.cos(tg) - z * Math.sin(tg)) * k];

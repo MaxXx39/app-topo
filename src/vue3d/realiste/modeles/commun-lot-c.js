@@ -4,7 +4,7 @@
 // Repère : avant = +z, hauteur = y, x = largeur. Les tables sont des listes [[z, valeur]…] rangées par z croissant.
 import * as THREE from 'three';
 import { MAT, plaqueTexte } from '../matieres.js';
-import { ajouter, groupe, boite, coque, plaque, tube, sphere } from '../formes.js';
+import { ajouter, groupe, boite, coque, plaque, tube, sphere, dessus } from '../formes.js';
 
 /** Valeur d'une table [[z, v]…] (z croissants) au z donné : droite entre les deux points voisins, bornée aux bouts. */
 export function interp(table, z) {
@@ -78,8 +78,19 @@ export function caisse(parent, o, mat) {
     const r = arc(z);
     return boucle.map(([x, y]) => [x, y, z - r * (x / w) ** 2]);
   });
+  // bouts arrondis : la peau se referme en douceur vers le milieu de la face (au lieu d'un bouchon plat)
+  const bout = (sec, zBout, sens, bombeBout) => [0.88, 0.7, 0.48, 0.25, 0.06].map((k) => {
+    let cx = 0, cy = 0;
+    for (const p of sec) { cx += p[0] / sec.length; cy += p[1] / sec.length; }
+    return sec.map(([x, y, z]) => [cx + (x - cx) * k, cy + (y - cy) * k, zBout - (zBout - z) * k * k + sens * bombeBout * (1 - k * k)]);
+  });
+  if (o.boutAvant) sections.unshift(...bout(sections[0], zAvant, 1, o.boutAvant).reverse());
+  if (o.boutArriere) sections.push(...bout(sections[sections.length - 1], zArriere, -1, o.boutArriere));
   const maillage = coque(parent, sections, mat);
-  return { maillage, flanc, arc, largeur, haut };
+  // z de la face avant / arrière à la largeur x (à mi-hauteur), pour y poser calandre, plaques, feux
+  const faceAvant = (x) => zAvant + (o.boutAvant ?? 0) - ((o.arcAvant?.fleche ?? 0) + (o.boutAvant ?? 0)) * (x / largeur(zAvant)) ** 2;
+  const faceArriere = (x) => zArriere - (o.boutArriere ?? 0) + ((o.arcArriere?.fleche ?? 0) + (o.boutArriere ?? 0)) * (x / largeur(zArriere)) ** 2;
+  return { maillage, flanc, arc, largeur, haut, faceAvant, faceArriere };
 }
 
 /**
@@ -188,4 +199,94 @@ export function joint(parent, points, rayon = 0.004) {
   t.castShadow = false;
   t.userData.plan = false;
   return t;
+}
+
+/**
+ * Bandeau courbe qui suit une face arrondie (calandre, prise d'air, bas de bouclier) : de −demiL à +demiL, bas à y, hauteur h,
+ * zFace(x) = z de la face ; sens = +1 (face avant) ou −1 (face arrière) ; dehors : dépassement (m), dedans : enfoncement.
+ */
+export function bandeau(parent, demiL, y, h, mat, zFace, sens = 1, { dehors = 0.008, dedans = 0.05, n = 12, x0 = 0 } = {}) {
+  const ext = [], int = [];
+  for (let i = 0; i <= n; i++) {
+    const x = x0 - demiL + (2 * demiL * i) / n;
+    ext.push([x, zFace(x) + sens * dehors]);
+    int.push([x, zFace(x) - sens * dedans]);
+  }
+  return dessus(parent, [...ext, ...int.reverse()], h, mat, { y, arrondi: 0.006 });
+}
+
+/** Matière d'un bloc optique clair (réflecteur chromé derrière une glace). */
+let optiqueClaire = null;
+export function matOptique() {
+  if (!optiqueClaire) {
+    optiqueClaire = new THREE.MeshPhysicalMaterial({ color: '#8b98a2', roughness: 0.14, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.03 });
+    optiqueClaire.userData.genre2D = 'phare';
+    optiqueClaire.userData.couleur2D = '#f1f5f9';
+  }
+  return optiqueClaire;
+}
+
+const rayonVisee = new THREE.Raycaster();
+/** z de la surface d'un maillage au point (x, y), vue de l'avant (sens = +1) ou de l'arrière (sens = −1) ; null si rien. */
+export function zSurface(cible, x, y, sens = 1) {
+  cible.updateWorldMatrix(true, false);
+  rayonVisee.set(new THREE.Vector3(x, y, sens * 20), new THREE.Vector3(0, 0, -sens));
+  const t = rayonVisee.intersectObject(cible, false);
+  return t.length ? t[0].point.z : null;
+}
+/** Hauteur y de la surface d'un maillage au point (x, z), vue de dessus ; null si rien. */
+export function ySurface(cible, x, z) {
+  cible.updateWorldMatrix(true, false);
+  rayonVisee.set(new THREE.Vector3(x, 20, z), new THREE.Vector3(0, -1, 0));
+  const t = rayonVisee.intersectObject(cible, false);
+  return t.length ? t[0].point.y : null;
+}
+
+/**
+ * Pièce plaquée sur une carrosserie (phare, feu, calandre…) : elle suit exactement la surface de « cible ».
+ * De x0 à x1, entre les courbes bas(x) et haut(x) (ou deux nombres) ; sens = +1 : face avant, −1 : face arrière ;
+ * dehors : dépassement (m) ; bord : hauteur du chant qui rentre dans la tôle.
+ */
+export function pastille(parent, cible, mat, { x0, x1, bas, haut, n = 10, m = 4, sens = 1, dehors = 0.006, bord = 0.03 }) {
+  const f = (v, x) => (typeof v === 'function' ? v(x) : v);
+  const pts = [], uv = [];
+  let zPrec = 0;
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n, yb = f(bas, x), yh = f(haut, x);
+    for (let j = 0; j <= m; j++) {
+      const y = yb + ((yh - yb) * j) / m;
+      const z = zSurface(cible, x, y, sens);
+      if (z != null) zPrec = z;
+      pts.push([x, y, zPrec + sens * dehors]);
+      uv.push(i / n, j / m);
+    }
+  }
+  const pos = [], uvs = [], idx = [];
+  const inverse = (x1 < x0) !== (sens < 0);
+  const tri = (a, b, c) => (inverse ? idx.push(a, c, b) : idx.push(a, b, c));
+  for (let k = 0; k < pts.length; k++) { pos.push(...pts[k]); uvs.push(uv[2 * k], uv[2 * k + 1]); }
+  const no = (i, j) => i * (m + 1) + j;
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { tri(no(i, j), no(i + 1, j), no(i + 1, j + 1)); tri(no(i, j), no(i + 1, j + 1), no(i, j + 1)); }
+  // chant : le tour de la pièce redescend dans la tôle (sommets doublés pour une arête nette)
+  const tour = [];
+  for (let i = 0; i <= n; i++) tour.push(no(i, 0));
+  for (let j = 1; j <= m; j++) tour.push(no(n, j));
+  for (let i = n - 1; i >= 0; i--) tour.push(no(i, m));
+  for (let j = m - 1; j >= 1; j--) tour.push(no(0, j));
+  const debut = pts.length;
+  tour.forEach((k) => {
+    const [x, y, z] = pts[k];
+    pos.push(x, y, z, x, y, z - sens * (dehors + bord));
+    uvs.push(uv[2 * k], uv[2 * k + 1], uv[2 * k], uv[2 * k + 1]);
+  });
+  for (let k = 0; k < tour.length; k++) {
+    const a = debut + 2 * k, b = debut + 2 * ((k + 1) % tour.length);
+    tri(a, a + 1, b + 1); tri(a, b + 1, b);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return ajouter(parent, geo, mat, 0, 0, 0);
 }

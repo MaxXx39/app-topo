@@ -45,7 +45,7 @@ describe('modèles 3D réalistes des blocs', () => {
       const tol = (i) => Math.max(0.4, 0.15 * (bA[i + 2] - bA[i]));
       for (const i of [0, 1]) {
         expect(Math.abs((bN[i + 2] - bN[i]) - (bA[i + 2] - bA[i])), `taille ${i ? 'y' : 'x'}`).toBeLessThan(2 * tol(i));
-        expect(Math.abs((bN[i] + bN[i + 2]) / 2 - (bA[i] + bA[i + 2]) / 2), `centre ${i ? 'y' : 'x'}`).toBeLessThan(tol(i));
+        if (vue === 'dessus') expect(Math.abs((bN[i] + bN[i + 2]) / 2 - (bA[i] + bA[i + 2]) / 2), `centre ${i ? 'y' : 'x'}`).toBeLessThan(tol(i)); // vu de face : le pied est en bas, pas au centre
       }
     });
   }
