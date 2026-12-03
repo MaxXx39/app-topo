@@ -6,24 +6,62 @@ import * as THREE from 'three';
 import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
 import { MAT, peinture, nuancer, grilleFentes, grilleTrous, toleLarmee } from '../matieres.js';
 import { groupe, boite, cylindre, barre, tube, profil, dessus, plaque, patiner } from '../formes.js';
-import { chenille, verin, flexible, axe, cabine, phareTravail, gyrophare, retroviseur, marche, mainCourante, godetPelle } from '../pieces.js';
+import { gardeBoue, toleProfil, arcProfil } from './commun-lot-a.js';
+import { roue, chenille, verin, flexible, axe, cabine, phareTravail, gyrophare, retroviseur, marche, mainCourante, godetPelle } from '../pieces.js';
 
-function creer({ couleur = COULEUR_PERRIN } = {}) {
+function creer({ couleur = COULEUR_PERRIN, pneus = false } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.9)), G = MAT.grisEngin, N = MAT.chassis;
-  const ZP = -1.96; // centre de rotation de la tourelle (z)
+  const ZP = pneus ? -1.88 : -1.96; // centre de rotation de la tourelle (z)
+  const YH = pneus ? 1.22 : 1.0; // hauteur du dessous de la tourelle (la pelle sur pneus est plus haute)
 
   // ---------------------------------------------------------------- châssis inférieur
   const bas = groupe(g, 0, 0, ZP);
-  for (const s of [-1, 1]) chenille(bas, s * 0.95, { entraxe: 3.2, rayonBarbotin: 0.36, rayonFolle: 0.33, largeur: 0.6, cote: s, couleur: N });
-  boite(bas, 1.3, 0.42, 1.5, N, 0, 0.6, 0, 0.05); // caisson central
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) profil(bas, [[sz * 0.3, 0.42], [sz * 1.25, 0.36], [sz * 1.25, 0.62], [sz * 0.3, 0.8]], 0.5, N, { x: sx * 0.62, arrondi: 0.03 }); // bras en X vers les longerons
-  cylindre(bas, 0.66, 0.14, N, 'y', 0, 0.88, 0, { seg: 40 }); // couronne d'orientation
-  cylindre(bas, 0.7, 0.05, MAT.acierSombre, 'y', 0, 0.97, 0, { seg: 40 });
-  for (const s of [-1, 1]) marche(bas, 0.5, 0.2, s * 0.95, 0.83, 0.55, { h: 0.01 }); // marche sur le longeron
-
+  if (pneus) { // châssis sur pneus : 2 ponts à roues jumelées, lame derrière, 2 stabilisateurs devant
+    const RP = 0.53, E = 1.38;
+    profil(bas, [[-1.9, 0.62], [-1.9, 1.0], [1.9, 1.0], [1.9, 0.62], [1.2, 0.5], [-1.2, 0.5]], 1.02, N, { arrondi: 0.05 }); // caisson central
+    cylindre(bas, 0.66, 0.14, N, 'y', 0, 1.1, 0, { seg: 40 }); // couronne d'orientation
+    cylindre(bas, 0.7, 0.05, MAT.acierSombre, 'y', 0, 1.19, 0, { seg: 40 });
+    for (const sz of [-1, 1]) {
+      cylindre(bas, 0.14, 1.9, N, 'x', 0, RP, sz * E, { seg: 14 }).userData.plan = false; // pont
+      boite(bas, 0.5, 0.36, 0.44, N, 0, RP + 0.02, sz * E, 0.1).userData.plan = false; // nez de pont
+      for (const s of [-1, 1]) {
+        roue(bas, RP, 0.29, s * 0.98, sz * E, { cote: s, sculpture: 'chantier', jante: 'creuse', jumelee: true, couleurJante: JF });
+        gardeBoue(bas, s * 0.98, sz * E, RP + 0.09, 20, 160, 0.64, N, { y: RP });
+      }
+    }
+    for (const s of [-1, 1]) { // coffres à outils et marches entre les roues
+      boite(bas, 0.3, 0.36, 1.1, J, s * 0.68, 0.84, 0, 0.03);
+      marche(bas, 0.5, 0.26, s * 0.98, 0.62, 0, { h: 0.02 }); marche(bas, 0.5, 0.26, s * 0.98, 0.98, 0, { h: 0.02 });
+    }
+    // lame de nivellement (derrière) : tablier cintré, lame d'usure, 2 bras et leur vérin
+    const lame = groupe(bas, 0, 0, -2.22, 'lame');
+    profil(lame, toleProfil(arcProfil(0.35, 0.42, 0.45, 150, 215, 10), 0.03), 2.55, J, { arrondi: 0.004 });
+    boite(lame, 2.55, 0.1, 0.03, MAT.acierSombre, 0, 0.13, -0.03, 0.004); // lame d'usure
+    for (const s of [-1, 1]) {
+      boite(lame, 0.04, 0.5, 0.2, J, s * 1.26, 0.4, 0.02, 0.01); // joue
+      profil(lame, [[0.0, 0.3], [0.0, 0.48], [0.52, 0.86], [0.52, 0.66]], 0.08, N, { x: s * 0.42, arrondi: 0.02 }); // bras
+      verin(lame, [s * 0.26, 0.42, 0.02], [s * 0.26, 0.98, 0.44], 0.045, N, { part: 0.6 });
+    }
+    // stabilisateurs (devant) : bras qui descend vers le dehors, patin articulé, vérin
+    for (const s of [-1, 1]) {
+      const st = groupe(bas, s * 0.5, 0, 1.94, 'stabilisateur');
+      barre(st, [0, 0.82, 0], [s * 0.6, 0.2, 0], 0.16, N, { section: [0.16, 0.2] });
+      boite(st, 0.3, 0.3, 0.3, N, 0, 0.82, 0, 0.04);
+      boite(st, 0.56, 0.05, 0.62, N, s * 0.62, 0.035, 0, 0.012); // patin
+      for (const k of [-1, 1]) boite(st, 0.22, 0.14, 0.03, N, s * 0.62, 0.12, k * 0.12, 0.01);
+      verin(st, [0, 0.98, 0.0], [s * 0.5, 0.42, 0.0], 0.045, N, { part: 0.62 });
+    }
+  } else {
+    for (const s of [-1, 1]) chenille(bas, s * 0.95, { entraxe: 3.2, rayonBarbotin: 0.36, rayonFolle: 0.33, largeur: 0.6, cote: s, couleur: N });
+    boite(bas, 1.3, 0.42, 1.5, N, 0, 0.6, 0, 0.05); // caisson central
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) profil(bas, [[sz * 0.3, 0.42], [sz * 1.25, 0.36], [sz * 1.25, 0.62], [sz * 0.3, 0.8]], 0.5, N, { x: sx * 0.62, arrondi: 0.03 }); // bras en X vers les longerons
+    cylindre(bas, 0.66, 0.14, N, 'y', 0, 0.88, 0, { seg: 40 }); // couronne d'orientation
+    cylindre(bas, 0.7, 0.05, MAT.acierSombre, 'y', 0, 0.97, 0, { seg: 40 });
+    for (const s of [-1, 1]) marche(bas, 0.5, 0.2, s * 0.95, 0.83, 0.55, { h: 0.01 }); // marche sur le longeron
+  }
   // ---------------------------------------------------------------- tourelle
-  const haut = groupe(g, 0, 1.0, ZP);
+  const haut = groupe(g, 0, YH, ZP);
   // plateau (tôle de fond) et jupes jaunes
   dessus(haut, [[-1.22, 1.3], [-0.45, 1.3], [-0.45, 0.95], [0.25, 0.95], [0.25, 1.32], [1.22, 1.32], [1.22, -1.5], [-1.22, -1.5]], 0.14, N, { y: 0, arrondi: 0.02 });
   boite(haut, 0.05, 0.3, 2.75, J, -1.225, 0.2, -0.13, 0.015); // jupe droite
@@ -130,7 +168,10 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
     flexible(haut, [[x * 1.6 + 0.03, 0.75, 0.3], [x * 1.3, 1.0, 0.42], [x, p0[1] + 0.06, p0[0] - 0.1], [x, p0[1], p0[0]]], 0.017);
     flexible(haut, [[x, p1[1], p1[0]], [x, p1[1] + 0.22, p1[0] + 0.3], [x * 0.9, q[1] + 0.1, q[0] + 0.12], [x * 0.9, q2[1], q2[0] + 0.02]], 0.017);
   }
-  return patiner(g, { hauteur: 1.3, force: 0.5 });
+  patiner(g, { hauteur: 1.3, force: 0.5 });
+  if (!pneus) return g;
+  const tourne = new THREE.Group(); g.rotation.y = -Math.PI / 2; tourne.add(g); // le bloc « Pelle Pneu » est couché : flèche vers −x
+  return tourne;
 }
 
 export default {
@@ -139,3 +180,5 @@ export default {
   machine: 'Pelle sur chenilles de 20 à 22 t (type Cat 320), ramenée aux dimensions de ton bloc',
   creer,
 };
+
+export const variantes = [{ plan2D: 'nouveau', cle: 'base:Pelle Pneu', machine: 'Pelle sur pneus de 16 à 18 t (type Liebherr A 918 / Cat M318) : roues jumelées, lame et stabilisateurs, aux dimensions de ton bloc', creer: (o = {}) => creer({ ...o, pneus: true }) }];
