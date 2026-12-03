@@ -229,7 +229,7 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
   }
 
   // Paquet « Cadastre · Swisstopo · photo » (0.121.0) : cases, marge, pixel, gardés quand le panneau est redessiné.
-  const choixPaquet = { cadastre: true, cadastrePoints: false, swisstopo: true, surfaceId: '', batiments: true, formatSurface: 'txt', photo: true, marge: 30, resolution: 0.1 };
+  const choixPaquet = { cadastre: true, cadastreNumeros: true, cadastrePoints: false, swisstopo: true, surfaceId: '', batiments: true, formatSurface: 'txt', photo: true, marge: 30, resolution: 0.1 };
   function changerPaquet(champ) {
     const cle = champ.dataset.paquet;
     if (champ.type === 'checkbox') choixPaquet[cle] = champ.checked;
@@ -244,6 +244,7 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
     const case1 = (cle, texte) => `<label class="case"><input type="checkbox" data-paquet="${cle}" ${choixPaquet[cle] ? 'checked' : ''} /> ${texte}</label>`;
     conteneur.querySelector('[data-panneau="paquet"]').innerHTML = `<p class="aide">un seul clic : un fichier ZIP avec le cadastre en DXF, la surface Swisstopo (TXT de points ou DXF 3D) et la photo aérienne géoréférencée</p>
       ${case1('cadastre', `Cadastre importé : les lignes <span class="aide">(${nbCadastres})</span>`)}
+      ${case1('cadastreNumeros', 'Avec les numéros des parcelles')}
       ${case1('cadastrePoints', 'Avec les points du cadastre')}
       ${case1('swisstopo', `Surface Swisstopo <span class="aide">(${swisstopo.length})</span>`)}
       ${swisstopo.length > 1 ? `<div class="champs-export"><label>Laquelle

@@ -9,6 +9,13 @@ import { emprisePhoto, fabriquerGeotiff, PIXELS_MAX } from './geotiff.js';
 import { planDuCadastre } from '../plan/listes-points.js';
 import { nomDeFichierProjet } from '../projet/projet.js';
 import { genererDxfPlan } from './dxf-recale.js';
+import { NOM_CALQUE_PARCELLES } from '../topo/cadastre.js';
+
+/** Plan du cadastre sans les numéros de parcelles (calque CADASTRE_PARCELLES), pour l'export « sans numéros » (n° 62). */
+export function sansNumerosDeParcelles(plan) {
+  if (!plan?.contenu) return plan;
+  return { ...plan, contenu: { ...plan.contenu, textes: (plan.contenu.textes ?? []).filter((t) => plan.calques[t.c]?.nom !== NOM_CALQUE_PARCELLES) } };
+}
 
 /** Ce que le projet peut donner : { cadastres: [{ leve, plan }], surfaces (swisstopo) }. */
 export function contenuDuPaquet(projet) {
@@ -38,7 +45,8 @@ export async function fabriquerPaquet(projet, options, { trianglesDe, pointsDe, 
   // Surface Swisstopo : en TXT (points, au départ) ou en DXF (faces 3D, dans le même DXF que le cadastre).
   const surfaceEnDxf = options.formatSurface === 'dxf';
   // Cadastre : les lignes seulement ; les points (CAD-n) sur demande.
-  const pourDxf = cadastresVoulus.map(({ leve, plan }) => ({ leve: options.cadastrePoints ? leve : { ...leve, points: [] }, plan }));
+  // 0.411.0 (n° 62) : numéros de parcelles au choix (case « Avec les numéros des parcelles », cochée au départ).
+  const pourDxf = cadastresVoulus.map(({ leve, plan }) => ({ leve: options.cadastrePoints ? leve : { ...leve, points: [] }, plan: options.cadastreNumeros === false ? sansNumerosDeParcelles(plan) : plan }));
   const dxfSurface = surfaceEnDxf ? surfacesVoulues : [];
   const contenuDxf = pourDxf.some(({ leve, plan }) => plan || leve.points.length > 0) || dxfSurface.length > 0;
   if (contenuDxf) {

@@ -508,6 +508,7 @@ export function resumeObjet(o) {
   if (o.type === 'grue') return `Grue ${o.modele === 'auto' ? 'automontante' : 'à tour'} · flèche ${o.fleche ?? 40} m${o.chassis && o.chassis !== 'aucun' ? ` · châssis ${o.chassis}` : ''}`;
   if (o.type === 'symbole' && o.cle === 'dyn:pompe') return o.deploye === false ? 'Pompe à béton · mât plié' : `Pompe à béton · mât ${o.longueur ?? 28} m`;
   if (o.type === 'symbole' && o.cle === 'dyn:parking') return `Parking réservé · ${o.nombre ?? 1} place${(o.nombre ?? 1) > 1 ? 's' : ''}`;
+  if (o.type === 'symbole' && o.cle === 'dyn:mat') return `${{ eclairage: 'Mât d\'éclairage', cff: 'Mât CFF' }[o.genre] ?? 'Pylône électrique'} · H ${Number(o.hauteur ?? 0).toFixed(1)} m`; // 0.411.0 (n° 60)
   if (o.type === 'symbole' && o.cle === 'dyn:deviation') return `Panneau de déviation « ${o.texte ?? ''} »`;
   if (o.type === 'symbole') return o.etage ? 'Base-vie à étage' : String(o.cle ?? '').replace(/^[a-z]+:/, '');
   return o.type;

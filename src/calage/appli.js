@@ -28,6 +28,7 @@ import { recetteDeDepart, nettoyerPlan, compterParCalque, calqueSousLePoint, TYP
 import { planRecuDuProjet, plansDeReference, plansCales, indicesDuGroupe, etiquettes, planCale, planReference, planDesPoints, planEnMn95, REF_POINTS, resultatDejaCale, estDejaCale, referencesPourVerifier } from './plans.js';
 import { resumeControlePlan } from '../topo/controle-plan.js';
 import { creerVueCalage } from './vue-calage.js';
+import { poigneeDeZone, zoneAvecPoignee } from '../topo/zone-poignees.js';
 import { lirePdfPourCalage, estPdf } from './pdf-calage.js';
 
 const COULEUR_CALAGE = '#2563eb';
@@ -580,12 +581,35 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
   const versPlanRecu = (xy) => appliquerSimilitude(inverserSimilitude(etat.resultat.similitude), xy);
 
   function marquesNettoyer() {
-    const zone = etat.dessinZone ?? etat.recette.zone;
+    const zone = etat.dessinZone ?? etat.zoneGlissee ?? etat.recette.zone;
     if (!zone?.length) return [];
     // 0.316.0 : pendant le dessin, le trait en cours suit la souris (comme une zone de Plans de chantier).
     const pts = etat.dessinZone && etat.curseurZone ? [...zone, etat.curseurZone] : zone;
-    return [{ type: 'zone', xy: pts.flatMap((p) => versMn95(p)), couleur: '#ea580c', attente: Boolean(etat.dessinZone), sommets: zone.length }];
+    return [{ type: 'zone', xy: pts.flatMap((p) => versMn95(p)), couleur: '#ea580c', attente: Boolean(etat.dessinZone), sommets: zone.length, poignees: zoneModifiable() }];
   }
+
+  /** 0.411.0 (demande n° 61) : la zone finie se modifie en glissant ses poignées (hors dessin, « Enlever » et « Choisir des calques »). */
+  function zoneModifiable() {
+    return Boolean(etat.recette.zone?.length >= 3 && !etat.dessinZone && !etat.enleverMain && !etat.choisirCalques && !etat.voirChangements);
+  }
+
+  const poigneesZone = {
+    prendre: (position, toleranceM) => {
+      if (!zoneModifiable()) return null;
+      const [x, y] = versPlanRecu([position.est, position.nord]);
+      return poigneeDeZone(etat.recette.zone, x, y, (toleranceM * 1.5) / etat.resultat.similitude.echelle);
+    },
+    deplacer: (poignee, position) => {
+      const [x, y] = versPlanRecu([position.est, position.nord]);
+      etat.zoneGlissee = zoneAvecPoignee(etat.recette.zone, poignee, x, y);
+    },
+    lacher: (poignee, position) => {
+      const [x, y] = versPlanRecu([position.est, position.nord]);
+      etat.zoneGlissee = null;
+      const zone = zoneAvecPoignee(etat.recette.zone, poignee, x, y);
+      changerRecette((r) => { r.zone = zone; });
+    },
+  };
 
   // Ce qui a changé depuis un indice du projet (celui d'avant, ou un autre au choix) : refait quand le plan nettoyé ou la base change.
   let changements = { cle: '', d: null, plans: [] };
@@ -628,6 +652,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       },
       clic: clicNettoyer,
       rectangle: { actif: () => etat.enleverMain && !etat.dessinZone, fin: rectangleNettoyer },
+      poignees: poigneesZone,
     })];
     majNettoyer();
   }
@@ -774,7 +799,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       : etat.voirEnleves ? 'En rouge : les objets enlevés à la main ; cliquez-en un pour le remettre.'
       : etat.selection.length ? `${etat.selection.length} calque(s) en rose : cliquez-en d'autres, ou « Écarter la sélection » pour les enlever du plan.`
         : etat.choisirCalques ? 'Cliquez un calque sur le plan ou dans la liste : il passe en rose. Choisissez-en plusieurs, puis « Écarter la sélection ».'
-          : 'Rien n\'est choisi au clic. Touchez « Choisir des calques » pour sélectionner des calques sur le plan.';
+          : `Rien n'est choisi au clic. Touchez « Choisir des calques » pour sélectionner des calques sur le plan.${zoneModifiable() ? ' Zone : glissez un carré (sommet) ou un rond (sommet en plus).' : ''}`;
     page.querySelector('[data-zone="compteur"]').innerHTML = etat.dessinZone
       ? 'Cliquez les sommets de la zone ; double-clic, clic sur le premier sommet ou « Fermer la zone » pour finir.'
       : ch ? `<span style="color:#16a34a;font-weight:700">+${ch.d.compte.ajoutes} ajoutés</span> · <span style="color:#dc2626;font-weight:700">−${ch.d.compte.supprimes} supprimés</span> · ${ch.d.compte.inchanges} inchangés (gris)${ch.d.parCalque.length ? ` · surtout : ${ch.d.parCalque.slice(0, 4).map((c) => `${echapper(c.nom)} (+${c.ajoutes} / −${c.supprimes})`).join(', ')}` : ''}`

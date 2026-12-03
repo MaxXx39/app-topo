@@ -220,12 +220,9 @@ export function parcellesDesPlans(plans = []) {
   return liste;
 }
 
-/** Nom de la liste de points : « Cadastre 1 », ou le numéro libre suivant. */
-export function nomDeLaListe(nomsPris) {
-  const pris = new Set(nomsPris.map((n) => String(n).toLowerCase()));
-  let numero = 1;
-  while (pris.has(`cadastre ${numero}`)) numero++;
-  return `Cadastre ${numero}`;
+/** Nom de la liste de points du cadastre : toujours « Cadastre » (0.411.0, demande n° 59 : une nouvelle zone s'y ajoute). */
+export function nomDeLaListe() {
+  return 'Cadastre';
 }
 
 /**

@@ -4,7 +4,8 @@
 // sur l'appareil après chaque modification.
 import { causeRefusGnss, causeCourteRefusGnss } from './topo/cause-refus.js';
 import { adresseParRelais } from './import/relais.js';
-import { parcellesDesPlans } from './topo/cadastre.js';
+import { parcellesDesPlans, PREFIXE_POINT as PREFIXE_POINT_CADASTRE } from './topo/cadastre.js';
+import { fusionnerPlans2d, fusionnerMaquettes, pointsCadastreEnPlus } from './topo/fusion-plans.js';
 import './style.css';
 import { lirePoints } from './topo/import-points.js';
 import { lireLandXML, fusionnerSurfaces } from './topo/landxml.js';
@@ -213,7 +214,7 @@ import { accepterPlanComplique } from './outils/plan-complique.js';
 import { demanderCode } from './outils/code.js';
 import { genererDxfPlan, octetsDxf, hachuresSansReglages } from './export/dxf-recale.js';
 import { dessinerPlansDxf } from './plan/dxf-canvas.js';
-import { fabriquerPaquet } from './export/paquet.js';
+import { fabriquerPaquet, sansNumerosDeParcelles } from './export/paquet.js';
 import { creerBarreRecalage, etapeAxes } from './recalage/barre.js';
 import { creerBarreControlePlan } from './recalage/barre-controle.js';
 import { resultatControlePlan } from './topo/controle-plan.js';
@@ -4265,9 +4266,14 @@ function envoyerImplantationAuPlan() {
 // --- Exports (0.92.1 : tous dans Projet › Exporter, voir export/module.js) ---
 
 /** Plan DXF recalé, en MN95 (fenêtre « Exporter »). */
-function exporterPlanRecale(id) {
-  const choisi = projet.plansDxf.find((p) => p.id === id);
+async function exporterPlanRecale(id) {
+  let choisi = projet.plansDxf.find((p) => p.id === id);
   if (!choisi || choisi.pdf?.image) return;
+  // 0.411.0 (demande n° 62) : cadastre avec ses numéros de parcelles, ou seulement les limites.
+  if (choisi.cadastre && parcellesDesPlans([{ ...choisi, visible: true }]).length > 0) {
+    const reponse = await demanderChoix({ titre: 'Export du cadastre', boutons: [{ cle: 'avec', texte: 'Avec les numéros', principal: true }, { cle: 'sans', texte: 'Sans les numéros' }] });
+    if (reponse === 'sans') choisi = sansNumerosDeParcelles(choisi);
+  }
   // 0.214.0 : tout plan importé s'exporte (avant : seulement les recalés et les dessins DAO) ; non recalé = tel qu'il a été importé.
   const recale = Boolean(choisi.recalage?.applique || choisi.dao);
   const nom = String(choisi.nom).replace(/\.dxf$/i, '');
@@ -4293,7 +4299,8 @@ function planDxfPourExport(id) {
   if (choisi.batiments && choisi.contenu?.maquette) return { texte: dxf3dDesBatiments(choisi.contenu.maquette), avertissement: null };
   const hachures = (choisi.contenu?.pleins ?? []).filter((x) => x.h && x.hach).length;
   return {
-    texte: genererDxfPlan(planRecale(choisi)),
+    // 0.411.0 (n° 62) : les numéros des parcelles d'un cadastre suivent la case « Numéros des parcelles » (calque PARCELLES), pas le plan.
+    texte: genererDxfPlan(planRecale(choisi.cadastre ? sansNumerosDeParcelles(choisi) : choisi)),
     avertissement: hachures ? `« ${choisi.nom} » : ${hachures} hachure${hachures > 1 ? 's' : ''} pas reprise${hachures > 1 ? 's' : ''} (seulement les contours) ; pour les avoir, exporte ce plan seul (Projet › Plans).` : null,
   };
 }
@@ -7270,6 +7277,17 @@ const cadastreAutour = creerCadastreAutour({
   // Site internet (0.116.0) : le service de Vaud passe par le relais du cadastre (import/relais.js).
   chercher: (adresse) => (lectureAndroidDisponible() ? lireParAndroid(adresse) : fetch(adresseParRelais(adresse))),
   ajouterCadastre: ({ nom, points, planDxf }) => {
+    // 0.411.0 (demande n° 59) : une nouvelle zone s'ajoute au cadastre déjà là (liste + plan), pas de « Cadastre 2 ».
+    const ancien = projet.leves.find((l) => l.cadastre);
+    if (ancien) {
+      const enPlus = pointsCadastreEnPlus(ancien.points, points, PREFIXE_POINT_CADASTRE);
+      ancien.points.push(...enPlus);
+      const planAncien = projet.plansDxf.find((p) => p.cadastre === ancien.id && p.contenu);
+      if (planDxf && planAncien) Object.assign(planAncien, fusionnerPlans2d(planAncien, planDxf).plan, { revision: (planAncien.revision ?? 0) + 1 });
+      else if (planDxf) projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: new Date().toISOString(), ...planDxf, nom: ancien.nom, couleur: COULEUR_CADASTRE, cadastre: ancien.id });
+      modifie({ recadrer: true });
+      return { nom: ancien.nom, ajoute: true, points: enPlus.length };
+    }
     const leve = ajouterLeve(projet, nom, points);
     // 0.113 : liste marquée « cadastre », cachée au départ (seules les lignes du DXF se voient).
     leve.cadastre = true;
@@ -7280,6 +7298,12 @@ const cadastreAutour = creerCadastreAutour({
     modifie({ recadrer: true });
   },
 });
+
+/** Plans des bâtiments swisstopo du projet : le 2D (emprises) et le 3D (maquette), les premiers trouvés. */
+function plansDesBatiments() {
+  const liste = projet.plansDxf.filter((p) => p.batiments);
+  return { plan2d: liste.find((p) => !p.contenu?.maquette), plan3d: liste.find((p) => p.contenu?.maquette) };
+}
 
 // --- Bâtiments swisstopo autour d'un point (30.11, Expert, site PC et Topo Bureau) : voir import/zone-batiments.js ---
 const batimentsAutour = creerBatimentsAutour({
@@ -7296,12 +7320,26 @@ const batimentsAutour = creerBatimentsAutour({
   avantDeCommencer: () => {
     if (pointage.actif) arreterPointage();
   },
-  nomsPris: () => [...projet.leves.map((l) => l.nom), ...projet.plansDxf.map((p) => p.nom)],
+  // 0.411.0 (demande n° 59) : un seul plan « Bâtiments » (2D) et « Bâtiments (3D) » ; une nouvelle zone s'y ajoute.
+  batimentsDeja: () => {
+    const { plan2d, plan3d } = plansDesBatiments();
+    const numeros = (plan3d?.contenu?.maquette?.objets ?? []).map((o) => Number(/^Bat-(\d+)/.exec(o.n ?? '')?.[1] ?? 0));
+    return { cles: new Set(plan2d?.clesBatiments ?? []), dernier: Math.max(0, ...numeros) };
+  },
   chercher: (adresse) => fetch(adresse),
-  ajouterBatiments: ({ planDxf, plan3d }) => {
+  ajouterBatiments: ({ planDxf, plan3d, cles = [] }) => {
     const maintenant = new Date().toISOString();
+    const deja = plansDesBatiments();
+    if (deja.plan2d && deja.plan3d) {
+      Object.assign(deja.plan2d, fusionnerPlans2d(deja.plan2d, planDxf).plan, { clesBatiments: [...(deja.plan2d.clesBatiments ?? []), ...cles], revision: (deja.plan2d.revision ?? 0) + 1 });
+      const { maquette } = fusionnerMaquettes(deja.plan3d.contenu.maquette, plan3d.contenu.maquette);
+      const triangles = maquette.objets.reduce((t, o) => t + o.i.length / 3, 0);
+      Object.assign(deja.plan3d, { bornes: bornesMaquette(maquette), calques: maquette.types.map((t) => deja.plan3d.calques.find((c) => c.nom === t) ?? plan3d.calques.find((c) => c.nom === t)), contenu: { ...deja.plan3d.contenu, maquette }, compte: { ...deja.plan3d.compte, objets: maquette.objets.length }, ifc: { ...deja.plan3d.ifc, triangles } });
+      modifie({ recadrer: true });
+      return;
+    }
     // Les emprises en 2D (un plan DXF comme les autres : accroches, Afficher, export DXF) et les cubes en 3D (comme une maquette IFC).
-    projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: maintenant, ...planDxf, couleur: '#f97316', dejaCale: true, batiments: true });
+    projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: maintenant, ...planDxf, couleur: '#f97316', dejaCale: true, batiments: true, clesBatiments: cles });
     projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: maintenant, ...plan3d, dejaCale: true, batiments: true });
     modifie({ recadrer: true });
   },

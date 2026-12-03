@@ -47,6 +47,7 @@ import { CLE_POMPE, LONGUEUR_POMPE } from '../topo/pompe-dynamique.js';
 import { aCouleurDeBase } from '../topo/couleur-bloc.js';
 import { imageLogo, couleursEntreprise } from '../topo/entreprise.js';
 import { CLE_ARBRE, GENRES_ARBRE, TEINTES_ARBRE, DIAMETRE_ARBRE, CLOTURE_ARBRE, reglagesArbre } from '../topo/arbre-dynamique.js';
+import { CLE_MAT, GENRES_MAT, HAUTEUR_MAT, reglagesMat } from '../topo/mat-dynamique.js';
 import { ouvrirGestionPhases } from './gestion-phases.js';
 import { ouvrirFenetrePhases } from './fenetre-phases.js';
 import { plansAvecCalques, gelIsolementChantier, reafficherCalquesChantier } from './gestion-calques.js';
@@ -3661,6 +3662,14 @@ export function ouvrirPlansChantier({
           <label class="champ-calage"><span>Clôture : couleur</span><input type="color" value="${r.couleurCloture}" data-prop="couleurCloture"></label>` : ''}
         <label class="champ-calage"><span>Texte sur l'arbre</span><input type="text" maxlength="40" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Chêne n°3" data-prop="etiquette"></label>`;
     }
+    if (o.cle === CLE_MAT) { // 0.411.0 (n° 60) : pylône, mât d'éclairage, mât CFF : genre et hauteur
+      const r = reglagesMat(o);
+      const lim = HAUTEUR_MAT[r.genre];
+      return `<label class="champ-calage"><span>Genre</span><select data-prop="genre">${GENRES_MAT.map(([v, t]) => `<option value="${v}" ${r.genre === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        ${champNombre('Hauteur', 'prop', 'hauteur', r.hauteur, lim.min, lim.max, 0.5, 'm')}
+        ${r.genre === 'eclairage' ? `<label class="champ-calage"><span>Crosses</span><select data-prop="bras"><option value="1" ${r.bras === 1 ? 'selected' : ''}>1</option><option value="2" ${r.bras === 2 ? 'selected' : ''}>2 (double)</option></select></label>` : ''}
+        <label class="champ-calage"><span>Texte sur le bloc</span><input type="text" maxlength="40" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Pylône 12" data-prop="etiquette"></label>${rotation}`;
+    }
     if (o.cle === CLE_DEVIATION) {
       return `<label class="champ-calage"><span>Texte du panneau</span><input type="text" maxlength="30" value="${echapper(o.texte ?? 'Lugano')}" data-prop="texte"></label>
         <label class="champ-calage"><span>Sens</span><select data-prop="sens">${SENS_DEVIATION.map(([v, t]) => `<option value="${v}" ${(o.sens ?? 'droite') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
@@ -4595,6 +4604,7 @@ export function ouvrirPlansChantier({
         }
       }
       if (cle === 'genre' && o.cle === CLE_ARBRE) { o.diametre = DIAMETRE_ARBRE[valeur]?.depart ?? 8; o.teinte = TEINTES_ARBRE[valeur]?.[0]?.[0]; } // un autre genre repart de sa taille et de sa teinte
+      if (cle === 'genre' && o.cle === CLE_MAT) o.hauteur = HAUTEUR_MAT[valeur]?.depart ?? 10; // un autre genre repart de sa hauteur habituelle
       if (cle === 'genre' && o.cle === CLE_PORTAIL) o.passage = PASSAGE_PORTAIL[valeur]?.depart ?? 5; // un autre genre repart de sa largeur habituelle
       if (cle === 'fondation') { // 0.358.0 : massifs OU radier sous la grue
         if (valeur === 'massifs') o.massifs = true; else delete o.massifs;

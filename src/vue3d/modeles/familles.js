@@ -9,6 +9,7 @@ import { panneauDepuis2D } from './depuis-2d.js';
 import { dessinerPrimitives } from '../../plans-chantier/dessin.js';
 import { reglagesArbre, TEINTES_ARBRE } from '../../topo/arbre-dynamique.js';
 import { reglagesPortail } from '../../topo/portail-dynamique.js';
+import { reglagesMat, basePylone, traversePylone, crosseEclairage, CONSOLE_CFF } from '../../topo/mat-dynamique.js';
 import { transformeEscalier, DECALAGE_ETAGE } from '../../topo/symboles.js';
 
 const boiteDu = (e) => {
@@ -222,6 +223,63 @@ ajouterFamille((e) => e.cle === 'dyn:portail' || e.cle === 'dyn:portillon', (e, 
   if (r.genre === 'portillon') vantail(-P / 2, P);
   else if (r.genre === 'coulissant') { vantail(-P / 2, P); for (const x of [-P / 2 + 0.3, P / 2 - 0.3]) cylindre(g, 0.08, 0.06, M.noir, 'z', x, 0.08, 0, 12); }
   else { vantail(-P / 2, P / 2 - 0.02); vantail(0.02, P / 2 - 0.02); }
+  return g;
+});
+// ------------------------------------------------------------------ Mâts réglables (0.411.0, demande n° 60) : pylône, éclairage, CFF
+// Repère : x = x du symbole, y = hauteur, z = −y du symbole. Proportions indicatives, À VALIDER.
+ajouterFamille((e) => e.cle?.startsWith('dyn:mat'), (e) => {
+  // Toujours en acier galvanisé (la couleur « principale » du 2D serait celle des isolateurs ou de la lampe).
+  const couleur = null;
+  const r = reglagesMat(e.pose ?? e), g = new THREE.Group(), H = r.hauteur;
+  const GAL = peinture(couleur || '#9aa3ab', { metal: 0.75, rugosite: 0.35 }), BETON = peinture('#9b9b96');
+  if (r.genre === 'pylone') {
+    const b = basePylone(H) / 2, t = b * 0.22, ep = Math.max(0.06, b * 0.035);
+    // Demi-largeur du fût à la hauteur y (rétrécit jusqu'à 80 % de la hauteur, puis droit).
+    const w = (y) => (y < H * 0.8 ? b + (t - b) * (y / (H * 0.8)) : t);
+    const coins = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (const [sx, sz] of coins) { boite(g, b * 0.3, 0.4, b * 0.3, BETON, sx * b, 0.2, sz * b, 0.02); barre(g, [sx * b, 0.3, sz * b], [sx * t, H * 0.8, sz * t], ep, GAL); barre(g, [sx * t, H * 0.8, sz * t], [sx * t, H, sz * t], ep, GAL); }
+    // Treillis : ceintures horizontales et croix sur chaque face.
+    const n = Math.max(6, Math.round(H / 4));
+    for (let i = 0; i < n; i++) {
+      const y0 = 0.3 + ((H - 0.3) * i) / n, y1 = 0.3 + ((H - 0.3) * (i + 1)) / n, a = w(y0), c = w(y1);
+      for (let k = 0; k < 4; k++) {
+        const [sx0, sz0] = coins[k], [sx1, sz1] = coins[(k + 1) % 4];
+        barre(g, [sx0 * c, y1, sz0 * c], [sx1 * c, y1, sz1 * c], ep * 0.6, GAL);
+        barre(g, [sx0 * a, y0, sz0 * a], [sx1 * c, y1, sz1 * c], ep * 0.45, GAL);
+        barre(g, [sx1 * a, y0, sz1 * a], [sx0 * c, y1, sz0 * c], ep * 0.45, GAL);
+      }
+    }
+    // Traverses à 3 niveaux, isolateurs et câbles pendants.
+    const T = traversePylone(H) / 2;
+    [[0.68, 0.8], [0.8, 1], [0.92, 0.7]].forEach(([f, l]) => {
+      const y = H * f, L = T * l;
+      boite(g, 2 * L, Math.max(0.3, b * 0.12), Math.max(0.3, b * 0.12), GAL, 0, y, 0, 0.01);
+      for (const sx of [-1, 1]) { cylindre(g, 0.09, 1.6, peinture('#6d4fb8', { vernis: 0.6 }), 'y', sx * (L - 0.3), y - 0.95, 0, 10); }
+    });
+    barre(g, [-t, H, 0], [t, H + 1, 0], ep, GAL); barre(g, [t, H, 0], [-t, H + 1, 0], ep, GAL);
+  } else if (r.genre === 'eclairage') {
+    const c = crosseEclairage(H);
+    boite(g, 0.7, 0.4, 0.7, BETON, 0, 0.2, 0, 0.03);
+    cylindre(g, 0.09, H, GAL, 'y', 0, 0.4 + H / 2, 0, 16, 0.06);
+    for (const s of r.bras === 2 ? [-1, 1] : [1]) {
+      barre(g, [0, H + 0.2, 0], [s * c, H + 0.45, 0], 0.07, GAL, true);
+      boite(g, 0.6, 0.12, 0.28, peinture('#374151', { metal: 0.5 }), s * c, H + 0.4, 0, 0.03);
+      boite(g, 0.44, 0.02, 0.16, peinture('#fde68a', { emissif: '#fde68a' }), s * c, H + 0.33, 0, 0);
+    }
+  } else {
+    // Mât CFF : profil en H (deux ailes et l'âme), socle, console vers la voie (côté −y du symbole = +z), tirant, isolateurs.
+    boite(g, 1, 0.5, 1, BETON, 0, 0.25, 0, 0.03);
+    const ACIER = peinture(couleur || '#6b7280', { metal: 0.6, rugosite: 0.45 });
+    for (const sx of [-1, 1]) boite(g, 0.3, H, 0.03, ACIER, 0, 0.5 + H / 2, sx * 0.14, 0);
+    boite(g, 0.03, H, 0.28, ACIER, 0, 0.5 + H / 2, 0, 0);
+    const yC = 0.5 + H * 0.82, L = CONSOLE_CFF;
+    barre(g, [0, yC, 0.15], [0, yC, L], 0.05, GAL, true);
+    barre(g, [0, yC + 1.1, 0.15], [0, yC + 0.05, L * 0.85], 0.03, GAL, true);
+    cylindre(g, 0.07, 0.5, peinture('#b45309', { vernis: 0.6 }), 'z', 0, yC, 0.45, 10);
+    cylindre(g, 0.07, 0.5, peinture('#b45309', { vernis: 0.6 }), 'z', 0, yC + 1.1, 0.4, 10);
+    barre(g, [0, yC, L - 0.2], [0, yC - 1.2, L - 0.2], 0.015, M.acierSombre ?? GAL, true);
+    barre(g, [-3, yC - 1.2, L - 0.2], [3, yC - 1.2, L - 0.2], 0.012, peinture('#b45309', { metal: 0.8 }), true); // fil de contact (bout)
+  }
   return g;
 });
 void gyrophare;

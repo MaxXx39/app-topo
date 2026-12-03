@@ -9,6 +9,7 @@ import { parkingDynamique, CLE_PARKING } from '../topo/parking-dynamique.js';
 import { portailDynamique, CLE_PORTAIL, PASSAGE_PORTAIL } from '../topo/portail-dynamique.js';
 import { pompeDynamique, CLE_POMPE } from '../topo/pompe-dynamique.js';
 import { arbreDynamique, CLE_ARBRE, GENRES_ARBRE, TEINTES_ARBRE, DIAMETRE_ARBRE } from '../topo/arbre-dynamique.js';
+import { matDynamique, CLE_MAT, GENRES_MAT, HAUTEUR_MAT } from '../topo/mat-dynamique.js';
 import { grueFiche } from '../topo/grue-fiche.js';
 import { tousLesModeles } from '../topo/grue-modele.js';
 import { texteDuDxf } from '../topo/dxf-plan.js';
@@ -66,6 +67,11 @@ export function entreesBibliotheque(bib) {
       res.push({ cle: `${CLE_ARBRE}:${genre}:${teinte}`, nom: `${nomGenre.replace(/ \/.*/, '')} (${nomTeinte.toLowerCase()})`, categorie: 'Arbres', largeur: null, hauteur: null, detail: 'taille de la couronne au choix', pose: { type: 'symbole', cle: CLE_ARBRE, genre, teinte, diametre: DIAMETRE_ARBRE[genre].depart }, symbole: arbreDynamique({ genre, teinte }) });
     }
     res.push({ cle: `${CLE_ARBRE}:protege:${genre}`, nom: `Arbre à protéger (${nomGenre.replace(/ \/.*/, '').toLowerCase()})`, categorie: 'Arbres', largeur: null, hauteur: null, detail: 'clôture ronde rouge : distance, épaisseur et couleur au choix', pose: { type: 'symbole', cle: CLE_ARBRE, genre, teinte: TEINTES_ARBRE[genre][0][0], diametre: DIAMETRE_ARBRE[genre].depart, protege: true }, symbole: arbreDynamique({ genre, protege: true }) });
+  }
+  // 0.411.0 (demande n° 60) : pylône électrique, mât d'éclairage, mât CFF : hauteur au choix (2D et 3D).
+  for (const [genre, nomGenre] of GENRES_MAT) {
+    const pose = { type: 'symbole', cle: CLE_MAT, genre, hauteur: HAUTEUR_MAT[genre].depart };
+    res.push({ cle: `${CLE_MAT}:${genre}`, nom: nomGenre, categorie: 'Installations', largeur: null, hauteur: null, detail: 'hauteur au choix (3D)', pose, symbole: matDynamique(pose) });
   }
   const conteneur = bib.find((x) => x.cle === CLE_CONTENEUR);
   if (conteneur && bib.some((x) => x.cle === CLE_ESCALIER)) {

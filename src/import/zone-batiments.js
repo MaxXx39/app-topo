@@ -6,7 +6,7 @@ import { echapper } from '../outils/echapper.js';
 import { telechargerBatiments } from './batiments.js';
 import { lirePlanDxf } from '../topo/dxf-plan.js';
 import { lireRayon, RAYON_MIN, RAYON_MAX, RAYON_DEPART } from '../topo/cadastre.js';
-import { batimentsDesFormes, maquetteDesBatiments, dxfDesEmprises, nomDesBatiments } from '../topo/batiments.js';
+import { batimentsDesFormes, maquetteDesBatiments, dxfDesEmprises, nomDesBatiments, batimentsEnPlus, cleBatiment } from '../topo/batiments.js';
 import { bornesMaquette, couleurCalqueIfc } from '../topo/ifc.js';
 
 /** Rayon au plus (m) : une zone plus grande est trop lourde pour l'appareil (beaucoup de tuiles). */
@@ -14,7 +14,8 @@ export const RAYON_MAX_BATIMENTS = 300;
 
 /**
  * outils : { plan, cadre, afficherMessage(texte, duree, options), allerAuPlan(), avantDeCommencer(),
- * nomsPris() (noms des plans), ajouterBatiments({ nom, planDxf, plan3d, nombre }), chercher, decodeur (facultatif) }.
+ * batimentsDeja() ({ cles, dernier } des bâtiments déjà dans le plan « Bâtiments »), ajouterBatiments({ nom, planDxf, plan3d, nombre, cles }),
+ * chercher, decodeur (facultatif) }.
  * Renvoie { commencer(), arreter(), changerZone(sommets), actif() }.
  */
 export function creerBatimentsAutour(outils) {
@@ -105,9 +106,13 @@ export function creerBatimentsAutour(outils) {
       const recu = await telechargerBatiments(centre, rayon, progres, outils.chercher, outils.decodeur ?? null);
       progres('Calcul des emprises et des hauteurs…');
       await new Promise((fin) => setTimeout(fin, 30));
-      const { batiments, ignores } = batimentsDesFormes(recu.formes, centre, rayon);
-      if (batiments.length === 0) throw new Error(`aucun bâtiment dans ce cercle (${recu.formes.length} reçu(s) autour, ${ignores} sans forme lisible)`);
-      const nom = nomDesBatiments(outils.nomsPris());
+      const { batiments: recus, ignores } = batimentsDesFormes(recu.formes, centre, rayon);
+      if (recus.length === 0) throw new Error(`aucun bâtiment dans ce cercle (${recu.formes.length} reçu(s) autour, ${ignores} sans forme lisible)`);
+      // 0.411.0 (n° 59) : un seul plan « Bâtiments » ; seuls les bâtiments pas encore dedans sont ajoutés.
+      const deja = outils.batimentsDeja?.() ?? { cles: new Set(), dernier: 0 };
+      const batiments = batimentsEnPlus(recus, deja.cles, deja.dernier);
+      if (batiments.length === 0) throw new Error(`les ${recus.length} bâtiment(s) de ce cercle sont déjà dans le plan « Bâtiments »`);
+      const nom = nomDesBatiments();
       const { plan: planDxf, erreur } = lirePlanDxf(dxfDesEmprises(batiments), nom);
       if (erreur) throw new Error(erreur);
       const maquette = maquetteDesBatiments(batiments, { toitReel: formeTapee === 'reel' });
@@ -124,8 +129,8 @@ export function creerBatimentsAutour(outils) {
       };
       const approximatifs = batiments.filter((b) => b.methode === 'enveloppe').length;
       arreter();
-      outils.ajouterBatiments({ nom, planDxf, plan3d, nombre: batiments.length });
-      outils.afficherMessage(`${nom} : ${batiments.length} bâtiment(s), hauteur de ${Math.min(...batiments.map((b) => b.hauteur)).toFixed(1)} à ${Math.max(...batiments.map((b) => b.hauteur)).toFixed(1)} m${approximatifs > 0 ? ` · ${approximatifs} contour(s) approximatif(s) (enveloppe)` : ''}${ignores > 0 ? ` · ${ignores} forme(s) ignorée(s)` : ''}`, 9000, { ok: true });
+      outils.ajouterBatiments({ nom, planDxf, plan3d, nombre: batiments.length, cles: batiments.map(cleBatiment) });
+      outils.afficherMessage(`${nom} : ${batiments.length} bâtiment(s) ajouté(s)${recus.length > batiments.length ? ` (${recus.length - batiments.length} déjà là)` : ''}, hauteur de ${Math.min(...batiments.map((b) => b.hauteur)).toFixed(1)} à ${Math.max(...batiments.map((b) => b.hauteur)).toFixed(1)} m${approximatifs > 0 ? ` · ${approximatifs} contour(s) approximatif(s) (enveloppe)` : ''}${ignores > 0 ? ` · ${ignores} forme(s) ignorée(s)` : ''}`, 9000, { ok: true });
     } catch (erreur) {
       occupe = false;
       if (actif) dessinerBarre();
