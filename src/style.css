@@ -13592,6 +13592,8 @@ body.mode-telephone .instruction-regle.proche b { font-size: 0.75rem; }
 .anneau-mesure-duree b { width: 58px; height: 58px; border-radius: 50%; background: #ffffff; display: grid; place-items: center; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 /* Rappel discret sur les boutons « Enreg. » de la bande du bas. */
 [data-nav="action"][data-cle="prendre"]::after, [data-nav="action"][data-cle="mesure-gnss"]::after { content: 'appui long = durée'; display: block; margin-top: 1px; font-size: 0.5rem; font-weight: 600; opacity: 0.8; line-height: 1; }
+/* 0.408.0 (n° 47) : pas de rappel en Base, où la mesure de durée est coupée. */
+body.mode-base [data-nav="action"][data-cle="prendre"]::after, body.mode-base [data-nav="action"][data-cle="mesure-gnss"]::after { content: none; }
 
 /* 0.214.0 (demande du 12.11) : grand bouton « Retour » dans la fiche d'une ligne ou d'un point choisi (Implanter) : on le voit
    et on le touche facilement pour choisir autre chose, sans que les accroches se superposent. */

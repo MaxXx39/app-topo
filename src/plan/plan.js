@@ -1,5 +1,6 @@
 // Affichage du plan : points avec leur nom, zoom et déplacement
 // au doigt (téléphone) ou à la souris (ordinateur).
+import { messageToutCache } from '../topo/message-tout-cache.js';
 import { SEUIL_POINTS_CANVAS, dessinerPointsCanvas, effacerPointsCanvas } from './points-canvas.js';
 import { creerCapAuto, decisionCapAuto } from './cap-auto.js';
 import { cadrerSurPoints, cadrerSurPointsTourne, versEcran, versTerrain, deplacer, zoomer, barreEchelle, zoneVisible } from './vue.js';
@@ -142,7 +143,7 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
 // chaque geste sur le plan (poser, bouger, relâcher, molette) remet le délai de 5 s à zéro.
 const DELAI_RETOUR_SUIVI = 5000;
 
-export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire } = {}) {
+export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire, quandMessage } = {}) {
   // Réglage d'une liste : son choix, sinon celui de départ (en dessous d'Expert, les réglages d'Expert gardent leur valeur de départ).
   const reglageListe = (cle, id) => {
     const choix = id != null ? reglagesListe.get(id) : null;
@@ -275,12 +276,22 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       evenement.stopImmediatePropagation();
     });
   }
+  // 0.408.0 (n° 53) : un message dit ce qui s'est passé (quandMessage).
   installerAppuiLong(boutonPlans, () => {
     const touteVisible = plansDxf.some((plan) => plan.visible !== false);
     for (const plan of plansDxf) quandReglerPlanDxf?.(plan.id, { visible: !touteVisible });
+    quandMessage?.(messageToutCache('plan', !touteVisible));
   });
-  installerAppuiLong(boutonListes, () => toutesLesListes(menuListes, !listesDuMenuVisibles(menuListes)));
-  installerAppuiLong(boutonSurfaces, () => toutesLesListes(menuSurfaces, !listesDuMenuVisibles(menuSurfaces)));
+  installerAppuiLong(boutonListes, () => {
+    const montrer = !listesDuMenuVisibles(menuListes);
+    toutesLesListes(menuListes, montrer);
+    quandMessage?.(messageToutCache('points', montrer));
+  });
+  installerAppuiLong(boutonSurfaces, () => {
+    const montrer = !listesDuMenuVisibles(menuSurfaces);
+    toutesLesListes(menuSurfaces, montrer);
+    quandMessage?.(messageToutCache('surfaces', montrer));
+  });
   const cadre = conteneur.querySelector('.plan-cadre');
   const fond = conteneur.querySelector('.plan-fond');
   const canvasDxf = conteneur.querySelector('.plan-dxf-canvas:not(.plan-points-canvas):not(.plan-chantier-canvas)');

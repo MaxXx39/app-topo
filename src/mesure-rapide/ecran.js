@@ -3,7 +3,7 @@
 // Centre, Perp. (Expert), Manuel (loupe) et, dans l'appli Android, GNSS = lever au récepteur), le résumé en gros (1 point : X Y Z et
 // nom ; 2 points : longueurs, altitudes, Δh, pente ; 3 points et plus : périmètres et surfaces), puis
 // les tableaux des points et des côtés, page par page s'il y a trop de lignes. 0.161.0 : les boutons
-// (↶ Annuler + nom du dernier point, RAZ, Enreg., Export) sont dans la bande du bas (voir main.js).
+// (↶ Retirer + nom du dernier point, Tout effacer, Enreg., Export) sont dans la bande du bas (voir main.js).
 // Rien n'est enregistré tant qu'on ne touche pas « Enregistrer ». Le tout est rendu en HTML ;
 // les actions passent par data-action (voir main.js « Mesure rapide »).
 import { echapper } from '../outils/echapper.js';

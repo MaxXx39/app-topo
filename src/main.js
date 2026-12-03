@@ -2,6 +2,7 @@
 //
 // Tout est rangé dans le "projet" ouvert (voir projet/projet.js), enregistré automatiquement
 // sur l'appareil après chaque modification.
+import { causeRefusGnss, causeCourteRefusGnss } from './topo/cause-refus.js';
 import { adresseParRelais } from './import/relais.js';
 import { parcellesDesPlans } from './topo/cadastre.js';
 import './style.css';
@@ -23,7 +24,7 @@ import { dxfDuPdf, lireEchelle, PREFIXE_PDF, precisionPdf } from './topo/pdf-dxf
 import { chargerPdfjs, ouvrirPdf, contenuDeLaPage, imageDeLaPage } from './import/pdf.js';
 import { NETTETES, NETTETE_DEPART, facteurDeRendu, planImagePdf } from './topo/pdf-image.js';
 import { formaterNombre } from './topo/format.js';
-import { calculerSurface, surfaceImportee, cleTriangle, estImportee, estSurfaceFichier, origineSurface, nomNature, nouvelIdentifiant, NATURES_IMPORT, avecPrefixe, sansPrefixe, prefixeDuNom, dateDuJourCollee, PREFIXE_SURFACE } from './topo/surface.js';
+import { calculerSurface, surfaceImportee, cleTriangle, estImportee, estSurfaceFichier, origineSurface, nomNature, nouvelIdentifiant, NATURES_IMPORT, avecPrefixe, sansPrefixe, prefixeDuNom, nomDepartLeve, PREFIXE_SURFACE } from './topo/surface.js';
 import { calculsAutomatiques, calculerVolume, nettoyerCalculs, nomDuCalcul, descriptionCalcul, nouveauVolume } from './volumes/calculs.js';
 import { talusDePlateforme, PENTES_TALUS } from './topo/plateforme-talus.js';
 import { tranchesDeTalus, texteDePente } from './topo/tranches-talus.js';
@@ -249,6 +250,20 @@ let pilote = null;
 const modifications = historique.creerHistorique(); // pour Annuler / Rétablir
 // Levé avec le récepteur (appli Android) : levé et stock en cours, rôle du prochain point.
 const leveDirect = { stockId: null, role: 'contour' };
+/**
+ * 0.408.0 (demande n° 56) : rôle choisi pour le levé en cours (Contour, Ligne, Point), retenu par levé sur la tablette
+ * (terrain.rolesLevees, 30 levés au plus) : revenir dans Lever, ou rouvrir l'appli, garde le dernier choix.
+ */
+function fixerRoleLeve(role) {
+  leveDirect.role = role;
+  leveDirect.roleDe = leveDirect.stockId;
+  if (!leveDirect.stockId) return;
+  const roles = { ...(terrain.rolesLevees ?? {}) };
+  delete roles[leveDirect.stockId];
+  roles[leveDirect.stockId] = role;
+  terrain.rolesLevees = Object.fromEntries(Object.entries(roles).slice(-30));
+  retenirReglagesTerrain();
+}
 // L'écran Lever ne sert plus qu'à l'application Lever (le Recollement et le Métré ont été supprimés en 0.212.0).
 /** Famille d'un levé d'après sa nature. */
 const familleDeNature = (nature) => (nature === 'annotation' ? 'annotation' : 'leve');
@@ -287,7 +302,8 @@ const terrain = {
   libelleLigne: 'HT', // dernier libellé choisi pour une ligne de rupture
   libellePoint: 'TN', // et pour un point isolé (ou compté)
   libelleAire: 'ENR',
-  implantation: 'surface', // mode Implanter : implanter une surface ou un point
+  // mode Implanter (surface, point, ligne…) ; 0.408.0 (n° 45) : « Point » au départ, puis le dernier choix de la tablette.
+  implantation: 'point',
   altitudeVoulue: null, // mode Implanter « Altitude » : altitude tapée (m)
   bip: true, // 0.107.0 : bip-bip de hauteur (Implanter Altitude / Surface, Guidage)
   hauteurCanne: null, // 0.107.1 : hauteur de canne réglée dans Emlid Flow (m), seulement montrée (Expert la change)
@@ -536,7 +552,8 @@ function choisirNatureDeLever(sous) {
   ajouterSurfaceLevee(sous);
   const nouvelle = leveeEnCours();
   if (!nouvelle) return;
-  demanderTexte({ titre: 'Nom du nouveau levé', valeur: avecPrefixe(dateDuJourCollee(), prefixeDuNom(nouvelle)), prefixe: prefixeDuNom(nouvelle) }).then((nom) => {
+  if (estModeBase()) return; // 0.408.0 (n° 48) : en Base, pas de fenêtre du nom (renommable avec ✎)
+  demanderTexte({ titre: 'Nom du nouveau levé', valeur: nouvelle.nom, prefixe: prefixeDuNom(nouvelle) }).then((nom) => {
     if (nom && nom !== nouvelle.nom) {
       const suite = sansPrefixe(nom, prefixeDuNom(nouvelle));
       if (!suite) return;
@@ -750,7 +767,7 @@ function raisonBoutonGrise(cle) {
   if (!e?.connecte) return 'Enregistrement impossible : récepteur non connecté.';
   if (!e.recu) return 'Enregistrement impossible : en attente de la position du récepteur.';
   if (e.raison) return `Enregistrement impossible : ${e.raison}`;
-  if (!e.autorise) return 'Enregistrement impossible : il faut le RTK fixe et l\'inclinaison prête.';
+  if (!e.autorise) return `Enregistrement impossible : ${causeRefusGnss(e) ?? 'récepteur pas prêt'}.`; // 0.408.0 (n° 50) : la vraie cause
   if (cle === 'prendre') return 'Enregistrement impossible : aucun levé en cours.';
   return 'Enregistrement impossible : choisis d\'abord un point ou une ligne à implanter.';
 }
@@ -903,15 +920,15 @@ function mesureRapideBande() {
   const dernier = mesureRapideEtat.points.at(-1);
   const gnss = recepteurDisponible() && mesureRapideEtat.accroche === 'gnss';
   const pret = Boolean(etatRecepteur?.connecte && etatRecepteur.recu && etatRecepteur.position && etatRecepteur.qualite === 4 && etatRecepteur.inclinaisonPrete);
-  // 0.171.0 : Annuler (nom du dernier point), RAZ, Export (qui propose aussi d'enregistrer dans le levé), puis tout à droite
+  // 0.171.0 : Retirer (nom du dernier point ; « Annuler » avant la 0.408.0), Tout effacer (« RAZ » avant la 0.408.0), Export (qui propose aussi d'enregistrer dans le levé), puis tout à droite
   // « Enreg. (Vol −) » = le point GNSS.
   const bouton = (cle, classe, titre, detail = '', desactive = false, court = null) => `<button type="button" class="bouton-bande-mesure ${classe}" data-nav="action" data-cle="${cle}" ${desactive ? 'disabled' : ''}>
       <span>${court ? `<span class="t-long">${echapper(titre)}</span><span class="t-court">${echapper(court)}</span>` : echapper(titre)}</span>${detail ? `<small>${echapper(detail)}</small>` : ''}</button>`;
   return `<div class="boutons-bande-mesure">
-    ${bouton('mesure-annuler', 'annuler', '↶ Annuler', dernier ? (dernier.nom || `point ${n}`) : '', n === 0)}
-    ${bouton('mesure-raz', 'raz', 'RAZ', '', n === 0)}
+    ${bouton('mesure-annuler', 'annuler', '↶ Retirer', dernier ? (dernier.nom || `point ${n}`) : '', n === 0)}
+    ${bouton('mesure-raz', 'raz', 'Tout effacer', '', n === 0)}
     ${bouton('mesure-export', 'export', 'Export', '', n === 0)}
-    ${gnss ? bouton('mesure-gnss', 'relais-mesure-gnss', (estDansAppliWindows() ? 'Enreg.' : 'Enreg. (Vol −)'), pret ? '' : 'RTK fixe + incl.', !pret, 'Enreg.') : ''}
+    ${gnss ? bouton('mesure-gnss', 'relais-mesure-gnss', (estDansAppliWindows() ? 'Enreg.' : 'Enreg. (Vol −)'), pret ? '' : causeCourteRefusGnss(etatRecepteur), !pret, 'Enreg.') : ''}
   </div>`;
 }
 
@@ -922,7 +939,13 @@ function annulerDernierPointMesure() {
 }
 
 /** Remise à zéro de la mesure. */
-function remettreMesureAZero() {
+/** 0.408.0 (n° 52) : « Tout effacer » (l'ancien « RAZ ») demande avant de vider la mesure. */
+async function remettreMesureAZero() {
+  const n = mesureRapideEtat.points.length;
+  if (n > 0) {
+    const choix = await demanderChoix({ titre: `Effacer ${n > 1 ? `les ${n} points` : 'le point'} de la mesure ?`, boutons: [{ cle: 'oui', texte: 'Tout effacer', principal: true }, { cle: 'non', texte: 'Garder' }] });
+    if (choix !== 'oui') return;
+  }
   centrePtsVider();
   mesureRapideEtat.points = [];
   mesureRapideEtat.fermee = true;
@@ -939,7 +962,7 @@ function agirMesureRapide(cle) {
   const moyen = consommerPointMoyen();
   const position = moyen ?? (etatRecepteur?.connecte && etatRecepteur.recu ? etatRecepteur.position : null);
   if (!moyen && (!position || etatRecepteur.qualite !== 4 || !etatRecepteur.inclinaisonPrete)) {
-    refuser('Point GNSS refusé : il faut le RTK fixe et l\'inclinaison prête');
+    refuser(`Point GNSS refusé : ${causeRefusGnss(etatRecepteur) ?? 'récepteur pas prêt'}`);
     return undefined;
   }
   if (!moyen && correctionsTropAnciennes(etatRecepteur.ageCorrections)) {
@@ -1121,7 +1144,7 @@ function prendreGnssAnnotation() {
   const moyen = consommerPointMoyen();
   const position = moyen ?? (etatRecepteur?.connecte && etatRecepteur.recu ? etatRecepteur.position : null);
   if (!moyen && (!position || etatRecepteur.qualite !== 4 || !etatRecepteur.inclinaisonPrete)) {
-    refuser('Point GNSS refusé : il faut le RTK fixe et l\'inclinaison prête');
+    refuser(`Point GNSS refusé : ${causeRefusGnss(etatRecepteur) ?? 'récepteur pas prêt'}`);
     return;
   }
   if (!moyen && correctionsTropAnciennes(etatRecepteur.ageCorrections)) {
@@ -3030,33 +3053,41 @@ function reprendreLeveDirect() {
 /**
  * Nouveau levé (avec sa propre liste de points) : un stock a tout de suite son calcul de volume.
  */
+/** 0.408.0 (demande n° 51) : nom de départ d'un levé, date + nature (« LV-20261203-Stock »), jamais deux fois le même. */
+function nomDepartDuLeve(nature) {
+  return nomDepartLeve(nature, [...projet.surfaces, ...projet.autres].map((x) => x.nom));
+}
+
 function ajouterSurfaceLevee(nature) {
   // Chaque levé a sa propre liste de points, à son nom (0.77.0).
   const leve = creerListeDeLevee(projet);
   if (nature === 'chantier') {
     const chantier = creerChantier(projet, leve);
+    chantier.nom = nomDepartDuLeve('chantier'); // 0.408.0 (n° 51)
     nommerListeDeLevee(projet, chantier);
     projet.leveActifId = leve.id;
     leveDirect.stockId = chantier.id;
-    leveDirect.role = 'isole';
+    fixerRoleLeve('isole');
     modifie({ recadrer: true });
     return;
   }
   if (nature === 'autres') {
     const autres = creerAutres(projet, leve);
+    autres.nom = nomDepartDuLeve('autres'); // 0.408.0 (n° 51)
     nommerListeDeLevee(projet, autres);
     projet.leveActifId = leve.id;
     leveDirect.stockId = autres.id;
-    leveDirect.role = 'isole';
+    fixerRoleLeve('isole');
     modifie({ recadrer: true });
     return;
   }
   const surface = creerSurfaceDirecte(projet, leve, nature);
+  surface.nom = nomDepartDuLeve(surface.nature); // 0.408.0 (n° 51)
   nommerListeDeLevee(projet, surface);
   projet.calculs = calculsAutomatiques(projet.calculs, projet.surfaces, surface);
   leveDirect.stockId = surface.id;
   // Un stock commence par son contour ; un terrain naturel ou un terrassement par des points isolés.
-  leveDirect.role = surface.nature === 'stock' ? 'contour' : 'isole';
+  fixerRoleLeve(surface.nature === 'stock' ? 'contour' : 'isole');
   editeurSurfaces.charger(projet.surfaces, { garderPosition: true });
   montrerStockEnCours();
   modifie({ recadrer: true });
@@ -3229,7 +3260,7 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       },
       choisirStock: (id) => choisirLevee(id),
       choisirRole: (role) => {
-        leveDirect.role = role;
+        fixerRoleLeve(role);
         if (ajoutLevee.actif) dessinerBarreAjout();
         recalculer();
       },
@@ -3262,7 +3293,7 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         // Le libellé choisi doit être celui de la ligne, sinon l'appli en commencerait une autre.
         if (stock.nature === 'chantier') terrain.chantier.libelle = ligne.libelle ?? terrain.chantier.libelle;
         else terrain.libelleLigne = ligne.libelle ?? '';
-        leveDirect.role = 'ligne';
+        fixerRoleLeve('ligne');
         retenirReglagesTerrain();
         modifie();
         afficherMessage(`${nomDeLigne(ligne, Number(choix))} reprise : le prochain point s'ajoute au bout`);
@@ -7973,9 +8004,32 @@ function donneesChantier(stock) {
   };
 }
 
+/**
+ * 0.408.0 (demande n° 48) : en Base, Lever = levé chantier seulement ; sans levé en cours, on en ouvre un tout de suite
+ * (nom du jour, « LV-20261203-Chantier », renommable avec ✎) au lieu de « Que lèves-tu ? » puis la fenêtre du nom.
+ * Fait juste après l'affichage (pas pendant), une seule fois à la fois.
+ */
+let ouvertureLeveBase = false;
+function ouvrirLeveChantierEnBase() {
+  if (!estModeBase() || leveDirect.stockId || ouvertureLeveBase || terrain.mode !== 'lever' || lectureSeule()) return;
+  ouvertureLeveBase = true;
+  setTimeout(() => {
+    ouvertureLeveBase = false;
+    if (leveDirect.stockId || !estModeBase() || lectureSeule()) return;
+    ajouterSurfaceLevee('chantier');
+  }, 0);
+}
+
 /** Ce que montre l'onglet Terrain (voir leve/ecran.js). */
 function donneesLeve() {
   reprendreLeveDirect();
+  ouvrirLeveChantierEnBase();
+  // 0.408.0 (n° 56) : chaque levé reprend le dernier rôle choisi (gardé sur la tablette), même après être allé ailleurs.
+  if (leveDirect.roleDe !== leveDirect.stockId) {
+    leveDirect.roleDe = leveDirect.stockId;
+    const retenu = terrain.rolesLevees?.[leveDirect.stockId];
+    if (retenu) leveDirect.role = retenu;
+  }
   // Terrain naturel ou terrassement : pas de contour, on passe aux points isolés.
   if (!rolesDuMode(stockEnCours()).includes(leveDirect.role)) leveDirect.role = 'isole';
   const leve = leveEnCours();
@@ -8220,9 +8274,10 @@ function calculerAltitudeVoulue(etat) {
 function calculerControle(etat, orientation) {
   if (terrain.implantation === 'altitude') return calculerAltitudeVoulue(etat);
   const surface = projet.surfaces.find((s) => s.id === terrain.surfaceId);
-  if (!surface) return { message: 'Choisis une surface' };
+  // 0.408.0 (n° 45) : sans surface, les coupes disent pourquoi (et pas « en attente de la position »).
+  if (!surface) return { message: 'Choisis une surface', messageCoupes: 'pas de surface choisie' };
   const triangles = trianglesDeSurface(surface.id);
-  if (triangles.length === 0) return { message: 'Cette surface n\'a pas encore de triangles' };
+  if (triangles.length === 0) return { message: 'Cette surface n\'a pas encore de triangles', messageCoupes: 'surface sans triangles' };
   const position = etat.connecte && etat.recu ? etat.position : null;
   if (!position) return { message: etat.connecte ? 'En attente de la position…' : 'Récepteur non connecté' };
 
@@ -8689,6 +8744,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const plan = creerPlan(document.querySelector('#plan'), {
+  quandMessage: (texte) => afficherMessage(texte, 3500), // 0.408.0 (n° 53) : appui long sur Plan, Points, Surface
   dossiersDuProjet: () => lireSousDossiers(projet),
   // Z sous la souris : altitude de la surface choisie dans Implanter (rien si pas de surface ou hors surface).
   altitudeEn: (est, nord) => {

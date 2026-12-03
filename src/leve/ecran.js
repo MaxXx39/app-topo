@@ -25,7 +25,7 @@ import { svgDrapeau, iconeDrapeau } from '../outils/drapeaux.js';
 import { formaterNombre } from '../topo/format.js';
 import { correctionsTropAnciennes, texteAgeCorrections } from '../topo/age-corrections.js';
 import { ROLES_LEVE, debutDeNom } from '../topo/leve-direct.js';
-import { prefixeDuNom, avecPrefixe, dateDuJourCollee } from '../topo/surface.js';
+import { prefixeDuNom } from '../topo/surface.js';
 import { DIAMETRES_LISTE, GAINES_LISTE, NOMBRES_LISTE, MATERIAUX } from '../topo/chantier.js';
 import { svgCoupeDirecte, controlesEchelleCoupe } from './coupe-directe.js';
 import { svgCoupeTalus } from './coupe-talus.js';
@@ -177,6 +177,12 @@ export function creerEcranLeve(conteneur, actions) {
     const bouton = evenement.target.closest('button[data-action]');
     if (!bouton || bouton.disabled) return;
     const { action } = bouton.dataset;
+    // 0.408.0 (n° 48) : en Base, une seule nature (levé chantier) : « + Nouveau » l'ouvre tout de suite.
+    if (action === 'ouvrirChoixNature' && estModeBase()) {
+      choixNatureOuvert = false;
+      actions.nouvelleSurface('chantier');
+      return;
+    }
     if (action === 'ouvrirChoixNature' || action === 'fermerChoixNature') {
       choixNatureOuvert = action === 'ouvrirChoixNature';
       dessiner();
@@ -280,7 +286,8 @@ export function creerEcranLeve(conteneur, actions) {
       actions.nouvelleSurface(bouton.dataset.valeur);
       const levee = donnees.stock;
       if (!levee) return;
-      demanderTexte({ titre: 'Nom du nouveau levé', valeur: avecPrefixe(dateDuJourCollee(), prefixeDuNom(levee)), prefixe: prefixeDuNom(levee) }).then((nom) => {
+      if (estModeBase()) return; // 0.408.0 (n° 48) : en Base, levé chantier ouvert sans la fenêtre du nom (renommable avec ✎)
+      demanderTexte({ titre: 'Nom du nouveau levé', valeur: levee.nom, prefixe: prefixeDuNom(levee) }).then((nom) => {
         if (nom && nom !== levee.nom) actions.renommerLevee(levee.id, nom);
       });
       return;

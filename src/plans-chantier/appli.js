@@ -9,6 +9,7 @@
 // une page par phase), PDF et DXF.
 // Calculs : topo/plan-chantier.js, topo/symboles.js, topo/feuille-chantier.js, topo/plan-chantier-dxf.js ; vue : vue.js ;
 // dessin : dessin.js ; feuille : feuille.js. Rangé dans le projet : projet.plansChantier, projet.symboles (Drive).
+import { messageToutCache } from '../topo/message-tout-cache.js';
 import { libellePhase, nomSansNumero } from '../topo/phases-chantier.js';
 import { groupesDe, groupeDe, membresDe, grouper, degrouper, reglerPhaseGroupe, harmoniserGroupes, regrouperCopies } from '../topo/groupes-chantier.js';
 import { cartoucheActif, dansAffaire, pastillesAffaireCliquables, aPlusieursAffaires, affaireChoisie } from '../topo/affaires.js';
@@ -3155,6 +3156,9 @@ export function ouvrirPlansChantier({
     }
     enregistrer();
     rafraichirVue();
+    // 0.408.0 (n° 53) : dire ce qui vient de se passer.
+    const montre = cle === 'fond' ? Boolean(p.fond.ortho) : cle === 'plan' ? plansMontres().length > 0 : p.fond.points !== false;
+    message(messageToutCache(cle, montre), 3500);
   }
 
   function majTout() {

@@ -2,6 +2,19 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.408.0 — Corrections pour les chefs d'équipe (demandes n° 45, 47, 48, 50, 51, 52, 53, 55, 56)
+
+- **Implanter** (n° 45) : s'ouvre sur « Point » (avant : « Surface », même sans surface), puis sur le dernier choix de la tablette ; sans surface, les coupes disent « pas de surface choisie » (avant : « en attente de la position »).
+- **« appui long = durée »** (n° 47) : plus écrit sous Enreg. en Base, où la mesure de durée est coupée.
+- **Lever en Base** (n° 48) : sans levé en cours, un levé chantier du jour s'ouvre tout seul (pas de « Que lèves-tu ? » ni de fenêtre du nom ; ✎ pour le renommer) ; « + Nouveau » aussi.
+- **Point refusé** (n° 50) : le message dit la vraie cause : « récepteur pas en FIXE », « inclinaison pas prête » ou les deux (`topo/cause-refus.js`) ; sous le bouton grisé de Mesure rapide : « pas en FIXE », « incl. pas prête ».
+- **Nom de départ d'un levé** (n° 51) : date + nature, « LV-20261203-Stock », « -Terrain », « -Terrass », « -Chantier », « -Libre » ; « -2 », « -3 » si déjà pris (`nomDepartLeve`, `topo/surface.js`). Les levés existants gardent leur nom.
+- **Mesure rapide** (n° 52) : « RAZ » devient « Tout effacer » et demande « Effacer les N points de la mesure ? » ; « ↶ Annuler » devient « ↶ Retirer ».
+- **Appui long sur Points, Plan, Surface** (plan) **et Fond, Plan, Points** (Plans de chantier) (n° 53) : message en haut « Tous les points sont cachés · appui long sur Points pour les remontrer » (`topo/message-tout-cache.js`).
+- **Page Applications** (n° 55) : « Fermer l'appli » à droite, Réglages à gauche (le ☰ en bas à gauche ne tombe plus dessus).
+- **Lever** (n° 56) : le rôle choisi (Contour, Ligne, Point) est gardé pour chaque levé sur la tablette (`terrain.rolesLevees`), même en allant ailleurs ou en rouvrant l'appli.
+- Tests `cause-refus.test.js`, `nom-depart-leve.test.js`, `message-tout-cache.test.js` ; essai d'écran `chef-equipe.ecran.js` (Topo Android simulé : Base, Intermédiaire, Mesure rapide).
+
 ## 0.407.0 — Abréviations MGO et « Dessiné par » (demandes n° 37 et 43) ; adresse détaillée de l'entreprise (Essai 35)
 
 - **Abréviation des utilisateurs** (réponse du 03.12 : « c'est bien MGO ») : 1re lettre du prénom + 2 premières du nom (GOYARD Maxime = MGO ; sans prénom : 3 lettres du nom). **Liste actuelle mise à jour** toute seule (au démarrage et quand une liste arrive de Drive : `abreviationsAJour` dans `listes-partagees.js`) : les abréviations faites avec l'ancienne règle (GOM) ou vides deviennent MGO ; celles tapées à la main et INV restent (`abreviationsALaNouvelleRegle`).
