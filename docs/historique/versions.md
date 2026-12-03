@@ -1,6 +1,14 @@
 # Historique détaillé des versions (sorti de CLAUDE.md le 26.11)
 
-Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
+Lire seulement la section utile : `grep -n '^## Modèles 3D « réalistes » — lots 2 à 4 (03.12, pas dans l'appli, pas de version)
+- **Demande du 03.12** : continuer sur le solde des blocs, au niveau des premiers modèles, **sans nouveau 2D vu de dessus** : les planches ne montrent plus que « Ton 2D » (repère) et les 3 vues 3D ; chaque bloc garde le numéro des planches du 01.12 (calculé dans `planche.js`).
+- **Lot 2, variantes (22)** : voitures blanche / rouge / verte ; camion benne plein (terre) et enrobé, dumper plein (`commun-charge.js` : `tas`) ; bennes de tri bois / métal / inertes / plâtre / recyclage (contenu par type) ; conteneurs : réfectoire, vestiaire, bureaux CM / DT, douches, 3 doubles à 2 portes (`texte2`), conteneurs de stockage à porte à 2 vantaux (`stockage` : Outils, Outils petit, Contenair). Un fichier peut donner plusieurs blocs : `export const variantes`.
+- **Lot 3, engins (16)** : compacteur mixte, monocylindre, petit compacteur 2 t, pelle sur pneus (option `pneus` de la pelle 20 t), dumper sur chenilles, niveleuse, finisseurs Super 1900 (clé `base:Finisseur`) et Super 800, raboteuses W200 / W100 / W50 (couleurs du bloc : gris et jaune), nacelles articulées repliée / déployée, élévateur à ciseaux, compresseur, bétonnière. **Tous les engins sont faits.**
+- **Lot 4, véhicules (6)** : camions citerne, carburant, bitume (6×4) et balai (4×2) : `chassis8x4` a les options `essieu2` et `ponts` ; tracteur agricole + benne ; toupie à goulotte dépliée. **Tous les véhicules sont faits.**
+- Planches : `docs/planches-realistes/lot-2-variantes.pdf`, `lot-3-engins.pdf`, `lot-4-vehicules.pdf`. Dimensions : celles des blocs, hauteurs choisies d'après les machines citées, **à valider bloc par bloc**.
+- **Reste** : base vie (poubelle, décrotteur, benne de décantation, benne 6×4, Elec Gene, Eau, Elec, abri à vélos), sécurité, installations, stockage, signalisation (~65 blocs). Mât d'éclairage : ne pas toucher. Manuscop, benne à béton, palette de parpaings : encore au niveau « léger ».
+
+## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
 ## Modèles 3D « réalistes » des blocs — lot 1 (03.12, PAS de nouvelle version : rien ne change dans l'appli)
 - Demande du 03.12 : refaire les 3D des blocs de Plans de chantier, beaucoup plus réalistes, avec une planche par bloc (ton 2D, nouveau 2D en traits, nouveau 2D en image, 3 vues 3D). **Pas branché dans l'appli** : validation sur planches d'abord (mode à demander avant de brancher).
