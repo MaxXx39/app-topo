@@ -27,9 +27,35 @@ export function separerNomPrenom(texte) {
   return { nom: mots.slice(0, i).join(' '), prenom: mots.slice(i).join(' ') };
 }
 
-/** Abréviation par défaut (demande du 01.12) : 2 premières lettres du nom + 1re lettre du prénom, en majuscules (GAUSSET Quentin = GAQ). */
+/**
+ * Abréviation par défaut (0.407.0, demandes n° 37 et 43, réponse du 03.12 : « c'est bien MGO ») : 1re lettre du prénom +
+ * 2 premières lettres du nom, en majuscules (GOYARD Maxime = MGO). Sans prénom : les 3 premières lettres du nom.
+ */
 export function abreviationPour(nom, prenom) {
+  const p = lettres(prenom).slice(0, 1);
+  return (p ? p + lettres(nom).slice(0, 2) : lettres(nom).slice(0, 3)).slice(0, 5);
+}
+
+/** Ancienne règle (0.378.0 → 0.406.0) : 2 lettres du nom + 1 du prénom (GOYARD Maxime = GOM). Sert à mettre la liste à jour. */
+export function ancienneAbreviation(nom, prenom) {
   return (lettres(nom).slice(0, 2) + lettres(prenom).slice(0, 1)).slice(0, 5);
+}
+
+/**
+ * Liste mise à la nouvelle règle (0.407.0) : une abréviation vide ou faite avec l'ancienne règle devient MGO ; celles tapées
+ * à la main (autres) ne changent pas, l'Invité garde INV. Renvoie { liste, changes } (nombre d'abréviations changées).
+ */
+export function abreviationsALaNouvelleRegle(liste) {
+  let changes = 0;
+  const res = (liste ?? []).map((u) => {
+    if (!u || estInvite(u)) return u;
+    const nouvelle = abreviationPour(u.nom, u.prenom);
+    const actuelle = lettres(u.abreviation);
+    if (actuelle === nouvelle || (actuelle && actuelle !== ancienneAbreviation(u.nom, u.prenom))) return u;
+    changes++;
+    return { ...u, abreviation: nouvelle };
+  });
+  return { liste: res, changes };
 }
 
 /** « NOM Prénom » d'un utilisateur (l'ancien format n'a que `nom`). */

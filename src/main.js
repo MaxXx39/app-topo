@@ -34,7 +34,7 @@ import { creerEcranVolumes, texteBase } from './volumes/ecran.js';
 import { preparerPhoto } from './photos/photo.js';
 import { telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
 import { definirMiseEnPage } from './export/feuille-commune.js';
-import { demanderUtilisateur, demanderDemarrage, majTuileUtilisateur } from './navigation/choix-utilisateur.js';
+import { demanderUtilisateur, demanderDemarrage, majTuileUtilisateur, abreviationActuelle } from './navigation/choix-utilisateur.js';
 import { creerOutilsConstruction } from './plan/outils-construction.js';
 import { versEcran as versEcranVue } from './plan/vue.js';
 import { ouvrirMiseEnPage } from './export/fenetre-mise-en-page.js';
@@ -98,7 +98,7 @@ import { pointAvecDelta, deltaActif } from './topo/delta.js';
 import { ligneDecalee, rangerLigneDecalee } from './topo/ligne-decalee.js';
 import { pointsOutil, penteEngin } from './topo/outil.js';
 import { creerBoutonRecepteur } from './leve/recepteur.js';
-import { surChangementListes } from './reglages/listes-partagees.js';
+import { surChangementListes, abreviationsAJour } from './reglages/listes-partagees.js';
 import { lireDossiers, ecrireDossiers, dossiersTries, dossierDuProjet, ajouterDossier, renommerDossier, supprimerDossier, rangerProjet, SANS_DOSSIER } from './projet/dossiers.js';
 import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './photos/annotation.js';
 import { creerSuiviOrientation } from './leve/orientation.js';
@@ -2173,7 +2173,7 @@ function ouvrirPlansChantier() {
     // 0.289.0 : surfaces du projet en fond (bords des triangles), enregistrer le PDF / DXF, auteur du cartouche.
     surfaces: () => projet.surfaces.filter((s) => estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, type: s.type, triangles: trianglesDeSurface(s.id) })).filter((s) => s.triangles.length > 0),
     enregistrer: enregistrerFichier,
-    auteur: () => appareilDuJournal().utilisateur || appareilDuJournal().nom || '',
+    auteur: () => abreviationActuelle() || appareilDuJournal().utilisateur || appareilDuJournal().nom || '', // 0.407.0 : l'abréviation (MGO)
     lectureSeule: () => lectureSeule(),
     quandRetour: () => navigation.ouvrirPage(),
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
@@ -8583,6 +8583,9 @@ async function supprimerDeLAppareil(id) {
 // Dossiers de projets (0.125.0) : un autre appareil a changé le classement (listes partagées reçues de Drive).
 surChangementListes(() => afficherEcranProjet());
 
+// 0.407.0 (demande n° 37) : une liste d'utilisateurs reçue de Drive est mise à la règle MGO (au démarrage : listes-partagees.js).
+surChangementListes((_l, { depuisDrive } = {}) => { if (depuisDrive) setTimeout(abreviationsAJour, 0); });
+
 function afficherEcranProjet() {
   ecranProjet.afficher(projet, resumes, partage ? { etat: partage.etat, appareil: partage.appareil() } : null);
 }
@@ -9106,7 +9109,7 @@ fenetre3d = creerFenetre3d({
   obtenirProjet: () => projet,
   lectureSeule: () => refuserEnLectureSeule(),
   quandChange: () => modifie(),
-  auteur: () => appareilDuJournal().utilisateur || appareilDuJournal().nom || '',
+  auteur: () => abreviationActuelle() || appareilDuJournal().utilisateur || appareilDuJournal().nom || '', // 0.407.0 : l'abréviation (MGO)
   ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.404.0 : la fenêtre Exporter commune
 });
 

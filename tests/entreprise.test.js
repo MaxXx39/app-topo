@@ -101,3 +101,13 @@ describe('Fichier entreprise (demande n° 42)', () => {
     expect(listeLogos({ logo: 'aucun' })).toEqual([]);
   });
 });
+
+describe('Adresse détaillée (0.407.0, retour de l\'Essai 35)', () => {
+  it('champs séparés ; l\'ancienne adresse en un texte devient rue + NPA / ville', async () => {
+    const { lignesAdresse } = await import('../src/topo/entreprise.js');
+    const e = nettoyerEntreprise({ nom: 'X', adresse: { rue: 'Rue 1', npaVille: '1260 Nyon', telephone: '022 000 00 00', mail: 'a@b.ch', site: '' } });
+    expect(lignesAdresse(e)).toEqual(['Rue 1', '1260 Nyon', 'Tél. 022 000 00 00', 'a@b.ch']);
+    const ancien = nettoyerEntreprise({ adresse: 'Chemin 2\n1000 Lausanne' });
+    expect(ancien.adresse).toEqual({ rue: 'Chemin 2', npaVille: '1000 Lausanne', telephone: '', mail: '', site: '' });
+  });
+});

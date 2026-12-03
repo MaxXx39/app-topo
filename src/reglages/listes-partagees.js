@@ -9,6 +9,7 @@
 
 import { nettoyerGabaritsMiseEnPage } from '../topo/gabarits-mise-en-page.js';
 import { nettoyerEntreprise, definirEntreprise } from '../topo/entreprise.js';
+import { abreviationsALaNouvelleRegle } from '../topo/utilisateurs.js';
 
 const CLE = 'topo-listes-partagees';
 const VIDE = { adresses: [], swipos: [], modifieLe: null };
@@ -134,6 +135,20 @@ export function ecrireListesPartagees(listes, { modifieLe = new Date().toISOStri
 
 // L'entreprise de cet appareil est prise dès le chargement (couleurs et logos de l'appli).
 definirEntreprise(lireListesPartagees().entreprise);
+
+/**
+ * 0.407.0 (demande n° 37) : abréviations des utilisateurs à la règle MGO (1re lettre du prénom + 2 du nom). Les anciennes
+ * (règle GOM) sont changées ; celles tapées à la main restent. Faite dès le chargement (avant que les écrans ne lisent
+ * l'abréviation) et quand une liste arrive de Drive (main.js). Vrai si la liste a changé.
+ */
+export function abreviationsAJour() {
+  const listes = lireListesPartagees();
+  if (!Array.isArray(listes.utilisateurs)) return false;
+  const { liste, changes } = abreviationsALaNouvelleRegle(listes.utilisateurs);
+  if (changes > 0) ecrireListesPartagees({ ...listes, utilisateurs: liste });
+  return changes > 0;
+}
+abreviationsAJour();
 
 /** Appelle fonction(listes, { depuisDrive }) à chaque changement des listes. */
 export function surChangementListes(fonction) {

@@ -12,7 +12,7 @@ const image = (nom) => `data:image/jpeg;base64,${readFileSync(ici(nom)).toString
 
 const entreprise = {
   nom: 'Perrin',
-  adresse: '',
+  adresse: { rue: '', npaVille: '', telephone: '', mail: '', site: '' }, // à remplir dans Réglages › Entreprise
   logos: [
     { id: 'perrin', nom: 'Perrin', image: image('logo-perrin.jpg') },
     { id: 'natalini', nom: 'Natalini', image: image('logo-natalini.jpg') },

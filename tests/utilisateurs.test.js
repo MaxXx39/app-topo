@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nettoyerUtilisateurs, utilisateurNomme, groupesVisibles, separerNomPrenom, abreviationPour, abreviationsEnDouble } from '../src/topo/utilisateurs.js';
+import { nettoyerUtilisateurs, utilisateurNomme, groupesVisibles, separerNomPrenom, abreviationPour, abreviationsEnDouble, abreviationsALaNouvelleRegle } from '../src/topo/utilisateurs.js';
 import { utilisateursDeDepart, ajouterDepart } from '../src/topo/utilisateurs-depart.js';
 
 describe('utilisateurs', () => {
@@ -29,9 +29,12 @@ describe('utilisateurs', () => {
   it('nom, prénom, abréviation', () => {
     expect(separerNomPrenom('BORGES CORREIA Manuel Mario')).toEqual({ nom: 'BORGES CORREIA', prenom: 'Manuel Mario' });
     expect(separerNomPrenom('RODRIGUEZ José-Luis')).toEqual({ nom: 'RODRIGUEZ', prenom: 'José-Luis' });
-    expect(abreviationPour('GAUSSET', 'Quentin')).toBe('GAQ');
-    expect(abreviationPour('BORGES CORREIA', 'Manuel Mario')).toBe('BOM');
-    expect(abreviationPour('DE MATOS', 'Stephan')).toBe('DES');
+    // 0.407.0 : 1re lettre du prénom + 2 premières du nom (GOYARD Maxime = MGO)
+    expect(abreviationPour('GOYARD', 'Maxime')).toBe('MGO');
+    expect(abreviationPour('GAUSSET', 'Quentin')).toBe('QGA');
+    expect(abreviationPour('BORGES CORREIA', 'Manuel Mario')).toBe('MBO');
+    expect(abreviationPour('DE MATOS', 'Stéphan')).toBe('SDE');
+    expect(abreviationPour('DUPONT', '')).toBe('DUP');
   });
   it('liste de départ : 41 personnes, ajout sans doublon', () => {
     const dep = nettoyerUtilisateurs(utilisateursDeDepart());
@@ -94,5 +97,20 @@ describe('utilisateur « Invité » (0.385.0)', () => {
     const l = nettoyerUtilisateurs([{ id: 'z', nom: 'ZORRO' }, { id: 'a', nom: 'ABEL' }]);
     expect(utilisateursTries(l).map((u) => u.id)).toEqual(['invite', 'a', 'z']);
     expect(estInvite(l[2])).toBe(true);
+  });
+});
+
+describe('Abréviations : mise à la nouvelle règle (0.407.0, demande n° 37)', () => {
+  it('ancienne règle ou vide → MGO ; tapées à la main et Invité gardées', () => {
+    const { liste, changes } = abreviationsALaNouvelleRegle([
+      { id: 'a', nom: 'GOYARD', prenom: 'Maxime', abreviation: 'GOM' },
+      { id: 'b', nom: 'GAUSSET', prenom: 'Quentin', abreviation: '' },
+      { id: 'c', nom: 'DE MATOS', prenom: 'Stephan', abreviation: 'STE' },
+      { id: 'd', nom: 'ZBINDEN', prenom: 'Luc', abreviation: 'LZB' },
+      { id: 'invite', nom: 'Invité', prenom: '', abreviation: 'INV' },
+    ]);
+    expect(liste.map((u) => u.abreviation)).toEqual(['MGO', 'QGA', 'STE', 'LZB', 'INV']);
+    expect(changes).toBe(2);
+    expect(abreviationsALaNouvelleRegle(liste).changes).toBe(0); // une 2e fois : rien ne change
   });
 });

@@ -7578,6 +7578,21 @@ body.lecture-seule .bouton-photo-levee {
   box-sizing: border-box;
   font: inherit;
 }
+.adresse-entreprise {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 6px 10px;
+}
+.adresse-entreprise label {
+  display: grid;
+  gap: 2px;
+  font-size: 0.85rem;
+}
+.adresse-entreprise input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
 .ligne-logo-entreprise {
   display: grid;
   grid-template-columns: 96px 1fr auto auto;
@@ -15940,6 +15955,7 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .fenetre-utilisateur .derniers-utilisateurs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .fenetre-demarrage .derniers-utilisateurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .fenetre-utilisateur .recherche-utilisateur { width: 100%; margin: 4px 0 6px; font-size: 1rem; padding: 8px 10px; }
+.partie-utilisateurs .recherche-utilisateurs { width: 100%; max-width: 420px; box-sizing: border-box; margin: 6px 0; font-size: 1rem; padding: 8px 10px; }
 .tableau-utilisateurs td .case { display: inline-flex; margin-right: 10px; }
 .tableau-utilisateurs input[type='text'] { min-width: 140px; }
 

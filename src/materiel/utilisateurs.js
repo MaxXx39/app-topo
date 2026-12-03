@@ -116,6 +116,30 @@ function ouvrirProjetsVisibles(id, redessiner) {
   fenetre.showModal();
 }
 
+// Recherche dans la liste (0.407.0, demande n° 37) : nom, prénom et / ou abréviation, à n'importe quel endroit du mot ;
+// gardée quand la page est redessinée. Les lignes qui ne correspondent pas sont cachées (rien n'est retiré).
+let recherche = '';
+const simple = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Vrai si l'utilisateur correspond à tous les mots tapés (ex. « max go », « mgo »). */
+export function correspondARecherche(u, texte) {
+  const mots = simple(texte).split(/\s+/).filter(Boolean);
+  const dans = simple(`${u.nom} ${u.prenom ?? ''} ${u.abreviation ?? ''}`);
+  return mots.every((m) => dans.includes(m));
+}
+function filtrerLignes(partie) {
+  for (const tr of partie.querySelectorAll('tr[data-utilisateur]')) tr.hidden = !correspondARecherche({ nom: tr.dataset.n, prenom: tr.dataset.p, abreviation: tr.dataset.a }, recherche);
+  const rien = partie.querySelector('[data-utilisateur-rien]');
+  if (rien) rien.hidden = [...partie.querySelectorAll('tr[data-utilisateur]')].some((tr) => !tr.hidden);
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', (e) => {
+    const champ = e.target.closest?.('[data-utilisateur-chercher]');
+    if (!champ) return;
+    recherche = champ.value;
+    filtrerLignes(champ.closest('.partie-utilisateurs'));
+  });
+}
+
 /** HTML de l'onglet. */
 export function htmlUtilisateurs(redessiner) {
   chargerProjets(redessiner);
@@ -126,10 +150,12 @@ export function htmlUtilisateurs(redessiner) {
     ? `<input type="text" data-utilisateur-${cle} value="${echapper(valeur)}" maxlength="40" aria-label="${etiquette}" ${largeur}>`
     : echapper(valeur));
   return `<div class="partie-utilisateurs">
-    ${expert ? `<div class="barre-materiel"><input type="text" data-utilisateur-nouveau placeholder="NOM Prénom (ex. GAUSSET Quentin)" maxlength="80" aria-label="Nom et prénom du nouvel utilisateur"><button type="button" class="bouton" data-action="utilisateur-ajouter">＋ Utilisateur</button><button type="button" class="bouton-secondaire" data-action="utilisateur-depart">Ajouter la liste de départ</button></div>` : '<p class="aide">Modifier les utilisateurs : mode Expert.</p>'}
+    ${expert ? `<div class="barre-materiel"><input type="text" data-utilisateur-nouveau placeholder="NOM Prénom (ex. GOYARD Maxime)" maxlength="80" aria-label="Nom et prénom du nouvel utilisateur"><button type="button" class="bouton" data-action="utilisateur-ajouter">＋ Utilisateur</button><button type="button" class="bouton-secondaire" data-action="utilisateur-depart">Ajouter la liste de départ</button></div>` : '<p class="aide">Modifier les utilisateurs : mode Expert.</p>'}
     ${Object.keys(doubles).length ? `<p class="aide">⚠ Même abréviation pour plusieurs personnes : ${Object.entries(doubles).map(([a, n]) => `${echapper(a)} (${n.map(echapper).join(', ')})`).join(' ; ')}.</p>` : ''}
-    ${liste.length ? `<table class="tableau-materiel tableau-utilisateurs"><thead><tr><th>Nom</th><th>Prénom</th><th>Abrév.</th><th>Projets visibles</th><th></th></tr></thead><tbody>
-      ${liste.map((u) => `<tr data-utilisateur="${echapper(u.id)}"${estInvite(u) ? ' class="utilisateur-invite"' : ''}>
+    ${liste.length ? `<input type="search" class="recherche-utilisateurs" data-utilisateur-chercher value="${echapper(recherche)}" placeholder="Chercher (nom, prénom, abréviation)" aria-label="Chercher un utilisateur" autocomplete="off">
+      <p class="vide" data-utilisateur-rien ${liste.some((u) => correspondARecherche(u, recherche)) ? 'hidden' : ''}>Aucun utilisateur ne correspond.</p>
+      <table class="tableau-materiel tableau-utilisateurs"><thead><tr><th>Nom</th><th>Prénom</th><th>Abrév.</th><th>Projets visibles</th><th></th></tr></thead><tbody>
+      ${liste.map((u) => `<tr data-utilisateur="${echapper(u.id)}" data-n="${echapper(u.nom)}" data-p="${echapper(u.prenom ?? '')}" data-a="${echapper(u.abreviation ?? '')}"${correspondARecherche(u, recherche) ? '' : ' hidden'}${estInvite(u) ? ' class="utilisateur-invite"' : ''}>
         <td>${champ('nom', u.nom, 'Nom', '', estInvite(u))}</td>
         <td>${champ('prenom', u.prenom, 'Prénom', '', estInvite(u))}</td>
         <td>${champ('abreviation', u.abreviation, 'Abréviation', 'size="5" maxlength="5" style="text-transform:uppercase"', estInvite(u))}</td>

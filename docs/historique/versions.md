@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.407.0 — Abréviations MGO et « Dessiné par » (demandes n° 37 et 43) ; adresse détaillée de l'entreprise (Essai 35)
+
+- **Abréviation des utilisateurs** (réponse du 03.12 : « c'est bien MGO ») : 1re lettre du prénom + 2 premières du nom (GOYARD Maxime = MGO ; sans prénom : 3 lettres du nom). **Liste actuelle mise à jour** toute seule (au démarrage et quand une liste arrive de Drive : `abreviationsAJour` dans `listes-partagees.js`) : les abréviations faites avec l'ancienne règle (GOM) ou vides deviennent MGO ; celles tapées à la main et INV restent (`abreviationsALaNouvelleRegle`).
+- **« Dessiné par » = l'abréviation** de l'utilisateur de la tablette, tous les modes : cartouches des PDF de Projet › Exporter, des contrôles, des mesures (case proposée, modifiable), Plans de chantier et Mise en page (quand « Dessiné par » n'est pas tapé).
+- **Matériel › Utilisateurs** : case « Chercher » (nom, prénom et / ou abréviation, plusieurs mots : « max go », « mgo ») ; les lignes qui ne correspondent pas sont cachées.
+- **Entreprise** : adresse en champs séparés (rue et n°, NPA et ville, téléphone, mail, site web) ; une ancienne adresse en un texte devient rue + NPA / ville.
+- Tests `utilisateurs.test.js` (règle MGO, mise à jour), `entreprise.test.js` (adresse) ; essai d'écran `abreviations.ecran.js` (mise à jour au démarrage, tuile MGO, recherche) ; essai Playwright : PDF exporté avec « Dessiné par MGO ».
+
 ## 0.406.0 — Fichier entreprise : Réglages › Entreprise, appli neutre sans fichier (demande n° 42)
 
 - **Réglages › Entreprise** (Expert + code de sécurité ; décisions d21 et d23) : nom, adresse, **logos** (images PNG / JPEG, un « par défaut »), **couleurs** (bandeau de titre des PDF, engins et camions en 3D, engins et cabines sur le plan, bennes sur le plan, bande des toupies en 3D). « Enreg. » = cet appareil + Drive (partie `entreprise` des listes partagées : tous les appareils du compte). **Exporter le fichier** : un `.json` avec l'entreprise ET les listes partagées (adresses, swipos, utilisateurs, dossiers, sous-dossiers, catégories d'affaires, types DXF, libellés, bibliothèque du Levé chantier, gabarits, structures) ; **Importer un fichier** : remet tout sur tous les appareils (après confirmation) ; **Retirer l'entreprise** : appli neutre (les listes restent).

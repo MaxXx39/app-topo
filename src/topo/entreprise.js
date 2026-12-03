@@ -1,6 +1,6 @@
 // Fichier entreprise (0.406.0, demande n° 42, décisions d21 et d23) : ce qui est propre à une entreprise sort du code et va
 // dans un fichier qu'on importe une fois (Réglages › Entreprise, Expert + code de sécurité), partagé par Drive avec les listes.
-// - identité : nom, adresse ;
+// - identité : nom ; adresse détaillée (0.407.0, retour de l'Essai 35) : rue, NPA et ville, téléphone, mail, site web ;
 // - logos : [{ id, nom, image (data:…) }] et le logo par défaut (cartouches des PDF, bâche en 3D) ; seulement ceux du fichier ;
 // - couleurs : bandeau de titre des PDF, engins et camions (3D), engins et cabines (plan), bennes (plan), bande des toupies (3D) ;
 // - sous-dossiers de départ (proposés tant que la liste partagée des sous-dossiers est vide).
@@ -22,6 +22,14 @@ export const CHAMPS_COULEURS = [
 ];
 /** Nature du fichier .json (pour reconnaître un fichier entreprise à l'import). */
 export const TYPE_FICHIER = 'topo-entreprise';
+/** Champs de l'adresse (0.407.0), dans l'ordre de la fenêtre : [clé, titre, type du champ]. */
+export const CHAMPS_ADRESSE = [
+  ['rue', 'Rue et n°', 'text'],
+  ['npaVille', 'NPA et ville', 'text'],
+  ['telephone', 'Téléphone', 'tel'],
+  ['mail', 'Mail', 'email'],
+  ['site', 'Site web', 'url'],
+];
 /** Parties des listes partagées copiées dans le fichier entreprise (le reste reste propre à chaque compte). */
 export const LISTES_DU_FICHIER = ['adresses', 'swipos', 'utilisateurs', 'dossiers', 'sousDossiers', 'categoriesAffaires', 'typesDxf', 'libelles', 'chantier', 'gabarits', 'gabaritsMiseEnPage', 'structures'];
 
@@ -39,13 +47,24 @@ export function nettoyerEntreprise(e) {
   const couleurs = Object.fromEntries(CHAMPS_COULEURS.map(([c]) => [c, estCouleur(x.couleurs?.[c]) ? x.couleurs[c].toLowerCase() : COULEURS_NEUTRES[c]]));
   return {
     nom: String(x.nom ?? '').trim().slice(0, 80),
-    adresse: String(x.adresse ?? '').trim().slice(0, 300),
+    // Avant la 0.407.0, l'adresse était un seul texte : il devient la rue (1re ligne) et le NPA / ville (2e ligne).
+    adresse: Object.fromEntries(CHAMPS_ADRESSE.map(([c], i) => {
+      const ancien = typeof x.adresse === 'string' ? x.adresse.split('\n').map((t) => t.trim()) : null;
+      const v = ancien ? (i < 2 ? ancien[i] : '') : x.adresse?.[c];
+      return [c, String(v ?? '').trim().slice(0, 120)];
+    })),
     logos,
     logoDefaut: logos.some((l) => l.id === x.logoDefaut) ? x.logoDefaut : logos[0]?.id ?? null,
     couleurs,
     // Sous-dossiers de départ de l'entreprise (quand la liste partagée des sous-dossiers est vide), noms.
     sousDossiers: (Array.isArray(x.sousDossiers) ? x.sousDossiers : []).map((n) => String(n).trim().slice(0, 40)).filter(Boolean).slice(0, 60),
   };
+}
+
+/** Lignes de l'adresse à écrire (vides retirées) : ['Rue 1', '1260 Nyon', 'Tél. 022 …', 'mail', 'site']. */
+export function lignesAdresse(e = actuelle) {
+  const a = e?.adresse ?? {};
+  return [a.rue, a.npaVille, a.telephone ? `Tél. ${a.telephone}` : '', a.mail, a.site].filter(Boolean);
 }
 
 /** Vrai si l'entreprise est définie (un nom ou un logo) ; faux = appli neutre. */

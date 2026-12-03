@@ -1,11 +1,11 @@
 // Fenêtre « Entreprise » (Réglages › Entreprise, Expert + code de sécurité ; 0.406.0, demande n° 42, décisions d21 et d23) :
-// nom, adresse, logos (le logo par défaut va dans les cartouches et sur les bâches), couleurs (PDF et engins, pas l'allure
+// nom, adresse (rue, NPA et ville, téléphone, mail, site web : 0.407.0), logos (le logo par défaut va dans les cartouches et sur les bâches), couleurs (PDF et engins, pas l'allure
 // de l'appli). « Enregistrer » la garde sur cet appareil et l'envoie sur Drive (tous les appareils du compte).
 // « Exporter le fichier » : un .json avec l'entreprise ET les listes partagées (utilisateurs, swipos, dossiers…) ;
 // « Importer un fichier » : les remet sur cet appareil (puis Drive). « Retirer » : appli neutre.
 import { echapper } from '../outils/echapper.js';
 import { lireListesPartagees, ecrireListesPartagees } from './listes-partagees.js';
-import { nettoyerEntreprise, aUneEntreprise, fichierEntreprise, lireFichierEntreprise, CHAMPS_COULEURS, COULEURS_NEUTRES, LISTES_DU_FICHIER } from '../topo/entreprise.js';
+import { nettoyerEntreprise, aUneEntreprise, fichierEntreprise, lireFichierEntreprise, CHAMPS_COULEURS, COULEURS_NEUTRES, LISTES_DU_FICHIER, CHAMPS_ADRESSE } from '../topo/entreprise.js';
 import { nomFichierExport } from '../outils/nom-fichier.js';
 import { bulle } from '../aide/bulles.js';
 
@@ -52,7 +52,7 @@ export function ouvrirFenetreEntreprise({ telecharger, message = () => {} } = {}
     e = {
       ...e,
       nom: v('nom') ?? e.nom,
-      adresse: v('adresse') ?? e.adresse,
+      adresse: Object.fromEntries(CHAMPS_ADRESSE.map(([c]) => [c, v(`adresse-${c}`) ?? e.adresse[c]])),
       logoDefaut: fenetre.querySelector('[data-ent-defaut]:checked')?.value ?? e.logoDefaut,
       logos: e.logos.map((l, i) => ({ ...l, nom: fenetre.querySelector(`[data-ent-logo-nom="${i}"]`)?.value ?? l.nom })),
       couleurs: Object.fromEntries(CHAMPS_COULEURS.map(([c]) => [c, fenetre.querySelector(`[data-ent-couleur="${c}"]`)?.value ?? e.couleurs[c]])),
@@ -66,7 +66,10 @@ export function ouvrirFenetreEntreprise({ telecharger, message = () => {} } = {}
         <button type="button" class="bouton-retour" data-action="fermer" title="Fermer" aria-label="Fermer">✕</button>
       </div>
       <label class="titre-choix">Nom<input type="text" data-ent="nom" maxlength="80" value="${echapper(e.nom)}" placeholder="aucune (appli neutre)"></label>
-      <label class="titre-choix">Adresse<textarea data-ent="adresse" rows="2" maxlength="300">${echapper(e.adresse)}</textarea></label>
+      <p class="titre-choix">Adresse</p>
+      <div class="adresse-entreprise">
+        ${CHAMPS_ADRESSE.map(([c, titre, type]) => `<label>${titre}<input type="${type}" data-ent="adresse-${c}" maxlength="120" value="${echapper(e.adresse[c])}" autocomplete="off"></label>`).join('')}
+      </div>
       <p class="titre-choix">Logos ${bulle('entrepriseLogos')}</p>
       ${e.logos.map((l, i) => `<div class="ligne-logo-entreprise">
           <img src="${echapper(l.image)}" alt="${echapper(l.nom)}">
