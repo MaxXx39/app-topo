@@ -541,3 +541,6 @@ export default {
   machine: 'Grue à tour à flèche plate, type Liebherr 172 EC-B 8 : cotes de la fiche technique (flèche, mât, contre-flèche, contrepoids, hauteur sous crochet)',
   creer,
 };
+
+// Grue à tour générique (bloc « Grue à tour (générique) », flèche de 50 m) : la même grue à flèche plate, sans autre fiche.
+export const variantes = [{ plan2D: 'les-deux', cle: 'grue:tour', machine: 'Grue à tour générique à flèche plate : flèche de 50 m, hauteur sous crochet 30 m (même modèle que la 172 EC-B, À VALIDER)', creer: ({ couleur } = {}) => creer({ couleur, pose: { modeleGrue: 'liebherr-172-ecb', fleche: 50, hauteur: 30 } }) }];

@@ -5,8 +5,11 @@
 // lisible des deux côtés. Regard vers +z. Tailles courantes, À VALIDER.
 import * as THREE from 'three';
 import { MAT, peinture } from '../matieres.js';
-import { groupe, boite, cylindre, sphere, coque, sectionY, revolution, patiner } from '../formes.js';
+import { groupe, boite, cylindre, sphere, coque as coqueBrute, sectionY, revolution, patiner } from '../formes.js';
 import { branche, texReflechissant } from './commun-lot-f.js';
+
+/** Coque dont les tranches sont données de bas en haut (retournées pour que la peau regarde vers le dehors). */
+const coque = (parent, sections, mat) => coqueBrute(parent, [...sections].reverse(), mat);
 
 /** Personne debout. raquette : bras levé avec la raquette de signaleur. */
 function creerOuvrier({ raquette = false } = {}) {
@@ -14,9 +17,9 @@ function creerOuvrier({ raquette = false } = {}) {
   const PEAU = peinture('#d9a47c', { rugosite: 0.6, vernis: 0.1 }), BLEU = peinture('#27364a', { rugosite: 0.8, vernis: 0 });
   const ORANGE = peinture('#f2601a', { rugosite: 0.7, vernis: 0.05 }), GRIS = peinture('#e6e8e3', { rugosite: 0.3, vernis: 0.5, carte: texReflechissant(4, 1) });
   const JAUNE = peinture('#f2c21a', { rugosite: 0.35, vernis: 0.6 }), CUIR = peinture('#2a2420', { rugosite: 0.7, vernis: 0.15 }), GANT = peinture('#3c4a66', { rugosite: 0.8, vernis: 0 });
-  const S = (y, x, z, l, p) => sectionY(y, x, z, l * 1.2, p * 1.25, Math.min(l, p) * 0.58, 4); // la peau lissée rentre un peu : sections élargies
+  const S = (y, x, z, l, p) => sectionY(y, x, z, l * 1.04, p * 1.06, Math.min(l, p) * 0.48, 4);
   /** Bande réfléchissante qui fait le tour d'un membre ou du torse : anneau ovale l × p, haut de h, centre (x, y, z). */
-  const anneau = (parent, x, y, z, l, p, h = 0.05) => { const m = cylindre(parent, 0.5, h, GRIS, 'y', x, y, z, { seg: 24, ouvert: true }); m.scale.set(l * 1.04, 1, p * 1.08); m.userData.plan = false; return m; };
+  const anneau = (parent, x, y, z, l, p, h = 0.05) => { const m = cylindre(parent, 0.5, h, GRIS, 'y', x, y, z, { seg: 24, ouvert: true }); m.scale.set(l * 1.1, 1, p * 1.14); m.userData.plan = false; return m; };
 
   // ---------------------------------------------------------------- jambes, chaussures
   for (const s of [-1, 1]) {

@@ -31,7 +31,14 @@ import betonniere from './modeles/betonniere.js';
 import feuChantier from './modeles/feu-chantier.js';
 import finisseur, { variantes as finisseurs } from './modeles/finisseur.js';
 import fourgonBenne from './modeles/fourgon-benne.js';
-import grueTour from './modeles/grue-tour.js';
+import grueTour, { variantes as gruesTour } from './modeles/grue-tour.js';
+import stockage, { variantes as stockages } from './modeles/stockage.js';
+import installation, { variantes as installations } from './modeles/installations.js';
+import baseVieDivers, { variantes as baseVieDiversAutres } from './modeles/base-vie-divers.js';
+import arbre2, { variantes as arbres } from './modeles/arbres.js';
+import grueAuto, { variantes as gruesAuto } from './modeles/grue-automontante.js';
+import grueMobile from './modeles/grue-mobile.js';
+import camionPompe from './modeles/camion-pompe.js';
 import manuscop from './modeles/manuscop.js';
 import matEclairage from './modeles/mat-eclairage.js';
 import miniPelle5t from './modeles/mini-pelle-5t.js';
@@ -46,7 +53,9 @@ import voiture, { variantes as voitures } from './modeles/voiture.js';
 import wc from './modeles/wc.js';
 
 export const MODELES_REALISTES = [arbreFeuillu, barriereLattes, baseVieBureau, baseVieEtage, benneBeton, benneDechets, bobineCable, camionBenne, camionToupie, chargeuse, compacteurPneus, compacteurTandem, cone, dumper, feuChantier, fourgonBenne, grueTour, manuscop, matEclairage, miniPelle5t, paletteParpaings, pelle20t, siloCiment, voiture, wc,
-  ...voitures, ...camionsBenne, ...dumpers, ...bennes, ...conteneurs, ...compacteurs, compacteurMonocylindre, compacteur2t, ...pelles, dumperChenille, niveleuse, finisseur, ...finisseurs, raboteuse, ...raboteuses, nacelle, ...nacelles, elevateurCiseaux, compresseur, betonniere, camionCiterne, ...camionsCiterne, ...toupies, tracteurBenne, signalChantier, ...signaux, ouvrier, ...ouvriers]; // variantes d'un même modèle (lot 2)
+  ...voitures, ...camionsBenne, ...dumpers, ...bennes, ...conteneurs, ...compacteurs, compacteurMonocylindre, compacteur2t, ...pelles, dumperChenille, niveleuse, finisseur, ...finisseurs, raboteuse, ...raboteuses, nacelle, ...nacelles, elevateurCiseaux, compresseur, betonniere, camionCiterne, ...camionsCiterne, ...toupies, tracteurBenne, signalChantier, ...signaux, ouvrier, ...ouvriers,
+  stockage, ...stockages, installation, ...installations, baseVieDivers, ...baseVieDiversAutres, arbre2, ...arbres, ...gruesTour, grueAuto, ...gruesAuto, grueMobile, camionPompe,
+]; // variantes d'un même modèle (lot 2)
 
 /** Modèle réaliste d'une clé de symbole, ou null. */
 export const modeleRealiste = (cle) => MODELES_REALISTES.find((m) => m.cle === cle) ?? null;
