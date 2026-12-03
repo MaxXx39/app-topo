@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { MAT, peinture, grilleFentes } from '../matieres.js';
 import { groupe, boite, profil, cylindre, coque, sectionZ, tube, patiner } from '../formes.js';
 import { roue, retroviseur, feuArriere, gyrophare, verin } from '../pieces.js';
-import { gardeBoue } from './commun-lot-a.js';
+import { gardeBoue, arcProfil, toleProfil } from './commun-lot-a.js';
 
 function creer({ couleur = '#f2f2ee' } = {}) {
   const g = new THREE.Group();
@@ -13,7 +13,7 @@ function creer({ couleur = '#f2f2ee' } = {}) {
   const V = peinture('#1f2c35', { rugosite: 0.06, vernis: 1, genre2D: 'verre' }); // vitres teintées
   const ZAV = 1.8, ZAR = -1.5;
   for (const s of [-1, 1]) {
-    roue(g, R, 0.22, s * 0.86, ZAV, { cote: s, sculpture: 'route', jante: 'tole' });
+    roue(g, R, 0.22, s * 0.9, ZAV, { cote: s, sculpture: 'route', jante: 'tole' });
     roue(g, R, 0.2, s * 0.78, ZAR, { cote: s, sculpture: 'route', jante: 'tole', jumelee: true });
   }
   cylindre(g, 0.06, 1.5, N, 'x', 0, R, ZAR, { seg: 10 }); cylindre(g, 0.16, 0.3, N, 'x', 0, R, ZAR, { seg: 14 }); // pont arrière
@@ -31,7 +31,9 @@ function creer({ couleur = '#f2f2ee' } = {}) {
     boite(cab, 0.02, 0.6, 0.2, V, s * 0.925, 1.8, 0.92, 0.03); // petite vitre arrière de côté
     boite(cab, 0.012, 0.92, 0.012, MAT.ombre, s * 1.002, 0.94, 1.02, 0.002).userData.plan = false; boite(cab, 0.012, 0.92, 0.012, MAT.ombre, s * 1.002, 0.94, 2.02, 0.002).userData.plan = false; // joints de porte
     boite(cab, 0.03, 0.03, 0.14, P, s * 1.005, 1.25, 1.14, 0.008).userData.plan = false; // poignée
-    gardeBoue(cab, s * 0.9, ZAV, R + 0.07, 8, 172, 0.26, P); // passage de roue
+    // passage de roue : creux sombre découpé dans l'aile, bordé d'un élargisseur noir épais
+    profil(cab, arcProfil(ZAV, R, R + 0.09, 0, 180, 20), 0.3, MAT.ombre, { x: s * 0.86, arrondi: 0.002 }).userData.plan = false;
+    profil(cab, toleProfil(arcProfil(ZAV, R, R + 0.09, -6, 186, 22), 0.05), 0.07, P, { x: s * 0.99, arrondi: 0.01 }).userData.plan = false;
     boite(cab, 0.04, 0.14, 1.3, P, s * 0.99, 0.5, 1.2, 0.02).userData.plan = false; // bas de caisse + marchepied
     const ph = boite(cab, 0.34, 0.2, 0.1, MAT.phare, s * 0.72, 0.98, 2.76, 0.04); ph.rotation.y = s * 0.3; // phare
     boite(cab, 0.1, 0.07, 0.04, MAT.clignotant, s * 0.93, 0.98, 2.56, 0.01).userData.plan = false;
