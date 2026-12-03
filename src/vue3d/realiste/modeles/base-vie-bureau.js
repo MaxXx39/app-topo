@@ -79,9 +79,11 @@ function porte(mur, x, y, l, h) {
 /**
  * Conteneur de chantier. couleur : teinte des tôles ; texte : plaque au-dessus de la porte (vide = pas de plaque) ;
  * longueur × largeur (m) ; hauteur du conteneur seul ; sureleve : hauteur des plots de calage ; fenetres : nombre de fenêtres
- * de la façade (0 à 2) ; porteVitree : toujours vraie pour l'instant. Renvoie le groupe (pas encore patiné).
+ * de la façade (0 à 2) ; portePignon : la porte est sur le pignon −x (base vie à étage) ; porteADroite : façade retournée
+ * (porte à droite) ; pose = faux : conteneur posé sur un autre (ni plots, ni marche, ni câble au sol). Renvoie le groupe
+ * (pas encore patiné).
  */
-export function creerConteneur({ couleur = BLEU_CONTENEUR, texte = 'BUREAU', longueur = 6.04, largeur = 2.47, hauteur = 2.59, sureleve = 0.14, fenetres = 2, fenetreArriere = true, texte2 = '', stockage = false } = {}) {
+export function creerConteneur({ couleur = BLEU_CONTENEUR, texte = 'BUREAU', longueur = 6.04, largeur = 2.47, hauteur = 2.59, sureleve = 0.14, fenetres = 2, fenetreArriere = true, texte2 = '', stockage = false, portePignon = false, porteADroite = false, pose = true } = {}) {
   const racine = new THREE.Group();
   const g = groupe(racine, 0, sureleve, 0);
   const L = longueur, W = largeur, H = hauteur;
@@ -144,8 +146,9 @@ export function creerConteneur({ couleur = BLEU_CONTENEUR, texte = 'BUREAU', lon
   const lm = L - 2 * po, lc = W - 2 * po, zm = W / 2 - 0.045, xm = L / 2 - 0.045;
   const xPorte = -L / 2 + 0.92, lPorte = 0.94, hPorte = 2.03, lFen = 0.96, hFen = 1.2, yFen = 0.95;
   // conteneur double (texte2) : 2 portes, chacune avec sa fenêtre et sa plaque ; stockage : pas de porte en façade
-  const xPortes = stockage ? [] : texte2 ? [xPorte, 0.62] : [xPorte];
-  const xFen = stockage ? [] : texte2 ? [-0.95, 2.0] : fenetres >= 2 ? [-0.35, 1.7] : fenetres === 1 ? [Math.min(1.0, L / 2 - 0.85)] : [];
+  const sf = porteADroite ? -1 : 1; // façade retournée : tout change de côté
+  const xPortes = stockage || portePignon ? [] : texte2 ? [xPorte, 0.62] : [sf * xPorte];
+  const xFen = stockage ? [] : texte2 ? [-0.95, 2.0] : fenetres >= 2 ? [sf * -0.35, sf * 1.7] : fenetres === 1 ? [sf * Math.min(1.0, L / 2 - 0.85)] : [];
   const ecrit = (t) => plaqueTexte(t, { fond: '#ffffff', encre: '#1e293b', l: 512, h: 120, bord: '#1e293b' });
   // façade (+z) : portes et fenêtres
   const facade = mur(lm, [...xPortes.map((x) => ({ x, y: yb, l: lPorte, h: hPorte })), ...xFen.map((x) => ({ x, y: yFen, l: lFen, h: hFen + 0.17 }))], 0, zm, 0);
@@ -180,12 +183,18 @@ export function creerConteneur({ couleur = BLEU_CONTENEUR, texte = 'BUREAU', lon
     }
     boite(pignon, 0.03, hv, 0.02, MAT.caoutchouc, 0, yv, 0.062, 0.004); // joint entre les vantaux
   }
-  mur(lc, [], -xm, 0, -Math.PI / 2);
+  const pignonG = mur(lc, portePignon ? [{ x: 0, y: yb, l: lPorte, h: hPorte }] : [], -xm, 0, -Math.PI / 2);
+  if (portePignon) { // porte d'entrée sur le pignon −x (étage : on arrive par le palier)
+    porte(pignonG, 0, yb, lPorte, hPorte);
+    if (texte) plaque(pignonG, 0.72, 0.17, ecrit(texte), 0, yb + hPorte + 0.1, 0.03);
+    boite(pignonG, 0.12, 0.08, 0.07, MAT.plastique, 0.6, yb + hPorte + 0.06, 0.05, 0.015);
+    boite(pignonG, 0.1, 0.02, 0.06, MAT.phare, 0.6, yb + hPorte + 0.015, 0.05, 0.004);
+  }
   // intérieur clair (vu par les vitres), bureau, écran, chaise
   boite(g, L - 0.24, yh - yb + 0.02, W - 0.24, matInterieur(), 0, (yb + yh) / 2, 0, 0);
   const meuble = groupe(g, 0, yb, 0);
   const bois = peinture('#c9b28c', { rugosite: 0.6, vernis: 0.2 });
-  for (const [x, z] of (fenetres >= 2 && !texte2 && !stockage ? [[-0.35, 0.68], [1.7, 0.68]] : [])) {
+  for (const [x, z] of (fenetres >= 2 && !texte2 && !stockage ? [[sf * -0.35, 0.68], [sf * 1.7, 0.68]] : [])) {
     boite(meuble, 1.4, 0.04, 0.7, bois, x, 0.74, z, 0.006).userData.plan = false;
     for (const s of [-1, 1]) boite(meuble, 0.04, 0.72, 0.6, MAT.plastiqueGris, x + s * 0.66, 0.36, z, 0.004).userData.plan = false;
     boite(meuble, 0.5, 0.32, 0.03, MAT.plastique, x, 1.02, z + 0.12, 0.01).userData.plan = false;
@@ -205,15 +214,15 @@ export function creerConteneur({ couleur = BLEU_CONTENEUR, texte = 'BUREAU', lon
     cylindre(e, 0.04, 0.09, bleu, 'x', 0.1, 1.98, -0.04, { seg: 14 });
     cylindre(e, 0.047, 0.03, bleu, 'x', 0.145, 1.98, -0.04, { seg: 14 });
     cylindre(e, 0.03, 0.05, peinture('#c8141b', { rugosite: 0.4, vernis: 0.4 }), 'x', 0.09, 1.99, 0.06, { seg: 12 });
-    tube(e, [[0.15, 1.98, -0.04], [0.2, 1.9, -0.04], [0.17, 1.0, -0.02], [0.14, 0.12 - sureleve, 0.0], [0.16, 0.02 - sureleve, 0.2], [0.14, 0.02 - sureleve, 0.9], [0.1, 0.02 - sureleve, 1.5]], 0.014, peinture('#e06a10', { rugosite: 0.6, vernis: 0.1 }), { lisse: 0.4, seg: 6 });
+    if (pose) tube(e, [[0.15, 1.98, -0.04], [0.2, 1.9, -0.04], [0.17, 1.0, -0.02], [0.14, 0.12 - sureleve, 0.0], [0.16, 0.02 - sureleve, 0.2], [0.14, 0.02 - sureleve, 0.9], [0.1, 0.02 - sureleve, 1.5]], 0.014, peinture('#e06a10', { rugosite: 0.6, vernis: 0.1 }), { lisse: 0.4, seg: 6 });
   }
-  for (const xp of xPortes) { // marche d'accès devant chaque porte : caillebotis sur deux limons
+  for (const xp of pose ? xPortes : []) { // marche d'accès devant chaque porte : caillebotis sur deux limons
     const m = groupe(racine, xp, 0, W / 2, 'marche');
     boite(m, 1.0, 0.03, 0.28, toleLarmee('#8f969c'), 0, sureleve + yb - 0.17, 0.15, 0.004);
     for (const s of [-1, 1]) { boite(m, 0.04, sureleve + yb - 0.18, 0.04, D, s * 0.46, (sureleve + yb - 0.18) / 2, 0.25, 0.004); boite(m, 0.04, 0.04, 0.28, D, s * 0.46, sureleve + yb - 0.205, 0.15, 0.004); }
   }
   // plots de calage en béton + cales en bois, sous les angles et le milieu
-  for (const x of [-L / 2 + 0.3, 0, L / 2 - 0.3]) for (const sz of [-1, 1]) {
+  for (const x of pose ? [-L / 2 + 0.3, 0, L / 2 - 0.3] : []) for (const sz of [-1, 1]) {
     boite(racine, 0.5, Math.max(0.04, sureleve - 0.03), 0.25, MAT.beton, x, (sureleve - 0.03) / 2, sz * (W / 2 - 0.13), 0.012).userData.plan = false;
     boite(racine, 0.3, 0.03, 0.2, MAT.bois, x, sureleve - 0.015, sz * (W / 2 - 0.13), 0.003).userData.plan = false;
   }

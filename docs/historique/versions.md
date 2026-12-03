@@ -8,6 +8,13 @@ Lire seulement la section utile : `grep -n '^## Modèles 3D « réalistes » —
 - Planches : `docs/planches-realistes/lot-2-variantes.pdf`, `lot-3-engins.pdf`, `lot-4-vehicules.pdf`. Dimensions : celles des blocs, hauteurs choisies d'après les machines citées, **à valider bloc par bloc**.
 - **Reste** : base vie (poubelle, décrotteur, benne de décantation, benne 6×4, Elec Gene, Eau, Elec, abri à vélos), sécurité, installations, stockage, signalisation (~65 blocs). Mât d'éclairage : ne pas toucher. Manuscop, benne à béton, palette de parpaings : encore au niveau « léger ».
 
+
+## Modèles réalistes : base vie à étage (03.12, pas dans l'appli, pas de version)
+- `src/vue3d/realiste/modeles/base-vie-etage.js` (clé `etage`) : 2 conteneurs réalistes posés coin sur coin (pas de décalage, contrairement au dessin 2D) + escalier de chantier galvanisé (2 limons, 13 marches en caillebotis à nez jaune, palier sur 4 poteaux contreventés, garde-corps lisse / sous-lisse / plinthe, dalle au pied). Les **8 poses** viennent de `transformeEscalier` (comme le 2D). Porte de l'étage toujours sur le palier (pignon si la volée longe le grand côté, façade près du coin sinon) ; porte du rez du côté sans escalier.
+- `creerConteneur` : options `portePignon`, `porteADroite`, `pose: false` (conteneur posé sur un autre : ni plots, ni marche, ni câble).
+- Planches : `?etage=N` (0 à 7) montre une autre pose ; PDF `docs/planches-realistes/base-vie-etage.pdf` (planche + les 8 poses). Test : `emprise: false` sur ce modèle (l'escalier dépasse du bloc de la bibliothèque).
+- À valider : dimensions de l'escalier (pente ~45° d'après le bloc 2D, palier à 2,87 m), conteneurs alignés.
+
 ## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
 ## Modèles 3D « réalistes » des blocs — lot 1 (03.12, PAS de nouvelle version : rien ne change dans l'appli)

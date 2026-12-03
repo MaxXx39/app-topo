@@ -44,19 +44,21 @@ const NUMEROS = { 'base:Compact pneu': 201, 'base:Pelle Chenille 20T': 18, 'base
 }
 window.liste = MODELES_REALISTES.map((m) => ({ cle: m.cle, numero: NUMEROS[m.cle] ?? 0, nom: entrees.find((e) => e.cle === m.cle)?.nom ?? m.cle }));
 if (params.get('liste')) liste.length = 0; // ?liste=1 : seulement la liste (pour capturer.cjs)
+/** Pose d'un bloc ; ?etage=3 : une autre pose de l'escalier de la base vie à étage (0 à 7). */
+const poseDe = (p) => (params.get('etage') && p?.etage ? { ...p, etage: { ...p.etage, pose: Number(params.get('etage')) } } : p);
 const gros = params.get('gros'); // ?gros=avant : une seule grande vue (pour regarder les détails)
 for (const { m, n } of liste) {
   if (gros) {
     const cv = document.createElement('canvas'); cv.className = 'planche'; cv.style.cssText = 'width:1800px;height:1150px;padding:0;display:block';
     zone.append(cv); cv.width = 1800; cv.height = 1150;
-    const o = m.creer({ pose: entreesBibliotheque(base.symboles).find((e) => e.cle === m.cle)?.pose });
+    const o = m.creer({ pose: poseDe(entreesBibliotheque(base.symboles).find((e) => e.cle === m.cle)?.pose) });
     if (params.get('dir')) VUES.libre = { dir: params.get('dir').split(',').map(Number) };
     rendreVue(cv, o, params.get('dir') ? 'libre' : gros, { zoom: Number(params.get('zoom') || 1), vise: params.get('vise')?.split(',').map(Number) });
     continue;
   }
   const entree = entrees.find((e) => e.cle === m.cle);
   const sym = entree?.symbole;
-  const objet = m.creer({ pose: entree?.pose });
+  const objet = m.creer({ pose: poseDe(entree?.pose) });
   const vue = m.vue2D ?? 'dessus';
   const t0 = performance.now();
   const prims = primitivesDuModele(objet, { vue });
