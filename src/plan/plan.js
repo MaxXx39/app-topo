@@ -5,7 +5,7 @@ import { SEUIL_POINTS_CANVAS, dessinerPointsCanvas, effacerPointsCanvas } from '
 import { creerCapAuto, decisionCapAuto } from './cap-auto.js';
 import { cadrerSurPoints, cadrerSurPointsTourne, versEcran, versTerrain, deplacer, zoomer, barreEchelle, zoneVisible } from './vue.js';
 import { bulle } from '../aide/bulles.js';
-import { aAcces, rayonFormes, echelleTexte } from '../reglages/reglages.js';
+import { aAcces, rayonFormes, echelleTexte, epaisseurDxf } from '../reglages/reglages.js';
 import { dessinerDessins } from './dessins.js';
 import { dessinerMesureRapide, dessinerMesuresEnregistrees } from './mesure-rapide.js';
 import { dessinerReseaux } from './reseaux.js';
@@ -1257,18 +1257,20 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   function dessinerPlansDxf() {
     const densite = Math.min(window.devicePixelRatio || 1, 2);
     const visibles = plansDxf; // affichés ou cachés un par un (menu « Plans »)
-    const signature = [vue.echelle, vue.estCentre, vue.nordCentre, vue.largeur, vue.hauteur, vue.rotation ?? 0, densite,
+    const epaisseur = epaisseurDxf(); // 0.424.0 (n° 89) : réglage Fin / Moyen / Large de l'appareil
+    const signature = [vue.echelle, vue.estCentre, vue.nordCentre, vue.largeur, vue.hauteur, vue.rotation ?? 0, densite, epaisseur,
       ...visibles.map((p) => `${p.id}:${p.revision ?? 0}:${p.visible !== false}:${p.couleur ?? ''}:${p.transparence ?? 0}:${p.calques.map((c) => `${c.visible ? 1 : 0}${c.couleur ?? ''}`).join('')}`)].join('|');
     loupe.redessiner();
     if (signature === signatureDxf) return;
     signatureDxf = signature;
-    dessinerCanvasDxf(canvasDxf, visibles, vue, densite);
+    dessinerCanvasDxf(canvasDxf, visibles, vue, densite, { epaisseur });
   }
 
   /** 0.374.0 : plans de chantier sur leur canvas (seulement si la vue ou les plans ont changé). */
   function dessinerPlansChantier() {
     const densite = Math.min(window.devicePixelRatio || 1, 2);
-    const signature = [vue.echelle, vue.estCentre, vue.nordCentre, vue.largeur, vue.hauteur, vue.rotation ?? 0, densite, ...plansChantierDessin.map((p) => p.signature)].join('|');
+    const epaisseur = epaisseurDxf(); // 0.424.0 (n° 89) : réglage Fin / Moyen / Large de l'appareil
+    const signature = [vue.echelle, vue.estCentre, vue.nordCentre, vue.largeur, vue.hauteur, vue.rotation ?? 0, densite, epaisseur, ...plansChantierDessin.map((p) => p.signature)].join('|');
     if (signature === signatureChantier) return;
     signatureChantier = signature;
     const [largeur, hauteur] = [Math.round(vue.largeur * densite), Math.round(vue.hauteur * densite)];

@@ -16,6 +16,7 @@
 import { echapper } from '../outils/echapper.js';
 import { anydeskDisponible, ouvrirAnydesk, estDansAppliWindows, estDansAppliBureau, installerMiseAJourWindows, boutonsTabletteDisponibles, apprendreBoutonTablette, etatBoutonsTablette, ecouterBoutonsTablette } from '../android/pont.js';
 import { demanderCode } from '../outils/code.js';
+import { bulle } from '../aide/bulles.js';
 import { clavierTopoDisponible } from '../outils/clavier-tablette.js';
 import { demanderTexte } from '../outils/choix.js';
 import { CHOIX_AUTRE } from '../materiel/noms-tablette.js';
@@ -27,7 +28,7 @@ import { ouvrirFenetreEntreprise, resumeEntreprise } from './fenetre-entreprise.
 import { apkPublie, exePublie, exeBureauPublie, miseAJourDisponible, EDITION_TEST } from '../outils/mise-a-jour.js';
 
 const CLE = 'topo-reglages';
-const PAR_DEFAUT = { telephone: false, mode: 'intermediaire', tailleFormes: 'normale', tailleTexte: 'normal', theme: 'normal', clavierTopo: true };
+const PAR_DEFAUT = { telephone: false, mode: 'intermediaire', tailleFormes: 'normale', tailleTexte: 'normal', theme: 'normal', clavierTopo: true, epaisseurDxf: 'fin' };
 // Affichage de l'appareil (0.114.0, tous les modes) : [clé, titre]. « Sombre » = fond foncé pour le soir ou les tunnels (classes theme-… sur la page).
 export const THEMES = [['normal', 'Normal'], ['sombre', 'Sombre']];
 // Tailles à choisir sur le plan (0.104.0, propres à chaque appareil, tous les modes) : [clé, titre, facteur].
@@ -35,6 +36,9 @@ export const THEMES = [['normal', 'Normal'], ['sombre', 'Sombre']];
 // altitudes des points) : « Normal » = 60 % de la taille d'origine (0.105.3 : −20 % de plus).
 export const TAILLES_FORMES = [['petite', 'Petites', 0.583], ['normale', 'Normales', 1.019], ['grande', 'Grandes', 1.454], ['tres-grande', 'Très grandes', 1.89]];
 export const TAILLES_TEXTE = [['petit', 'Petit', 0.48], ['normal', 'Normal', 0.82], ['grand', 'Grand', 1.16], ['tres-grand', 'Très grand', 1.5]];
+// Épaisseur des lignes des plans DXF à l'écran (0.424.0, demande n° 89, tous les modes) : [clé, titre, pixels]. Fin = comme
+// avant ; les exports (PDF) gardent toujours le trait fin.
+export const EPAISSEURS_DXF = [['fin', 'Fin', 1], ['moyen', 'Moyen', 1.6], ['large', 'Large', 2.3]];
 const RAYON_FORME_DE_DEPART = 4.2; // 3,5 px + 20 %
 // Les trois modes, du plus simple au plus complet (le rang sert à comparer : aAcces).
 export const MODES = [['base', 'Base'], ['intermediaire', 'Intermédiaire'], ['expert', 'Expert']];
@@ -67,6 +71,11 @@ function facteurDe(tailles, cle) {
 /** Rayon (en pixels) des formes de points sur le plan, selon le réglage de l'appareil. */
 export function rayonFormes() {
   return RAYON_FORME_DE_DEPART * facteurDe(TAILLES_FORMES, lireReglages().tailleFormes);
+}
+
+/** Épaisseur (pixels) des lignes des plans DXF à l'écran, selon le réglage de l'appareil. */
+export function epaisseurDxf() {
+  return facteurDe(EPAISSEURS_DXF, lireReglages().epaisseurDxf);
 }
 
 /** Facteur de taille du texte du plan (noms et altitudes des points) : 1 = taille de départ. */
@@ -216,6 +225,11 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
         ${TAILLES_FORMES.map(([cle, titre]) => `<label class="puce-mode ${reglages.tailleFormes === cle ? 'actif' : ''}">
           <input type="radio" name="taille-formes" data-reglage="tailleFormes" value="${cle}" ${reglages.tailleFormes === cle ? 'checked' : ''} />${titre}</label>`).join('')}
       </div>
+      <div class="choix-taille" role="radiogroup" aria-label="Épaisseur des lignes des plans DXF">
+        <span class="titre-taille">Lignes des plans DXF ${bulle('epaisseurDxf')}</span>
+        ${EPAISSEURS_DXF.map(([cle, titre]) => `<label class="puce-mode ${reglages.epaisseurDxf === cle ? 'actif' : ''}">
+          <input type="radio" name="epaisseur-dxf" data-reglage="epaisseurDxf" value="${cle}" ${reglages.epaisseurDxf === cle ? 'checked' : ''} />${titre}</label>`).join('')}
+      </div>
       <div class="choix-taille" role="radiogroup" aria-label="Taille du texte du plan">
         <span class="titre-taille">Texte du plan (noms, altitudes)</span>
         ${TAILLES_TEXTE.map(([cle, titre]) => `<label class="puce-mode ${reglages.tailleTexte === cle ? 'actif' : ''}">
@@ -298,7 +312,7 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
       reglages.telephone = evenement.target.checked;
       ecrireReglages(reglages);
       appliquerReglages(reglages);
-    } else if (champ === 'tailleFormes' || champ === 'tailleTexte' || champ === 'theme') {
+    } else if (champ === 'tailleFormes' || champ === 'tailleTexte' || champ === 'theme' || champ === 'epaisseurDxf') {
       reglages[champ] = evenement.target.value;
       ecrireReglages(reglages);
       appliquerReglages(reglages);

@@ -4,6 +4,7 @@
 // devient une surface du projet (« Surf-Plateforme A ») : volumes, Implanter › Surface, exports LandXML / DXF, Drive.
 // Calculs : topo/plateforme.js. Page plein écran (comme Plans de chantier) : ruban en haut, bandeau de la plateforme
 // choisie, plan, tableau unique (points puis côtés), panneau à droite (liste, talus, Δ Z, volumes).
+import { epaisseurDxf } from '../reglages/reglages.js';
 import { habillerPage } from '../navigation/cadre-page.js';
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
@@ -995,7 +996,7 @@ export function ouvrirPlateformes({
     const { largeur, hauteur } = taille();
     vue = { ...vue, largeur, hauteur };
     dessinerPhoto();
-    dessinerPlansDxf(fond, plansMontres(), vue, densite());
+    dessinerPlansDxf(fond, plansMontres(), vue, densite(), { epaisseur: epaisseurDxf() }); // 0.424.0 (n° 89)
     const ctx = fond.getContext('2d');
     ctx.setTransform(densite(), 0, 0, densite(), 0, 0);
     ctx.fillStyle = '#64748b';

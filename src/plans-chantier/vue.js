@@ -3,6 +3,7 @@
 // pistes, flèches, textes), l'objet choisi, le dessin en cours et l'accroche.
 // Molette = zoom autour de la souris ; glisser dans le vide = déplacer ; deux doigts = zoomer ;
 // glisser l'objet choisi = le déplacer (si glisserObjet le permet).
+import { epaisseurDxf } from '../reglages/reglages.js';
 import { dessinerPlansDxf, surImageChargee } from '../plan/dxf-canvas.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
 import { objetsVisibles, couleurObjet, bornesObjets, metresParMm, pointsDe, estPose, bordsDesTriangles, milieuxDesCotes, poigneesDe, poigneeDecalageCote, poigneesArcs, poigneesEtirerRectangle, pointsDansArcs, etiquettePresente, ancreEtiquette } from '../topo/plan-chantier.js';
@@ -72,7 +73,7 @@ export function creerVueChantier(conteneur, options) {
     vue = { ...vue, largeur, hauteur };
     const pc = planChantier();
     dessinerPhoto(pc);
-    dessinerPlansDxf(fond, plans(), vue, densite());
+    dessinerPlansDxf(fond, plans(), vue, densite(), { epaisseur: epaisseurDxf() }); // 0.424.0 (n° 89)
     if (pc?.fond?.surfaces !== false) dessinerSurfaces();
     if (pc?.fond?.points !== false) {
       const ctx = fond.getContext('2d');

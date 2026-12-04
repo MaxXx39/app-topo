@@ -138,7 +138,7 @@ function dessinerImage(ctx, image) {
  * hauteur, rotation } (voir vue.js) ; densite : pixels de l'écran par pixel CSS. Seuls les plans visibles
  * (plan.visible !== false) sont dessinés.
  */
-export function dessinerPlansDxf(canvas, plans, vue, densite = 1) {
+export function dessinerPlansDxf(canvas, plans, vue, densite = 1, { epaisseur = 1 } = {}) {
   const largeur = Math.round(vue.largeur * densite);
   const hauteur = Math.round(vue.hauteur * densite);
   if (canvas.width !== largeur || canvas.height !== hauteur) {
@@ -170,7 +170,7 @@ export function dessinerPlansDxf(canvas, plans, vue, densite = 1) {
     };
     // Repère du plan (m, nord vers le haut) -> pixels de l'écran (tourné comme la vue).
     ctx.setTransform(densite * e * cos, -densite * e * sin, -densite * e * sin, -densite * e * cos, densite * tx, densite * ty);
-    ctx.lineWidth = 1 / e; // 1 pixel, quel que soit le zoom
+    ctx.lineWidth = epaisseur / e; // 1 pixel (Fin), 1,6 (Moyen) ou 2,3 (Large) quel que soit le zoom (0.424.0, n° 89)
     ctx.lineJoin = 'round';
     ctx.globalAlpha = opacite;
     dessinerImage(ctx, plan.contenu.image);

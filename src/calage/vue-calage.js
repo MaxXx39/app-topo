@@ -2,6 +2,7 @@
 // Dessin des plans par dessinerPlansDxf (comme le plan principal), molette = zoom autour de la souris,
 // glisser = déplacer, deux doigts = zoomer ; au survol, l'accroche trouvée est montrée avant le clic.
 // Les marques (P1, A1, V1…) sont dessinées par-dessus, sur un 2e canvas.
+import { epaisseurDxf } from '../reglages/reglages.js';
 import { dessinerPlansDxf, surImageChargee } from '../plan/dxf-canvas.js';
 import { groupePrincipal } from '../topo/cadrage-plan.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
@@ -61,7 +62,7 @@ export function creerVueCalage(conteneur, { plans, cadrage = plans, marques = ()
     const { largeur, hauteur } = taille();
     vue = { ...vue, largeur, hauteur };
     const densite = window.devicePixelRatio || 1;
-    dessinerPlansDxf(fond, plans(), vue, densite);
+    dessinerPlansDxf(fond, plans(), vue, densite, { epaisseur: epaisseurDxf() }); // 0.424.0 (n° 89)
     dessinerDessus();
   }
 

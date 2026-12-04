@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.424.0 — Épaisseur des lignes des plans DXF (demande n° 89)
+
+- **Réglages › Affichage › « Lignes des plans DXF »** : Fin (1 px, comme avant) / Moyen (1,6 px) / Large (2,3 px), comme sur la planche n° 89 validée (« Go comme ça »). Tous les modes, réglage de l'appareil (`topo-reglages.epaisseurDxf`, `EPAISSEURS_DXF`, `epaisseurDxf()` dans `reglages/reglages.js`).
+- Vaut pour tous les plans DXF à l'écran : plan, loupe, Plans de chantier, Calage, Métré, Plateformes (`dessinerPlansDxf(…, { epaisseur })`). Les PDF exportés gardent le trait fin.
+- Essai d'écran `epaisseur-dxf.ecran.js` (réglage choisi ; Large = beaucoup plus de pixels dessinés que Fin).
+
 ## 0.423.0 — Réseaux : modifier après coup, types pour tous les projets, téléphone (demande n° 13)
 
 - **✎ Modifier** (page « Voir », Expert comme Réseaux) : le réseau revient dans « Créer » (points, FE, Ø par tronçon, type, nom, tranchée, surface ; un FE interpolé reste vide et se recalcule : `champsDuReseau`, `topo/reseau.js`), bandeau « Modifier « EU-1 » » + « Abandonner » ; toucher le plan ajoute un point au bout (accroche gardée) ; « Enregistrer les changements » (et « Enreg. » de la bande du bas) remplace le réseau à sa place, avec son id, ses dossiers et la couleur de son type.
