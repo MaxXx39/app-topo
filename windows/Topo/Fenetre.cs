@@ -87,10 +87,26 @@ namespace Topo
 
             Load += async delegate { await Demarrer(); };
             Resize += delegate { ReglerZoom(); PlacerBulle(); };
-            FormClosing += delegate { Arreter(); };
+            // 0.419.0 (demande n° 84) : la croix de la fenêtre passe d'abord par la page : projet envoyé sur Drive et main rendue
+            // (6 s au plus), puis la page demande « fermerAppli ». Sans page (ou au 2e passage), on ferme tout de suite.
+            FormClosing += (expediteur, e) =>
+            {
+                if (!fermetureAutorisee && e.CloseReason != CloseReason.WindowsShutDown && vue != null && vue.CoreWebView2 != null)
+                {
+                    e.Cancel = true;
+                    fermetureAutorisee = true;
+                    Executer("window.__topoAvantFermeture ? window.__topoAvantFermeture() : window.AppliAndroid.fermerAppli()");
+                    var secours = new System.Windows.Forms.Timer { Interval = 6000 };
+                    secours.Tick += delegate { secours.Stop(); if (!IsDisposed) Close(); };
+                    secours.Start();
+                    return;
+                }
+                Arreter();
+            };
         }
 
         bool pleinEcran;
+        bool fermetureAutorisee; // 0.419.0 : la page a eu sa chance de rendre la main avant la fermeture
 
         void AppliquerPleinEcran()
         {
@@ -370,7 +386,7 @@ namespace Topo
                         AppliquerModeCorrections2();
                         break;
                     case "demanderJetonDrive": DemanderJetonDrive(args.Count > 0 && args[0] is bool && (bool)args[0]); break;
-                    case "fermerAppli": Close(); break;
+                    case "fermerAppli": fermetureAutorisee = true; Close(); break;
                     case "reduireAppli": WindowState = FormWindowState.Minimized; break; // 0.415.0 (n° 74) : réduire sans fermer
                     case "ouvrirAnydesk": OuvrirAnydesk(); break;
                     case "lireAdresse": LireAdresse(Nombre(args, 0), Texte(args, 1)); break;

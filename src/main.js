@@ -44,7 +44,7 @@ import { reglagesMiseEnPage } from './topo/mise-en-page.js';
 import { ouvrirFenetreExport } from './export/fenetre-export.js';
 import { ouvrirFenetreExporter } from './export/fenetre-exporter.js';
 import { FORMATS_POINTS, fichierPoints } from './export/points.js';
-import { creerEcranProjet, blocPartage, projetsReunis } from './projet/ecran.js';
+import { creerEcranProjet, blocPartage, projetsReunis, projetsPermis } from './projet/ecran.js';
 import { ouvrirCarteProjets } from './projet/carte.js';
 import { creerEcranImport } from './import/ecran.js';
 import { creerFenetreCoupes } from './coupes/fenetre.js';
@@ -82,6 +82,7 @@ import * as historique from './projet/historique.js';
 import { archiver, restaurer, supprimerArchive } from './projet/archives.js';
 import { lireJournal, ecrireJournal, noter, aUnControleRecent } from './recap/journal.js';
 import { appareil as appareilDuJournal } from './partage/memoire.js';
+import { memeUtilisateur } from './topo/utilisateurs.js';
 import { lireNomsMateriel } from './materiel/noms-tablette.js';
 import { ouvrirMateriel as ouvrirPageMateriel } from './materiel/appli.js';
 import { ouvrirCalage as ouvrirPageCalage } from './calage/appli.js';
@@ -2207,7 +2208,8 @@ document.querySelector('#bouton-mode').addEventListener('click', () => ouvrirFen
 // Fenêtre des réglages ouverte (pour y redessiner l'état du partage Drive), ou null.
 /** Carte des projets (0.216.0, Base) : les projets de cet appareil et de Drive, placés à leur centre sur le fond swisstopo. */
 function ouvrirCarteDesProjets() {
-  const projets = projetsReunis(resumes, partage ? { etat: partage.etat, appareil: partage.appareil() } : null, 'date');
+  // 0.419.0 (n° 93) : seulement les projets que l'utilisateur peut ouvrir (comme « Ouvrir projet »).
+  const projets = projetsPermis(projetsReunis(resumes, partage ? { etat: partage.etat, appareil: partage.appareil() } : null, 'date'));
   navigation?.fermer();
   const carte = ouvrirCarteProjets(projets, {
     ouvertId: projet.id,
@@ -2216,7 +2218,7 @@ function ouvrirCarteDesProjets() {
   });
   // La liste de Drive est relue à l'ouverture : « 🔒 ouvert sur xxx » est à jour, la carte se redessine.
   if (partage?.etat.connecte) {
-    partage.rafraichirListe().then(() => carte.miseAJour(projetsReunis(resumes, { etat: partage.etat, appareil: partage.appareil() }, 'date'))).catch(() => {});
+    partage.rafraichirListe().then(() => carte.miseAJour(projetsPermis(projetsReunis(resumes, { etat: partage.etat, appareil: partage.appareil() }, 'date')))).catch(() => {});
   }
 }
 
@@ -2554,6 +2556,17 @@ async function fermerAppli() {
   await Promise.race([partage?.avantDeChanger(), new Promise((fin) => setTimeout(fin, 5000))]);
   window.AppliAndroid.fermerAppli();
 }
+
+// 0.419.0 (demande n° 84) : croix de la fenêtre de Topo Bureau / Topo Tablette Windows : même fermeture que le bouton
+// « Fermer l'appli », sans la question (le projet part sur Drive et la main est rendue, 5 s au plus).
+window.__topoAvantFermeture = async () => {
+  afficherMessage('Fermeture…', null);
+  try {
+    await Promise.race([partage?.avantDeChanger(), new Promise((fin) => setTimeout(fin, 5000))]);
+  } finally {
+    window.AppliAndroid?.fermerAppli?.();
+  }
+};
 
 // --- Accès aux données du projet ---
 
@@ -3188,6 +3201,7 @@ function surfacesLevees() {
 
 /** Levé en cours = celui d'identifiant « id » (liste « Changer », sous-application de Lever). */
 function choisirLevee(id) {
+  leveChoisiDans.add(projet.id);
   editeurSurfaces.arreterModification();
   leveDirect.stockId = id;
   // Levé libre (« Autres ») : pas une surface ; on affiche les points de son levé.
@@ -3207,11 +3221,18 @@ function montrerStockEnCours() {
 function reprendreLeveDirect() {
   const enCours = leveeEnCours();
   if (enCours && familleDeNature(enCours.nature) === 'leve') return;
-  // Levés de l'application Lever, le plus récent d'abord choisi.
-  const levees = [...surfacesLevees(), ...projet.autres.filter((a) => !estAnnotation(a) && estMontre(projet, a, 'autre'))];
-  const choisie = levees.filter((s) => s.leveId === projet.leveActifId).at(-1) ?? levees.at(-1);
-  leveDirect.stockId = choisie?.id ?? null;
+  leveDirect.stockId = leveAReprendre()?.id ?? null;
 }
+
+/** Levé que Lever reprend : celui de la liste de levé active, sinon le plus récent (ou null). */
+function leveAReprendre() {
+  const levees = [...surfacesLevees(), ...projet.autres.filter((a) => !estAnnotation(a) && estMontre(projet, a, 'autre'))];
+  return levees.filter((s) => s.leveId === projet.leveActifId).at(-1) ?? levees.at(-1) ?? null;
+}
+
+// 0.419.0 (demande n° 87) : en Intermédiaire et Expert, la 1re ouverture de Lever dans un projet (depuis le lancement de Topo)
+// montre « Que lèves-tu ? » au lieu de reprendre tout seul le dernier levé ; « Continuer … » reprend celui-ci.
+const leveChoisiDans = new Set();
 
 /**
  * Nouveau levé (avec sa propre liste de points) : un stock a tout de suite son calcul de volume.
@@ -3222,6 +3243,7 @@ function nomDepartDuLeve(nature) {
 }
 
 function ajouterSurfaceLevee(nature) {
+  leveChoisiDans.add(projet.id);
   // Chaque levé a sa propre liste de points, à son nom (0.77.0).
   const leve = creerListeDeLevee(projet);
   if (nature === 'chantier') {
@@ -8222,7 +8244,9 @@ function ouvrirLeveChantierEnBase() {
 
 /** Ce que montre l'onglet Terrain (voir leve/ecran.js). */
 function donneesLeve() {
-  reprendreLeveDirect();
+  const premiereOuverture = !estModeBase() && terrain.mode === 'lever' && !leveChoisiDans.has(projet.id);
+  if (premiereOuverture) leveDirect.stockId = null;
+  else reprendreLeveDirect();
   ouvrirLeveChantierEnBase();
   // 0.408.0 (n° 56) : chaque levé reprend le dernier rôle choisi (gardé sur la tablette), même après être allé ailleurs.
   if (leveDirect.roleDe !== leveDirect.stockId) {
@@ -8238,10 +8262,12 @@ function donneesLeve() {
   const nomPropose = stock ? prochainNom(projet, stock, leveDirect.role, libelleDuRole()) : '';
   const ligne = stock ? ligneEnCours(stock) : null;
   const numeroLigne = stock ? stock.lignesRupture.indexOf(ligne) + 1 : 0;
+  const aReprendre = premiereOuverture ? leveAReprendre() : null;
   return {
     ...donneesCommunes(),
     leve,
     stock,
+    leveAReprendre: aReprendre ? { id: aReprendre.id, nom: aReprendre.nom } : null, // 0.419.0 (n° 87)
     role: leveDirect.role,
     ligne: ligne ? { libelle: ligne.libelle, numero: ligne.numero ?? numeroLigne, nbPoints: ligne.noms.length, fermee: ligne.fermee } : null,
     nomPropose,
@@ -8899,11 +8925,15 @@ partage = creerPartage({
     texte: verrou.depuis ? `depuis ${new Date(verrou.depuis).toLocaleString('fr-CH', { dateStyle: 'short', timeStyle: 'short' })}` : '',
     boutons: [
       { cle: 'lecture', texte: 'Voir en lecture seule', detail: 'voir et implanter, sans rien enregistrer', principal: true },
-      ...(aAcces('expert') ? [{ cle: 'prendre', texte: 'Prendre la main', detail: `code de sécurité ; ${verrou.nom} sera mis en attente` }] : []),
+      // 0.419.0 (n° 94) : la même personne sur un autre appareil prend la main sans code, dans tous les modes.
+      ...(memeUtilisateur(verrou, appareilDuJournal().utilisateur)
+        ? [{ cle: 'prendre', texte: 'Prendre la main', detail: `c'est toi sur ${verrou.nom} : il passe en lecture seule` }]
+        : aAcces('expert') ? [{ cle: 'prendre', texte: 'Prendre la main', detail: `code de sécurité ; ${verrou.nom} sera mis en attente` }] : []),
       ...(avecAnnuler ? [{ cle: 'annuler', texte: 'Ne pas ouvrir' }] : []),
     ],
   }).then((cle) => (cle === 'annuler' ? null : cle)),
   autoriserPrise: async (verrou) => {
+    if (memeUtilisateur(verrou, appareilDuJournal().utilisateur)) return true; // 0.419.0 (n° 94)
     if (!aAcces('expert')) {
       afficherMessage('Prendre la main : seulement en mode Expert', 4000);
       return false;
@@ -10373,8 +10403,9 @@ function mettreAJourEtatEntete() {
   else if (rendu) pastille.innerHTML = `${ICONES_LIGNE.cadenas} Lecture seule · main rendue`;
   else pastille.innerHTML = `<svg class="main-verrou" viewBox="0 0 24 24" aria-hidden="true">${ICONE_MAIN}</svg>`;
   pastille.className = `pastille-entete ${repris ? 'pastille-rouge' : rendu ? 'pastille-grise' : 'pastille-verte'}`;
-  pastille.classList.toggle('pastille-inactive', !aAcces('expert'));
-  pastille.title = !aAcces('expert') ? (repris ? `${repris.nom} a la main` : rendu ? 'Main rendue' : 'Tu as la main') : repris ? 'Lecture seule : toucher pour prendre la main' : rendu ? 'Main rendue : toucher pour la reprendre' : 'Tu as la main : toucher pour la rendre';
+  const moiAilleurs = Boolean(repris && memeUtilisateur(repris, appareilDuJournal().utilisateur)); // 0.419.0 (n° 94)
+  pastille.classList.toggle('pastille-inactive', !aAcces('expert') && !moiAilleurs);
+  pastille.title = moiAilleurs ? `Tu as la main sur ${repris.nom} : toucher pour la prendre ici` : !aAcces('expert') ? (repris ? `${repris.nom} a la main` : rendu ? 'Main rendue' : 'Tu as la main') : repris ? 'Lecture seule : toucher pour prendre la main' : rendu ? 'Main rendue : toucher pour la reprendre' : 'Tu as la main : toucher pour la rendre';
   document.body.classList.toggle('lecture-seule', Boolean(repris || rendu));
 }
 // 0.213.0 : toucher le nuage = réglages Drive (connecter Google, voir l'état). Le réseau qui part ou revient met le nuage à jour.
@@ -10392,6 +10423,11 @@ document.querySelector('#pastille-dossier')?.addEventListener('click', (evenemen
   ouvrirMenuDossiers();
 });
 document.querySelector('#pastille-verrou').addEventListener('click', async () => {
+  // 0.419.0 (n° 94) : la même personne sur l'autre appareil peut prendre la main ici, dans tous les modes.
+  if (partage?.etat.repris?.projetId === projet.id && memeUtilisateur(partage.etat.repris, appareilDuJournal().utilisateur)) {
+    partage.prendreLaMain();
+    return;
+  }
   if (!aAcces('expert')) return;
   if (partage?.etat.repris?.projetId === projet.id) partage.prendreLaMain();
   else if (partage?.etat.rendu?.projetId === projet.id) partage.reprendreApresRendu();

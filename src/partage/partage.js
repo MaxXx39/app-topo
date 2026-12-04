@@ -357,7 +357,12 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
     compterSynchro(1);
     changer('connexion', 'connexion à Google…');
     const connexion = creerConnexion();
-    synchro = creerSynchro(creerDrive({ obtenirJeton: connexion.obtenirJeton }), appareil());
+    // 0.419.0 (n° 94) : nom, id et utilisateur relus à chaque verrou (l'utilisateur peut changer sans reconnecter Drive).
+    synchro = creerSynchro(creerDrive({ obtenirJeton: connexion.obtenirJeton }), {
+      get id() { return appareil().id; },
+      get nom() { return appareil().nom; },
+      get utilisateur() { return appareil().utilisateur ?? null; },
+    });
     try {
       await connexion.obtenirJeton();
       etat.connecte = true;

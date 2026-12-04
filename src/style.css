@@ -16156,3 +16156,10 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 /* 0.416.0 (demande n° 78) : bouton « Photo GPS » d'Annotation. */
 .entete-annotation .bouton-photo-gps-annotation { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; flex: none; padding: 6px 10px; min-height: 0; cursor: pointer; }
 .entete-annotation .bouton-photo-gps-annotation svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+
+/* 0.419.0 (n° 87) : « Continuer « levé » » sous « Que lèves-tu ? » (1re ouverture de Lever dans le projet). */
+.bouton-continuer-leve {
+  display: block; width: 100%; margin-top: 10px; min-height: 44px; padding: 6px 12px;
+  border: 2px solid var(--bordure, #94a3b8); border-radius: 12px; background: var(--surface); color: var(--texte, #0f172a);
+  font-size: 1rem; font-weight: 700; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}

@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.419.0 — Lever : « Que lèves-tu ? » à la 1re ouverture, carte des projets par utilisateur, main rendue plus vite, même utilisateur
+- Demandes du 04.12 (Atelier, réponses « Go ») : n° 87, 93, 84, 94.
+- **n° 87** : en Intermédiaire et Expert, la 1re ouverture de Lever dans un projet (depuis le lancement de Topo) montre « Que lèves-tu ? » au lieu de reprendre tout seul le dernier levé ; bouton « Continuer « LV-… » » pour le reprendre (`leveChoisiDans`, `leveAReprendre`, action `continuerLeve`). En Base : levé chantier direct (inchangé, n° 48). Essai : `tests-ecran/premier-leve.ecran.js`.
+- **n° 93** : la carte des projets ne montre que les projets que l'utilisateur peut ouvrir (mêmes règles que « Ouvrir projet » : ses dossiers / projets, l'Expert voit tout) : `projetsPermis` (`projet/ecran.js`).
+- **n° 84** : verrou d'un projet libéré après **5 min** sans signe de vie (avant 15) ; signe de vie toutes les 90 s (avant 5 min) (`partage/synchro.js`). La croix de la fenêtre de Topo Bureau / Topo Tablette Windows passe par la page (`window.__topoAvantFermeture`) : projet envoyé et main rendue (6 s au plus) avant de fermer (`Fenetre.cs`, `fermetureAutorisee`). « Fermer l'appli » existait déjà en bas de la page Applications de Topo Bureau.
+- **n° 94** : le verrou porte aussi l'utilisateur (`verrouUtil`, nom de « Qui utilise Topo ? ») ; la même personne sur un autre appareil peut « Prendre la main » sans code, dans tous les modes (fenêtre à l'ouverture, main de l'en-tête, Réglages › Drive) ; l'autre appareil passe en lecture seule. Jamais pour l'Invité (`memeUtilisateur`, `topo/utilisateurs.js`).
+
 ## 0.418.0 — Règle des 3,5 cm désactivée (récepteur)
 - Demande du 04.12 (« désactive tout de suite tout ce qu'on a changé récemment ») : avec un RS4 et un RX2, l'appli affichait AUTONOME alors que le récepteur était fixe avec des corrections à jour. Cause : la règle de la 0.322.0 (précision H ou V > 3,5 cm = AUTONOME et prise de point refusée) ; les récepteurs annonçaient H 0.125 / V 0.200 (RS4) et 1.000 m fixe (RX2, valeur de remplissage du message GST ; position stable au mm dans le journal).
 - `android/pont.js` : `ecouterRecepteur` transmet l'état du récepteur tel quel (plus d'`appliquerSeuilPrecision`, plus d'`etatPourGuidage` du Guidage 0.384.0). La précision H / V reste affichée. `topo/seuil-precision.js` et ses tests sont gardés (non branchés) pour pouvoir remettre une règle plus tard.

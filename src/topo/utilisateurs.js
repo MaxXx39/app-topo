@@ -261,3 +261,14 @@ export function resumeProjetsVisibles(u) {
   if (!d && !p) return 'Aucun';
   return [d ? `${d} dossier${d > 1 ? 's' : ''}` : '', p ? `${p} projet${p > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
 }
+
+/**
+ * 0.419.0 (demande n° 94) : vrai si l'appareil qui a la main (verrou { utilisateur }) est utilisé par la même personne
+ * que cet appareil (nom de « Qui utilise Topo ? », majuscules ignorées). Jamais pour l'Invité ni sans nom.
+ * Elle peut alors prendre la main sans code et sans mode Expert (l'autre appareil passe en lecture seule).
+ */
+export function memeUtilisateur(verrou, utilisateur) {
+  const net = (t) => String(t ?? '').trim().toLowerCase();
+  const a = net(verrou?.utilisateur), b = net(utilisateur);
+  return a !== '' && a === b && a !== net(NOM_INVITE);
+}

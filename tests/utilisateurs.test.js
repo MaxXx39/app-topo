@@ -126,3 +126,17 @@ describe('ajouterUtilisateur (0.415.0, demande n° 73)', () => {
     expect(ajouterUtilisateur([{ id: 'a', nom: 'GOYARD', prenom: 'Maxime' }], 'Goyard', 'maxime').erreur).toMatch(/existe déjà/);
   });
 });
+
+describe('memeUtilisateur (0.419.0, n° 94)', () => {
+  it('même nom (majuscules ignorées) : vrai', async () => {
+    const { memeUtilisateur } = await import('../src/topo/utilisateurs.js');
+    expect(memeUtilisateur({ utilisateur: 'GOYARD Maxime' }, 'goyard maxime')).toBe(true);
+  });
+  it('autre personne, Invité ou sans nom : faux', async () => {
+    const { memeUtilisateur } = await import('../src/topo/utilisateurs.js');
+    expect(memeUtilisateur({ utilisateur: 'GOYARD Maxime' }, 'DUPONT Paul')).toBe(false);
+    expect(memeUtilisateur({ utilisateur: 'Invité' }, 'Invité')).toBe(false);
+    expect(memeUtilisateur({ utilisateur: null }, '')).toBe(false);
+    expect(memeUtilisateur(null, 'GOYARD Maxime')).toBe(false);
+  });
+});

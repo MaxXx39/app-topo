@@ -30,8 +30,9 @@ export const NOM_FICHIER_RECAP = 'Recap App Topo.xlsx';
 export const NOM_MATERIEL = 'Matériel';
 const TYPE_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 // Signe de vie de l'appareil qui a le projet (ms), et durée après laquelle son verrou expire.
-export const SIGNE_DE_VIE = 5 * 60 * 1000;
-export const VERROU_EXPIRE = 15 * 60 * 1000;
+// 0.419.0 (demande n° 84) : verrou libéré après 5 minutes sans signe de vie (avant 15) ; signe de vie toutes les 90 s.
+export const SIGNE_DE_VIE = 90 * 1000;
+export const VERROU_EXPIRE = 5 * 60 * 1000;
 // Un fichier gzip fait au moins 20 octets : en dessous, le fichier de Drive est vide ou abîmé.
 const TAILLE_MIN_GZIP = 20;
 
@@ -114,12 +115,13 @@ export function creerSynchro(drive, appareil) {
   const verrouDe = (dossier) => {
     const p = dossier.appProperties ?? {};
     return p.verrouPar
-      ? { appareilId: p.verrouPar, nom: p.verrouNom ?? '?', depuis: p.verrouDepuis ?? null, vu: p.verrouVu ?? p.verrouDepuis ?? null }
+      ? { appareilId: p.verrouPar, nom: p.verrouNom ?? '?', depuis: p.verrouDepuis ?? null, vu: p.verrouVu ?? p.verrouDepuis ?? null, utilisateur: p.verrouUtil ?? null }
       : null;
   };
   const proprietesVerrou = () => {
     const maintenant = new Date().toISOString();
-    return { verrouPar: appareil.id, verrouNom: court(appareil.nom), verrouDepuis: maintenant, verrouVu: maintenant };
+    // 0.419.0 (n° 94) : l'utilisateur de l'appareil (« Qui utilise Topo ? ») : le même utilisateur ailleurs peut reprendre la main sans code.
+    return { verrouPar: appareil.id, verrouNom: court(appareil.nom), verrouDepuis: maintenant, verrouVu: maintenant, verrouUtil: appareil.utilisateur ? court(appareil.utilisateur) : null };
   };
 
   // Recap (0.119.0) : dossier « App Topo › Recap » (créé au premier besoin).
@@ -202,7 +204,7 @@ export function creerSynchro(drive, appareil) {
     async rendreVerrouMateriel() {
       const dossier = await dossierMateriel();
       if (verrouDe(await drive.decrire(dossier))?.appareilId !== appareil.id) return;
-      await drive.modifier(dossier, { proprietes: { verrouPar: null, verrouNom: null, verrouDepuis: null, verrouVu: null } });
+      await drive.modifier(dossier, { proprietes: { verrouPar: null, verrouNom: null, verrouDepuis: null, verrouVu: null, verrouUtil: null } });
     },
 
     /** Matériel : envoie une photo ou un document (Blob) ; rien si déjà sur Drive (un fichier joint ne change jamais). */
@@ -387,7 +389,7 @@ export function creerSynchro(drive, appareil) {
     async rendreVerrou(dossierId) {
       const dossier = await drive.decrire(dossierId);
       if (verrouDe(dossier)?.appareilId !== appareil.id) return;
-      await drive.modifier(dossierId, { proprietes: { verrouPar: null, verrouNom: null, verrouDepuis: null, verrouVu: null } });
+      await drive.modifier(dossierId, { proprietes: { verrouPar: null, verrouNom: null, verrouDepuis: null, verrouVu: null, verrouUtil: null } });
     },
 
     /**

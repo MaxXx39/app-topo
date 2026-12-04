@@ -122,11 +122,11 @@ describe('synchronisation avec Drive', () => {
     expect((await max.lireVerrou(memoire.dossierId)).verrou).toBeNull();
   });
 
-  it('verrou sans signe de vie depuis 15 minutes : le projet est libre', async () => {
+  it('verrou sans signe de vie depuis 5 minutes (0.419.0, avant 15) : le projet est libre', async () => {
     const maintenant = Date.parse('2026-10-23T10:00:00.000Z');
     expect(verrouActif(null)).toBe(false);
-    expect(verrouActif({ vu: '2026-10-23T09:50:00.000Z' }, maintenant)).toBe(true);
-    expect(verrouActif({ vu: '2026-10-23T09:44:00.000Z' }, maintenant)).toBe(false);
+    expect(verrouActif({ vu: '2026-10-23T09:56:00.000Z' }, maintenant)).toBe(true);
+    expect(verrouActif({ vu: '2026-10-23T09:54:00.000Z' }, maintenant)).toBe(false);
     expect(verrouActif({ depuis: '2026-10-23T08:00:00.000Z' }, maintenant)).toBe(false); // ancien verrou sans « vu »
 
     // Tablette éteinte depuis 2 heures : le bureau n'est pas refusé, et prend le verrou.

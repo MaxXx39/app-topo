@@ -281,6 +281,12 @@ export function creerEcranLeve(conteneur, actions) {
       return;
     }
     // Nouveau levé (0.90.0) : la fenêtre du nom s'ouvre tout de suite (sinon tous s'appellent pareil).
+    // 0.419.0 (n° 87) : 1re ouverture de Lever dans le projet : reprendre le dernier levé.
+    if (action === 'continuerLeve') {
+      choixNatureOuvert = false;
+      actions.choisirStock(bouton.dataset.valeur);
+      return;
+    }
     if (action === 'nouvelleSurface') {
       choixNatureOuvert = false;
       actions.nouvelleSurface(bouton.dataset.valeur);
@@ -1144,6 +1150,7 @@ export function creerEcranLeve(conteneur, actions) {
       <div class="natures-terrain">
         ${NATURES_TERRAIN.filter(([cle]) => permises.includes(cle) && (!estModeBase() || NATURES_BASE.includes(cle))).map(([cle, titre]) => `<button type="button" class="bouton-nature nature-${cle}" data-action="nouvelleSurface" data-valeur="${cle}"><span>${titre}</span>${DETAIL_NATURE[cle] ? `<small>${DETAIL_NATURE[cle]}</small>` : ''}</button>`).join('')}
       </div>
+      ${donnees.leveAReprendre ? `<button type="button" class="bouton-continuer-leve" data-action="continuerLeve" data-valeur="${echapper(donnees.leveAReprendre.id)}">Continuer « ${echapper(donnees.leveAReprendre.nom)} »</button>` : ''}
       ${donnees.stock ? '<button type="button" class="bouton-lien bouton-lien-neutre" data-action="fermerChoixNature">annuler</button>' : ''}
     </div>`;
   }
