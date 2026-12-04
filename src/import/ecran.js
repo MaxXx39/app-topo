@@ -162,6 +162,15 @@ export function creerEcranImport(conteneur, contenu, actions) {
       actions.exporterPlanRecale?.(id);
       return;
     }
+    // 0.421.0 (demande n° 79, Expert) : bâtiments swisstopo démolis (retirés du 2D et de la 3D) ou remis.
+    if (action === 'demolir-batiment') {
+      actions.commencerDemolition?.();
+      return;
+    }
+    if (action === 'remettre-batiments') {
+      actions.remettreBatiments?.();
+      return;
+    }
     if (action === 'tp-organiser') {
       tableauEtat.organiser = !tableauEtat.organiser;
       if (derniers) afficher(...derniers);
@@ -575,6 +584,8 @@ function pageGerer(projet, vue, ouverts) {
           <div class="actions-ligne-gerer">
             <button type="button" class="bouton-secondaire" data-action="voir-plan" data-id="${plan.id}">Voir</button>
             ${plan.batiments ? '' : `<button type="button" class="bouton-secondaire ${plan.ifc ? 'seulement-expert' : 'seulement-intermediaire'}" data-action="recaler-plan" data-id="${plan.id}">Recaler</button>`}
+            ${plan.batiments && !plan.contenu?.maquette ? `<button type="button" class="bouton-secondaire seulement-expert" data-action="demolir-batiment">Démolir un bâtiment</button>` : ''}
+            ${plan.batiments && plan.demolis?.length ? `<button type="button" class="bouton-secondaire seulement-expert" data-action="remettre-batiments">Remettre (${plan.demolis.length})</button>` : ''}
             ${plan.pdf?.image || (plan.ifc && !plan.batiments) ? '' : `<button type="button" class="bouton-secondaire seulement-intermediaire" data-action="exporter-plan" data-id="${plan.id}">Exporter</button>`}
             ${boutonsArchive('plan', plan.id, 'supprimer-plan')}
           </div>`,

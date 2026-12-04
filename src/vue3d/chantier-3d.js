@@ -8,6 +8,7 @@ import { echelleDeLObjet } from '../topo/symboles.js';
 import { styleLigne, couleurObjet, categorieZone } from '../topo/plan-chantier.js';
 import { reglagesGrue } from '../topo/grue-fiche.js';
 import { niveauxBatiment } from '../topo/niveaux-batiment.js';
+import { nappeDrapee } from '../topo/nappe-drapee.js';
 import { entreesBibliotheque } from '../plans-chantier/bibliotheque.js';
 
 /** Groupes de la 3D : [clé, titre]. */
@@ -62,9 +63,11 @@ const moyenne = (pts) => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.re
 /**
  * Éléments 3D des plans de chantier. chantiers : [{ id, pc, objets }] (objets de la phase montrée) ; bib : symboles
  * (livrés + du projet) ; sol(est, nord) : altitude au sol (m) ou null ; altDefaut : altitude si sol ne sait pas.
+ * solDeZone(idSurface ou null) (0.421.0, demande n° 83) : altitude(est, nord) de la surface où poser une zone
+ * (null = Swisstopo s'il y en a une), ou null (alors sol).
  * Renvoie [{ id, nom, sorte: 'chantier', groupe, couleur, poses, sommets }].
  */
-export function elementsChantier(chantiers, bib, sol, altDefaut = 0) {
+export function elementsChantier(chantiers, bib, sol, altDefaut = 0, solDeZone = null) {
   const z = (est, nord) => {
     const a = sol?.(est, nord);
     return Number.isFinite(a) ? a : altDefaut;
@@ -114,14 +117,21 @@ export function elementsChantier(chantiers, bib, sol, altDefaut = 0) {
           const altitude = z(ce, cn);
           ajouter('zones', { genre: 'tas', objet: { ...o, points: o.points.map(([e, n]) => [e - ce, n - cn]) }, couleur, est: ce, nord: cn, altitude }, o.points.map(([est, nord]) => ({ est, nord, altitude })));
         } else {
-          const pts = o.points.map(([est, nord]) => ({ est, nord, altitude: z(est, nord) }));
+          // 0.421.0 (demande n° 83) : la zone colle à sa surface (Swisstopo par défaut, ou celle choisie dans l'onglet 3D).
+          const solZone = solDeZone?.(o.surface3d || null) ?? null;
+          const zz = (est, nord) => {
+            const a = solZone?.(est, nord);
+            return Number.isFinite(a) ? a : z(est, nord);
+          };
+          const pts = o.points.map(([est, nord]) => ({ est, nord, altitude: zz(est, nord) }));
           // Zone « Bâtiment » avec Z bas et Z haut : un volume ; les autres zones : une nappe posée au sol.
           // 0.386.0 : Z bas / Z haut tapés, ou posé sur la surface de référence + hauteur (niveauxBatiment)
           const nv = niveauxBatiment(o, z); // sans surface : altitude la plus basse de la scène
           const volume = Boolean(nv);
           const { zBas, zHaut } = nv ?? {};
           const opacite = Math.min(0.85, Math.max(0.3, (Number(o.opacite ?? 20) || 20) / 100 + 0.25));
-          ajouter('zones', { genre: 'zone', points: pts, materiau: o.materiau || null, couleur: couleur ?? categorieZone(o.categorie).couleur, opacite, ...(volume ? { zBas, zHaut } : {}) }, volume ? [...pts.map((p) => ({ ...p, altitude: zBas })), ...pts.map((p) => ({ ...p, altitude: zHaut }))] : pts);
+          const nappe = volume ? null : nappeDrapee(o.points, zz, { altDefaut });
+          ajouter('zones', { genre: 'zone', points: pts, materiau: o.materiau || null, couleur: couleur ?? categorieZone(o.categorie).couleur, opacite, ...(volume ? { zBas, zHaut } : { nappe, solZone: zz }) }, volume ? [...pts.map((p) => ({ ...p, altitude: zBas })), ...pts.map((p) => ({ ...p, altitude: zHaut }))] : pts);
         }
       }
     }

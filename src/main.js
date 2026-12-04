@@ -13,6 +13,7 @@ import { creerSurfaceSwisstopo } from './import/zone-swisstopo.js';
 import { creerCadastreAutour } from './import/zone-cadastre.js';
 import { creerBatimentsAutour } from './import/zone-batiments.js';
 import { dxf3dDesBatiments } from './topo/batiments.js';
+import { batimentADemolir, demolirBatiment, remettreBatiments } from './topo/demolition.js';
 import { lectureAndroidDisponible, lireParAndroid } from './android/pont.js';
 import { lireDXF } from './topo/dxf-lecture.js';
 import { texteDuDxf, lirePlanDxf, estEnMn95 } from './topo/dxf-plan.js';
@@ -2431,7 +2432,12 @@ function chantiersPour3d() {
   else if (contexteOutils) chantiers = [];
   else chantiers = preparerPlansChantier((projet.plansChantier ?? []).filter((pc) => dansAffaire(projet, pc, 'planChantier')), lireChoixPlansChantier(projet.id)).dessin;
   if (!chantiers.length) return {};
-  return { chantiers, bib: contexteOutils?.bib?.() ?? bibliothequePlansChantier(projet.symboles, () => fenetre3d?.rafraichir?.()) };
+  // 0.421.0 (demande n° 83) : une zone se pose sur la surface choisie (onglet 3D), sinon sur la surface Swisstopo du projet.
+  const solDeZone = (id) => {
+    const s = id ? projet.surfaces.find((x) => x.id === id) : projet.surfaces.find((x) => x.type === 'swisstopo');
+    return s ? altitudeDeSurface(s.id) : null;
+  };
+  return { chantiers, bib: contexteOutils?.bib?.() ?? bibliothequePlansChantier(projet.symboles, () => fenetre3d?.rafraichir?.()), solDeZone };
 }
 
 /** Surfaces des fenêtres Coupe et 3D : celles de la page (contexteOutils) ou celles montrées sur le plan. */
@@ -2711,6 +2717,8 @@ const ecranImport = creerEcranImport(document.querySelector('#importer'), docume
   ajoutAffaire: () => aPlusieursAffaires(projet) && aAcces('expert'),
   exporterListe: (type, id) => exporterListe(type, id),
   exporterPlanRecale: (id) => exporterPlanRecale(id),
+  commencerDemolition: () => commencerDemolition(),
+  remettreBatiments: () => remettreLesBatiments(),
   importerSurface: (fichier) => importerSurface(fichier),
   colorerListe: (id, couleur) => colorerListe(id, couleur),
   importerPointsControle: (fichier) => importerPointsControle(fichier),
@@ -4392,7 +4400,7 @@ function gererLoupeImplantation() {
 
 function envoyerImplantationAuPlan() {
   // Terrain › Contrôle (sans point choisi) : toucher le plan choisit un point de contrôle.
-  const accrocheActive = reseauxActif() || mesureRapideActive() || annotationActive() || choixLignesGuidageActif() || ((enImplantationDePoint() || enImplantationDeLigne() || (enAutocontrole() && !autocontrole.cible)) && ongletContexte === 'terrain') || pointage.actif || ajoutLevee.actif || Boolean(recalage.planId) || Boolean(controlePlan.planId);
+  const accrocheActive = reseauxActif() || mesureRapideActive() || annotationActive() || choixLignesGuidageActif() || ((enImplantationDePoint() || enImplantationDeLigne() || (enAutocontrole() && !autocontrole.cible)) && ongletContexte === 'terrain') || pointage.actif || demolition.actif || ajoutLevee.actif || Boolean(recalage.planId) || Boolean(controlePlan.planId);
   // 0.159.0 : les applications sont indépendantes : la Mesure rapide ne montre rien d'Implanter.
   const mesure = mesureRapideActive() || annotationActive() || reseauxActif();
   const enLigne = accrocheActive && !mesure && !pointage.actif && !ajoutLevee.actif && enImplantationDeLigne();
@@ -6577,6 +6585,10 @@ function toucherPourImplantation(position, tolerance) {
     toucherPourRecalage(position, tolerance);
     return;
   }
+  if (demolition.actif) {
+    toucherPourDemolition(position);
+    return;
+  }
   if (pointage.actif) {
     toucherPourPointage(position, tolerance);
     return;
@@ -7537,6 +7549,60 @@ const batimentsAutour = creerBatimentsAutour({
     modifie({ recadrer: true });
   },
 });
+
+// --- Démolir un bâtiment swisstopo (0.421.0, demande n° 79, Expert) : voir topo/demolition.js ---
+// Gérer › Plans › ⚙ « Bâtiments » › « Démolir un bâtiment » : une barre sur le plan, on touche le bâtiment, on confirme.
+const demolition = { actif: false };
+
+function commencerDemolition() {
+  if (!plansDesBatiments().plan2d) return;
+  if (pointage.actif) arreterPointage();
+  demolition.actif = true;
+  let barre = document.querySelector('.barre-demolition');
+  if (!barre) {
+    barre = document.createElement('div');
+    barre.className = 'barre-pointage barre-demolition';
+    barre.innerHTML = `<div class="ligne-barre-pointage"><span>Touche le bâtiment à démolir</span>
+      <button type="button" class="bouton" data-action="fin-demolition">Terminé</button></div>`;
+    barre.querySelector('[data-action="fin-demolition"]').addEventListener('click', arreterDemolition);
+    document.querySelector('#plan .plan-cadre').append(barre);
+  }
+  if (estTelephone()) afficherOnglet('plan');
+  envoyerImplantationAuPlan();
+}
+
+function arreterDemolition() {
+  demolition.actif = false;
+  document.querySelector('.barre-demolition')?.remove();
+  envoyerImplantationAuPlan();
+}
+
+async function toucherPourDemolition(position) {
+  const { plan2d, plan3d } = plansDesBatiments();
+  const choisi = plan2d ? batimentADemolir(plan2d, position.est, position.nord) : null;
+  if (!choisi) {
+    afficherMessage('Pas de bâtiment ici : touche l\'intérieur d\'un bâtiment', 2500);
+    return;
+  }
+  const reponse = await demanderChoix({ titre: `Démolir ${choisi.nom} ?`, texte: 'Il disparaît du plan et de la 3D. « Remettre » (Gérer › Plans › Bâtiments) le fait revenir.', boutons: [{ cle: 'oui', texte: 'Démolir', principal: true }, { cle: 'non', texte: 'Garder' }] });
+  if (reponse !== 'oui') return;
+  const r = demolirBatiment(plan2d, plan3d, choisi);
+  Object.assign(plan2d, r.plan2d);
+  if (plan3d && r.plan3d) Object.assign(plan3d, r.plan3d);
+  modifie();
+  afficherMessage(`${choisi.nom} démoli`, 2000, { ok: true });
+}
+
+function remettreLesBatiments() {
+  const { plan2d, plan3d } = plansDesBatiments();
+  if (!plan2d?.demolis?.length) return;
+  const n = plan2d.demolis.length;
+  const r = remettreBatiments(plan2d, plan3d);
+  Object.assign(plan2d, r.plan2d);
+  if (plan3d && r.plan3d) Object.assign(plan3d, r.plan3d);
+  modifie();
+  afficherMessage(`${n} bâtiment${n > 1 ? 's' : ''} remis`, 2000, { ok: true });
+}
 
 // --- Points ajoutés en touchant le plan DXF (Projet › Imports › Point › Pointer sur le plan DXF) ---
 // pointage : { actif, accroche ('sommet', 'milieu', 'ligne', 'centre'), choix (point touché, à
@@ -9272,6 +9338,16 @@ async function importerSurface(fichier) {
 
 const ecranVolumes = creerEcranVolumes(document.querySelector('#volumes'), {
   obtenirProjet: () => projet,
+  // 0.421.0 (demande n° 85) : « 3D du stock » : la 3D avec seulement la surface 1 (et la surface 2 d'une comparaison).
+  voir3d: (id) => {
+    const calcul = projet.calculs.find((c) => c.id === id);
+    if (!calcul) return;
+    if (!webglDisponible()) {
+      afficherMessage('Cet appareil ne sait pas dessiner la vraie 3D (WebGL)', 5000);
+      return;
+    }
+    fenetre3d.ouvrir({ seulement: { ids: [calcul.surface1Id, calcul.surface2Id].filter(Boolean), titre: `3D : ${nomDuCalcul(calcul, projet.surfaces)}` } });
+  },
   obtenirResultat: (calcul) => resultatsCalculs.get(calcul.id),
   etiquette: etiquetteSurface,
   obtenirMontre: () => calculMontre,
@@ -9389,8 +9465,9 @@ fenetreCoupes = creerFenetreCoupes({
 // 0.371.0 : fenêtre 3D (bouton « 3D » du plan) : ce qui est montré sur le plan, en vraie 3D.
 fenetre3d = creerFenetre3d({
   obtenirParent: () => contexteOutils?.parent ?? document.body,
-  obtenirDonnees: () => ({
-    surfaces: surfacesDesOutils().filter((s) => contexteOutils?.idsSurfaces || estMontre(projet, s, 'surface') || s.type === 'swisstopo') /* 0.414.0 (n° 67) : terrain Swisstopo toujours dans la 3D */.map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
+  obtenirDonnees: ({ surfacesIds = null } = {}) => ({
+    // 0.421.0 (n° 85) : surfacesIds = « 3D du stock » : ces surfaces, même cachées sur le plan.
+    surfaces: surfacesDesOutils().filter((s) => surfacesIds?.has(s.id) || contexteOutils?.idsSurfaces || estMontre(projet, s, 'surface') || s.type === 'swisstopo') /* 0.414.0 (n° 67) : terrain Swisstopo toujours dans la 3D */.map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
     maquettes: maquettesPourCoupe(projet.plansDxf),
     points: pointsAffiches ?? [],
     plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({ id: p.id, nom: p.nom, lignes: lignesDesPlans([p]) })),

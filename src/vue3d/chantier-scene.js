@@ -27,6 +27,9 @@ function zoneRealiste(p, centre, realiste) {
   const objet = realiste.zone(p.points.map((q) => [q.est - ce, q.nord - cn]), p.materiau);
   if (!objet) return null;
   const sol = (x, z) => { // x, z : place dans la zone (m depuis son centre ; z = −nord)
+    // 0.421.0 (n° 83) : la vraie surface sous la zone (Swisstopo ou celle choisie)
+    const surSurface = p.solZone?.(ce + x, cn - z);
+    if (Number.isFinite(surSurface)) return surSurface;
     let somme = 0, poids = 0;
     for (const q of p.points) {
       const d2 = (q.est - ce - x) ** 2 + (q.nord - cn + z) ** 2;
@@ -82,6 +85,16 @@ function zone3d(p, centre) {
     const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: p.couleur, transparent: true, opacity: 0.85 }));
     m.position.y = p.zBas - centre.altitude;
     groupe.add(m);
+    return groupe;
+  }
+  // 0.421.0 (n° 83) : nappe drapée sur la surface (triangles calculés dans chantier-3d.js, topo/nappe-drapee.js).
+  if (p.nappe?.length) {
+    const xyz = [];
+    for (const t of p.nappe) for (const q of t) xyz.push(q.est - centre.est, q.altitude - centre.altitude + 0.1, -(q.nord - centre.nord));
+    const geoNappe = new THREE.BufferGeometry();
+    geoNappe.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
+    geoNappe.computeVertexNormals();
+    groupe.add(new THREE.Mesh(geoNappe, mat));
     return groupe;
   }
   // Nappe : chaque sommet à l'altitude du sol sous lui (la nappe suit la pente).

@@ -93,6 +93,27 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
   let prevu = false;
   let signature = '';
   let poseEtiquette = false; // 0.384.0 : le prochain toucher sur la 3D pose une étiquette
+  // 0.421.0 (demande n° 85) : « 3D du stock » : seulement ces surfaces ({ ids: Set, titre }), rien d'autre ; null = tout.
+  let seulement = null;
+
+  /** Données à montrer : tout, ou seulement les surfaces choisies (« 3D du stock »). */
+  function donnees() {
+    if (!seulement) return obtenirDonnees();
+    const d = obtenirDonnees({ surfacesIds: seulement.ids });
+    return { surfaces: (d.surfaces ?? []).filter((s) => seulement.ids.has(s.id)) };
+  }
+
+  /** Bandeau « Seulement … · Tout afficher » en haut de la 3D (0.421.0). */
+  function montrerBandeauSeulement() {
+    const zone = fenetre?.querySelector('.zone-3d');
+    if (!zone) return;
+    zone.querySelector('.bandeau-seulement-3d')?.remove();
+    if (!seulement) return;
+    const bandeau = document.createElement('div');
+    bandeau.className = 'bandeau-seulement-3d';
+    bandeau.innerHTML = `<span>${echapper(seulement.titre)}</span><button type="button" class="bouton-secondaire" data-action="tout-afficher">Tout afficher</button>`;
+    zone.append(bandeau);
+  }
 
   function creer() {
     fenetre = document.createElement('dialog');
@@ -195,7 +216,17 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     afficherPanneau();
   }
 
-  async function ouvrir() {
+  /**
+   * Ouvre la 3D. options.seulement (0.421.0, « 3D du stock ») : { ids (ids des surfaces), titre } : la 3D ne montre que ces
+   * surfaces, avec « Tout afficher » pour revenir à la 3D complète ; sans : tout ce qui est montré sur le plan.
+   */
+  function ouvrir(options = {}) {
+    seulement = options.seulement ? { ids: new Set(options.seulement.ids), titre: options.seulement.titre ?? '' } : null;
+    signature = '';
+    return afficher();
+  }
+
+  async function afficher() {
     if (autreFenetre && !autreFenetre.closed) autreFenetre.focus();
     if (!fenetre) creer();
     // 0.377.0 : la fenêtre peut s'ouvrir dans une page plein écran (Plateformes) : une page modale bloque ce qui est derrière.
@@ -279,7 +310,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
         quandFermee();
       }
     }, 1000);
-    ouvrir();
+    afficher();
   }
 
   /** Le projet a changé : on refait la scène (une fois par image), si la fenêtre est ouverte. */
@@ -290,7 +321,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
       prevu = false;
       if (!fenetre?.open) return;
       // On ne refait la scène que si ce qui est montré a changé (pas à chaque petite modification du projet).
-      if (signatureDe(obtenirDonnees()) === signature) return;
+      if (signatureDe(donnees()) === signature) return;
       preparerElements();
       afficherPanneau();
       mettreDansLaScene();
@@ -299,7 +330,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
 
   /** Éléments de la scène, depuis le projet (règle du Z pour les points et les lignes 2D). */
   function preparerElements() {
-    const d = obtenirDonnees();
+    const d = donnees();
     signature = signatureDe(d);
     elements = [];
     // 0.374.0 : une surface (terrain…) est retirée sous les plateformes montrées, sinon elle les cache (déblai).
@@ -336,7 +367,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     if (chantiers.length) {
       const altBas = sommets.length ? cadreDesSommets(sommets)?.altMin ?? 0 : 0;
       const sol = (est, nord) => altitudeReference?.(est, nord) ?? null;
-      for (const e of elementsChantier(chantiers, d.bib ?? [], sol, altBas)) {
+      for (const e of elementsChantier(chantiers, d.bib ?? [], sol, altBas, d.solDeZone ?? null)) {
         if (chantiers.length > 1) e.nom = `${e.plan} · ${e.nom}`;
         elements.push(e);
         sommets.push(...e.sommets);
@@ -378,6 +409,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     }
     moteur.mettre(elements, elements.cadre, { couleurs: reglages.couleurs, realiste: veutRealiste ? realiste : null });
     appliquerReglages();
+    montrerBandeauSeulement();
     poserImages();
     montrerEtiquettes();
   }
@@ -408,7 +440,9 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
 
   function appliquerReglages() {
     ecrireReglages(reglages);
-    moteur?.regler({ ...reglages, cachees: new Set(reglages.cachees) });
+    // « 3D du stock » (0.421.0) : les surfaces choisies sont montrées même si elles étaient cachées dans les réglages.
+    const cachees = seulement ? reglages.cachees.filter((id) => !seulement.ids.has(id.replace(/^s:/, ''))) : reglages.cachees;
+    moteur?.regler({ ...reglages, cachees: new Set(cachees) });
   }
 
   /** Flèche du nord : tourne comme la caméra. */
@@ -436,6 +470,15 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
       return afficherPanneau();
     }
     if (!moteur) return;
+    if (action === 'tout-afficher') {
+      // 0.421.0 : retour à la 3D complète (ce qui est montré sur le plan).
+      seulement = null;
+      preparerElements();
+      afficherPanneau();
+      mettreDansLaScene();
+      moteur?.recentrer();
+      return;
+    }
     if (action === 'recentrer') moteur.recentrer();
     else if (action === 'dessus') moteur.dessus();
     else if (action === 'zoom-plus') moteur.zoomer(0.7);

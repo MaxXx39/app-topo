@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.421.0 — Démolir un bâtiment swisstopo, 3D d'un seul stock, zones drapées sur le terrain en 3D
+- Demandes de l'Atelier : n° 79 (Expert), 85 (mode de Calculs), 83 (mode de Plans de chantier).
+- **n° 79** : menu du plan « Bâtiments » (Projet › Plans) : « Démolir un bâtiment » (Expert), puis toucher le bâtiment sur le plan et confirmer : il disparaît du plan 2D et de la maquette 3D (`topo/demolition.js` : `batimentADemolir`, `demolirBatiment`). Gardé à part (`plan.demolis`) : « Remettre (n) » les fait revenir (`remettreBatiments`). Sa clé reste dans `clesBatiments` (une nouvelle zone téléchargée ne le rajoute pas). Essai : `tests-ecran/demolir-batiment.ecran.js`.
+- **n° 85** : Calculs › volume : bouton « 3D du stock » (ou « 3D des 2 levés ») : la fenêtre 3D ne montre que les surfaces du calcul, bandeau « Tout afficher » pour revenir à tout (`fenetre3d.ouvrir({ seulement })`). Essai : `tests-ecran/stock-3d.ecran.js`.
+- **n° 83** : en 3D, une zone de plan de chantier (sans volume) suit le relief : nappe triangulée au pas d'environ 1/50 de la zone (0,5 à 20 m), chaque point posé sur la surface (`topo/nappe-drapee.js`), 10 cm au-dessus. Surface : Swisstopo par défaut (sinon la surface de référence), ou une autre choisie dans l'onglet « 3D » du bandeau de la zone (`o.surface3d`). Les zones réalistes (matériau) suivent aussi la surface choisie. Essai : `tests-ecran/zone-drapee.ecran.js`.
+
 ## 0.420.0 — Plan DXF en fond des PDF, initiales dans tous les cartouches, dossiers de l'entreprise
 - Demandes du 04.12 (Atelier) : n° 95 (réponse « PDF »), 96 (« Go, avec GEO + nom aussi »), 97.
 - **n° 95** : dans Exporter (PDF), les plans DXF du projet (« Fond du plan », « Plans calés ») peuvent être cochés : ils sont dessinés en image, à 60 %, en fond du plan (levés, volumes, mesures de Calculs : `dessinerPlansPdf` dans `export/pdf.js`, `sources.dessinerPlans`) et du croquis d'une mesure rapide (`fondDuCroquisMesure`). Plan en PDF : mode d'Exporter (Intermédiaire) ; plan en DXF : Expert comme avant. Essai : `tests-ecran/export-fond-dxf.ecran.js`.
