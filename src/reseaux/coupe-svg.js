@@ -2,7 +2,7 @@
 // (le tuyau est une bande qui suit la pente). Rien ici ne touche l'écran : tout est testé.
 // Unités : m. Dans la coupe en travers, x = distance depuis le bord gauche de la coupe ; dans l'axe, d = distance depuis
 // le début du réseau. Les altitudes sont des z.
-import { couleurDuType, formeTranchee, pentesDesSegments, longueurReseau, HAUTEUR_SANS_SURFACE } from '../topo/reseau.js';
+import { couleurDuReseau, formeTranchee, pentesDesSegments, longueurReseau, HAUTEUR_SANS_SURFACE, diametreDuSegment, diametreAuSommet } from '../topo/reseau.js';
 import { echapper } from '../outils/echapper.js';
 import { svgObjetsIfc } from '../plan/coupe-ifc.js';
 
@@ -34,7 +34,7 @@ export function svgCoupeEnTravers({ coupe, terrain = [], terrainEn = null, ifc =
   const largeurCoupe = 2 * coupe.demiLargeur;
   const formes = coupe.tuyaux.filter((t) => t.reseau.tranchee).map((t) => ({ t, forme: formeTranchee(t.x, t.fe, t.reseau.tranchee, terrainEn) }));
   const zs = [
-    ...coupe.tuyaux.flatMap((t) => [t.fe, t.fe + t.reseau.diametre]),
+    ...coupe.tuyaux.flatMap((t) => [t.fe, t.fe + (t.diametre ?? t.reseau.diametre)]),
     ...formes.flatMap(({ forme }) => forme.map((p) => p.z)),
     ...terrain.map((p) => p.z),
   ];
@@ -56,13 +56,14 @@ export function svgCoupeEnTravers({ coupe, terrain = [], terrainEn = null, ifc =
   // La ligne de la canne : au milieu, celle du réseau choisi.
   for (const t of coupe.tuyaux) {
     const r = t.reseau;
-    const couleur = couleurDuType(r.type);
-    const rayon = Math.max(3, (r.diametre / 2) * c.sx);
+    const couleur = couleurDuReseau(r);
+    const dm = t.diametre ?? r.diametre;
+    const rayon = Math.max(3, (dm / 2) * c.sx);
     const cx = c.X(t.x);
-    const cy = c.Z(t.fe + r.diametre / 2);
+    const cy = c.Z(t.fe + dm / 2);
     s += `<circle class="tuyau-coupe" cx="${f(cx)}" cy="${f(cy)}" r="${f(rayon)}" style="stroke:${couleur};fill:${couleur}33" data-reseau="${echapper(r.id)}" />`;
     s += `<circle class="fe-coupe" cx="${f(cx)}" cy="${f(c.Z(t.fe))}" r="3" />`;
-    s += `<text class="texte-coupe" x="${f(cx + rayon + 4)}" y="${f(cy - rayon - 2)}" style="fill:${couleur}">${echapper(r.nom)} · Ø${Math.round(r.diametre * 1000)} · FE ${nombre3(t.fe)}</text>`;
+    s += `<text class="texte-coupe" x="${f(cx + rayon + 4)}" y="${f(cy - rayon - 2)}" style="fill:${couleur}">${echapper(r.nom)} · Ø${Math.round(dm * 1000)} · FE ${nombre3(t.fe)}</text>`;
   }
   s += '</svg>';
   return s;
@@ -94,7 +95,7 @@ export function svgCoupeAxe({ reseau, terrain = [], croisements = [], ifc = [], 
     sommetsD.push({ d: cumul, fe: s.fe, interpole: Boolean(s.interpole) });
   });
   const zs = [
-    ...sommetsD.flatMap((s) => [s.fe, s.fe + reseau.diametre, ...(t ? [s.fe - t.hauteur] : []), ...(t && terrain.length === 0 ? [s.fe + HAUTEUR_SANS_SURFACE] : [])]),
+    ...sommetsD.flatMap((s, k) => [s.fe, s.fe + diametreAuSommet(reseau, k), ...(t ? [s.fe - t.hauteur] : []), ...(t && terrain.length === 0 ? [s.fe + HAUTEUR_SANS_SURFACE] : [])]),
     ...terrain.flat().map((p) => p.z),
   ];
   const zmin = Math.min(...zs) - 0.2;
@@ -103,7 +104,7 @@ export function svgCoupeAxe({ reseau, terrain = [], croisements = [], ifc = [], 
   const exageration = exagerationAuto(d1 - d0, zmin, zmax, largeur, hauteur);
   const c = cadre({ x0: d0, x1: d1, z0: zmin, z1: zmax, largeur, hauteur, exageration });
   const P = (d, z) => `${f(c.X(d))},${f(c.Z(z))}`;
-  const couleur = couleurDuType(reseau.type);
+  const couleur = couleurDuReseau(reseau);
   let s = `<svg class="svg-coupe-reseau" viewBox="0 0 ${largeur} ${hauteur}" width="100%" role="img" aria-label="Coupe dans l'axe">`;
   // Maquettes IFC (0.262.0, x = distance le long de la ligne) : sous tout le reste.
   s += svgObjetsIfc(ifc, c.X, c.Z);
@@ -116,13 +117,16 @@ export function svgCoupeAxe({ reseau, terrain = [], croisements = [], ifc = [], 
   }
   for (const morceau of terrain) s += `<polyline class="terrain-coupe" points="${morceau.map((p) => P(p.d, p.z)).join(' ')}" />`;
   // Tuyau : la bande entre le FE et le FE + diamètre.
-  const bas = sommetsD.map((p) => P(p.d, p.fe));
-  const haut = [...sommetsD].reverse().map((p) => P(p.d, p.fe + reseau.diametre));
-  s += `<polygon class="tuyau-coupe" points="${[...bas, ...haut].join(' ')}" style="stroke:${couleur};fill:${couleur}33" />`;
+  // 0.414.0 (n° 66) : un morceau par tronçon (le diamètre peut changer d'un tronçon à l'autre).
+  for (let i = 0; i + 1 < sommetsD.length; i++) {
+    const [a, b] = [sommetsD[i], sommetsD[i + 1]];
+    const dm = diametreDuSegment(reseau, i);
+    s += `<polygon class="tuyau-coupe" points="${[P(a.d, a.fe), P(b.d, b.fe), P(b.d, b.fe + dm), P(a.d, a.fe + dm)].join(' ')}" style="stroke:${couleur};fill:${couleur}33" />`;
+  }
   // Réseaux qui croisent : un petit rectangle de la largeur du tuyau.
   for (const x of croisements) {
-    const dm = Math.max(0.1, x.reseau.diametre);
-    const col = couleurDuType(x.reseau.type);
+    const dm = Math.max(0.1, x.diametre ?? x.reseau.diametre);
+    const col = couleurDuReseau(x.reseau);
     s += `<rect class="tuyau-coupe" x="${f(c.X(x.d) - 6)}" y="${f(c.Z(x.fe + dm))}" width="12" height="${f(Math.max(3, dm * c.sz))}" style="stroke:${col};fill:${col}55" />`;
     s += `<text class="texte-coupe" x="${f(c.X(x.d) + 9)}" y="${f(c.Z(x.fe + dm) - 3)}" style="fill:${col}">${echapper(x.reseau.nom)}</text>`;
   }
@@ -139,7 +143,7 @@ export function svgCoupeAxe({ reseau, terrain = [], croisements = [], ifc = [], 
   pentesDesSegments(reseau).forEach((pente, i) => {
     if (pente == null) return;
     const dm = (sommetsD[i].d + sommetsD[i + 1].d) / 2;
-    const zm = (sommetsD[i].fe + sommetsD[i + 1].fe) / 2 - reseau.diametre;
+    const zm = (sommetsD[i].fe + sommetsD[i + 1].fe) / 2 - diametreDuSegment(reseau, i);
     s += `<text class="pente-coupe" x="${f(c.X(dm))}" y="${f(c.Z(zm) + 14)}" text-anchor="middle">${pente >= 0 ? '↗ +' : '↘ −'}${Math.abs(pente).toFixed(2)} %</text>`;
   });
   if (position) s += `<circle class="canne-coupe" cx="${f(c.X(position.d))}" cy="${f(c.Z(position.fe))}" r="7" />`;

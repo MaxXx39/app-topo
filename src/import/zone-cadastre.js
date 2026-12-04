@@ -108,12 +108,12 @@ export function creerCadastreAutour(outils) {
         const recus = `${recu.points.length} point(s) et ${recu.lignes.length} ligne(s) reçus`;
         throw new Error(exemple ? `rien dans ce cercle : ${recus}, par ex. E ${exemple[0].toFixed(3)} N ${exemple[1].toFixed(3)} (point touché E ${centre.est.toFixed(3)} N ${centre.nord.toFixed(3)})` : `aucun point limite dans ce cercle (${recus})`);
       }
-      const nom = nomDeLaListe(outils.nomsPris());
+      const nom = nomDeLaListe();
       const { plan: planDxf } = dedans.lignes.length > 0 ? lirePlanDxf(dxfDuCadastre(dedans.lignes, dedans.parcelles ?? []), nom) : {};
       arreter();
-      outils.ajouterCadastre({ nom, points, planDxf: planDxf ?? null });
+      const bilan = outils.ajouterCadastre({ nom, points, planDxf: planDxf ?? null }) ?? {};
       const nbNumeros = (dedans.parcelles ?? []).length;
-      outils.afficherMessage(`${nom} : ${points.length} point(s) limite(s), ${dedans.lignes.length} ligne(s)${nbNumeros > 0 ? `, ${nbNumeros} numéro(s) de parcelle` : ' (aucun numéro de parcelle reçu du service)'}`, 6000);
+      outils.afficherMessage(`${bilan.nom ?? nom}${bilan.ajoute ? ' (zone ajoutée)' : ''} : ${bilan.points ?? points.length} point(s) limite(s) en plus, ${dedans.lignes.length} ligne(s)${nbNumeros > 0 ? `, ${nbNumeros} numéro(s) de parcelle` : ' (aucun numéro de parcelle reçu du service)'}`, 6000);
     } catch (erreur) {
       occupe = false;
       if (actif) dessinerBarre();

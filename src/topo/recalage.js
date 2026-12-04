@@ -65,6 +65,35 @@ export function appliquerHelmert({ a, b, tEst, tNord }, x, y) {
   return { est: a * x - b * y + tEst, nord: b * x + a * y + tNord };
 }
 
+/**
+ * Réglages d'une hachure après recalage (0.395.0) : le motif tourne et grandit avec le plan. angle et angles des lignes
+ * du motif (°) + rotation ; échelle, décalages et tirets × échelle ; point de base transformé comme le dessin (Helmert).
+ */
+export function hachureRecalee(hach, parametres) {
+  const { rotation = 0, echelle = 1 } = parametres;
+  const degres = (rotation * 180) / Math.PI;
+  const c = Math.cos(rotation);
+  const s = Math.sin(rotation);
+  const arrondi = (v) => Math.round(v * 1e6) / 1e6;
+  return {
+    ...hach,
+    angle: arrondi((hach.angle ?? 0) + degres),
+    echelle: arrondi((hach.echelle ?? 1) * echelle),
+    motif: (hach.motif ?? []).map((m) => {
+      const base = appliquerHelmert(parametres, m.bx, m.by);
+      return {
+        ...m,
+        a: arrondi(m.a + degres),
+        bx: arrondi(base.est),
+        by: arrondi(base.nord),
+        ox: arrondi((m.ox * c - m.oy * s) * echelle),
+        oy: arrondi((m.ox * s + m.oy * c) * echelle),
+        t: m.t.map((v) => arrondi(v * echelle)),
+      };
+    }),
+  };
+}
+
 /** Rotation en gons (400 gon = un tour) et en degrés, pour l'affichage. */
 export function rotationLisible(rotation) {
   return { gon: (rotation * 200) / Math.PI, degres: (rotation * 180) / Math.PI };
@@ -91,7 +120,7 @@ export function recalerContenu(plan, parametres) {
   const degres = (parametres.rotation * 180) / Math.PI;
   const absolu = {
     traits: (contenu.traits ?? []).map((t) => ({ ...t, p: transformerSuite(t.p) })),
-    pleins: (contenu.pleins ?? []).map((t) => ({ ...t, p: transformerSuite(t.p) })),
+    pleins: (contenu.pleins ?? []).map((t) => ({ ...t, p: transformerSuite(t.p), ...(t.hach ? { hach: hachureRecalee(t.hach, parametres) } : {}) })),
     cercles: (contenu.cercles ?? []).map((c) => ({ ...c, ...xy(versMn95(c.x, c.y)), r: c.r * parametres.echelle })),
     textes: (contenu.textes ?? []).map((t) => ({ ...t, ...xy(versMn95(t.x, t.y)), h: t.h * parametres.echelle, a: (t.a ?? 0) + degres })),
     points: (contenu.points ?? []).map((p) => ({ ...p, ...xy(versMn95(p.x, p.y)) })),

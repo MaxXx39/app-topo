@@ -9,13 +9,10 @@ import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { fenetreEnPleinEcran, installerFenetreFlottante } from '../outils/fenetre-flottante.js';
 import { cadreDesSommets, pointsPoses, lignesPosees, CHOIX_FONDS, EXAGERATIONS_3D } from './preparation.js';
-import { mosaiqueOrtho, zoneDesSommets } from './ortho.js';
+import { mosaiqueOrtho, zoneDesSommets, imageDeLElement } from './ortho.js';
 import { trianglesMaquette } from '../topo/ifc.js';
-import { couleurDuType } from '../topo/reseau.js';
+import { couleurDuReseau, diametreDuSegment } from '../topo/reseau.js';
 import { couleurCoupe } from '../coupes/dessin.js';
-import { ouvrirFenetreExport } from '../export/fenetre-export.js';
-import { enregistrer } from '../export/ecran.js';
-import { nomFichierExport } from '../outils/nom-fichier.js';
 import { demanderTexte } from '../outils/choix.js';
 import { genererDxf3d } from './dxf-3d.js';
 import { nouvelleVue3d, reglagesDeLaVue } from './vues.js';
@@ -65,7 +62,7 @@ function signatureDe(d) {
     (d.maquettes ?? []).map((m) => [m.id, m.cache?.size ?? 0]),
     (d.points ?? []).length,
     (d.plans ?? []).map((p) => [p.id, p.lignes?.length ?? 0]),
-    (d.reseaux ?? []).map((r) => [r.id, r.sommets?.length ?? 0, r.diametre]),
+    (d.reseaux ?? []).map((r) => [r.id, r.sommets?.length ?? 0, r.diametre, r.couleur, (r.sommets ?? []).map((s) => s.diametre ?? '').join()]),
     (d.coupes ?? []).map((c) => [c.id, c.debut, c.fin, c.couleur]),
     (d.chantiers ?? []).map((c) => [c.id, JSON.stringify(c.objets ?? [])]),
     (d.bib ?? []).length,
@@ -84,7 +81,7 @@ function signatureDe(d) {
  *   auteur() : nom de l'appareil ou de l'utilisateur (noté dans la vue)
  * Renvoie { ouvrir(), fermer(), rafraichir(), estOuverte() }.
  */
-export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDonnees, altitudeReference, obtenirCartouche = () => ({}), message = () => {}, obtenirProjet = () => null, lectureSeule = () => false, quandChange = () => {}, auteur = () => '' }) {
+export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDonnees, altitudeReference, obtenirCartouche = () => ({}), message = () => {}, obtenirProjet = () => null, lectureSeule = () => false, quandChange = () => {}, auteur = () => '', ouvrirExporter = null }) {
   let fenetre = null;
   let moteur = null; // scène three.js (moteur-3d.js)
   let elements = [];
@@ -267,12 +264,21 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     fenetre.removeAttribute('style');
     fenetre.querySelector('[data-action="autre-fenetre"]')?.remove();
     doc.body.append(doc.adoptNode(fenetre));
-    w.addEventListener('pagehide', () => {
+    const quandFermee = () => {
       if (autreFenetre === w) {
         autreFenetre = null;
         fermer();
       }
-    });
+    };
+    w.addEventListener('pagehide', quandFermee);
+    // 0.412.0 (n° 68) : Topo Bureau ne prévient pas toujours (« pagehide ») quand on ferme la fenêtre : on regarde aussi.
+    const veille = setInterval(() => {
+      if (autreFenetre !== w) clearInterval(veille);
+      else if (w.closed) {
+        clearInterval(veille);
+        quandFermee();
+      }
+    }, 1000);
     ouvrir();
   }
 
@@ -300,7 +306,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     const sousPlateformes = (d.surfaces ?? []).filter((s) => s.type === 'plateforme').flatMap((s) => s.triangles);
     for (const s0 of d.surfaces ?? []) {
       const s = s0.type === 'plateforme' || !sousPlateformes.length ? s0 : { ...s0, triangles: trianglesHorsEmprise(s0.triangles, sousPlateformes) };
-      if (s.triangles.length) elements.push({ id: `s:${s.id}`, nom: s.nom, sorte: 'surface', plateforme: s.type === 'plateforme', etape: s.etape ?? null, couleur: RVB_EN_HEX(couleurCoupe(s.nature)), triangles: s.triangles });
+      if (s.triangles.length) elements.push({ id: `s:${s.id}`, nom: s.nom, sorte: 'surface', plateforme: s.type === 'plateforme', swisstopo: s.type === 'swisstopo', etape: s.etape ?? null, couleur: RVB_EN_HEX(couleurCoupe(s.nature)), triangles: s.triangles });
     }
     for (const m of d.maquettes ?? []) {
       const triangles = trianglesMaquette(m.maquette, { cachees: m.cache }).map((x) => x.t);
@@ -312,7 +318,12 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     if (reseaux.length) {
       elements.push({
         id: 'reseaux', nom: 'Réseaux', sorte: 'reseaux', couleur: '#db2777',
-        tubes: reseaux.map((r) => ({ couleur: couleurDuType(r.type), rayon: (r.diametre ?? 0.2) / 2, points: r.sommets.map((p) => ({ est: p.est, nord: p.nord, altitude: p.fe + (r.diametre ?? 0.2) / 2 })) })),
+        // 0.414.0 (n° 66) : un tube par tronçon (le diamètre peut changer d'un tronçon à l'autre).
+        tubes: reseaux.flatMap((r) => r.sommets.slice(1).map((b, i) => {
+          const a = r.sommets[i];
+          const d = diametreDuSegment(r, i) ?? 0.2;
+          return { couleur: couleurDuReseau(r), rayon: d / 2, points: [a, b].map((p) => ({ est: p.est, nord: p.nord, altitude: p.fe + d / 2 })) };
+        })),
       });
     }
     const coupes = (d.coupes ?? []).filter((c) => c.debut && c.fin);
@@ -363,7 +374,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     const fine = !fenetreEnPleinEcran(); // PC : 4096 pixels de côté au plus ; tablette : 2048 (mémoire)
     for (const e of elements) {
       if (!(e.sorte === 'surface' || e.sorte === 'maquette')) continue;
-      if (reglages.images?.[e.id] !== 'ortho') {
+      if (imageDeLElement(e, reglages.images) !== 'ortho') {
         moteur?.habiller(e.id, null);
         continue;
       }
@@ -613,7 +624,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
       : onglet === 'images'
       ? (habillables.length === 0 ? '<p class="vide">Aucune surface ni maquette.</p>' : htmlCategories(habillables, (e) => `
         <div class="ligne-coupe"><span>${echapper(e.nom)}${e.sorte === 'maquette' ? ' (toits)' : ''}</span>
-          <select data-champ="image" data-id="${echapper(e.id)}">${options([['', 'Aucune'], ['ortho', 'Photo aérienne swisstopo']], reglages.images?.[e.id] ?? '')}</select></div>`, (c) => `
+          <select data-champ="image" data-id="${echapper(e.id)}">${options([['', 'Aucune'], ['ortho', 'Photo aérienne swisstopo']], imageDeLElement(e, reglages.images))}</select></div>`, (c) => `
         <div class="ligne-coupe tete-categorie-3d"><span>Toute la catégorie</span>
           <select data-champ="image-categorie" data-cle="${c.cle}"><option value="">…</option><option value="aucune">Aucune</option><option value="ortho">Photo aérienne swisstopo</option></select></div>`))
       : onglet === 'elements'
@@ -640,32 +651,35 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     for (const c of fenetre.querySelectorAll('[data-partiel="oui"]')) c.indeterminate = true;
   }
 
-  /** Exporter (0.373.0) : image PNG ou PDF de ce que l'on voit, ou DXF 3D (MN95) des éléments montrés. */
+  /**
+   * Exporter (0.373.0) : image PNG ou PDF de ce que l'on voit, ou DXF 3D (MN95) des éléments montrés.
+   * 0.404.0 (demande n° 39, étape 2) : dans la fenêtre Exporter commune (catégorie « Vues 3D »), réglée sur l'image.
+   */
   function exporter() {
-    const nomDe = (contenu, extension) => `${nomFichierExport(obtenirCartouche()?.affaire, contenu)}.${extension}`;
-    ouvrirFenetreExport({
-      titre: 'Vue 3D',
-      formats: [['png', 'Image', 'ce que l\'on voit'], ['pdf', 'PDF', 'l\'image + cartouche (A4)'], ['dxf', 'DXF 3D', 'éléments montrés, en MN95']],
-      enregistrer,
-      message,
-      fabriquer: async (format) => {
-        if (format === 'dxf') {
-          const texte = genererDxf3d(elements, new Set(reglages.cachees));
-          return { blob: new Blob([texte], { type: 'application/dxf' }), nom: nomDe('vue_3d', 'dxf') };
-        }
-        const png = await moteur.imagePng();
-        if (format === 'png') return { blob: png, nom: nomDe('vue_3d', 'png') };
-        const image = await new Promise((resoudre) => {
-          const lecteur = new FileReader();
-          lecteur.onload = () => resoudre(lecteur.result);
-          lecteur.readAsDataURL(png);
-        });
-        const toile = fenetre.querySelector('.toile-vue3d');
-        const { creerPdfVue3d } = await import('../export/pdf.js');
-        const doc = creerPdfVue3d({ image, largeur: toile.width, hauteur: toile.height, cartouche: obtenirCartouche() ?? {}, titre: 'Vue 3D', note: reglages.exageration > 1 ? `Hauteurs ×${reglages.exageration}.` : '' });
-        return { blob: doc.output('blob'), nom: nomDe('vue_3d', 'pdf') };
+    const imagePng = () => moteur.imagePng();
+    const vue = {
+      id: 'vue3d:ecran',
+      nom: 'Vue 3D (ce que l\'on voit)',
+      detail: reglages.exageration > 1 ? `hauteurs ×${reglages.exageration}` : '',
+      defaut: true,
+      fabriquer: {
+        png: imagePng,
+        dxf: () => genererDxf3d(elements, new Set(reglages.cachees)),
+        pdf: async () => {
+          const png = await imagePng();
+          const image = await new Promise((resoudre) => {
+            const lecteur = new FileReader();
+            lecteur.onload = () => resoudre(lecteur.result);
+            lecteur.readAsDataURL(png);
+          });
+          const toile = fenetre.querySelector('.toile-vue3d');
+          const { creerPdfVue3d } = await import('../export/pdf.js');
+          const doc = creerPdfVue3d({ image, largeur: toile.width, hauteur: toile.height, cartouche: obtenirCartouche() ?? {}, titre: 'Vue 3D', note: reglages.exageration > 1 ? `Hauteurs ×${reglages.exageration}.` : '' });
+          return doc.output('blob');
+        },
       },
-    });
+    };
+    ouvrirExporter?.({ format: 'png', ids: [vue.id], extras: { vues3d: [vue] } });
   }
 
   return { ouvrir, fermer, rafraichir, estOuverte: () => Boolean(fenetre?.open) };

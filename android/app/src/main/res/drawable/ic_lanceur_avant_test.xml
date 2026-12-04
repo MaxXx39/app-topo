@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avant de l'icône de « Topo Android Test » (demande du 02.12) : le logo de Topo plus petit en haut et « TEST » en
+     grosses lettres blanches en dessous (sur le fond rouge de ic_lanceur_test.xml). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.46"
+        android:scaleY="0.46"
+        android:translateY="-62">
+        <path android:fillColor="#F6AB07" android:pathData="M104.8,319.7 L190.1,185.2 L232.7,227.9 L281.9,149.1 L367.2,319.7 Z" />
+        <path android:pathData="M190.1,185.2 L232.7,227.9 L281.9,149.1" android:strokeAlpha="0.35" android:strokeColor="#1B2B36" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="11.5" />
+        <path android:fillAlpha="0.55" android:fillColor="#F6AB07" android:pathData="M112.2,336.1 L359.8,336.1 A7.4,7.4 0,0 1 359.8,350.9 L112.2,350.9 A7.4,7.4 0,0 1 112.2,336.1 Z" />
+        <path android:fillColor="#16A34A" android:strokeColor="#1B2B36" android:strokeWidth="14" android:pathData="M262.0,340.0 A78.0,78.0 0,1 0 418.0,340.0 A78.0,78.0 0,1 0 262.0,340.0 Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="9.9" android:pathData="M325.7,300.4 L354.3,300.4 A7.7,7.7 0,0 1 362.0,308.1 L362.0,371.9 A7.7,7.7 0,0 1 354.3,379.6 L325.7,379.6 A7.7,7.7 0,0 1 318.0,371.9 L318.0,308.1 A7.7,7.7 0,0 1 325.7,300.4 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M335.6,366.4 A4.4,4.4 0,1 0 344.4,366.4 A4.4,4.4 0,1 0 335.6,366.4 Z" />
+    </group>
+    <!-- Lettres un peu réduites : elles restent dans le cercle toujours visible (icônes rondes). -->
+    <group android:pivotX="256" android:pivotY="340" android:scaleX="0.84" android:scaleY="0.84" android:translateY="-8">
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M128,318 L186,318 M157,318 L157,394" />
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M258,318 L204,318 L204,394 L258,394 M204,356 L248,356" />
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M332,326 Q326,318 304,318 L296,318 Q276,318 276,337 Q276,356 304,356 Q332,356 332,375 Q332,394 304,394 L294,394 Q278,394 272,386" />
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M348,318 L406,318 M377,318 L377,394" />
+    </group>
+</vector>

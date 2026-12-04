@@ -18,10 +18,12 @@ const FACTEUR_MOLETTE = 1.2;
  *  clic(position, toleranceM) : appelé au clic (sans glisser) ;
  *  cadrage() : plans montrés en entier par « Tout » (par défaut : plans()) ;
  *  rectangle (0.298.0) : { actif() : vrai si glisser trace un rectangle au lieu de déplacer le plan,
- *    fin(a, b, mode) : a, b = coins { est, nord }, mode 'dedans' (tiré de gauche à droite) ou 'touche' (de droite à gauche) }.
+ *    fin(a, b, mode) : a, b = coins { est, nord }, mode 'dedans' (tiré de gauche à droite) ou 'touche' (de droite à gauche) } ;
+ *  poignees (0.411.0, zone à garder) : { prendre(position, toleranceM) : poignée sous le doigt ou null ; deplacer(poignee, position) ;
+ *    lacher(poignee, position) } : glisser une poignée la déplace au lieu de déplacer le plan.
  * Renvoie { redessiner(), cadrer(), zoom(facteur), detruire() }.
  */
-export function creerVueCalage(conteneur, { plans, cadrage = plans, marques = () => [], survol = () => null, infobulle = null, clic = () => {}, rectangle = null }) {
+export function creerVueCalage(conteneur, { plans, cadrage = plans, marques = () => [], survol = () => null, infobulle = null, clic = () => {}, rectangle = null, poignees = null }) {
   conteneur.classList.add('vue-calage-plan');
   const fond = document.createElement('canvas');
   const dessus = document.createElement('canvas');
@@ -92,7 +94,19 @@ export function creerVueCalage(conteneur, { plans, cadrage = plans, marques = ()
           ctx.fill();
           ctx.globalAlpha = 1;
         }
-        pts.slice(0, m.sommets ?? pts.length).forEach((q) => ctx.fillRect(q.x - 3, q.y - 3, 6, 6));
+        // 0.411.0 (n° 61) : zone modifiable : carrés plus grands aux sommets, ronds au milieu des côtés (glisser = un sommet de plus).
+        const cote = m.poignees ? 10 : 6;
+        pts.slice(0, m.sommets ?? pts.length).forEach((q) => ctx.fillRect(q.x - cote / 2, q.y - cote / 2, cote, cote));
+        if (m.poignees) {
+          ctx.fillStyle = '#ffffff';
+          pts.forEach((q, i) => {
+            const r = pts[(i + 1) % pts.length];
+            ctx.beginPath();
+            ctx.arc((q.x + r.x) / 2, (q.y + r.y) / 2, 5, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.stroke();
+          });
+        }
         continue;
       }
       if (m.type === 'axe') {
@@ -201,7 +215,10 @@ export function creerVueCalage(conteneur, { plans, cadrage = plans, marques = ()
     conteneur.setPointerCapture(ev.pointerId);
     pointeurs.set(ev.pointerId, position(ev));
     const pts = [...pointeurs.values()];
-    if (pts.length === 1) geste = { ...pts[0], vue, glisse: false, rect: Boolean(rectangle?.actif()) };
+    if (pts.length === 1) {
+      const poignee = poignees?.prendre(versTerrain(pts[0].x, pts[0].y, vue), tolerance()) ?? null;
+      geste = { ...pts[0], vue, glisse: false, rect: !poignee && Boolean(rectangle?.actif()), poignee };
+    }
     else if (pts.length === 2) geste = { vue, glisse: true, distance: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), milieu: { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 } };
   });
   conteneur.addEventListener('pointermove', (ev) => {
@@ -220,7 +237,10 @@ export function creerVueCalage(conteneur, { plans, cadrage = plans, marques = ()
       const p = pts[0];
       if (!geste.glisse && Math.hypot(p.x - geste.x, p.y - geste.y) > SEUIL_GLISSER_PX) geste.glisse = true;
       if (geste.glisse) bulle.hidden = true;
-      if (geste.glisse && geste.rect) {
+      if (geste.glisse && geste.poignee) {
+        poignees.deplacer(geste.poignee, versTerrain(p.x, p.y, vue));
+        dessinerDessus();
+      } else if (geste.glisse && geste.rect) {
         rectEcran = { x0: geste.x, y0: geste.y, x1: p.x, y1: p.y };
         dessinerDessus();
       } else if (geste.glisse && geste.x !== undefined) {
@@ -238,6 +258,8 @@ export function creerVueCalage(conteneur, { plans, cadrage = plans, marques = ()
         const terrain = versTerrain(p.x, p.y, vue);
         accroche = survol(terrain, tolerance());
         clic(terrain, tolerance());
+      } else if (geste?.poignee && geste.glisse) {
+        poignees.lacher(geste.poignee, versTerrain(p.x, p.y, vue));
       } else if (geste?.rect && rectEcran && ev.type === 'pointerup') {
         const r = rectEcran;
         rectEcran = null;

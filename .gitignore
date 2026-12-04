@@ -13,3 +13,7 @@ windows/Topo/version.txt
 windows/Topo/google-bureau.txt
 windows/**/bin/
 windows/**/obj/
+test-results/
+playwright-report/
+.rendu/
+tests-ecran/tmp/

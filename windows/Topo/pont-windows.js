@@ -109,6 +109,7 @@
     // --- Divers ---
     demanderJetonDrive: function (renouveler) { envoyer('demanderJetonDrive', Boolean(renouveler)); },
     fermerAppli: function () { envoyer('fermerAppli'); },
+    reduireAppli: function () { envoyer('reduireAppli'); }, // 0.415.0 (n° 74)
     modeleAppareil: function () { return depart.modele || (depart.bureau ? 'PC Windows' : 'Tablette Windows'); },
     vibrer: function () { /* pas de vibreur sous Windows */ },
     ouvrirAnydesk: function () { envoyer('ouvrirAnydesk'); },

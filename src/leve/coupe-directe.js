@@ -1,4 +1,4 @@
-import { couleurDuType } from '../topo/reseau.js';
+import { couleurDuReseau } from '../topo/reseau.js';
 import { echapper } from '../outils/echapper.js';
 import { svgObjetsIfc } from '../plan/coupe-ifc.js';
 
@@ -100,8 +100,8 @@ export function svgCoupeDirecte({ lignes, lignesBase = null, reseaux = [], ifc =
 
   // Réseaux (case « Cana », 0.236.0) : la tranchée, puis le tuyau (une ellipse : plus large si la coupe le croise de biais).
   const tuyaux = reseaux.map((t) => {
-    const couleur = couleurDuType(t.reseau.type);
-    const rayon = t.reseau.diametre / 2;
+    const couleur = couleurDuReseau(t.reseau);
+    const rayon = (t.diametre ?? t.reseau.diametre) / 2;
     const forme = t.forme ? `<polygon points="${t.forme.map((p) => `${x(p.x).toFixed(1)},${y(p.z).toFixed(1)}`).join(' ')}" class="tranchee-coupe" />` : '';
     const ellipse = `<ellipse cx="${x(t.x).toFixed(1)}" cy="${y(t.fe + rayon).toFixed(1)}" rx="${Math.max(2, rayon * t.etirement * pixelsParMetreX).toFixed(1)}" ry="${Math.max(2, rayon * pixelsParMetre).toFixed(1)}" class="tuyau-coupe" style="stroke:${couleur};fill:${couleur}44" />`;
     const nom = `<text x="${(x(t.x) + 4).toFixed(1)}" y="${(y(t.fe + 2 * rayon) - 3).toFixed(1)}" class="nom-tuyau-coupe" style="fill:${couleur}">${echapper(t.reseau.nom)}</text>`;

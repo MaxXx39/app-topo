@@ -25,7 +25,7 @@ import { svgDrapeau, iconeDrapeau } from '../outils/drapeaux.js';
 import { formaterNombre } from '../topo/format.js';
 import { correctionsTropAnciennes, texteAgeCorrections } from '../topo/age-corrections.js';
 import { ROLES_LEVE, debutDeNom } from '../topo/leve-direct.js';
-import { prefixeDuNom, avecPrefixe, dateDuJourCollee } from '../topo/surface.js';
+import { prefixeDuNom } from '../topo/surface.js';
 import { DIAMETRES_LISTE, GAINES_LISTE, NOMBRES_LISTE, MATERIAUX } from '../topo/chantier.js';
 import { svgCoupeDirecte, controlesEchelleCoupe } from './coupe-directe.js';
 import { svgCoupeTalus } from './coupe-talus.js';
@@ -98,7 +98,7 @@ export const ACCROCHES = {
   centrepts: ['Centre pts', 'Centre de 2 ou 3 points : milieu de 2 points, centre du cercle passant par 3 points', '<path d="M12 4 5 17h14z" stroke-dasharray="2 2.2" stroke-width="1.2" /><circle cx="12" cy="4" r="1.7" class="rond-point" /><circle cx="5" cy="17" r="1.7" class="rond-point" /><circle cx="19" cy="17" r="1.7" class="rond-point" /><path class="repere" d="M9.6 12.6h4.8M12 10.2v4.8" />'],
   centre: ['Centre', 'Centre d\'un cercle du plan DXF', '<circle cx="12" cy="12" r="9" /><circle class="repere" cx="12" cy="12" r="2.5" />'],
   // 0.131.0 : « Manuel » (Intermédiaire, implantation d'un point) : loupe + main, point visé sans accroche.
-  manuel: ['Manuel', 'Manuel : loupe et main, le centre de la croix est le point visé', '<path d="M18 11V6a2 2 0 0 0-4 0" /><path d="M14 10V4a2 2 0 0 0-4 0v2" /><path d="M10 10.5V6a2 2 0 0 0-4 0v8" /><path class="repere" d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />'],
+  manuel: ['Manuel', 'Manuel : loupe et main, le centre de la croix est le point visé', '<path d="M9 21v-3.5L5.6 14a1.6 1.6 0 0 1 2.3-2.2L10 13.6V5.5a1.5 1.5 0 0 1 3 0v5.2l4.6.9a2 2 0 0 1 1.6 2.2L18.6 18c-.2 1.7-1.1 3-2.6 3Z" fill="#ffffff" /><path d="M5 3.5h4M7 1.5v4" stroke="#b45309" stroke-width="1.6" /><circle class="repere" cx="11.5" cy="2.2" r="1.2" />'] // 0.410.0 (n° 54) : doigt qui pointe (avant : main, comme celle de Drive),
 };
 // Guidage vers le point : par rapport au cap du RX2 (avance / droite) ou nord / sud / est / ouest.
 const GUIDAGES = [
@@ -177,6 +177,12 @@ export function creerEcranLeve(conteneur, actions) {
     const bouton = evenement.target.closest('button[data-action]');
     if (!bouton || bouton.disabled) return;
     const { action } = bouton.dataset;
+    // 0.408.0 (n° 48) : en Base, une seule nature (levé chantier) : « + Nouveau » l'ouvre tout de suite.
+    if (action === 'ouvrirChoixNature' && estModeBase()) {
+      choixNatureOuvert = false;
+      actions.nouvelleSurface('chantier');
+      return;
+    }
     if (action === 'ouvrirChoixNature' || action === 'fermerChoixNature') {
       choixNatureOuvert = action === 'ouvrirChoixNature';
       dessiner();
@@ -280,7 +286,8 @@ export function creerEcranLeve(conteneur, actions) {
       actions.nouvelleSurface(bouton.dataset.valeur);
       const levee = donnees.stock;
       if (!levee) return;
-      demanderTexte({ titre: 'Nom du nouveau levé', valeur: avecPrefixe(dateDuJourCollee(), prefixeDuNom(levee)), prefixe: prefixeDuNom(levee) }).then((nom) => {
+      if (estModeBase()) return; // 0.408.0 (n° 48) : en Base, levé chantier ouvert sans la fenêtre du nom (renommable avec ✎)
+      demanderTexte({ titre: 'Nom du nouveau levé', valeur: levee.nom, prefixe: prefixeDuNom(levee) }).then((nom) => {
         if (nom && nom !== levee.nom) actions.renommerLevee(levee.id, nom);
       });
       return;
@@ -835,7 +842,7 @@ export function creerEcranLeve(conteneur, actions) {
           ${imp.choix.ifc ? htmlFaceIfc(imp.choix.ifc) : ''}
           <div class="champs-implantation">
             <label>Nom<input type="text" data-champ="nom-implantation" value="${echapper(imp.nomPropose)}" autocomplete="off" autocapitalize="characters" /></label>
-            <label>Altitude<input type="text" inputmode="decimal" data-champ="altitude-implantation" value="${imp.choix.altitude != null ? imp.choix.altitude.toFixed(3) : ''}" placeholder="facultative" /></label>
+            <label>Altitude<input type="text" inputmode="decimal" data-champ="altitude-implantation" ${altitudeFigee()} value="${imp.choix.altitude != null ? imp.choix.altitude.toFixed(3) : ''}" placeholder="facultative" /></label>
           </div>
           <div class="ligne-outils">
             <button type="button" class="bouton bouton-implanter" data-action="implanterChoix">
@@ -1069,10 +1076,15 @@ export function creerEcranLeve(conteneur, actions) {
     return `<div class="altitudes-bouts">${altitude(l.debut, 'debut')}${altitude(l.fin, 'fin')}</div>`;
   }
 
+  /** 0.409.0 (demande n° 49) : en Base, l'altitude du point à implanter est seulement visible (pas de faute de frappe qui change « Monter / Descendre »). */
+  function altitudeFigee() {
+    return estModeBase() ? 'readonly tabindex="-1" class="champ-fige" title="Altitude du point : pas modifiable en Base"' : '';
+  }
+
   /** Point implanté : coordonnées et altitude, sur une ligne. */
   function detailPoint() {
     const c = cibleGuidee();
-    return `<div class="ligne-cible"><p class="coordonnees-cible">${donnees.mode === 'autocontrole' ? `<span class="coord-en">E ${formaterNombre(c.est)} · N ${formaterNombre(c.nord)}</span>` : ''}${donnees.mode === 'autocontrole' ? (c.altitude != null ? `<span class="coord-h">H ${formaterNombre(c.altitude)}</span>` : '') : `<label class="coord-h">H<input type="text" inputmode="decimal" data-champ="altitude-cible" value="${c.altitude != null ? c.altitude.toFixed(3) : ''}" placeholder="—" aria-label="Altitude d'implantation" /></label>`}</p>
+    return `<div class="ligne-cible"><p class="coordonnees-cible">${donnees.mode === 'autocontrole' ? `<span class="coord-en">E ${formaterNombre(c.est)} · N ${formaterNombre(c.nord)}</span>` : ''}${donnees.mode === 'autocontrole' ? (c.altitude != null ? `<span class="coord-h">H ${formaterNombre(c.altitude)}</span>` : '') : `<label class="coord-h">H<input type="text" inputmode="decimal" data-champ="altitude-cible" ${altitudeFigee()} value="${c.altitude != null ? c.altitude.toFixed(3) : ''}" placeholder="—" aria-label="Altitude d'implantation" /></label>`}</p>
       ${donnees.mode !== 'autocontrole' && donnees.implanter.choix ? `<div class="ligne-outils options-choix">
           <button type="button" class="bouton-secondaire seulement-expert" data-action="creerPointAImplanter">+ À implanter</button>
           ${donnees.implanter.choixDuProjet ? '' : '<button type="button" class="bouton-secondaire seulement-expert" data-action="garderPointChoisi" title="Garder ce point dans le projet (levé « Points ajoutés »)">+ Point du projet</button>'}

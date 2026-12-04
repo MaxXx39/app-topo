@@ -257,7 +257,7 @@ export function nettoyerPlan(planRecu, recette) {
 }
 
 /** Bornes absolues du contenu (rangé par rapport à « origine »), ou null s'il est vide. */
-function bornesDuContenu(contenu, origine) {
+export function bornesDuContenu(contenu, origine) {
   let estMin = Infinity;
   let nordMin = Infinity;
   let estMax = -Infinity;
@@ -268,12 +268,12 @@ function bornesDuContenu(contenu, origine) {
     if (y < nordMin) nordMin = y;
     if (y > nordMax) nordMax = y;
   };
-  for (const l of [contenu.traits, contenu.pleins]) for (const t of l) for (let i = 0; i < t.p.length; i += 2) b(t.p[i], t.p[i + 1]);
-  for (const c of contenu.cercles) {
+  for (const l of [contenu.traits ?? [], contenu.pleins ?? []]) for (const t of l) for (let i = 0; i < (t.p?.length ?? 0); i += 2) b(t.p[i], t.p[i + 1]);
+  for (const c of contenu.cercles ?? []) {
     b(c.x - c.r, c.y - c.r);
     b(c.x + c.r, c.y + c.r);
   }
-  for (const o of [...contenu.textes, ...contenu.points]) b(o.x, o.y);
+  for (const o of [...(contenu.textes ?? []), ...(contenu.points ?? [])]) b(o.x, o.y);
   if (!Number.isFinite(estMin)) return null;
   return { estMin: estMin + origine.est, nordMin: nordMin + origine.nord, estMax: estMax + origine.est, nordMax: nordMax + origine.nord };
 }

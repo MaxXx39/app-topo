@@ -3,7 +3,7 @@
 // Centre, Perp. (Expert), Manuel (loupe) et, dans l'appli Android, GNSS = lever au récepteur), le résumé en gros (1 point : X Y Z et
 // nom ; 2 points : longueurs, altitudes, Δh, pente ; 3 points et plus : périmètres et surfaces), puis
 // les tableaux des points et des côtés, page par page s'il y a trop de lignes. 0.161.0 : les boutons
-// (↶ Annuler + nom du dernier point, RAZ, Enreg., Export) sont dans la bande du bas (voir main.js).
+// (↶ Retirer + nom du dernier point, Tout effacer, Enreg., Export) sont dans la bande du bas (voir main.js).
 // Rien n'est enregistré tant qu'on ne touche pas « Enregistrer ». Le tout est rendu en HTML ;
 // les actions passent par data-action (voir main.js « Mesure rapide »).
 import { echapper } from '../outils/echapper.js';
@@ -47,7 +47,32 @@ function tableauPagine(cle, titre, entetes, lignes, page) {
  * HTML de l'écran. { mesure (voir topo/mesure-rapide.js), accroche, accroches: [[cle, mot, nom, dessin]],
  * pages: { points, cotes } }.
  */
-export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = { candidat: false, zoom: 4 }, centre = null, accrochesOuvertes = false, fermee = true, afficherAngles = true }) {
+/** Couleur sûre pour le HTML (#rrggbb), sinon le violet de la Mesure rapide. */
+const couleurSure = (c) => (/^#[0-9a-f]{6}$/i.test(String(c ?? '')) ? c : '#7c3aed');
+
+/**
+ * 0.416.0 (demande n° 77) : « Mesures enregistrées » : une ligne par mesure (pastille de couleur, nom, nombre de points) ;
+ * la ligne ouverte montre le nom, la couleur, « ✎ Modifier » (reprend ses points) et « ✕ Supprimer ».
+ */
+function blocEnregistrees(enregistrees, ouverteId, enCoursId) {
+  if (!enregistrees.length) return '';
+  return `<div class="mesures-enregistrees"><h3>Mesures enregistrées (${enregistrees.length})</h3>
+    ${enregistrees.map((m) => {
+      const ouverte = m.id === ouverteId;
+      const id = echapper(m.id);
+      return `<div class="ligne-mesure-enregistree${ouverte ? ' ouverte' : ''}${m.id === enCoursId ? ' en-cours' : ''}">
+        <button type="button" class="bouton-lien bouton-lien-neutre titre-mesure-enregistree" data-action="ouvrir-mesure-enregistree" data-id="${id}" aria-expanded="${ouverte}">
+          <span class="pastille-mesure" style="background:${couleurSure(m.couleur)}"></span><strong>${echapper(m.nom)}</strong><small>${m.points.length} pts${m.id === enCoursId ? ' · en modification' : ''}</small></button>
+        ${ouverte ? `<div class="reglages-mesure-enregistree">
+          <input type="text" data-champ="nom-mesure-enregistree" data-id="${id}" value="${echapper(m.nom)}" maxlength="40" aria-label="Nom de la mesure">
+          <input type="color" data-champ="couleur-mesure-enregistree" data-id="${id}" value="${couleurSure(m.couleur)}" aria-label="Couleur de la mesure">
+          <button type="button" class="bouton-secondaire" data-action="modifier-mesure-enregistree" data-id="${id}">✎ Modifier</button>
+          <button type="button" class="bouton-secondaire bouton-danger" data-action="supprimer-mesure-enregistree" data-id="${id}">✕ Supprimer</button></div>` : ''}
+      </div>`;
+    }).join('')}</div>`;
+}
+
+export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = { candidat: false, zoom: 4 }, centre = null, accrochesOuvertes = false, fermee = true, afficherAngles = true, enregistrees = [], ouverteId = null, enCoursId = null }) {
   const n = mesure.points.length;
   const boutons = accroches.map(([cle, mot, nom, dessin]) => `<button type="button" class="bouton-accroche ${accroche === cle ? 'actif' : ''}" data-action="accroche-mesure" data-valeur="${cle}" title="${nom}" aria-label="${nom}" aria-pressed="${accroche === cle}">
       <svg viewBox="0 0 24 24" aria-hidden="true">${dessin}</svg><span class="mot-accroche">${mot}</span></button>`).join('');
@@ -86,7 +111,9 @@ export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = 
       ${n >= 3 ? `<button type="button" class="bouton-secondaire bascule-ferme-mesure" data-action="basculer-ferme-mesure" role="switch" aria-checked="${fermee}">${fermee ? ICONES_LIGNE.caseCochee : ICONES_LIGNE.caseVide} Figure fermée (1-2-3-1)</button>
         <button type="button" class="bouton-secondaire bascule-angles-mesure" data-action="basculer-angles-mesure" role="switch" aria-checked="${afficherAngles}">${afficherAngles ? ICONES_LIGNE.caseCochee : ICONES_LIGNE.caseVide} Afficher les angles sur le plan</button>` : ''}
       ${resume}
+      ${n >= 2 ? `<button type="button" class="bouton bouton-enregistrer-mesure" data-action="enregistrer-mesure">Enreg.${enCoursId ? ` (${echapper(enregistrees.find((m) => m.id === enCoursId)?.nom ?? '')})` : ''}</button>` : ''}
       ${cotes}
       ${points}
+      ${blocEnregistrees(enregistrees, ouverteId, enCoursId)}
     </div>`;
 }

@@ -338,6 +338,9 @@ const ETATS_PARTAGE = {
  */
 export function blocPartage({ etat, appareil, noms = { articles: [], responsables: [] } }, { modifierNom = false, modifierUtilisateur = false, modifierArticle = false, autre = {} } = {}) {
   const [texte, classe] = ETATS_PARTAGE[etat.etat] ?? ['?', ''];
+  // 0.415.0 (demande n° 72) : l'un ou l'autre : une tablette avec un article du parc montre l'article (pas « Cet appareil ») ;
+  // un PC (sans article) montre « Cet appareil ». Drive se connecte même sans nom (nom donné tout seul).
+  const avecArticle = String(appareil.article ?? '').trim() !== '';
   const heure = etat.etat === 'a-jour' && etat.derniereSynchro ? ` · ${etat.derniereSynchro.toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' })}` : '';
   const reprise = etat.etat === 'repris' && etat.repris
     ? `<p class="avertissement"><strong>${echapper(etat.repris.nom)}</strong> a la main : lecture seule, rien ne s'enregistre.
@@ -346,19 +349,20 @@ export function blocPartage({ etat, appareil, noms = { articles: [], responsable
   return `<section class="carte-section bloc-partage">
     ${titreSection('partage', 'Partage (Google Drive)', bulle('partage'))}
     ${etat.possible ? '' : '<p class="aide">Pas encore réglé sur cet appareil.</p>'}
-    ${modifierNom || !appareil.nom
+    ${modifierNom || (!appareil.nom && !avecArticle)
       ? `<label class="nom-appareil">Cet appareil <input type="text" data-champ="nom-appareil" value="${echapper(appareil.nom)}" placeholder="ex. Tablette Max" /></label>
          ${appareil.nom ? '<p class="avertissement">⚠ Ne change pas ce nom une fois réglé : Drive te déconnecte et les verrous des projets ne te reconnaissent plus.</p>' : ''}`
-      : `<p class="nom-appareil-fixe"><span>Cet appareil</span><strong>${echapper(appareil.nom)}</strong>
+      : avecArticle ? '' : `<p class="nom-appareil-fixe"><span>Cet appareil</span><strong>${echapper(appareil.nom)}</strong>
           <button type="button" class="bouton-crayon-libelles" data-action="modifierNomAppareil" title="Modifier le nom de l'appareil" aria-label="Modifier le nom de l'appareil">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m14 6 4 4" /></svg></button></p>`}
-    ${appareil.nom ? (modifierArticle
+    ${modifierArticle
       ? champListe({ quoi: 'article', titre: 'Article du parc', valeur: appareil.article, autre: autre.article, exemple: 'ex. 953',
         options: (noms.articles ?? []).map((a) => [a.numero, `${[a.numero, a.designation].filter(Boolean).join(' · ')}${a.categorie ? ` (${a.categorie})` : ''}`]) })
-      : `<p class="nom-appareil-fixe"><span>Article du parc ${bulle('articleTablette')}</span><strong>${echapper(texteArticle(appareil.article, noms))}</strong>
+      : avecArticle ? `<p class="nom-appareil-fixe"><span>Article du parc ${bulle('articleTablette')}</span><strong>${echapper(texteArticle(appareil.article, noms))}</strong>
           <button type="button" class="bouton-crayon-libelles" data-action="modifierArticle" title="Changer l'article de la tablette" aria-label="Changer l'article de la tablette">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m14 6 4 4" /></svg></button></p>`) : ''}
-    ${appareil.nom ? (modifierUtilisateur
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m14 6 4 4" /></svg></button></p>`
+        : `<p class="aide"><button type="button" class="bouton-lien bouton-lien-neutre" data-action="modifierArticle">＋ article du parc (tablette)</button> ${bulle('articleTablette')}</p>`}
+    ${appareil.nom || avecArticle ? (modifierUtilisateur
       ? champListe({ quoi: 'utilisateur', titre: 'Utilisateur', valeur: appareil.utilisateur, autre: autre.utilisateur, exemple: 'ex. Dupont',
         options: [...new Set([...nomsUtilisateurs(), ...(noms.responsables ?? [])])].map((r) => [r, r]) })
       : `<p class="nom-appareil-fixe"><span>Utilisateur</span><strong>${echapper(appareil.utilisateur || '—')}</strong>
@@ -372,7 +376,7 @@ export function blocPartage({ etat, appareil, noms = { articles: [], responsable
            ${etat.etat === 'rendu' ? '<button type="button" class="bouton-lien bouton-lien-neutre seulement-expert" data-action="reprendreApresRendu">reprendre la main</button>' : ''}
            <button type="button" class="bouton-lien bouton-lien-neutre seulement-expert" data-action="mettreAJourRecap">recap des contrôles</button>
            <button type="button" class="bouton-lien" data-action="deconnecterDrive">se déconnecter</button>`
-        : `<button type="button" class="bouton-secondaire" data-action="connecterDrive" ${appareil.nom ? '' : 'disabled'}>Se connecter à Google Drive</button>`}
+        : `<button type="button" class="bouton-secondaire" data-action="connecterDrive">Se connecter à Google Drive</button>`}
     </div>` : ''}
     ${etat.message && !['a-jour', 'deconnecte'].includes(etat.etat) ? `<p class="${etat.etat === 'erreur' ? 'erreur' : 'aide'}">${echapper(etat.message)}</p>` : ''}
     ${reprise}

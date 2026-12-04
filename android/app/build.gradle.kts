@@ -14,16 +14,24 @@ val versionAppliWeb = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
 // ce qui permet d'installer une mise à jour par-dessus l'ancienne.
 val numeroFabrication = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
+// Version de test (0.387.0, décision du 02.12) : « ./gradlew -Pessai=1 » fabrique « Topo Test » (ch.apptopo.test),
+// qui s'installe À CÔTÉ de la vraie appli, avec ses propres données (projets, réglages) et une icône rouge.
+// Google Drive y demande un identifiant Android à part dans Google Cloud (paquet ch.apptopo.test, même empreinte SHA-1).
+val essai = (project.findProperty("essai") as String?) == "1"
+
 android {
     namespace = "ch.apptopo"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "ch.apptopo"
+        applicationId = if (essai) "ch.apptopo.test" else "ch.apptopo"
         minSdk = 26
         targetSdk = 35
         versionCode = numeroFabrication
-        versionName = "$versionAppliWeb ($numeroFabrication)"
+        versionName = "$versionAppliWeb ($numeroFabrication)" + if (essai) " test" else ""
+        // Nom et icône sur la tablette (voir AndroidManifest.xml).
+        manifestPlaceholders["nomAppli"] = if (essai) "Topo Test" else "Topo"
+        manifestPlaceholders["iconeAppli"] = if (essai) "@mipmap/ic_lanceur_test" else "@mipmap/ic_lanceur"
     }
 
     // Clé de signature fixe, gardée dans le dépôt : toutes les versions sont signées pareil,

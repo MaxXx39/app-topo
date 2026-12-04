@@ -52,7 +52,7 @@ describe('cadastre', () => {
     expect(lireRayon('12,5')).toBe(12.5);
     expect(lireRayon('2')).toBeNull();
     expect(lireRayon('abc')).toBeNull();
-    expect(nomDeLaListe(['Cadastre 1', 'x'])).toBe('Cadastre 2');
+    expect(nomDeLaListe(['Cadastre 1', 'x'])).toBe('Cadastre');
     expect(rectangleAutour({ est: 10, nord: 20 }, 5)).toEqual({ estMin: 5, nordMin: 15, estMax: 15, nordMax: 25 });
   });
   it('choisit les couches d\'après leur nom', () => {

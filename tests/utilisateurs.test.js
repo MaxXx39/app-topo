@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nettoyerUtilisateurs, utilisateurNomme, groupesVisibles, separerNomPrenom, abreviationPour, abreviationsEnDouble } from '../src/topo/utilisateurs.js';
+import { nettoyerUtilisateurs, utilisateurNomme, groupesVisibles, separerNomPrenom, abreviationPour, abreviationsEnDouble, abreviationsALaNouvelleRegle, ajouterUtilisateur } from '../src/topo/utilisateurs.js';
 import { utilisateursDeDepart, ajouterDepart } from '../src/topo/utilisateurs-depart.js';
 
 describe('utilisateurs', () => {
@@ -8,6 +8,7 @@ describe('utilisateurs', () => {
     expect(liste).toEqual([
       { id: 'a', nom: 'Maxime', prenom: '', abreviation: '', dossiers: ['d1'], projets: [], sansDossier: true },
       { id: 'c', nom: 'Germain', prenom: '', abreviation: '', dossiers: null, projets: [], sansDossier: true },
+      { id: 'invite', nom: 'Invité', prenom: '', abreviation: 'INV', dossiers: null, projets: [], sansDossier: true },
     ]);
     expect(utilisateurNomme(liste, 'GERMAIN').id).toBe('c');
   });
@@ -28,14 +29,17 @@ describe('utilisateurs', () => {
   it('nom, prénom, abréviation', () => {
     expect(separerNomPrenom('BORGES CORREIA Manuel Mario')).toEqual({ nom: 'BORGES CORREIA', prenom: 'Manuel Mario' });
     expect(separerNomPrenom('RODRIGUEZ José-Luis')).toEqual({ nom: 'RODRIGUEZ', prenom: 'José-Luis' });
-    expect(abreviationPour('GAUSSET', 'Quentin')).toBe('GAQ');
-    expect(abreviationPour('BORGES CORREIA', 'Manuel Mario')).toBe('BOM');
-    expect(abreviationPour('DE MATOS', 'Stephan')).toBe('DES');
+    // 0.407.0 : 1re lettre du prénom + 2 premières du nom (GOYARD Maxime = MGO)
+    expect(abreviationPour('GOYARD', 'Maxime')).toBe('MGO');
+    expect(abreviationPour('GAUSSET', 'Quentin')).toBe('QGA');
+    expect(abreviationPour('BORGES CORREIA', 'Manuel Mario')).toBe('MBO');
+    expect(abreviationPour('DE MATOS', 'Stéphan')).toBe('SDE');
+    expect(abreviationPour('DUPONT', '')).toBe('DUP');
   });
   it('liste de départ : 41 personnes, ajout sans doublon', () => {
     const dep = nettoyerUtilisateurs(utilisateursDeDepart());
-    expect(dep).toHaveLength(41);
-    expect(ajouterDepart(dep)).toHaveLength(41);
+    expect(dep).toHaveLength(42); // + l'invité (0.385.0)
+    expect(ajouterDepart(dep)).toHaveLength(42);
     expect(ajouterDepart([{ id: 'x', nom: 'GAUSSET', prenom: 'Quentin' }])).toHaveLength(41);
     expect(abreviationsEnDouble(dep)).toEqual({});
     expect(Object.keys(abreviationsEnDouble([{ abreviation: 'AB', nom: 'A' }, { abreviation: 'AB', nom: 'B' }]))).toEqual(['AB']);
@@ -76,5 +80,49 @@ describe('utilisateurs : tri et projets visibles (0.384.0)', () => {
     u = cocherDossier(u, groupes, '', true);
     expect(vus(u)).toEqual(['p1', 'p4']);
     expect(resumeProjetsVisibles(u)).toBe('1 dossier · 1 projet');
+  });
+});
+
+import { estInvite } from '../src/topo/utilisateurs.js';
+describe('utilisateur « Invité » (0.385.0)', () => {
+  it('ajouté dès qu\'il y a une liste, jamais seul, nom fixe, réglages gardés', () => {
+    expect(nettoyerUtilisateurs([])).toEqual([]);
+    expect(nettoyerUtilisateurs([{ id: 'invite', nom: 'X' }])).toEqual([]);
+    const l = nettoyerUtilisateurs([{ id: 'a', nom: 'B' }, { id: 'invite', nom: 'Bidule', prenom: 'Z', abreviation: 'QQ', dossiers: ['d1'] }]);
+    expect(l).toHaveLength(2);
+    expect(l[1]).toEqual({ id: 'invite', nom: 'Invité', prenom: '', abreviation: 'INV', dossiers: ['d1'], projets: [], sansDossier: true });
+    expect(utilisateurNomme(l, 'Invité').id).toBe('invite');
+  });
+  it('toujours en premier dans le tri', () => {
+    const l = nettoyerUtilisateurs([{ id: 'z', nom: 'ZORRO' }, { id: 'a', nom: 'ABEL' }]);
+    expect(utilisateursTries(l).map((u) => u.id)).toEqual(['invite', 'a', 'z']);
+    expect(estInvite(l[2])).toBe(true);
+  });
+});
+
+describe('Abréviations : mise à la nouvelle règle (0.407.0, demande n° 37)', () => {
+  it('ancienne règle ou vide → MGO ; tapées à la main et Invité gardées', () => {
+    const { liste, changes } = abreviationsALaNouvelleRegle([
+      { id: 'a', nom: 'GOYARD', prenom: 'Maxime', abreviation: 'GOM' },
+      { id: 'b', nom: 'GAUSSET', prenom: 'Quentin', abreviation: '' },
+      { id: 'c', nom: 'DE MATOS', prenom: 'Stephan', abreviation: 'STE' },
+      { id: 'd', nom: 'ZBINDEN', prenom: 'Luc', abreviation: 'LZB' },
+      { id: 'invite', nom: 'Invité', prenom: '', abreviation: 'INV' },
+    ]);
+    expect(liste.map((u) => u.abreviation)).toEqual(['MGO', 'QGA', 'STE', 'LZB', 'INV']);
+    expect(changes).toBe(2);
+    expect(abreviationsALaNouvelleRegle(liste).changes).toBe(0); // une 2e fois : rien ne change
+  });
+});
+
+describe('ajouterUtilisateur (0.415.0, demande n° 73)', () => {
+  it('ajoute NOM + prénom avec l\'abréviation MGO', () => {
+    const { liste, utilisateur } = ajouterUtilisateur([], 'goyard', 'Maxime', 'u1');
+    expect(utilisateur).toEqual({ id: 'u1', nom: 'GOYARD', prenom: 'Maxime', abreviation: 'MGO', dossiers: null, projets: [] });
+    expect(liste).toHaveLength(1);
+  });
+  it('refuse un nom vide ou déjà pris', () => {
+    expect(ajouterUtilisateur([], '  ', 'Max').erreur).toMatch(/nom/);
+    expect(ajouterUtilisateur([{ id: 'a', nom: 'GOYARD', prenom: 'Maxime' }], 'Goyard', 'maxime').erreur).toMatch(/existe déjà/);
   });
 });

@@ -23,7 +23,8 @@ import { lireListesPartagees, ecrireListesPartagees } from './listes-partagees.j
 import { nettoyerUtilisateurs, separerNomPrenom, abreviationPour, nomComplet } from '../topo/utilisateurs.js';
 import { modifierLibellesDeSorte } from '../leve/fenetre-libelles.js';
 import { ouvrirFenetreListes } from './fenetre-listes.js';
-import { apkPublie, exePublie, exeBureauPublie, estPlusRecente } from '../outils/mise-a-jour.js';
+import { ouvrirFenetreEntreprise, resumeEntreprise } from './fenetre-entreprise.js';
+import { apkPublie, exePublie, exeBureauPublie, miseAJourDisponible, EDITION_TEST } from '../outils/mise-a-jour.js';
 
 const CLE = 'topo-reglages';
 const PAR_DEFAUT = { telephone: false, mode: 'intermediaire', tailleFormes: 'normale', tailleTexte: 'normal', theme: 'normal', clavierTopo: true };
@@ -158,12 +159,13 @@ const PAGES_REGLAGES = [
   ['libelles', 'Libellés', 'seulement-intermediaire'],
   ['drive', 'Utilisateur', ''], // 0.379.0 : « Drive » devient « Utilisateur » (même page : l'utilisateur, la liste, puis le Drive)
   ['recepteur', 'Récepteur', ''],
+  ['entreprise', 'Entreprise', 'seulement-expert'], // 0.406.0 (demande n° 42) : fichier entreprise
 ];
 let pageOuverte = 'affichage';
 
 /** « 41 utilisateur(s) » (liste partagée, la même que Matériel › Utilisateurs). */
 function compteUtilisateurs() {
-  return `${nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []).length} utilisateur(s)`;
+  return `${nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []).filter((u) => u.id !== 'invite').length} utilisateur(s)`; // sans l'invité
 }
 
 /** « 2 adresse(s) mail · 1 réglage(s) swipos » (listes partagées). */
@@ -180,7 +182,7 @@ function compteListes() {
  */
 // 0.160.0 (demande du 08.11) : enPage = vraie page plein écran (entre l'en-tête et la bande du bas) au lieu
 // d'une fenêtre ; « ← » en haut la ferme et appelle quandRetour (retour à la page Applications).
-export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage, changerMode, recepteur = null, enPage = false, quandRetour = null, page = null }) {
+export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage, changerMode, recepteur = null, enPage = false, quandRetour = null, page = null, message = () => {} }) {
   const reglages = lireReglages();
   // 0.213.0 : page à montrer d'office (le nuage Drive de l'en-tête ouvre la page « Drive »).
   if (page && PAGES_REGLAGES.some(([cle]) => cle === page)) pageOuverte = page;
@@ -246,6 +248,12 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
         <div class="partage-reglages" data-zone="partage">${partage ? '' : '<p class="aide">Google Drive n\'est pas disponible ici.</p>'}</div>
         <p class="seulement-expert"><a class="bouton-lien bouton-lien-neutre" href="guide-github-google.html" target="_blank" rel="noopener">Guide : GitHub et Google (changer de compte)</a></p>
       </div>
+      <div class="page-reglages" data-page="entreprise">
+        <div class="case-reglage listes-reglages seulement-expert">
+          <span><strong>Entreprise</strong><span class="aide" data-zone="resume-entreprise">${echapper(resumeEntreprise())}</span></span>
+          <button type="button" class="bouton-secondaire" data-action="entreprise">Modifier</button>
+        </div>
+      </div>
       ${recepteur ? `<div class="page-reglages" data-page="recepteur">
         <button type="button" class="bouton-secondaire bouton-large" data-action="recepteur">Récepteur GNSS, corrections, hauteur de canne…</button>
       </div>` : ''}
@@ -257,7 +265,7 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
           <button type="button" class="bouton-lien bouton-lien-neutre" data-action="apprendre-bouton" data-valeur="oublier">oublier</button>
         </span>
       </div>` : ''}
-      <p class="aide version-reglages">Version de l'appli : ${__VERSION_APPLI__}${estDansAppliBureau() ? ' (Topo Bureau)' : recepteur ? (estDansAppliWindows() ? ' (Topo Tablette)' : ' (appli Android)') : ''}</p>
+      <p class="aide version-reglages">Version de l'appli : ${__VERSION_APPLI__}${estDansAppliBureau() ? ' (Topo Bureau)' : estDansAppliWindows() ? ' (Topo Tablette Windows)' : recepteur ? ' (Topo Android)' : ' (Topo Web)'}</p>
       ${recepteur || estDansAppliBureau() ? `<div class="mise-a-jour-reglages">
         <button type="button" class="bouton-lien bouton-lien-neutre" data-action="chercher-mise-a-jour">Chercher une mise à jour</button>
         <span class="aide" data-zone="mise-a-jour" role="status"></span>
@@ -382,6 +390,10 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
       modifierListes();
       return;
     }
+    if (evenement.target.closest('[data-action="entreprise"]')) {
+      modifierEntreprise();
+      return;
+    }
     // 0.266.0 (appli Windows) : apprendre les boutons + / − de la tablette (le prochain bouton appuyé est retenu).
     const apprendre = evenement.target.closest('[data-action="apprendre-bouton"]');
     if (apprendre) {
@@ -434,14 +446,15 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
     const windows = estDansAppliWindows() || bureau;
     const apk = bureau ? await exeBureauPublie() : windows ? await exePublie() : await apkPublie();
     if (!apk) zone.textContent = 'Impossible de savoir (pas de réseau ?)';
-    else if (!estPlusRecente(apk.version, __VERSION_APPLI__)) zone.textContent = `À jour (version ${__VERSION_APPLI__})`;
+    // 0.385.0 : une version de test propose aussi la même version fabriquée plus tard (n° de fabrication).
+    else if (!miseAJourDisponible(apk)) zone.textContent = `À jour (version ${__VERSION_APPLI__}${EDITION_TEST ? ' Test' : ''})`;
     else if (windows) {
       zone.innerHTML = `Version ${echapper(apk.version)} disponible : <button type="button" class="bouton-secondaire" data-action="installer-windows">Installer</button>`;
       zone.querySelector('[data-action="installer-windows"]').addEventListener('click', () => {
         zone.textContent = 'Téléchargement… l\'appli va se relancer.';
         installerMiseAJourWindows(apk.adresse);
       });
-    } else zone.innerHTML = `Version ${apk.version} disponible : <a href="${apk.adresse}">télécharger Topo-${apk.version}.apk</a>, puis toucher « Installer »`;
+    } else zone.innerHTML = `Version ${echapper(apk.version)} disponible : <a href="${echapper(apk.adresse)}">télécharger ${EDITION_TEST ? 'TopoTest' : 'Topo'}-${echapper(apk.version)}.apk</a>, puis toucher « Installer »`;
   }
 
   /** Mode choisi : monter en Expert demande le code de sécurité (0.90.0) ; descendre, non. */
@@ -458,6 +471,17 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
     appliquerReglages(reglages);
     for (const puce of fenetre.querySelectorAll('.puce-mode')) puce.classList.toggle('actif', puce.contains(choix));
     changerMode?.();
+  }
+
+  /** Fichier entreprise (0.406.0, demande n° 42) : protégé par le code de sécurité. */
+  async function modifierEntreprise() {
+    if (!deverrouille && !(await demanderCode('Entreprise'))) return;
+    deverrouille = true;
+    const { telecharger } = await import('../export/ecran.js');
+    ouvrirFenetreEntreprise({ telecharger, message }, () => {
+      const zone = fenetre.querySelector('[data-zone="resume-entreprise"]');
+      if (zone) zone.textContent = resumeEntreprise();
+    });
   }
 
   /** Listes partagées (adresses mail, réglages swipos) : protégées par le code de sécurité. */

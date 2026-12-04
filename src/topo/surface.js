@@ -104,6 +104,22 @@ export function dateDuJourCollee(date = new Date()) {
   return `${date.getFullYear()}${deux(date.getMonth() + 1)}${deux(date.getDate())}`;
 }
 
+/** Mot de la nature dans le nom de départ d'un levé (0.408.0, demande n° 51). */
+const MOTS_NATURE = { stock: 'Stock', terrain: 'Terrain', terrassement: 'Terrass', chantier: 'Chantier', autres: 'Libre' };
+
+/**
+ * Nom de départ d'un nouveau levé (0.408.0, demande n° 51) : date collée + nature, ex. « LV-20261203-Stock », pour que deux
+ * levés du même jour ne s'appellent plus pareil ; « -2 », « -3 »… si le nom est déjà pris (nomsPris : noms existants).
+ */
+export function nomDepartLeve(nature, nomsPris = [], date = new Date()) {
+  const base = `${PREFIXE_LEVE}${dateDuJourCollee(date)}${MOTS_NATURE[nature] ? `-${MOTS_NATURE[nature]}` : ''}`;
+  const pris = new Set(nomsPris.map((n) => String(n).toLowerCase()));
+  if (!pris.has(base.toLowerCase())) return base;
+  let i = 2;
+  while (pris.has(`${base}-${i}`.toLowerCase())) i += 1;
+  return `${base}-${i}`;
+}
+
 /** Nom avec ce préfixe au début (ajouté s'il n'y est pas déjà, majuscules ignorées). */
 export function avecPrefixe(nom, prefixe) {
   const texte = String(nom ?? '').trim();

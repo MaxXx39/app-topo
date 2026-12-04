@@ -91,9 +91,22 @@ describe('creerPdf - levé du 20/05/2026', async () => {
     expect(contenu).toContain('1:1000');
   });
 
-  it('met le logo Perrin et la désignation dans le cartouche', () => {
-    expect(contenu).toContain('/Subtype /Image');
+  it('sans fichier entreprise : la désignation dans le cartouche, aucun logo (0.406.0)', () => {
+    expect(contenu).not.toContain('/Subtype /Image');
     expect(contenu).toContain('signation');
+  });
+
+  it('avec le fichier entreprise : son logo par défaut dans le cartouche (0.406.0)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { definirEntreprise } = await import('../src/topo/entreprise.js');
+    const image = `data:image/jpeg;base64,${readFileSync(new URL('../outils-dev/entreprise-perrin/logo-perrin.jpg', import.meta.url)).toString('base64')}`;
+    definirEntreprise({ nom: 'Perrin', logos: [{ id: 'perrin', nom: 'Perrin', image }] });
+    try {
+      const avec = await creerPdf({ stocks, resultats, points, cartouche });
+      expect(avec.document.output()).toContain('/Subtype /Image');
+    } finally {
+      definirEntreprise(null);
+    }
   });
 
   it('utilise l\'échelle imposée : à 1:500 le plan ne tient pas en A4, la feuille passe en A3', async () => {

@@ -81,3 +81,23 @@ export function dessinerMesureRapide(groupe, mesure, versEcran, creer) {
     groupe.append(surface);
   }
 }
+
+/**
+ * Mesures enregistrées (0.416.0, demande n° 77) : [{ nom, couleur, fermee, points }] en trait fin de leur couleur, petits
+ * ronds aux points et le nom près du 1er point. Seulement dans l'appli Mesure rapide (main.js ne les donne que là).
+ */
+export function dessinerMesuresEnregistrees(groupe, mesures, versEcran, creer) {
+  for (const m of mesures ?? []) {
+    if (!m.points?.length) continue;
+    const couleur = /^#[0-9a-f]{6}$/i.test(String(m.couleur ?? '')) ? m.couleur : '#7c3aed';
+    const ecran = m.points.map((p) => versEcran(p.est, p.nord));
+    const g = creer('g', { class: 'mesure-enregistree' });
+    const d = ecran.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('') + (m.fermee && ecran.length >= 3 ? 'Z' : '');
+    g.append(creer('path', { d, stroke: couleur, 'stroke-width': 2, fill: m.fermee && ecran.length >= 3 ? couleur : 'none', 'fill-opacity': 0.08 }));
+    for (const p of ecran) g.append(creer('circle', { cx: p.x, cy: p.y, r: 3, fill: couleur }));
+    const texte = creer('text', { x: ecran[0].x + 6, y: ecran[0].y - 6, fill: couleur, class: 'nom-mesure-enregistree' });
+    texte.textContent = m.nom ?? '';
+    g.append(texte);
+    groupe.append(g);
+  }
+}

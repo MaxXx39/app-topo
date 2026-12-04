@@ -12,7 +12,7 @@ import { versScene } from './preparation.js';
 /** Modèle d'un bloc ou d'une grue (gardé pendant la construction d'une scène : les copies partagent les formes). */
 function modeleDePose(p, memoire) {
   const entree = p.genre === 'grue' ? { cle: p.cle, nom: '', categorie: 'Grues', symbole: null, pose: p.pose } : p.entree;
-  const cle = JSON.stringify([entree.cle, p.couleur, p.genre === 'grue' ? [p.pose.fleche, p.pose.hauteur, p.pose.tonnes, p.pose.tourelle] : entree.pose]);
+  const cle = JSON.stringify([entree.cle, p.couleur, p.genre === 'grue' ? [p.pose.fleche, p.pose.hauteur, p.pose.tonnes, p.pose.tourelle, p.pose.crochet] : entree.pose]);
   if (!memoire.has(cle)) {
     let objet;
     try {

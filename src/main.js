@@ -2,8 +2,10 @@
 //
 // Tout est rangé dans le "projet" ouvert (voir projet/projet.js), enregistré automatiquement
 // sur l'appareil après chaque modification.
+import { causeRefusGnss, causeCourteRefusGnss } from './topo/cause-refus.js';
 import { adresseParRelais } from './import/relais.js';
-import { parcellesDesPlans } from './topo/cadastre.js';
+import { parcellesDesPlans, PREFIXE_POINT as PREFIXE_POINT_CADASTRE } from './topo/cadastre.js';
+import { fusionnerPlans2d, fusionnerMaquettes, pointsCadastreEnPlus } from './topo/fusion-plans.js';
 import './style.css';
 import { lirePoints } from './topo/import-points.js';
 import { lireLandXML, fusionnerSurfaces } from './topo/landxml.js';
@@ -23,7 +25,7 @@ import { dxfDuPdf, lireEchelle, PREFIXE_PDF, precisionPdf } from './topo/pdf-dxf
 import { chargerPdfjs, ouvrirPdf, contenuDeLaPage, imageDeLaPage } from './import/pdf.js';
 import { NETTETES, NETTETE_DEPART, facteurDeRendu, planImagePdf } from './topo/pdf-image.js';
 import { formaterNombre } from './topo/format.js';
-import { calculerSurface, surfaceImportee, cleTriangle, estImportee, estSurfaceFichier, origineSurface, nomNature, nouvelIdentifiant, NATURES_IMPORT, avecPrefixe, sansPrefixe, prefixeDuNom, dateDuJourCollee, PREFIXE_SURFACE } from './topo/surface.js';
+import { calculerSurface, surfaceImportee, cleTriangle, estImportee, estSurfaceFichier, origineSurface, nomNature, nouvelIdentifiant, NATURES_IMPORT, avecPrefixe, sansPrefixe, prefixeDuNom, nomDepartLeve, PREFIXE_SURFACE } from './topo/surface.js';
 import { calculsAutomatiques, calculerVolume, nettoyerCalculs, nomDuCalcul, descriptionCalcul, nouveauVolume } from './volumes/calculs.js';
 import { talusDePlateforme, PENTES_TALUS } from './topo/plateforme-talus.js';
 import { tranchesDeTalus, texteDePente } from './topo/tranches-talus.js';
@@ -32,14 +34,15 @@ import { creerPlan } from './plan/plan.js';
 import { creerEditeurSurfaces } from './surfaces/editeur.js';
 import { creerEcranVolumes, texteBase } from './volumes/ecran.js';
 import { preparerPhoto } from './photos/photo.js';
-import { creerEcranExport, telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
+import { telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
 import { definirMiseEnPage } from './export/feuille-commune.js';
-import { demanderUtilisateur, demanderDemarrage, majTuileUtilisateur } from './navigation/choix-utilisateur.js';
+import { demanderUtilisateur, demanderDemarrage, majTuileUtilisateur, abreviationActuelle } from './navigation/choix-utilisateur.js';
 import { creerOutilsConstruction } from './plan/outils-construction.js';
 import { versEcran as versEcranVue } from './plan/vue.js';
 import { ouvrirMiseEnPage } from './export/fenetre-mise-en-page.js';
 import { reglagesMiseEnPage } from './topo/mise-en-page.js';
 import { ouvrirFenetreExport } from './export/fenetre-export.js';
+import { ouvrirFenetreExporter } from './export/fenetre-exporter.js';
 import { FORMATS_POINTS, fichierPoints } from './export/points.js';
 import { creerEcranProjet, blocPartage, projetsReunis } from './projet/ecran.js';
 import { ouvrirCarteProjets } from './projet/carte.js';
@@ -53,7 +56,7 @@ import { creerEcranTalusSurface } from './dessin/talus-surface.js';
 import { gisement, directionTournee, passerParSommet, altitudeProchainSommet, altitudeSelonChoix, pointSelonGisement, rectangle, airePolygone, longueursCotes, estFerme, altitudesDuDessin, nomDessin, pointsDuDessin, cotesDuDessin, coteSousLeDoigt, surfaceDuDessin } from './topo/dessin.js';
 import { creerModuleExport } from './export/module.js';
 import { calculerMesure } from './topo/mesure.js';
-import { NOM_TYPE } from './mesures/valeurs.js';
+import { NOM_TYPE, valeurPrincipale } from './mesures/valeurs.js';
 import { profilSurface, decalerProfil } from './topo/coupe.js';
 import { vueDuGuidage } from './leve/lame-ecran.js';
 import { guidageLame, TOLERANCES_LAME, pointDeProfil, bordsDeLaLame, sensCoupeLame, pointsGuidageLame, coupeEntre, coupeMilieuLame, avantDeLaLame, classeEcartLame, ecartAUneLigne } from './topo/lame.js';
@@ -84,7 +87,7 @@ import { ouvrirMateriel as ouvrirPageMateriel } from './materiel/appli.js';
 import { ouvrirCalage as ouvrirPageCalage } from './calage/appli.js';
 import { ouvrirComparateur as ouvrirPageComparateur } from './comparateur/appli.js';
 import { ouvrirPlansChantier as ouvrirPagePlansChantier } from './plans-chantier/appli.js';
-import { lireChoixPlansChantier, ecrireChoixPlanChantier, preparerPlansChantier, dessinerPlansChantierSurPlan, bibliothequeChargee, bibliothequePlansChantier } from './plan/plans-chantier-plan.js';
+import { lireChoixPlansChantier, ecrireChoixPlanChantier, preparerPlansChantier, dessinerPlansChantierSurPlan, bibliothequeChargee, bibliothequePlansChantier, plansChantierAccrochables } from './plan/plans-chantier-plan.js';
 import { ouvrirPlateformes as ouvrirPagePlateformes } from './plateformes/appli.js';
 import { ouvrirMetre as ouvrirPageMetre } from './metre/appli.js';
 import { bulle, installerAide } from './aide/bulles.js';
@@ -97,7 +100,7 @@ import { pointAvecDelta, deltaActif } from './topo/delta.js';
 import { ligneDecalee, rangerLigneDecalee } from './topo/ligne-decalee.js';
 import { pointsOutil, penteEngin } from './topo/outil.js';
 import { creerBoutonRecepteur } from './leve/recepteur.js';
-import { surChangementListes } from './reglages/listes-partagees.js';
+import { surChangementListes, abreviationsAJour } from './reglages/listes-partagees.js';
 import { lireDossiers, ecrireDossiers, dossiersTries, dossierDuProjet, ajouterDossier, renommerDossier, supprimerDossier, rangerProjet, SANS_DOSSIER } from './projet/dossiers.js';
 import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './photos/annotation.js';
 import { creerSuiviOrientation } from './leve/orientation.js';
@@ -110,7 +113,7 @@ import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
 import { altitudeSurSurface, ecartSurface, classeEcart, extremitesCoupe, chercheurAltitude, directionDeMarche, pointLePlusProche } from './topo/implantation.js';
 import { guidageTalus, zoneTalus, sourceAltitudeLigne, talusComplet, textePente } from './topo/talus.js';
 import { guidageLigne, sommetsChoisis, longueurPolyligne, ligneParallele, ecartAuBout, positionSurLigne, altitudeSurLigne } from './topo/ligne-implantation.js';
-import { tuyauxSurCoupe, croisementsSurAxe } from './topo/reseau.js';
+import { tuyauxSurCoupe, croisementsSurAxe, longueurReseau } from './topo/reseau.js';
 import { svgCoupeAxe } from './reseaux/coupe-svg.js';
 import { MODES_ACCROCHE, piedPerpendiculaire, accrocher, accrocherTrait, sourcesDesPlans, guidage, ecartsImplantation, classeDistance, nomPointAImplanter, csvImplantations } from './topo/accroche.js';
 import {
@@ -145,6 +148,17 @@ import { centreDePoints, MAX_POINTS_CENTRE } from './topo/centre-points.js';
 import { ICONES_LIGNE } from './outils/icones.js';
 import { brancherCameraWindows } from './outils/camera-windows.js';
 import { correctionsDisponibles, lireReglagesCorrections, demarrerCorrections, arreterCorrections, estDansAppliAndroid, ecouterPositionTablette, estDansAppliWindows, estDansAppliBureau } from './android/pont.js';
+import { EDITION_TEST } from './outils/mise-a-jour.js';
+// 0.387.0 : version de test (Topo Android Test, Topo Tablette Windows Test, Topo Bureau Test) : marque « TEST » en haut,
+// pour ne jamais la confondre avec la vraie appli sur le terrain (voir .marque-test dans style.css).
+if (EDITION_TEST) {
+  document.body.classList.add('edition-test');
+  const marque = document.createElement('div');
+  marque.className = 'marque-test';
+  marque.textContent = 'TEST';
+  document.body.append(marque);
+  document.title = `${document.title} TEST`;
+}
 // 0.267.0 : appli Windows (Topo.exe) : marque sur la page pour sa mise en page (panneau de gauche à 50 %, voir fin de style.css).
 if (estDansAppliWindows()) {
   document.body.classList.add('appli-windows');
@@ -171,6 +185,9 @@ import { peutConvertirDwg } from './android/pont.js';
 import { recepteur2Disponible, ecouterRecepteur2, choisirRecepteur2, deconnecterRecepteur2, choisirModeCorrections2, lireReglagesCorrections2, demarrerCorrections2, arreterCorrections2 } from './android/pont.js';
 import { creerNavigation } from './navigation/bande.js';
 import { mesureRapide } from './topo/mesure-rapide.js';
+import { enregistrerMesure } from './topo/mesures-enregistrees.js';
+import { gpsDeLaPhoto } from './import/exif-gps.js';
+import { positionPhotoMn95 } from './topo/position-photo.js';
 import { rangerMesureRapide } from './topo/mesure-rapide-levee.js';
 import { htmlMesureRapide, nombreDePages } from './mesure-rapide/ecran.js';
 import { creerReseaux } from './reseaux/reseaux.js';
@@ -196,10 +213,11 @@ import { listesDePoints, pointsDesListes, montrerListe, cacherListe, mesuresVisi
 import { calculerHelmert, planRecale, calageParAxes, echelleParDeuxPoints, recalerContenu } from './topo/recalage.js';
 import { nomSuivant, nomPrecedent } from './topo/noms.js';
 import { demanderCases, demanderChamps, demanderChoix, demanderTexte, demanderDossier } from './outils/choix.js';
+import { accepterPlanComplique } from './outils/plan-complique.js';
 import { demanderCode } from './outils/code.js';
-import { genererDxfPlan, octetsDxf } from './export/dxf-recale.js';
+import { genererDxfPlan, octetsDxf, hachuresSansReglages } from './export/dxf-recale.js';
 import { dessinerPlansDxf } from './plan/dxf-canvas.js';
-import { fabriquerPaquet } from './export/paquet.js';
+import { fabriquerPaquet, sansNumerosDeParcelles } from './export/paquet.js';
 import { creerBarreRecalage, etapeAxes } from './recalage/barre.js';
 import { creerBarreControlePlan } from './recalage/barre-controle.js';
 import { resultatControlePlan } from './topo/controle-plan.js';
@@ -236,6 +254,20 @@ let pilote = null;
 const modifications = historique.creerHistorique(); // pour Annuler / Rétablir
 // Levé avec le récepteur (appli Android) : levé et stock en cours, rôle du prochain point.
 const leveDirect = { stockId: null, role: 'contour' };
+/**
+ * 0.408.0 (demande n° 56) : rôle choisi pour le levé en cours (Contour, Ligne, Point), retenu par levé sur la tablette
+ * (terrain.rolesLevees, 30 levés au plus) : revenir dans Lever, ou rouvrir l'appli, garde le dernier choix.
+ */
+function fixerRoleLeve(role) {
+  leveDirect.role = role;
+  leveDirect.roleDe = leveDirect.stockId;
+  if (!leveDirect.stockId) return;
+  const roles = { ...(terrain.rolesLevees ?? {}) };
+  delete roles[leveDirect.stockId];
+  roles[leveDirect.stockId] = role;
+  terrain.rolesLevees = Object.fromEntries(Object.entries(roles).slice(-30));
+  retenirReglagesTerrain();
+}
 // L'écran Lever ne sert plus qu'à l'application Lever (le Recollement et le Métré ont été supprimés en 0.212.0).
 /** Famille d'un levé d'après sa nature. */
 const familleDeNature = (nature) => (nature === 'annotation' ? 'annotation' : 'leve');
@@ -274,7 +306,8 @@ const terrain = {
   libelleLigne: 'HT', // dernier libellé choisi pour une ligne de rupture
   libellePoint: 'TN', // et pour un point isolé (ou compté)
   libelleAire: 'ENR',
-  implantation: 'surface', // mode Implanter : implanter une surface ou un point
+  // mode Implanter (surface, point, ligne…) ; 0.408.0 (n° 45) : « Point » au départ, puis le dernier choix de la tablette.
+  implantation: 'point',
   altitudeVoulue: null, // mode Implanter « Altitude » : altitude tapée (m)
   bip: true, // 0.107.0 : bip-bip de hauteur (Implanter Altitude / Surface, Guidage)
   hauteurCanne: null, // 0.107.1 : hauteur de canne réglée dans Emlid Flow (m), seulement montrée (Expert la change)
@@ -523,7 +556,8 @@ function choisirNatureDeLever(sous) {
   ajouterSurfaceLevee(sous);
   const nouvelle = leveeEnCours();
   if (!nouvelle) return;
-  demanderTexte({ titre: 'Nom du nouveau levé', valeur: avecPrefixe(dateDuJourCollee(), prefixeDuNom(nouvelle)), prefixe: prefixeDuNom(nouvelle) }).then((nom) => {
+  if (estModeBase()) return; // 0.408.0 (n° 48) : en Base, pas de fenêtre du nom (renommable avec ✎)
+  demanderTexte({ titre: 'Nom du nouveau levé', valeur: nouvelle.nom, prefixe: prefixeDuNom(nouvelle) }).then((nom) => {
     if (nom && nom !== nouvelle.nom) {
       const suite = sansPrefixe(nom, prefixeDuNom(nouvelle));
       if (!suite) return;
@@ -737,7 +771,7 @@ function raisonBoutonGrise(cle) {
   if (!e?.connecte) return 'Enregistrement impossible : récepteur non connecté.';
   if (!e.recu) return 'Enregistrement impossible : en attente de la position du récepteur.';
   if (e.raison) return `Enregistrement impossible : ${e.raison}`;
-  if (!e.autorise) return 'Enregistrement impossible : il faut le RTK fixe et l\'inclinaison prête.';
+  if (!e.autorise) return `Enregistrement impossible : ${causeRefusGnss(e) ?? 'récepteur pas prêt'}.`; // 0.408.0 (n° 50) : la vraie cause
   if (cle === 'prendre') return 'Enregistrement impossible : aucun levé en cours.';
   return 'Enregistrement impossible : choisis d\'abord un point ou une ligne à implanter.';
 }
@@ -824,6 +858,7 @@ function afficherMesureRapide() {
   document.querySelector('#mesure-rapide').innerHTML = htmlMesureRapide({
     mesure, accroche: mesureRapideEtat.accroche, accroches: accrochesMesure(), pages: mesureRapideEtat.pages,
     centre: mesureRapideEtat.accroche === 'centrepts' ? { points: centrePts.points.length, pret: centrePtsCalcule() != null } : null, manuel: { candidat: Boolean(mesureRapideEtat.candidat), zoom: terrain.zoomLoupe ?? 4 }, fermee: mesureRapideEtat.fermee, afficherAngles: mesureRapideEtat.angles, accrochesOuvertes: Boolean(mesureRapideEtat.accrochesOuvertes),
+    enregistrees: projet.mesuresRapides ?? [], ouverteId: mesureRapideEtat.ouverteId ?? null, enCoursId: mesureRapideEtat.enCoursId ?? null,
   });
   envoyerImplantationAuPlan();
   plan.rafraichirImplantation();
@@ -857,28 +892,76 @@ function toucherPourMesureRapide(position, tolerance) {
     plan.loupe.placerSur(position.est, position.nord);
     return;
   }
-  if (accroche === 'perpendiculaire') {
-    const dernier = mesureRapideEtat.points.at(-1);
-    if (!dernier) {
-      afficherMessage('Perpendiculaire : pose d\'abord un premier point (autre accroche)', 3500);
-      return;
-    }
-    const pied = piedPerpendiculaire(dernier, position, tolerance, avecToutesLesLignes('croisement', sourcesDesPlans(plansAccrochables(), position, tolerance)).lignes);
-    if (!pied) {
-      afficherMessage('Aucune ligne sous le doigt', 3000);
-      return;
-    }
-    ajouterPointMesure({ nom: '', est: pied.est, nord: pied.nord, altitude: pied.altitude });
+  const r = pointAccrocheMesure(position, tolerance);
+  if (r.message) {
+    afficherMessage(r.message, 3000);
     return;
+  }
+  ajouterPointMesure(r.point);
+}
+
+/**
+ * Point que prend la Mesure rapide à cet endroit, selon l'accroche (0.415.0 : commun au toucher, à la visée à la souris
+ * et aux poignées) : { point: { nom, est, nord, altitude } } ou { message } (rien trouvé). Accroches sans point
+ * (GNSS, Manuel, Centre pts) : { message: '' }. avant : point d'avant (perpendiculaire), le dernier par défaut.
+ */
+function pointAccrocheMesure(position, tolerance, avant = mesureRapideEtat.points.at(-1)) {
+  const accroche = mesureRapideEtat.accroche;
+  if (['gnss', 'centrepts', 'manuel', 'libre'].includes(accroche)) return { message: '' };
+  if (accroche === 'perpendiculaire') {
+    if (!avant) return { message: 'Perpendiculaire : pose d\'abord un premier point (autre accroche)' };
+    const pied = piedPerpendiculaire(avant, position, tolerance, avecToutesLesLignes('croisement', sourcesDesPlans(plansAccrochables(), position, tolerance)).lignes);
+    return pied ? { point: { nom: '', est: pied.est, nord: pied.nord, altitude: pied.altitude ?? null }, texte: 'Perpendiculaire' } : { message: 'Aucune ligne sous le doigt' };
   }
   const sources = accroche === 'point' ? { lignes: [], cercles: [], points: pointsDuProjet() } : sourcesDesPlans(plansAccrochables(), position, tolerance);
   const trouve = accrocher(accroche, position, tolerance, avecToutesLesLignes(accroche, sources));
   if (!trouve) {
     const quoi = { point: 'Aucun point du projet', sommet: 'Aucun sommet', milieu: 'Aucune ligne', ligne: 'Aucune ligne', croisement: 'Aucun croisement de lignes', centre: 'Aucun cercle' }[accroche];
-    afficherMessage(`${quoi} sous le doigt`, 3000);
-    return;
+    return { message: `${quoi} sous le doigt` };
   }
-  ajouterPointMesure({ nom: accroche === 'point' ? trouve.nom : '', est: trouve.est, nord: trouve.nord, altitude: trouve.altitude ?? null });
+  const nom = accroche === 'point' ? trouve.nom : '';
+  const texte = nom || { sommet: 'Sommet', milieu: 'Milieu', ligne: 'Sur ligne', croisement: 'Croisement', centre: 'Centre' }[accroche] || '';
+  return { point: { nom, est: trouve.est, nord: trouve.nord, altitude: trouve.altitude ?? null }, texte };
+}
+
+/** 0.415.0 (demande n° 70) : visée à la souris en Mesure rapide (undefined ailleurs : pas de croix). */
+function survolMesureRapide(position, tolerance) {
+  if (!mesureRapideActive() || mesureRapideEtat.accroche === 'gnss') return undefined;
+  const r = pointAccrocheMesure(position, tolerance);
+  return r.point ? { est: r.point.est, nord: r.point.nord, texte: r.texte } : null;
+}
+
+/**
+ * 0.415.0 (demande n° 70, « comme les dessins ») : poignées de la Mesure rapide : glisser un point le déplace (accroché
+ * selon l'accroche, sinon là où on lâche) ; « + » au milieu d'un côté ajoute un point entre les deux.
+ */
+function poigneesMesureRapide() {
+  if (!mesureRapideActive() || mesureRapideEtat.points.length === 0) return null;
+  const mm = (v) => Math.round(v * 1000) / 1000;
+  const placer = (ici, tolerance, avant) => {
+    const r = tolerance != null ? pointAccrocheMesure(ici, tolerance, avant) : {};
+    return r.point ?? { nom: '', est: ici.est, nord: ici.nord, altitude: null };
+  };
+  const fini = () => {
+    const mesure = mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee });
+    mesureRapideEtat.pages = { points: Math.min(mesureRapideEtat.pages.points, nombreDePages(mesure.points.length) - 1), cotes: Math.min(mesureRapideEtat.pages.cotes, nombreDePages(mesure.cotes.length) - 1) };
+    afficherMesureRapide();
+  };
+  return {
+    points: mesureRapideEtat.points,
+    ferme: mesureRapideEtat.fermee,
+    quandDeplacer: (i, ici, tolerance) => {
+      const p = placer(ici, tolerance, mesureRapideEtat.points[i - 1]);
+      mesureRapideEtat.points[i] = { nom: p.nom ?? '', est: mm(p.est), nord: mm(p.nord), altitude: p.altitude != null ? mm(p.altitude) : null };
+      fini();
+    },
+    quandInserer: (i, ici, tolerance) => {
+      const p = placer(ici, tolerance, mesureRapideEtat.points[i - 1]);
+      mesureRapideEtat.points.splice(i, 0, { nom: p.nom ?? '', est: mm(p.est), nord: mm(p.nord), altitude: p.altitude != null ? mm(p.altitude) : null });
+      vibrer(30);
+      fini();
+    },
+  };
 }
 
 /**
@@ -890,15 +973,15 @@ function mesureRapideBande() {
   const dernier = mesureRapideEtat.points.at(-1);
   const gnss = recepteurDisponible() && mesureRapideEtat.accroche === 'gnss';
   const pret = Boolean(etatRecepteur?.connecte && etatRecepteur.recu && etatRecepteur.position && etatRecepteur.qualite === 4 && etatRecepteur.inclinaisonPrete);
-  // 0.171.0 : Annuler (nom du dernier point), RAZ, Export (qui propose aussi d'enregistrer dans le levé), puis tout à droite
+  // 0.171.0 : Retirer (nom du dernier point ; « Annuler » avant la 0.408.0), Tout effacer (« RAZ » avant la 0.408.0), Export (qui propose aussi d'enregistrer dans le levé), puis tout à droite
   // « Enreg. (Vol −) » = le point GNSS.
   const bouton = (cle, classe, titre, detail = '', desactive = false, court = null) => `<button type="button" class="bouton-bande-mesure ${classe}" data-nav="action" data-cle="${cle}" ${desactive ? 'disabled' : ''}>
       <span>${court ? `<span class="t-long">${echapper(titre)}</span><span class="t-court">${echapper(court)}</span>` : echapper(titre)}</span>${detail ? `<small>${echapper(detail)}</small>` : ''}</button>`;
   return `<div class="boutons-bande-mesure">
-    ${bouton('mesure-annuler', 'annuler', '↶ Annuler', dernier ? (dernier.nom || `point ${n}`) : '', n === 0)}
-    ${bouton('mesure-raz', 'raz', 'RAZ', '', n === 0)}
+    ${bouton('mesure-annuler', 'annuler', '↶ Retirer', dernier ? (dernier.nom || `point ${n}`) : '', n === 0)}
+    ${bouton('mesure-raz', 'raz', 'Tout effacer', '', n === 0)}
     ${bouton('mesure-export', 'export', 'Export', '', n === 0)}
-    ${gnss ? bouton('mesure-gnss', 'relais-mesure-gnss', (estDansAppliWindows() ? 'Enreg.' : 'Enreg. (Vol −)'), pret ? '' : 'RTK fixe + incl.', !pret, 'Enreg.') : ''}
+    ${gnss ? bouton('mesure-gnss', 'relais-mesure-gnss', (estDansAppliWindows() ? 'Enreg.' : 'Enreg. (Vol −)'), pret ? '' : causeCourteRefusGnss(etatRecepteur), !pret, 'Enreg.') : ''}
   </div>`;
 }
 
@@ -909,9 +992,16 @@ function annulerDernierPointMesure() {
 }
 
 /** Remise à zéro de la mesure. */
-function remettreMesureAZero() {
+/** 0.408.0 (n° 52) : « Tout effacer » (l'ancien « RAZ ») demande avant de vider la mesure. */
+async function remettreMesureAZero() {
+  const n = mesureRapideEtat.points.length;
+  if (n > 0) {
+    const choix = await demanderChoix({ titre: `Effacer ${n > 1 ? `les ${n} points` : 'le point'} de la mesure ?`, boutons: [{ cle: 'oui', texte: 'Tout effacer', principal: true }, { cle: 'non', texte: 'Garder' }] });
+    if (choix !== 'oui') return;
+  }
   centrePtsVider();
   mesureRapideEtat.points = [];
+  mesureRapideEtat.enCoursId = null; // 0.416.0 : on n'est plus en train de modifier une mesure enregistrée
   mesureRapideEtat.fermee = true;
   mesureRapideEtat.pages = { points: 0, cotes: 0 };
   afficherMesureRapide();
@@ -926,7 +1016,7 @@ function agirMesureRapide(cle) {
   const moyen = consommerPointMoyen();
   const position = moyen ?? (etatRecepteur?.connecte && etatRecepteur.recu ? etatRecepteur.position : null);
   if (!moyen && (!position || etatRecepteur.qualite !== 4 || !etatRecepteur.inclinaisonPrete)) {
-    refuser('Point GNSS refusé : il faut le RTK fixe et l\'inclinaison prête');
+    refuser(`Point GNSS refusé : ${causeRefusGnss(etatRecepteur) ?? 'récepteur pas prêt'}`);
     return undefined;
   }
   if (!moyen && correctionsTropAnciennes(etatRecepteur.ageCorrections)) {
@@ -979,7 +1069,7 @@ function majPrecisionAnnotation() {
 
 /** Pourquoi le bouton GNSS est grisé (texte court), ou '' s'il est utilisable. */
 function raisonGnssAnnotation() {
-  if (!recepteurDisponible()) return 'appli Android';
+  if (!recepteurDisponible()) return 'Topo Android';
   if (!etatRecepteur?.connecte) return 'non connecté';
   if (!etatRecepteur.recu || !etatRecepteur.position) return 'pas de position';
   if (etatRecepteur.qualite !== 4) return 'pas en RTK fixe';
@@ -989,7 +1079,7 @@ function raisonGnssAnnotation() {
 
 /** Pourquoi le bouton GPS tablette est grisé (texte court), ou '' s'il est utilisable. */
 function raisonTabletteAnnotation() {
-  if (!recepteurDisponible()) return 'appli Android';
+  if (!recepteurDisponible()) return 'Topo Android';
   if (!positionTablette) return 'pas de GPS';
   const precision = positionTablette.precision;
   if (!precisionSuffisante(precision, precisionTabletteMax())) return `±${Number.isFinite(precision) ? Math.ceil(precision) : '?'} m, ${precisionTabletteMax()} m voulu`;
@@ -1108,7 +1198,7 @@ function prendreGnssAnnotation() {
   const moyen = consommerPointMoyen();
   const position = moyen ?? (etatRecepteur?.connecte && etatRecepteur.recu ? etatRecepteur.position : null);
   if (!moyen && (!position || etatRecepteur.qualite !== 4 || !etatRecepteur.inclinaisonPrete)) {
-    refuser('Point GNSS refusé : il faut le RTK fixe et l\'inclinaison prête');
+    refuser(`Point GNSS refusé : ${causeRefusGnss(etatRecepteur) ?? 'récepteur pas prêt'}`);
     return;
   }
   if (!moyen && correctionsTropAnciennes(etatRecepteur.ageCorrections)) {
@@ -1197,6 +1287,31 @@ async function ajouterPhotosBandeauAnnotation(fichiers) {
     afficherAnnotation();
     await dessinerSurPhoto(photo);
   }
+  afficherAnnotation();
+}
+
+/**
+ * 0.416.0 (demande n° 78) : « Photo GPS » : la position GPS écrite dans la photo (EXIF) devient la position du prochain
+ * point (MN95 par les formules approchées de swisstopo, ~1 m ; le GPS du téléphone est à quelques mètres), le plan s'y
+ * centre et la photo va avec le point ; « Enreg. point » l'enregistre comme les autres.
+ */
+async function importerPhotoGpsAnnotation(fichier) {
+  let octets;
+  try {
+    octets = new Uint8Array(await fichier.arrayBuffer());
+  } catch {
+    afficherMessage(`Photo illisible : ${fichier.name}`, 5000);
+    return;
+  }
+  const position = positionPhotoMn95(gpsDeLaPhoto(octets));
+  if (position.erreur) {
+    afficherMessage(`${fichier.name} : ${position.erreur} (activer la localisation de l'appareil photo, ou placer le point en Manuel)`, 7000);
+    return;
+  }
+  poserPositionAnnotation({ ...position, altitude: null, source: 'photo', precision: null });
+  plan.cadrerSur([{ est: position.est - 20, nord: position.nord - 20 }, { est: position.est + 20, nord: position.nord + 20 }]);
+  await ajouterPhotosBandeauAnnotation([fichier]);
+  lireBandeauAnnotation();
   afficherAnnotation();
 }
 
@@ -1502,6 +1617,14 @@ document.querySelector('#annotation').addEventListener('change', (evenement) => 
     afficherAnnotation();
     return;
   }
+  // 0.416.0 (demande n° 78) : photo importée placée sur le plan à sa position GPS.
+  const photoGps = evenement.target.closest('input[data-champ="photo-gps-annotation"]');
+  if (photoGps) {
+    const fichier = photoGps.files[0];
+    photoGps.value = '';
+    if (fichier) importerPhotoGpsAnnotation(fichier);
+    return;
+  }
   const bandeau = evenement.target.closest('input[data-champ="photo-annotation-bandeau"]');
   if (bandeau) {
     const fichiers = [...bandeau.files];
@@ -1578,7 +1701,8 @@ const reseaux = creerReseaux({
   },
   message: (texte, duree) => afficherMessage(texte, duree),
   vibrer: (ms) => vibrer(ms),
-  surfaces: () => projet.surfaces.filter((s) => estMontre(projet, s, 'surface') && trianglesDeSurface(s.id).length > 0).map((s) => ({ id: s.id, nom: s.nom })),
+  // 0.414.0 (n° 66) : le terrain Swisstopo est proposé même caché sur le plan (surface de référence par défaut).
+  surfaces: () => projet.surfaces.filter((s) => (estMontre(projet, s, 'surface') || s.type === 'swisstopo') && trianglesDeSurface(s.id).length > 0).map((s) => ({ id: s.id, nom: s.nom, type: s.type })),
   trianglesDe: (id) => trianglesDeSurface(id),
   altitudeDe: (id) => altitudeDeSurface(id),
   // 0.262.0 : maquettes IFC affichées, coupées en travers ou le long du réseau.
@@ -1641,8 +1765,73 @@ document.querySelector('#mesure-rapide').addEventListener('click', (evenement) =
   } else if (action === 'page-mesure') {
     mesureRapideEtat.pages[bouton.dataset.tableau] += Number(bouton.dataset.sens);
     afficherMesureRapide();
-  }
+  } else if (action === 'enregistrer-mesure') enregistrerMesureDansProjet();
+  else if (action === 'ouvrir-mesure-enregistree') {
+    mesureRapideEtat.ouverteId = mesureRapideEtat.ouverteId === bouton.dataset.id ? null : bouton.dataset.id;
+    afficherMesureRapide();
+  } else if (action === 'modifier-mesure-enregistree') modifierMesureEnregistree(bouton.dataset.id);
+  else if (action === 'supprimer-mesure-enregistree') supprimerMesureEnregistree(bouton.dataset.id);
 });
+// 0.416.0 (demande n° 77) : nom et couleur d'une mesure enregistrée.
+document.querySelector('#mesure-rapide').addEventListener('change', (evenement) => {
+  const champ = evenement.target;
+  const m = (projet.mesuresRapides ?? []).find((x) => x.id === champ.dataset.id);
+  if (!m || refuserEnLectureSeule()) return;
+  if (champ.dataset.champ === 'nom-mesure-enregistree') {
+    const nom = champ.value.trim().slice(0, 40);
+    if (!nom) { afficherMessage('Le nom ne peut pas être vide', 3000); afficherMesureRapide(); return; }
+    m.nom = nom;
+  } else if (champ.dataset.champ === 'couleur-mesure-enregistree' && /^#[0-9a-f]{6}$/i.test(champ.value)) m.couleur = champ.value;
+  else return;
+  modifie();
+  afficherMesureRapide();
+});
+
+/**
+ * 0.416.0 (demande n° 77) : « Enreg. » : la mesure en cours va dans le projet (« Mesure N », ou remplace celle qu'on
+ * modifie) ; elle se voit ensuite dans Mesure rapide (plan + liste) et dans Exporter. La mesure en cours est vidée.
+ */
+function enregistrerMesureDansProjet() {
+  if (refuserEnLectureSeule()) return;
+  const r = enregistrerMesure(projet.mesuresRapides ?? [], { id: mesureRapideEtat.enCoursId, points: mesureRapideEtat.points, fermee: mesureRapideEtat.fermee });
+  if (r.erreur) { afficherMessage(`Mesure non enregistrée : ${r.erreur}`, 3500); return; }
+  projet.mesuresRapides = r.liste;
+  modifie();
+  afficherMessage(`« ${r.mesure.nom} » enregistrée`, 3000);
+  centrePtsVider();
+  mesureRapideEtat.points = [];
+  mesureRapideEtat.enCoursId = null;
+  mesureRapideEtat.fermee = true;
+  mesureRapideEtat.pages = { points: 0, cotes: 0 };
+  afficherMesureRapide();
+}
+
+/** « ✎ Modifier » : les points de la mesure enregistrée deviennent la mesure en cours (« Enreg. » la remplace). */
+async function modifierMesureEnregistree(id) {
+  const m = (projet.mesuresRapides ?? []).find((x) => x.id === id);
+  if (!m) return;
+  if (mesureRapideEtat.points.length && mesureRapideEtat.enCoursId !== id) {
+    const choix = await demanderChoix({ titre: 'La mesure en cours n\'est pas enregistrée', boutons: [{ cle: 'oui', texte: `Modifier « ${m.nom} » quand même`, principal: true }, { cle: 'non', texte: 'Garder la mesure en cours' }] });
+    if (choix !== 'oui') return;
+  }
+  mesureRapideEtat.points = m.points.map((p) => ({ ...p }));
+  mesureRapideEtat.fermee = m.fermee !== false;
+  mesureRapideEtat.enCoursId = id;
+  mesureRapideEtat.pages = { points: 0, cotes: 0 };
+  afficherMesureRapide();
+}
+
+/** « ✕ Supprimer » une mesure enregistrée (demandé avant). */
+async function supprimerMesureEnregistree(id) {
+  const m = (projet.mesuresRapides ?? []).find((x) => x.id === id);
+  if (!m || refuserEnLectureSeule()) return;
+  const choix = await demanderChoix({ titre: `Supprimer « ${m.nom} » ?`, boutons: [{ cle: 'oui', texte: 'Supprimer', principal: true }, { cle: 'non', texte: 'Garder' }] });
+  if (choix !== 'oui') return;
+  projet.mesuresRapides = projet.mesuresRapides.filter((x) => x.id !== id);
+  if (mesureRapideEtat.enCoursId === id) mesureRapideEtat.enCoursId = null;
+  modifie();
+  afficherMesureRapide();
+}
 
 /** « Enregistrer » : la mesure va dans le levé libre « LV-Mesures rapides » (points MR-n-…, ligne fermée dès 3 points). */
 function enregistrerMesureRapide() {
@@ -1698,32 +1887,43 @@ async function fondDuCroquisMesure(mesure, { photo, plans }) {
   return toile.toDataURL('image/jpeg', 0.85);
 }
 
-/** « Exporter » : PDF (croquis + tableaux) ou DXF (points, lignes, textes), puis la fenêtre Exporter. */
+/**
+ * « Exporter » : PDF (croquis + tableaux) ou DXF (points, lignes, textes).
+ * 0.404.0 (demande n° 39, étape 2) : dans la fenêtre Exporter commune (catégorie « Mesures rapides »). Fond du croquis
+ * du PDF : « Photo aérienne swisstopo » (Fond du plan) ; « Enregistrer dans le levé » reste dans la petite fenêtre.
+ */
+/**
+ * Élément de la fenêtre Exporter pour une mesure rapide (celle en cours, ou une enregistrée : 0.416.0, demande n° 77) :
+ * PDF (croquis + tableaux) et DXF. titre : écrit sur le PDF.
+ */
+function elementMesureRapide({ id, nom, points, fermee, defaut }) {
+  const mesure = mesureRapide(points, { fermee });
+  return {
+    id,
+    nom,
+    detail: `${mesure.points.length} point${mesure.points.length > 1 ? 's' : ''}`,
+    defaut,
+    prefixeDxf: 'MR',
+    fabriquer: {
+      pdf: async ({ selection }) => {
+        const { pdfMesureRapide } = await import('./export/mesure-rapide.js');
+        const fond = selection.has('fond:photo') ? await fondDuCroquisMesure(mesure, { photo: true, plans: false }) : null;
+        return pdfMesureRapide({ mesure, fond, titre: `${id === 'mesure-rapide:en-cours' ? 'Mesure rapide' : nom} · ${titreProjet(projet)}`, cartouche: { affaire: cartoucheActif(projet).affaire ?? '', date: new Date().toLocaleDateString('fr-CH') } });
+      },
+      dxf: async () => (await import('./export/mesure-rapide.js')).dxfMesureRapide(mesure),
+    },
+  };
+}
+
 function exporterMesureRapide() {
-  const mesure = mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee });
-  if (mesure.points.length === 0) return;
-  const base = nomFichierExport(nomDeFichierProjet(projet), 'mesure-rapide');
-  const avecPlans = plansDuProjet().some((p) => p.visible !== false);
-  ouvrirFenetreExport({
-    titre: 'Mesure rapide',
-    formats: [['pdf', 'PDF', 'croquis et tableaux'], ['dxf', 'DXF', 'points, lignes et textes']],
-    // 0.159.0 : fond du croquis du PDF : photo swisstopo et plans DXF affichés.
+  if (mesureRapideEtat.points.length === 0) return;
+  const element = elementMesureRapide({ id: 'mesure-rapide:en-cours', nom: 'Mesure en cours', points: mesureRapideEtat.points, fermee: mesureRapideEtat.fermee, defaut: true });
+  ouvrirExporter({
+    format: 'pdf',
+    ids: [element.id],
+    extras: { mesures: [element] },
     // 0.171.0 : « Enregistrer dans le levé » (avant : bouton « Enreg. » de la bande, pris par le point GNSS).
     boutonsEnPlus: [{ titre: 'Enregistrer dans le levé', detail: 'LV-Mesures rapides (points MR-n)', faire: enregistrerMesureRapide }],
-    options: [
-      { cle: 'photo', texte: 'Photo aérienne swisstopo en fond', formats: ['pdf'] },
-      ...(avecPlans ? [{ cle: 'plans', texte: 'Plans DXF affichés en fond', formats: ['pdf'] }] : []),
-    ],
-    fabriquer: async (format, choix = {}) => {
-      const { pdfMesureRapide, dxfMesureRapide } = await import('./export/mesure-rapide.js');
-      if (format === 'pdf') {
-        const fond = choix.photo || choix.plans ? await fondDuCroquisMesure(mesure, { photo: choix.photo, plans: choix.plans }) : null;
-        return { blob: pdfMesureRapide({ mesure, fond, titre: `Mesure rapide · ${titreProjet(projet)}`, cartouche: { affaire: cartoucheActif(projet).affaire ?? '', date: new Date().toLocaleDateString('fr-CH') } }), nom: `${base}.pdf` };
-      }
-      return { blob: new Blob([octetsDxf(dxfMesureRapide(mesure))], { type: 'application/dxf' }), nom: `${base}.dxf` };
-    },
-    enregistrer: enregistrerFichier,
-    message: (texte) => afficherMessage(texte, 5000),
   });
 }
 
@@ -1862,6 +2062,8 @@ navigation = creerNavigation(document.querySelector('#bande-appli'), {
   // La page Applications s'ouvre par-dessus tout : la page des réglages se ferme.
   avantPage: () => fenetreReglages?.fermer?.(),
   fermerAppli: estDansAppliAndroid() && typeof window.AppliAndroid.fermerAppli === 'function' ? () => fermerAppli() : null,
+  // 0.415.0 (demande n° 74) : « Réduire » (Topo Android et Topo Tablette Windows ; Topo Bureau a sa fenêtre normale).
+  reduireAppli: estDansAppliAndroid() && !estDansAppliBureau() && typeof window.AppliAndroid.reduireAppli === 'function' ? () => window.AppliAndroid.reduireAppli() : null,
   importPermis: () => aAcces('expert'),
   agir: agirDepuisBande,
   choisir: champDepuisBande,
@@ -2031,6 +2233,7 @@ function ouvrirMateriel() {
       ...(await stockage.listerProjets()).map(titreProjet),
       ...(partage?.etat.projetsDrive ?? []).map((p) => p.titre).filter(Boolean),
     ])],
+    projetsDrive: () => ({ connecte: Boolean(partage?.etat.connecte), projets: partage?.etat.connecte ? partage.etat.projetsDrive ?? [] : [] }),
     quandRetour: () => navigation.ouvrirPage(),
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
     enregistrer: enregistrerFichier,
@@ -2053,7 +2256,10 @@ function ouvrirCalage({ depart = null } = {}) {
     // remplace (0.280.0, nouvel indice) : id du plan calé qu'il remplace (même id, même dossier, couleur et affichage).
     // Tablettes Android (0.285.0) : version simple sur place (points du projet, sans nettoyage ni indices).
     // 0.308.0 : Topo Tablette (Windows) a la version complète, comme le site et Topo Bureau (DWG par ODA s'il est installé).
-    simple: estDansAppliAndroid() && !estDansAppliBureau() && !estDansAppliWindows(),
+    // 0.385.0 : Intermédiaire = la version simple partout (plan reçu, caler sur les points du projet ou la canne, enregistrer).
+    simple: (estDansAppliAndroid() && !estDansAppliBureau() && !estDansAppliWindows()) || !aAcces('expert'),
+    // Canne GNSS (0.385.0) : position du récepteur (mêmes règles qu'un point levé) comme point de la référence.
+    prendreGnss: recepteurDisponible() ? () => prendrePointRecepteur() : null,
     // modifier(faire) (0.283.0) : change le projet (afficher un indice, …) sauf en lecture seule.
     modifier: (faire) => {
       if (lectureSeule()) {
@@ -2153,13 +2359,14 @@ function ouvrirPlansChantier() {
     // 0.289.0 : surfaces du projet en fond (bords des triangles), enregistrer le PDF / DXF, auteur du cartouche.
     surfaces: () => projet.surfaces.filter((s) => estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, type: s.type, triangles: trianglesDeSurface(s.id) })).filter((s) => s.triangles.length > 0),
     enregistrer: enregistrerFichier,
-    auteur: () => appareilDuJournal().utilisateur || appareilDuJournal().nom || '',
+    auteur: () => abreviationActuelle() || appareilDuJournal().utilisateur || appareilDuJournal().nom || '', // 0.407.0 : l'abréviation (MGO)
     lectureSeule: () => lectureSeule(),
     quandRetour: () => navigation.ouvrirPage(),
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
     // 0.370.0 : coupes de la fenêtre Coupe, à poser sur une feuille (cadre « coupe du projet »).
     coupesProjet: () => projet.coupes.filter((c) => c.debut && c.fin).map((c) => fenetreCoupes?.pourPdf(c) ?? { ...c, profils: profilsDeCoupe(c) }),
     outilsPlan, // 0.383.0 : bouton « 3D » : la fenêtre 3D commune, dans la page
+    ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.404.0 : PDF / DXF dans la fenêtre Exporter commune
   });
 }
 
@@ -2253,8 +2460,12 @@ function ouvrirMetre() {
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
     enregistrer: (blob, nom) => enregistrerFichier(blob, nom),
     nomFichier: (contenu) => nomFichierExport(cartoucheActif(projet)?.affaire ?? nomDeFichierProjet(projet), contenu),
+    ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.405.0 : CSV dans la fenêtre Exporter commune
   });
 }
+
+/** Postes du métré de l'affaire choisie (0.405.0 : catégorie « Métré » de la fenêtre Exporter). */
+const postesMetreExport = () => (projet.postesMetre ?? []).filter((p) => dansAffaire(projet, p, 'metre'));
 
 let fenetreReglages = null;
 /** Fenêtre des réglages ⚙ (0.156.0 : tuile « Réglages » de la page Applications, ou la pyramide du mode). */
@@ -2265,6 +2476,7 @@ function ouvrirFenetreReglages(page = null) {
   fenetreReglages = ouvrirReglages({
     enPage: true,
     page,
+    message: (texte) => afficherMessage(texte, 3000, { ok: true }), // 0.406.0 : fenêtre Entreprise
     quandRetour: () => navigation.ouvrirPage(),
     aideActive: document.body.classList.contains('aide-active'),
     basculerAide: () => document.querySelector('#bouton-aide').click(),
@@ -2403,11 +2615,33 @@ document.querySelector('.onglets-projet').addEventListener('click', (evenement) 
   montrerOngletProjet(bouton.dataset.ongletProjet === ongletProjet ? null : bouton.dataset.ongletProjet);
 });
 
-const moduleExport = creerModuleExport(document.querySelector('#exporter-projet'), {
-  exporterListe: (type, id) => exporterListe(type, id),
-  exporterControles: (format) => exporterControles(format).catch((e) => alert(`Export impossible : ${e.message ?? e}.`)),
-  exporterImplantations: () => exporterImplantations(),
-  exporterPlanRecale: (id) => exporterPlanRecale(id),
+// 0.403.0 (demande n° 39) : une seule fenêtre Exporter : format, puis « Quoi ? » par catégories, tout dans un seul fichier.
+// 0.404.0 (étape 2) : les mêmes actions servent la fenêtre Exporter ouverte depuis les applis (ouvrirExporter).
+const actionsExport = {
+  elements: () => elementsExport(),
+  idProjet: () => projet?.id ?? '',
+  sources: {
+    donneesPlan: (selection) => donneesPlanExport(selection),
+    liste: (id) => donneesListe(id === 'controle:points' ? 'controle' : dessinDe(id) ? 'dessin' : 'leve', id),
+    photosAvecDessins: (photos) => photosAvecDessins(photos),
+    pointsDesSurfaces: (stocks) => stocks.flatMap((s) => (s.points?.length ? s.points : pointsDuLeve(s.leveId))),
+    pdfControles: async () => (await import('./export/pdf-controles.js')).pdfControles(projet),
+    csvControles: () => csvControles(projet.controles),
+    csvImplantations: () => csvImplantations(projet.implantations),
+    planDxf: (id) => planDxfPourExport(id),
+    // 0.405.0 : mesures de Calculs (calculées, avec les points de leurs levés), réseaux, métré.
+    mesures: (ids) => {
+      const mesures = projet.mesures.filter((m) => ids.includes(m.id)).map((mesure) => ({ mesure, resultat: resultatsMesures.get(mesure.id) })).filter(({ resultat }) => resultat && !resultat.erreurs);
+      const points = [...new Set(mesures.map(({ mesure }) => mesure.leveId))].flatMap((id) => pointsDuLeve(id));
+      return { mesures, points };
+    },
+    reseaux: (ids) => (projet.canalisations ?? []).filter((r) => ids.includes(r.id)),
+    postesMetre: () => postesMetreExport(),
+    // 0.404.0 : coupes en DXF (à plat) et en image, dessinées comme dans la fenêtre Coupe.
+    dxfCoupes: (ids) => fenetreCoupes.dxfCoupes(projet.coupes.filter((c) => ids.includes(c.id))),
+    imageCoupe: (id) => fenetreCoupes.imagePng(projet.coupes.find((c) => c.id === id)),
+    nomFichier: (contenu, date) => nomFichierExport(cartoucheActif(projet).affaire || nomDeFichierProjet(projet), contenu, date),
+  },
   // Cadastre · Swisstopo · photo en un clic (0.121.0) : ZIP avec le DXF et le GeoTIFF.
   exporterPaquet: async (options, dire) => {
     const resultat = await fabriquerPaquet(projet, options, {
@@ -2427,7 +2661,17 @@ const moduleExport = creerModuleExport(document.querySelector('#exporter-projet'
     const complet = completerProjet(projet);
     telecharger(new Blob([ecrireFichierProjet(complet)], { type: 'application/json' }), `${nomDeFichierProjet(complet)}.topo.json`);
   },
-});
+};
+const moduleExport = creerModuleExport(document.querySelector('#exporter-projet'), actionsExport);
+
+/**
+ * Fenêtre Exporter depuis une appli (0.404.0, étape 2 de la demande n° 39) : la page Exporter, déjà réglée sur ce qu'on
+ * regarde. reglage : { format, ids (cochés), extras ({ cle: [éléments de l'appli] }), boutonsEnPlus }.
+ */
+function ouvrirExporter(reglage = {}) {
+  if (!projet) return;
+  ouvrirFenetreExporter(actionsExport, projet, reglage);
+}
 
 /** Retire un point de contrôle (et ses photos) après confirmation. 0.209.0 : partagé par la page Gérer et le tableau de points. */
 function retirerPointControleConfirme(id) {
@@ -2535,6 +2779,14 @@ const ecranImport = creerEcranImport(document.querySelector('#importer'), docume
       if (erreur || !lu.bornes) {
         dernierPlan = { nom: fichier.name, erreur: erreur ?? 'aucun objet dessiné trouvé' };
         afficherMessage('Plan non importé');
+        recalculer();
+        return;
+      }
+      // 0.391.0 (demande du 02.12) : plan compliqué (objets non lus, très gros) : prévenir, l'utilisateur choisit.
+      afficherMessage(`Plan « ${fichier.name} » lu`, 1500);
+      if (!(await accepterPlanComplique(lu, fichier.name))) {
+        dernierPlan = { nom: fichier.name, erreur: 'pas repris : à nettoyer dans AutoCAD avant' };
+        afficherMessage('Plan non importé : nettoyez-le dans AutoCAD, puis recommencez', 5000);
         recalculer();
         return;
       }
@@ -2964,33 +3216,41 @@ function reprendreLeveDirect() {
 /**
  * Nouveau levé (avec sa propre liste de points) : un stock a tout de suite son calcul de volume.
  */
+/** 0.408.0 (demande n° 51) : nom de départ d'un levé, date + nature (« LV-20261203-Stock »), jamais deux fois le même. */
+function nomDepartDuLeve(nature) {
+  return nomDepartLeve(nature, [...projet.surfaces, ...projet.autres].map((x) => x.nom));
+}
+
 function ajouterSurfaceLevee(nature) {
   // Chaque levé a sa propre liste de points, à son nom (0.77.0).
   const leve = creerListeDeLevee(projet);
   if (nature === 'chantier') {
     const chantier = creerChantier(projet, leve);
+    chantier.nom = nomDepartDuLeve('chantier'); // 0.408.0 (n° 51)
     nommerListeDeLevee(projet, chantier);
     projet.leveActifId = leve.id;
     leveDirect.stockId = chantier.id;
-    leveDirect.role = 'isole';
+    fixerRoleLeve('isole');
     modifie({ recadrer: true });
     return;
   }
   if (nature === 'autres') {
     const autres = creerAutres(projet, leve);
+    autres.nom = nomDepartDuLeve('autres'); // 0.408.0 (n° 51)
     nommerListeDeLevee(projet, autres);
     projet.leveActifId = leve.id;
     leveDirect.stockId = autres.id;
-    leveDirect.role = 'isole';
+    fixerRoleLeve('isole');
     modifie({ recadrer: true });
     return;
   }
   const surface = creerSurfaceDirecte(projet, leve, nature);
+  surface.nom = nomDepartDuLeve(surface.nature); // 0.408.0 (n° 51)
   nommerListeDeLevee(projet, surface);
   projet.calculs = calculsAutomatiques(projet.calculs, projet.surfaces, surface);
   leveDirect.stockId = surface.id;
   // Un stock commence par son contour ; un terrain naturel ou un terrassement par des points isolés.
-  leveDirect.role = surface.nature === 'stock' ? 'contour' : 'isole';
+  fixerRoleLeve(surface.nature === 'stock' ? 'contour' : 'isole');
   editeurSurfaces.charger(projet.surfaces, { garderPosition: true });
   montrerStockEnCours();
   modifie({ recadrer: true });
@@ -3163,7 +3423,7 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       },
       choisirStock: (id) => choisirLevee(id),
       choisirRole: (role) => {
-        leveDirect.role = role;
+        fixerRoleLeve(role);
         if (ajoutLevee.actif) dessinerBarreAjout();
         recalculer();
       },
@@ -3196,7 +3456,7 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         // Le libellé choisi doit être celui de la ligne, sinon l'appli en commencerait une autre.
         if (stock.nature === 'chantier') terrain.chantier.libelle = ligne.libelle ?? terrain.chantier.libelle;
         else terrain.libelleLigne = ligne.libelle ?? '';
-        leveDirect.role = 'ligne';
+        fixerRoleLeve('ligne');
         retenirReglagesTerrain();
         modifie();
         afficherMessage(`${nomDeLigne(ligne, Number(choix))} reprise : le prochain point s'ajoute au bout`);
@@ -4158,7 +4418,7 @@ function envoyerImplantationAuPlan() {
         // Ligne : la ligne choisie (début, fin), sa parallèle s'il y a un décalage, les points en préparation.
         ligne: sommets ? { sommets, parallele: implanter.ligne.decalage && !enTalus() ? ligneParallele(sommets, implanter.ligne.decalage) : null, talus: enTalus() ? { zone: zoneDuTalus(), cote: terrain.talus.cote, ligneEst: terrain.talus.ligneEst } : null } : null,
         pointsLigne: enLigne ? implanter.pointsLigne : centrePtsActif() ? centrePts.points : [],
-        mesureRapide: mesureRapideActive() ? { ...mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee }), afficherAngles: mesureRapideEtat.angles } : null,
+        mesureRapide: mesureRapideActive() ? { ...mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee }), afficherAngles: mesureRapideEtat.angles, enregistrees: (projet.mesuresRapides ?? []).filter((m) => m.id !== mesureRapideEtat.enCoursId) } : null,
         reseaux: reseauxActif() ? reseaux.donneesPlan() : null,
       }
     : null);
@@ -4168,9 +4428,14 @@ function envoyerImplantationAuPlan() {
 // --- Exports (0.92.1 : tous dans Projet › Exporter, voir export/module.js) ---
 
 /** Plan DXF recalé, en MN95 (fenêtre « Exporter »). */
-function exporterPlanRecale(id) {
-  const choisi = projet.plansDxf.find((p) => p.id === id);
+async function exporterPlanRecale(id) {
+  let choisi = projet.plansDxf.find((p) => p.id === id);
   if (!choisi || choisi.pdf?.image) return;
+  // 0.411.0 (demande n° 62) : cadastre avec ses numéros de parcelles, ou seulement les limites.
+  if (choisi.cadastre && parcellesDesPlans([{ ...choisi, visible: true }]).length > 0) {
+    const reponse = await demanderChoix({ titre: 'Export du cadastre', boutons: [{ cle: 'avec', texte: 'Avec les numéros', principal: true }, { cle: 'sans', texte: 'Sans les numéros' }] });
+    if (reponse === 'sans') choisi = sansNumerosDeParcelles(choisi);
+  }
   // 0.214.0 : tout plan importé s'exporte (avant : seulement les recalés et les dessins DAO) ; non recalé = tel qu'il a été importé.
   const recale = Boolean(choisi.recalage?.applique || choisi.dao);
   const nom = String(choisi.nom).replace(/\.dxf$/i, '');
@@ -4180,13 +4445,33 @@ function exporterPlanRecale(id) {
     return;
   }
   telecharger(new Blob([octetsDxf(genererDxfPlan(planRecale(choisi), { hachures: true }))], { type: 'application/dxf' }), `${nomFichierExport(nomDeFichierProjet(projet), `${nom}${recale ? '_MN95' : ''}`)}.dxf`);
+  // 0.395.0 : un plan importé avant la 0.378.0 n'a pas gardé les réglages de ses hachures : elles ne peuvent pas être
+  // exportées (seuls leurs contours le sont). On le dit, au lieu de les perdre sans rien dire.
+  const sansReglages = hachuresSansReglages(choisi);
+  if (sansReglages > 0) afficherMessage(`⚠ ${sansReglages} hachure${sansReglages > 1 ? 's' : ''} pas exportée${sansReglages > 1 ? 's' : ''} (seulement les contours) : plan importé avant le 01.12. Réimportez-le pour les avoir.`, 9000);
+}
+
+/**
+ * Plan du projet dans le DXF commun (0.403.0) : { texte (DXF R12, sans hachures : le fichier réuni reste en R12),
+ * avertissement } ; bâtiments 3D : faces 3D. null pour un plan PDF.
+ */
+function planDxfPourExport(id) {
+  const choisi = projet.plansDxf.find((p) => p.id === id);
+  if (!choisi || choisi.pdf?.image) return null;
+  if (choisi.batiments && choisi.contenu?.maquette) return { texte: dxf3dDesBatiments(choisi.contenu.maquette), avertissement: null };
+  const hachures = (choisi.contenu?.pleins ?? []).filter((x) => x.h && x.hach).length;
+  return {
+    // 0.411.0 (n° 62) : les numéros des parcelles d'un cadastre suivent la case « Numéros des parcelles » (calque PARCELLES), pas le plan.
+    texte: genererDxfPlan(planRecale(choisi.cadastre ? sansNumerosDeParcelles(choisi) : choisi)),
+    avertissement: hachures ? `« ${choisi.nom} » : ${hachures} hachure${hachures > 1 ? 's' : ''} pas reprise${hachures > 1 ? 's' : ''} (seulement les contours) ; pour les avoir, exporte ce plan seul (Projet › Plans).` : null,
+  };
 }
 
 /**
  * Une liste de points (Intermédiaire, 0.79.0) : TXT, CSV (toutes les infos) ou DXF, puis Enregistrer,
  * Envoyer par mail ou autrement (fenêtre « Exporter »). type : 'leve', 'dessin' ou 'controle'.
  */
-function exporterListe(type, id) {
+function donneesListe(type, id) {
   let points;
   let titre;
   let roles = new Map();
@@ -4200,12 +4485,12 @@ function exporterListe(type, id) {
     });
   } else if (type === 'dessin') {
     const dessin = dessinDe(id);
-    if (!dessin) return;
+    if (!dessin) return null;
     points = pointsDuDessin(dessin, projet.dessins);
     titre = dessin.nom;
   } else {
     const leve = projet.leves.find((l) => l.id === id);
-    if (!leve) return;
+    if (!leve) return null;
     points = leve.points;
     titre = leve.nom;
     roles = rolesDesPoints(leve.id);
@@ -4221,6 +4506,24 @@ function exporterListe(type, id) {
     const globales = (proprietaire?.photos ?? []).filter((ph) => !ph.point && !ph.attentePoint).map((ph) => ({ ...ph, surface: leve.nom, legende: ['Photo du levé', ph.legende].filter(Boolean).join(' · ') }));
     photos = [...globales, ...photos];
   }
+  // Levé chantier : lignes et cadres par libellé et nature dans le DXF.
+  const chantierDuLeve = type === 'leve' ? projet.autres.find((a) => a.nature === 'chantier' && a.leveId === id) : null;
+  const parNomChantier = new Map(points.map((p) => [p.nom, p]));
+  const chantier = chantierDuLeve
+    ? {
+        lignes: chantierDuLeve.lignesRupture.filter((l) => l.noms.length >= 2).map((l) => ({ noms: l.noms, fermee: Boolean(l.fermee), libelle: l.libelle, nature: parNomChantier.get(l.noms[0])?.chantier?.nature ?? '' })),
+        cadres: (chantierDuLeve.cadres ?? []).filter((c) => c.coins),
+      }
+    : null;
+  return { titre, points, roles, photos, chantier };
+}
+
+function exporterListe(type, id) {
+  const donnees = donneesListe(type, id);
+  if (!donnees) return;
+  // 0.404.0 (demande n° 39, étape 2) : la fenêtre Exporter commune, cette liste seule cochée (format : celui retenu).
+  if (aAcces('intermediaire')) return ouvrirExporter({ ids: [type === 'controle' ? 'controle:points' : id] });
+  const { titre, points, roles, photos, chantier } = donnees;
   // Nom du fichier : projet_liste, sans l'extension du fichier importé (« stock.csv » -> « stock »).
   const base = nomFichierExport(nomDeFichierProjet(projet), titre.replace(/\.[a-z0-9]{2,4}$/i, ''));
   ouvrirFenetreExport({
@@ -4239,15 +4542,6 @@ function exporterListe(type, id) {
         });
         return { blob, nom: `${base}.pdf` };
       }
-      // Levé chantier : lignes et cadres par libellé et nature dans le DXF.
-      const chantierDuLeve = projet.autres.find((a) => a.nature === 'chantier' && a.leveId === (type === 'dessin' ? null : id));
-      const parNomChantier = new Map(points.map((p) => [p.nom, p]));
-      const chantier = chantierDuLeve
-        ? {
-            lignes: chantierDuLeve.lignesRupture.filter((l) => l.noms.length >= 2).map((l) => ({ noms: l.noms, fermee: Boolean(l.fermee), libelle: l.libelle, nature: parNomChantier.get(l.noms[0])?.chantier?.nature ?? '' })),
-            cadres: (chantierDuLeve.cadres ?? []).filter((c) => c.coins),
-          }
-        : null;
       const { blob, extension } = fichierPoints(points, format, roles, chantier);
       return { blob, nom: `${base}.${extension}` };
     },
@@ -4256,20 +4550,6 @@ function exporterListe(type, id) {
   });
 }
 
-/** Implantations enregistrées (CSV). */
-function exporterImplantations() {
-  telecharger(new Blob(['\ufeff' + csvImplantations(projet.implantations)], { type: 'text/csv;charset=utf-8' }), `${nomFichierExport(nomDeFichierProjet(projet), 'implantations')}.csv`);
-}
-
-/** Contrôles et refus du projet : CSV ou PDF. */
-async function exporterControles(format) {
-  const nom = nomFichierExport(nomDeFichierProjet(projet), 'controles');
-  if (format === 'pdf') {
-    const { pdfControles } = await import('./export/pdf-controles.js'); // chargé à la demande (0.126.0)
-    telecharger(pdfControles(projet), `${nom}.pdf`);
-  }
-  else telecharger(new Blob(['\ufeff' + csvControles(projet.controles)], { type: 'text/csv;charset=utf-8' }), `${nom}.csv`);
-}
 
 /** Couleur choisie pour une liste de points (null : la couleur normale). Les points de contrôle restent rouges. */
 function colorerListe(id, couleur) {
@@ -5385,7 +5665,7 @@ function calculerOutilUnGnss() {
     || raisonRecepteurLame(etat, 'GNSS')
     || (!etat.inclinaisonPrete && 'GNSS : inclinaison pas prête (le cap et la pente de l\'outil en dépendent)')
     || (etat.cap == null && 'GNSS : pas de cap reçu')
-    || (penche && etat.directionInclinaison == null && 'GNSS : direction de l\'inclinaison pas reçue (mets l\'APK à jour)')
+    || (penche && etat.directionInclinaison == null && 'GNSS : direction de l\'inclinaison pas reçue (mets Topo Android à jour)')
     || (!(dims.gauche + dims.droite > 0.1) && `Tape les distances de l'outil (⚙ : gauche, droite${machine === 'rateau' ? ', avant, arrière' : ''})`);
   if (raison) return { raison, guidage: null, coins: null, unGnss: true };
   const points = pointsOutil(etat.position, { cap: etat.cap, inclinaison: etat.inclinaison ?? 0, directionInclinaison: etat.directionInclinaison ?? 0 }, dims);
@@ -6362,7 +6642,18 @@ function plansDuProjet() {
  * Intermédiaire (0.263.0 : implanter sur l'IFC = Intermédiaire, décidé le 17.11).
  */
 function plansAccrochables() {
-  return plansDuProjet().filter((p) => !estPlanIfc(p) || aAcces('intermediaire'));
+  return [...plansDuProjet().filter((p) => !estPlanIfc(p) || aAcces('intermediaire')), ...plansChantierAccrochablesDuPlan()];
+}
+
+/**
+ * 0.394.0 : plans de chantier cochés dans le menu Plan (phase choisie) : on y accroche comme sur un DXF (Implanter le
+ * plan de chantier, Intermédiaire). Rien avec « Seul » (ils ne sont alors pas dessinés).
+ */
+function plansChantierAccrochablesDuPlan() {
+  if (!aAcces('intermediaire') || elementSeul()) return [];
+  const plans = (projet.plansChantier ?? []).filter((pc) => dansAffaire(projet, pc, 'planChantier'));
+  if (!plans.length) return [];
+  return plansChantierAccrochables(preparerPlansChantier(plans, lireChoixPlansChantier(projet.id)).dessin, projet.symboles);
 }
 
 /**
@@ -7148,6 +7439,17 @@ const cadastreAutour = creerCadastreAutour({
   // Site internet (0.116.0) : le service de Vaud passe par le relais du cadastre (import/relais.js).
   chercher: (adresse) => (lectureAndroidDisponible() ? lireParAndroid(adresse) : fetch(adresseParRelais(adresse))),
   ajouterCadastre: ({ nom, points, planDxf }) => {
+    // 0.411.0 (demande n° 59) : une nouvelle zone s'ajoute au cadastre déjà là (liste + plan), pas de « Cadastre 2 ».
+    const ancien = projet.leves.find((l) => l.cadastre);
+    if (ancien) {
+      const enPlus = pointsCadastreEnPlus(ancien.points, points, PREFIXE_POINT_CADASTRE);
+      ancien.points.push(...enPlus);
+      const planAncien = projet.plansDxf.find((p) => p.cadastre === ancien.id && p.contenu);
+      if (planDxf && planAncien) Object.assign(planAncien, fusionnerPlans2d(planAncien, planDxf).plan, { revision: (planAncien.revision ?? 0) + 1 });
+      else if (planDxf) projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: new Date().toISOString(), ...planDxf, nom: ancien.nom, couleur: COULEUR_CADASTRE, cadastre: ancien.id });
+      modifie({ recadrer: true });
+      return { nom: ancien.nom, ajoute: true, points: enPlus.length };
+    }
     const leve = ajouterLeve(projet, nom, points);
     // 0.113 : liste marquée « cadastre », cachée au départ (seules les lignes du DXF se voient).
     leve.cadastre = true;
@@ -7158,6 +7460,12 @@ const cadastreAutour = creerCadastreAutour({
     modifie({ recadrer: true });
   },
 });
+
+/** Plans des bâtiments swisstopo du projet : le 2D (emprises) et le 3D (maquette), les premiers trouvés. */
+function plansDesBatiments() {
+  const liste = projet.plansDxf.filter((p) => p.batiments);
+  return { plan2d: liste.find((p) => !p.contenu?.maquette), plan3d: liste.find((p) => p.contenu?.maquette) };
+}
 
 // --- Bâtiments swisstopo autour d'un point (30.11, Expert, site PC et Topo Bureau) : voir import/zone-batiments.js ---
 const batimentsAutour = creerBatimentsAutour({
@@ -7174,12 +7482,26 @@ const batimentsAutour = creerBatimentsAutour({
   avantDeCommencer: () => {
     if (pointage.actif) arreterPointage();
   },
-  nomsPris: () => [...projet.leves.map((l) => l.nom), ...projet.plansDxf.map((p) => p.nom)],
+  // 0.411.0 (demande n° 59) : un seul plan « Bâtiments » (2D) et « Bâtiments (3D) » ; une nouvelle zone s'y ajoute.
+  batimentsDeja: () => {
+    const { plan2d, plan3d } = plansDesBatiments();
+    const numeros = (plan3d?.contenu?.maquette?.objets ?? []).map((o) => Number(/^Bat-(\d+)/.exec(o.n ?? '')?.[1] ?? 0));
+    return { cles: new Set(plan2d?.clesBatiments ?? []), dernier: Math.max(0, ...numeros) };
+  },
   chercher: (adresse) => fetch(adresse),
-  ajouterBatiments: ({ planDxf, plan3d }) => {
+  ajouterBatiments: ({ planDxf, plan3d, cles = [] }) => {
     const maintenant = new Date().toISOString();
+    const deja = plansDesBatiments();
+    if (deja.plan2d && deja.plan3d) {
+      Object.assign(deja.plan2d, fusionnerPlans2d(deja.plan2d, planDxf).plan, { clesBatiments: [...(deja.plan2d.clesBatiments ?? []), ...cles], revision: (deja.plan2d.revision ?? 0) + 1 });
+      const { maquette } = fusionnerMaquettes(deja.plan3d.contenu.maquette, plan3d.contenu.maquette);
+      const triangles = maquette.objets.reduce((t, o) => t + o.i.length / 3, 0);
+      Object.assign(deja.plan3d, { bornes: bornesMaquette(maquette), calques: maquette.types.map((t) => deja.plan3d.calques.find((c) => c.nom === t) ?? plan3d.calques.find((c) => c.nom === t)), contenu: { ...deja.plan3d.contenu, maquette }, compte: { ...deja.plan3d.compte, objets: maquette.objets.length }, ifc: { ...deja.plan3d.ifc, triangles } });
+      modifie({ recadrer: true });
+      return;
+    }
     // Les emprises en 2D (un plan DXF comme les autres : accroches, Afficher, export DXF) et les cubes en 3D (comme une maquette IFC).
-    projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: maintenant, ...planDxf, couleur: '#f97316', dejaCale: true, batiments: true });
+    projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: maintenant, ...planDxf, couleur: '#f97316', dejaCale: true, batiments: true, clesBatiments: cles });
     projet.plansDxf.push({ id: nouvelIdentifiant(), importeLe: maintenant, ...plan3d, dejaCale: true, batiments: true });
     modifie({ recadrer: true });
   },
@@ -7882,9 +8204,32 @@ function donneesChantier(stock) {
   };
 }
 
+/**
+ * 0.408.0 (demande n° 48) : en Base, Lever = levé chantier seulement ; sans levé en cours, on en ouvre un tout de suite
+ * (nom du jour, « LV-20261203-Chantier », renommable avec ✎) au lieu de « Que lèves-tu ? » puis la fenêtre du nom.
+ * Fait juste après l'affichage (pas pendant), une seule fois à la fois.
+ */
+let ouvertureLeveBase = false;
+function ouvrirLeveChantierEnBase() {
+  if (!estModeBase() || leveDirect.stockId || ouvertureLeveBase || terrain.mode !== 'lever' || lectureSeule()) return;
+  ouvertureLeveBase = true;
+  setTimeout(() => {
+    ouvertureLeveBase = false;
+    if (leveDirect.stockId || !estModeBase() || lectureSeule()) return;
+    ajouterSurfaceLevee('chantier');
+  }, 0);
+}
+
 /** Ce que montre l'onglet Terrain (voir leve/ecran.js). */
 function donneesLeve() {
   reprendreLeveDirect();
+  ouvrirLeveChantierEnBase();
+  // 0.408.0 (n° 56) : chaque levé reprend le dernier rôle choisi (gardé sur la tablette), même après être allé ailleurs.
+  if (leveDirect.roleDe !== leveDirect.stockId) {
+    leveDirect.roleDe = leveDirect.stockId;
+    const retenu = terrain.rolesLevees?.[leveDirect.stockId];
+    if (retenu) leveDirect.role = retenu;
+  }
   // Terrain naturel ou terrassement : pas de contour, on passe aux points isolés.
   if (!rolesDuMode(stockEnCours()).includes(leveDirect.role)) leveDirect.role = 'isole';
   const leve = leveEnCours();
@@ -8039,7 +8384,7 @@ function altitudesDesBouts() {
  */
 function implanterUnReseau({ nom, sommets, decalage, reseauId }) {
   if (!recepteurDisponible()) {
-    afficherMessage('Implanter : seulement dans l\'appli Android, avec le GNSS', 4000);
+    afficherMessage('Implanter : seulement dans Topo Android, avec le GNSS', 4000);
     return;
   }
   const ligne = nouvelleLigneAImplanter(nom, sommets, null, { parSegment: false });
@@ -8129,9 +8474,10 @@ function calculerAltitudeVoulue(etat) {
 function calculerControle(etat, orientation) {
   if (terrain.implantation === 'altitude') return calculerAltitudeVoulue(etat);
   const surface = projet.surfaces.find((s) => s.id === terrain.surfaceId);
-  if (!surface) return { message: 'Choisis une surface' };
+  // 0.408.0 (n° 45) : sans surface, les coupes disent pourquoi (et pas « en attente de la position »).
+  if (!surface) return { message: 'Choisis une surface', messageCoupes: 'pas de surface choisie' };
   const triangles = trianglesDeSurface(surface.id);
-  if (triangles.length === 0) return { message: 'Cette surface n\'a pas encore de triangles' };
+  if (triangles.length === 0) return { message: 'Cette surface n\'a pas encore de triangles', messageCoupes: 'surface sans triangles' };
   const position = etat.connecte && etat.recu ? etat.position : null;
   if (!position) return { message: etat.connecte ? 'En attente de la position…' : 'Récepteur non connecté' };
 
@@ -8492,6 +8838,9 @@ async function supprimerDeLAppareil(id) {
 // Dossiers de projets (0.125.0) : un autre appareil a changé le classement (listes partagées reçues de Drive).
 surChangementListes(() => afficherEcranProjet());
 
+// 0.407.0 (demande n° 37) : une liste d'utilisateurs reçue de Drive est mise à la règle MGO (au démarrage : listes-partagees.js).
+surChangementListes((_l, { depuisDrive } = {}) => { if (depuisDrive) setTimeout(abreviationsAJour, 0); });
+
 function afficherEcranProjet() {
   ecranProjet.afficher(projet, resumes, partage ? { etat: partage.etat, appareil: partage.appareil() } : null);
 }
@@ -8595,6 +8944,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const plan = creerPlan(document.querySelector('#plan'), {
+  quandSurvol: (position, tolerance) => survolMesureRapide(position, tolerance), // 0.415.0 (n° 70)
+  lirePoignees: () => poigneesMesureRapide(), // 0.415.0 (n° 70)
+  quandMessage: (texte) => afficherMessage(texte, 3500), // 0.408.0 (n° 53) : appui long sur Plan, Points, Surface
   dossiersDuProjet: () => lireSousDossiers(projet),
   // Z sous la souris : altitude de la surface choisie dans Implanter (rien si pas de surface ou hors surface).
   altitudeEn: (est, nord) => {
@@ -8992,13 +9344,14 @@ fenetreCoupes = creerFenetreCoupes({
   traceEnCours: () => (contexteOutils ? contexteOutils.traceEnCours() : traceCoupe),
   lectureSeule: () => refuserEnLectureSeule(),
   quandChange: () => modifie(),
+  ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.404.0 : la fenêtre Exporter commune
 });
 
 // 0.371.0 : fenêtre 3D (bouton « 3D » du plan) : ce qui est montré sur le plan, en vraie 3D.
 fenetre3d = creerFenetre3d({
   obtenirParent: () => contexteOutils?.parent ?? document.body,
   obtenirDonnees: () => ({
-    surfaces: surfacesDesOutils().filter((s) => contexteOutils?.idsSurfaces || estMontre(projet, s, 'surface')).map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
+    surfaces: surfacesDesOutils().filter((s) => contexteOutils?.idsSurfaces || estMontre(projet, s, 'surface') || s.type === 'swisstopo') /* 0.414.0 (n° 67) : terrain Swisstopo toujours dans la 3D */.map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
     maquettes: maquettesPourCoupe(projet.plansDxf),
     points: pointsAffiches ?? [],
     plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({ id: p.id, nom: p.nom, lignes: lignesDesPlans([p]) })),
@@ -9014,7 +9367,8 @@ fenetre3d = creerFenetre3d({
   obtenirProjet: () => projet,
   lectureSeule: () => refuserEnLectureSeule(),
   quandChange: () => modifie(),
-  auteur: () => appareilDuJournal().utilisateur || appareilDuJournal().nom || '',
+  auteur: () => abreviationActuelle() || appareilDuJournal().utilisateur || appareilDuJournal().nom || '', // 0.407.0 : l'abréviation (MGO)
+  ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.404.0 : la fenêtre Exporter commune
 });
 
 // --- Mesures (onglet Calculs › Mesures) : longueurs et aires, à part des surfaces et des volumes ---
@@ -9053,91 +9407,119 @@ function calculsReussis() {
     .filter(({ resultat }) => resultat && !resultat.erreurs);
 }
 
-creerEcranExport(moduleExport.zone('plan'), {
-  // « Quoi exporter ? » : volumes, surfaces (par nature), dessins, listes de points ; cochés comme « Afficher ».
-  obtenirGroupes: () => {
-    const surfacesDe = (natures) => projet.surfaces.filter((s) => (estImportee(s) ? natures.includes('importee') : natures.includes(s.nature ?? 'stock'))).map((s) => ({ id: s.id, nom: etiquetteSurface(s), defaut: estAffichee(s.id) }));
-    return [
-      { titre: 'Volumes', elements: projet.calculs.map((c) => ({ id: c.id, nom: nomDuCalcul(c, projet.surfaces), defaut: estAffichee(c.surface1Id) })) },
-      { titre: 'Stocks', elements: surfacesDe(['stock']) },
-      { titre: 'Terrain', elements: surfacesDe(['terrain']) },
-      { titre: 'Terrassement', elements: surfacesDe(['terrassement']) },
-      { titre: 'Surfaces (dessins)', elements: surfacesDe(['surface']) },
-      { titre: 'Surfaces importées', elements: surfacesDe(['importee']) },
-      { titre: 'Dessins', elements: projet.dessins.filter((d) => d.sommets.length > 0).map((d) => ({ id: d.id, nom: d.nom, defaut: estAffichee(d.id) })) },
-      {
-        titre: 'Listes de points',
-        elements: projet.leves.map((l) => ({
-          id: l.id,
-          nom: l.nom,
-          // Levé du récepteur : coché si c'est le levé affiché ; fichier importé : comme « Afficher ».
-          defaut: estLeveDirect(l) ? l.id === projet.leveActifId : estAffichee(l.id),
-        })),
-      },
-    ];
-  },
-  obtenirDonnees: (selection) => {
-    const leves = projet.leves.filter((l) => selection.has(l.id));
-    const choisi = ({ calcul }) => selection.has(calcul.id);
-    const surfaceDe = (id) => projet.surfaces.find((s) => s.id === id);
-    const nom = (calcul) => nomDuCalcul(calcul, projet.surfaces);
-    // Feuille principale du PDF : calculs sur toute la surface 1 ; les calculs limités au
-    // contour d'une surface ont chacun leur feuille.
-    const dansUnContour = ({ calcul }) => !calcul.uneSeule && calcul.zone?.type === 'surface';
-    const principaux = calculsReussis().filter((c) => choisi(c) && !dansUnContour(c));
-    const affichees = projet.surfaces.filter((s) => selection.has(s.id));
-    const creees = affichees.filter((s) => !estImportee(s));
-    return {
-      nomProjet: titreProjet(projet),
-      stocks: principaux.map(({ calcul }) => ({ ...surfaceDe(calcul.surface1Id), nom: nom(calcul), description: descriptionCalcul(calcul, projet.surfaces) })),
-      resultats: principaux.map(({ resultat }) => resultat),
-      comparaisons: calculsReussis()
-        .filter((c) => choisi(c) && dansUnContour(c))
-        .map(({ calcul, resultat }) => ({ nom: nom(calcul), description: descriptionCalcul(calcul, projet.surfaces), resultat })),
-      volumes: projet.calculs.filter((c) => selection.has(c.id)).map((calcul) => ({ nom: nom(calcul), base: texteBase(calcul, projet.surfaces), resultat: resultatsCalculs.get(calcul.id) })),
-      // PDF (0.107.4) : levés cochés qui ne sont dans aucun volume coché (« levé seul ») : contour,
-      // lignes de rupture, triangles et points, sans étiquette de volume.
-      levesSeuls: (() => {
-        const dansUnVolume = new Set(principaux.map(({ calcul }) => calcul.surface1Id));
-        return creees
-          .filter((s) => !dansUnVolume.has(s.id))
-          .map((s) => ({
-            nom: s.nom,
-            contour: s.contour ?? [],
-            lignesRupture: s.lignesRupture ?? [],
-            triangles: trianglesDeSurface(s.id),
-            points: projet.leves.find((l) => l.id === s.leveId)?.points ?? [],
-          }));
-      })(),
-      // DXF et LandXML : les surfaces cochées, avec ou sans volume.
-      dessinSurfaces: {
-        stocks: creees,
-        resultats: creees.map((s) => ({ trianglesDessus: trianglesDeSurface(s.id) })),
-        surfaces: affichees
-          .filter(estImportee)
-          .map((s) => ({ nom: s.nom, triangles: trianglesDeSurface(s.id) }))
-          .filter((s) => s.triangles.length > 0),
-      },
-      points: leves.flatMap((l) => l.points),
-      fichierPoints: leves.map((l) => l.nom).join(', '),
-      // Numéros de parcelles du cadastre importé (calque CADASTRE_PARCELLES visible) : DXF (calque PARCELLES) et PDF.
-      parcelles: parcellesDesPlans(projet.plansDxf ?? []),
-      // Dessins (Calculs › Dessin) cochés : DXF (calque DESSINS) et PDF.
-      dessins: projet.dessins
-        .filter((d) => selection.has(d.id) && d.sommets.length > 0)
-        .map((d) => ({ ferme: estFerme(d), lignes: d.type !== 'points', points: pointsDuDessin(d, projet.dessins) })),
-      // Photos des surfaces cochées (case « Photos » de l'export).
-      // Photo rattachée à un point (0.96.0) : le nom du point devant la légende.
-      photos: affichees.flatMap((s) => (s.photos ?? []).map((photo) => ({ ...photo, surface: s.nom, legende: [photo.point, photo.legende].filter(Boolean).join(' · ') }))),
-      cartouche: cartoucheActif(projet),
-      // Coupes cochées « dans le PDF », avec les profils des surfaces traversées.
-      // 0.370.0 : avec tout ce que montre la fenêtre Coupe (points, maquettes, réseaux, cadastre, profondeur, mesures).
-      coupes: projet.coupes
-        .filter((coupe) => coupe.dansPdf && coupe.debut && coupe.fin)
-        .map((coupe) => fenetreCoupes?.pourPdf(coupe) ?? { ...coupe, profils: profilsDeCoupe(coupe) }),
-    };
-  },
-});
+/**
+ * Éléments de la liste « Quoi ? » de la fenêtre Exporter (0.403.0, voir export/categories-export.js), par catégorie.
+ * Cochés au départ comme le plan (« Afficher ») ; formats : ceux où l'élément existe (sinon grisé).
+ */
+function elementsExport() {
+  const nature = { stock: 'stock', terrain: 'terrain', terrassement: 'terrassement', surface: 'surface dessinée' };
+  const plans = (projet.plansDxf ?? []).filter((p) => !p.pdf?.image);
+  return {
+    fond: [
+      { id: 'fond:photo', nom: 'Photo aérienne swisstopo', detail: 'pâlie, internet', defaut: false, formats: ['pdf'] },
+      { id: 'fond:cadastre', nom: 'Cadastre swisstopo', detail: 'fond de carte, internet', defaut: false, formats: ['pdf'] },
+      ...(parcellesDesPlans(projet.plansDxf ?? []).length ? [{ id: 'fond:parcelles', nom: 'Numéros des parcelles', detail: 'cadastre importé', defaut: true }] : []),
+      ...plans.filter((p) => !p.calage).map((p) => ({ id: p.id, nom: p.nom, detail: p.batiments ? 'bâtiments swisstopo' : p.dao ? 'dessin DAO' : p.recalage?.applique ? 'recalé MN95' : 'plan', defaut: false, formats: ['dxf'], niveau: 'expert', plan: true })),
+    ],
+    // 0.409.0 (demande n° 57) : plans calés (appli Calage) dans leur catégorie, plus dans « Fond du plan ».
+    cales: plans.filter((p) => p.calage).map((p) => ({ id: p.id, nom: p.nom, detail: `calé${p.calage.indice ? ` · indice ${p.calage.indice}` : ''}`, defaut: false, formats: ['dxf'], plan: true })),
+    listes: [
+      ...projet.leves.filter((l) => l.points.length > 0).map((l) => ({
+        id: l.id,
+        nom: l.nom,
+        detail: `${l.points.length} pt${l.points.length > 1 ? 's' : ''}`,
+        // Levé du récepteur : coché si c'est le levé affiché ; fichier importé : comme « Afficher ».
+        defaut: estLeveDirect(l) ? l.id === projet.leveActifId : estAffichee(l.id),
+      })),
+      ...(projet.pointsControle.length ? [{ id: 'controle:points', nom: 'Points de contrôle', detail: `${projet.pointsControle.length} pts`, defaut: false }] : []),
+    ],
+    volumes: [
+      ...projet.calculs.map((c) => {
+        const r = resultatsCalculs.get(c.id);
+        return { id: c.id, nom: nomDuCalcul(c, projet.surfaces), detail: r && !r.erreurs ? 'volume' : 'volume pas calculé', defaut: estAffichee(c.surface1Id), formats: ['pdf', 'csv'] };
+      }),
+      ...projet.surfaces.map((s) => ({ id: s.id, nom: etiquetteSurface(s), detail: estImportee(s) ? 'surface importée' : nature[s.nature ?? 'stock'] ?? 'surface', defaut: estAffichee(s.id), formats: ['pdf', 'dxf', 'landxml'] })),
+    ],
+    dessins: projet.dessins.filter((d) => d.sommets.length > 0).map((d) => ({ id: d.id, nom: d.nom, detail: `${d.sommets.length} sommets`, defaut: estAffichee(d.id) })),
+    controles: projet.controles.length ? [{ id: 'controles', nom: 'Contrôles et refus', detail: `${projet.controles.length} ligne${projet.controles.length > 1 ? 's' : ''}`, defaut: true }] : [],
+    implantations: projet.implantations.length ? [{ id: 'implantations', nom: 'Implantations enregistrées', detail: `${projet.implantations.length} ligne${projet.implantations.length > 1 ? 's' : ''}`, defaut: true }] : [],
+    coupes: projet.coupes.filter((c) => c.debut && c.fin).map((c) => ({ id: c.id, nom: c.nom || 'Coupe', detail: '', defaut: Boolean(c.dansPdf) })),
+    // 0.405.0 (étape 3) : mesures de Calculs, réseaux, métré.
+    longueurs: projet.mesures.map((m) => {
+      const r = resultatsMesures.get(m.id);
+      return { id: m.id, nom: etiquetteMesure(m), detail: r && !r.erreurs ? valeurPrincipale(m, r) : 'pas calculée', defaut: false };
+    }),
+    reseaux: (projet.canalisations ?? []).map((r) => ({ id: r.id, nom: r.nom, detail: `${r.type ?? ''}${r.diametre ? ` Ø ${Math.round(r.diametre * 1000)}` : ''} · ${formaterNombre(longueurReseau(r))} m`, defaut: true })),
+    metre: postesMetreExport().length ? [{ id: 'metre', nom: 'Postes du métré', detail: `${postesMetreExport().length} poste${postesMetreExport().length > 1 ? 's' : ''}`, defaut: true }] : [],
+    // 0.404.0 : un plan de chantier sort avec sa Présentation, depuis Plans de chantier (le plan ouvert).
+    chantier: (projet.plansChantier ?? []).map((p) => ({ id: p.id, nom: p.nom || 'Plan de chantier', detail: '', defaut: false, raison: 'depuis Plans de chantier (plan ouvert)' })),
+    // 0.416.0 (demande n° 77) : mesures rapides enregistrées (« Mesure 1 »…).
+    mesures: (projet.mesuresRapides ?? []).map((m) => elementMesureRapide({ id: m.id, nom: m.nom, points: m.points, fermee: m.fermee !== false, defaut: false })),
+  };
+}
+
+/** Données du plan (PDF, DXF, CSV des volumes, LandXML) pour les éléments cochés (selection : Set des ids). */
+function donneesPlanExport(selection) {
+  const leves = projet.leves.filter((l) => selection.has(l.id));
+  const choisi = ({ calcul }) => selection.has(calcul.id);
+  const surfaceDe = (id) => projet.surfaces.find((s) => s.id === id);
+  const nom = (calcul) => nomDuCalcul(calcul, projet.surfaces);
+  // Feuille principale du PDF : calculs sur toute la surface 1 ; les calculs limités au
+  // contour d'une surface ont chacun leur feuille.
+  const dansUnContour = ({ calcul }) => !calcul.uneSeule && calcul.zone?.type === 'surface';
+  const principaux = calculsReussis().filter((c) => choisi(c) && !dansUnContour(c));
+  const affichees = projet.surfaces.filter((s) => selection.has(s.id));
+  const creees = affichees.filter((s) => !estImportee(s));
+  return {
+    nomProjet: titreProjet(projet),
+    stocks: principaux.map(({ calcul }) => ({ ...surfaceDe(calcul.surface1Id), nom: nom(calcul), description: descriptionCalcul(calcul, projet.surfaces) })),
+    resultats: principaux.map(({ resultat }) => resultat),
+    comparaisons: calculsReussis()
+      .filter((c) => choisi(c) && dansUnContour(c))
+      .map(({ calcul, resultat }) => ({ nom: nom(calcul), description: descriptionCalcul(calcul, projet.surfaces), resultat })),
+    volumes: projet.calculs.filter((c) => selection.has(c.id)).map((calcul) => ({ nom: nom(calcul), base: texteBase(calcul, projet.surfaces), resultat: resultatsCalculs.get(calcul.id) })),
+    // PDF (0.107.4) : levés cochés qui ne sont dans aucun volume coché (« levé seul ») : contour,
+    // lignes de rupture, triangles et points, sans étiquette de volume.
+    levesSeuls: (() => {
+      const dansUnVolume = new Set(principaux.map(({ calcul }) => calcul.surface1Id));
+      return creees
+        .filter((s) => !dansUnVolume.has(s.id))
+        .map((s) => ({
+          nom: s.nom,
+          contour: s.contour ?? [],
+          lignesRupture: s.lignesRupture ?? [],
+          triangles: trianglesDeSurface(s.id),
+          points: projet.leves.find((l) => l.id === s.leveId)?.points ?? [],
+        }));
+    })(),
+    // DXF et LandXML : les surfaces cochées, avec ou sans volume.
+    dessinSurfaces: {
+      stocks: creees,
+      resultats: creees.map((s) => ({ trianglesDessus: trianglesDeSurface(s.id) })),
+      surfaces: affichees
+        .filter(estImportee)
+        .map((s) => ({ nom: s.nom, triangles: trianglesDeSurface(s.id) }))
+        .filter((s) => s.triangles.length > 0),
+    },
+    points: leves.flatMap((l) => l.points),
+    fichierPoints: leves.map((l) => l.nom).join(', '),
+    // Numéros de parcelles du cadastre importé (calque CADASTRE_PARCELLES visible) : DXF (calque PARCELLES) et PDF.
+    parcelles: parcellesDesPlans(projet.plansDxf ?? []),
+    // Dessins (Calculs › Dessin) cochés : DXF (calque DESSINS) et PDF.
+    dessins: projet.dessins
+      .filter((d) => selection.has(d.id) && d.sommets.length > 0)
+      .map((d) => ({ ferme: estFerme(d), lignes: d.type !== 'points', points: pointsDuDessin(d, projet.dessins) })),
+    // Photos des surfaces cochées (case « Photos » de l'export).
+    // Photo rattachée à un point (0.96.0) : le nom du point devant la légende.
+    photos: affichees.flatMap((s) => (s.photos ?? []).map((photo) => ({ ...photo, surface: s.nom, legende: [photo.point, photo.legende].filter(Boolean).join(' · ') }))),
+    cartouche: cartoucheActif(projet),
+    // Coupes cochées « dans le PDF », avec les profils des surfaces traversées.
+    // 0.370.0 : avec tout ce que montre la fenêtre Coupe (points, maquettes, réseaux, cadastre, profondeur, mesures).
+    coupes: projet.coupes
+      .filter((coupe) => selection.has(coupe.id) && coupe.debut && coupe.fin)
+      .map((coupe) => fenetreCoupes?.pourPdf(coupe) ?? { ...coupe, profils: profilsDeCoupe(coupe) }),
+  };
+}
 
 /** État d'une surface sous ses réglages : triangles, surface en plan, problèmes. */
 function decrireSurface(surface) {

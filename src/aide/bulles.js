@@ -1,7 +1,8 @@
 // Bulles d'aide : un bouton « ? » dans l'en-tête active ou désactive l'aide.
 // Aide activée : des petits ronds « ? » apparaissent à côté des éléments importants ;
 // en touchant un rond, sa bulle s'ouvre. Aide désactivée : ronds et bulles sont cachés.
-import { TEXTES_AIDE } from './textes.js';
+import { texteAide } from './textes.js';
+import { estModeBase } from '../reglages/reglages.js';
 
 const CLE_MEMOIRE = 'topo-aide';
 
@@ -40,7 +41,7 @@ export function installerAide(boutonAide) {
 
   /** Ouvre la bulle sous le rond touché, sans dépasser du bord de l'écran. */
   function ouvrir(rond) {
-    fenetre.textContent = TEXTES_AIDE[rond.dataset.aide] ?? '';
+    fenetre.textContent = texteAide(rond.dataset.aide, estModeBase());
     fenetre.hidden = false;
     rondOuvert = rond;
     const cadre = rond.getBoundingClientRect();
