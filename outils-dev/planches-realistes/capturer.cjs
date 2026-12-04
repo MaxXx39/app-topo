@@ -1,5 +1,6 @@
 // Outil pour Claude (pas dans l'appli) : fabrique les planches des modèles « réalistes » en images PNG et en un seul PDF.
 // Il faut le serveur de développement (npm run dev -- --port 5173) et Playwright (préinstallé dans l'environnement cloud).
+// STYLE_PLANCHES="&style=doux&perrin=1" : essai du style doux, aux couleurs du fichier Perrin.
 // Usage : node outils-dev/planches-realistes/capturer.cjs <dossier de sortie> [cle1,cle2…]
 const { chromium } = require('playwright');
 const fs = require('node:fs');
@@ -21,7 +22,7 @@ const path = require('node:path');
     const fichier = path.join(dossier, `planche-${String(numero).padStart(3, '0')}-${nom.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()}.png`);
     if (fs.existsSync(fichier.replace(/\.png$/, '.jpg'))) { images.push(fichier); continue; } // planche déjà faite (reprise après un arrêt)
     // une page par planche : la carte graphique simulée est lente, on évite de tout garder en mémoire
-    await page.goto(`${adresse}?cles=${encodeURIComponent(cle)}`, { timeout: 300000 });
+    await page.goto(`${adresse}?cles=${encodeURIComponent(cle)}${process.env.STYLE_PLANCHES || ''}`, { timeout: 300000 });
     await page.waitForFunction(() => window.pret === true, null, { timeout: 600000 });
     await page.locator('.planche').first().screenshot({ path: fichier, timeout: 300000 });
     await page.locator('.planche').first().screenshot({ path: fichier.replace(/\.png$/, '.jpg'), type: 'jpeg', quality: 88 }); // image légère pour le PDF
