@@ -138,7 +138,7 @@ export async function creerRapport({ comparaison, planches, options, cartouche }
     // Cartouche.
     page.drawLine({ start: { x: 40, y: 40 }, end: { x: W - 40, y: 40 }, thickness: 1.5, color: NUIT });
     page.drawText(texteWinAnsi([cartouche.affaire, cartouche.projet, comparaison.nom].filter(Boolean).join(' - ')), { x: 40, y: 26, size: 8, font: police, color: NUIT });
-    const droite = texteWinAnsi(`Topo - ${cartouche.date} - liste ${k + 1} / ${nbPages}`);
+    const droite = texteWinAnsi(`Topo - ${cartouche.date}${cartouche.dessinePar ? ` - ${cartouche.dessinePar}` : ''} - liste ${k + 1} / ${nbPages}`);
     page.drawText(droite, { x: W - 40 - police.widthOfTextAtSize(droite, 8), y: 26, size: 8, font: police, color: NUIT });
   }
   return pdf.save();

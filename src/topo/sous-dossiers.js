@@ -47,6 +47,16 @@ export function nettoyerSousDossiers(texteOuListe) {
   return noms;
 }
 
+/**
+ * 0.420.0 (demande n° 96) : sous-dossiers propres à l'entreprise, d'après le 1er mot de son nom, en majuscules sans accents :
+ * « Perrin SA » → ['PERRIN1', 'PERRIN2', 'GEOPERRIN'] ; pas de nom → [].
+ */
+export function dossiersEntreprise(nomEntreprise) {
+  const mot = String(nomEntreprise ?? '').trim().split(/[\s\-_,.;/]+/)[0] ?? '';
+  const propre = mot.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 16);
+  return propre ? [`${propre}1`, `${propre}2`, `GEO${propre}`] : [];
+}
+
 /** Sous-dossiers proposés : la liste partagée, sinon ceux de départ ; + ceux déjà utilisés par des éléments du projet. [{ nom, couleur }] */
 export function lireSousDossiers(projet = null, listes = lireListesPartagees()) {
   const propres = nettoyerSousDossiers(listes?.sousDossiers ?? []);
@@ -55,6 +65,13 @@ export function lireSousDossiers(projet = null, listes = lireListesPartagees()) 
   const noms = propres.length > 0 ? propres : depart.length > 0 ? depart : [...SOUS_DOSSIERS_DEPART];
   // 0.272.1 : dossiers créés dans CE projet (jamais envoyés aux autres projets) ; puis ceux déjà utilisés par des éléments.
   for (const nom of [...nettoyerSousDossiers(projet?.sousDossiersPropres ?? []), ...sousDossiersUtilises(projet)]) if (!noms.some((n) => n.toLowerCase() === nom.toLowerCase())) noms.push(nom);
+  // 0.420.0 (demande n° 96) : avec un fichier entreprise, ses dossiers « NOM1 », « NOM2 », « GEONOM » (1er mot du nom) sont
+  // toujours proposés, juste après PIC (sinon à la fin), sans les écrire dans le code ni dans le fichier.
+  const propresEntreprise = dossiersEntreprise(nettoyerEntreprise(listes?.entreprise).nom).filter((d) => !noms.some((n) => n.toLowerCase() === d.toLowerCase()));
+  if (propresEntreprise.length) {
+    const apres = noms.findIndex((n) => n.toLowerCase() === 'pic');
+    noms.splice(apres >= 0 ? apres + 1 : noms.length, 0, ...propresEntreprise);
+  }
   // 0.322.0 : BORDURE (marron) est toujours proposé, même si la liste partagée sur Drive ne l'a pas encore.
   if (!noms.some((n) => n.toLowerCase() === 'bordure')) noms.push('BORDURE');
   // « Autre » toujours en bas de la liste.

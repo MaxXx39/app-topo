@@ -75,14 +75,14 @@ export async function fabriquerExport({ format, selection, categories, conteneur
     const coupesSeules = rienAuPlan ? sources.donneesPlan(new Set(coches('coupes'))).coupes : [];
     if (coupesSeules.length) {
       const { creerPdfCoupes } = await import('./pdf.js');
-      const doc = creerPdfCoupes({ coupes: coupesSeules, cartouche: donnees.cartouche });
+      const doc = creerPdfCoupes({ coupes: coupesSeules, cartouche: { ...donnees.cartouche, dessinePar: lireCartouche(conteneur).dessinePar || donnees.cartouche.dessinePar } });
       if (doc) morceaux.push(doc.output('blob'));
       else avertissements.push('Rien à dessiner dans les coupes (aucune surface, aucun point ni objet traversé).');
     } else if (avecPlan && !rienAuPlan) {
       dire('Préparation du plan…');
       // La bibliothèque PDF n'est chargée qu'au premier export (l'appli démarre plus vite).
       const { creerPdf } = await import('./pdf.js');
-      const calques = { ...lireCalquesPdf(conteneur), photo: selection.has('fond:photo'), cadastre: selection.has('fond:cadastre') };
+      const calques = { ...lireCalquesPdf(conteneur), photo: selection.has('fond:photo'), cadastre: selection.has('fond:cadastre'), dessinerPlans: sources.dessinerPlans?.(selection) };
       const cartouche = lireCartouche(conteneur);
       const { document, echelle, format: papier, orientation, messageFond } = await creerPdf({
         ...donnees,
@@ -100,7 +100,7 @@ export async function fabriquerExport({ format, selection, categories, conteneur
       const avecPhotos = conteneur.querySelector('[data-calque="photos"]')?.checked !== false;
       for (const l of listes()) {
         dire(`Tableau « ${l.titre} »…`);
-        morceaux.push(pdfPoints({ titre: l.titre, points: l.points, roles: l.roles, cartouche: { affaire: donnees.cartouche.affaire ?? '', date: dateSuisse(date) }, photos: avecPhotos && l.photos?.length ? await sources.photosAvecDessins(l.photos) : [] }));
+        morceaux.push(pdfPoints({ titre: l.titre, points: l.points, roles: l.roles, cartouche: { affaire: donnees.cartouche.affaire ?? '', date: dateSuisse(date), dessinePar: lireCartouche(conteneur).dessinePar }, photos: avecPhotos && l.photos?.length ? await sources.photosAvecDessins(l.photos) : [] }));
       }
     }
     if (coches('controles').length) morceaux.push(await sources.pdfControles());
@@ -113,7 +113,7 @@ export async function fabriquerExport({ format, selection, categories, conteneur
       const { document: doc, messageFond } = await creerPdfMesures({
         mesures: lesMesures.mesures,
         points: lesMesures.points,
-        calques: { photo: selection.has('fond:photo'), cadastre: selection.has('fond:cadastre'), photoAttenuee: true },
+        calques: { photo: selection.has('fond:photo'), cadastre: selection.has('fond:cadastre'), photoAttenuee: true, dessinerPlans: sources.dessinerPlans?.(selection) },
         cartouche: { affaire: donnees.cartouche.affaire ?? '', lieu: donnees.cartouche.lieu ?? '', date: dateSuisse(cartouche.date), dessinePar: cartouche.dessinePar, fichierPoints: donnees.fichierPoints },
         ...lireMiseEnPage(conteneur),
       });

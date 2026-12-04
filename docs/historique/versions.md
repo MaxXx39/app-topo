@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.420.0 — Plan DXF en fond des PDF, initiales dans tous les cartouches, dossiers de l'entreprise
+- Demandes du 04.12 (Atelier) : n° 95 (réponse « PDF »), 96 (« Go, avec GEO + nom aussi »), 97.
+- **n° 95** : dans Exporter (PDF), les plans DXF du projet (« Fond du plan », « Plans calés ») peuvent être cochés : ils sont dessinés en image, à 60 %, en fond du plan (levés, volumes, mesures de Calculs : `dessinerPlansPdf` dans `export/pdf.js`, `sources.dessinerPlans`) et du croquis d'une mesure rapide (`fondDuCroquisMesure`). Plan en PDF : mode d'Exporter (Intermédiaire) ; plan en DXF : Expert comme avant. Essai : `tests-ecran/export-fond-dxf.ecran.js`.
+- **n° 96** : avec un fichier entreprise, les sous-dossiers « NOM1 », « NOM2 », « GEONOM » (1er mot du nom de l'entreprise, majuscules sans accents) sont toujours proposés, après PIC, sans doublon (`dossiersEntreprise`, `topo/sous-dossiers.js`). Sans entreprise : rien.
+- **n° 97** : « Dessiné par » = l'abréviation de l'utilisateur aussi dans le PDF des coupes seules, les tableaux de points (Exporter et Gérer), la mesure rapide et le rapport du comparateur de PDF (les autres l'avaient depuis la 0.407.0). Un auteur écrit dans la mise en page du projet passe toujours devant.
+
 ## 0.419.0 — Lever : « Que lèves-tu ? » à la 1re ouverture, carte des projets par utilisateur, main rendue plus vite, même utilisateur
 - Demandes du 04.12 (Atelier, réponses « Go ») : n° 87, 93, 84, 94.
 - **n° 87** : en Intermédiaire et Expert, la 1re ouverture de Lever dans un projet (depuis le lancement de Topo) montre « Que lèves-tu ? » au lieu de reprendre tout seul le dernier levé ; bouton « Continuer « LV-… » » pour le reprendre (`leveChoisiDans`, `leveAReprendre`, action `continuerLeve`). En Base : levé chantier direct (inchangé, n° 48). Essai : `tests-ecran/premier-leve.ecran.js`.

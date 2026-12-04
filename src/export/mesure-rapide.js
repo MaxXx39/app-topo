@@ -87,7 +87,7 @@ export function pdfMesureRapide({ mesure, titre = 'Mesure rapide', cartouche = {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(...COULEURS.gris);
-  doc.text([cartouche.affaire ? `Affaire ${cartouche.affaire}` : null, cartouche.date || null].filter(Boolean).join(' · '), 210 - MARGE, y, { align: 'right' });
+  doc.text([cartouche.affaire ? `Affaire ${cartouche.affaire}` : null, cartouche.date || null, cartouche.dessinePar ? `Dessiné par ${cartouche.dessinePar}` : null].filter(Boolean).join(' · '), 210 - MARGE, y, { align: 'right' });
   doc.setFillColor(...COULEURS.ambre);
   doc.rect(MARGE, y + 2, 24, 0.9, 'F');
   y += 8;

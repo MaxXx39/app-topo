@@ -37,6 +37,7 @@ import { preparerPhoto } from './photos/photo.js';
 import { telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
 import { definirMiseEnPage } from './export/feuille-commune.js';
 import { demanderUtilisateur, demanderDemarrage, majTuileUtilisateur, abreviationActuelle } from './navigation/choix-utilisateur.js';
+import { dessineParRetenu } from './export/cartouche.js';
 import { creerOutilsConstruction } from './plan/outils-construction.js';
 import { versEcran as versEcranVue } from './plan/vue.js';
 import { ouvrirMiseEnPage } from './export/fenetre-mise-en-page.js';
@@ -1876,12 +1877,13 @@ async function fondDuCroquisMesure(mesure, { photo, plans }) {
     }
   }
   if (plans) {
-    const visibles = plansDuProjet().filter((p) => p.visible !== false);
+    // plans : liste des plans à dessiner (0.420.0), ou vrai = ceux affichés
+    const visibles = Array.isArray(plans) ? plans : plansDuProjet().filter((p) => p.visible !== false);
     const vue = { estCentre, nordCentre, echelle: largeur / (zone.estMax - zone.estMin), largeur, hauteur, rotation: 0 };
     const toilePlans = document.createElement('canvas');
     dessinerPlansDxf(toilePlans, visibles, vue, 1);
-    // 0.166.0 : plans DXF à 80 % de transparence (20 % d'opacité).
-    ctx.globalAlpha = 0.2;
+    // 0.166.0 : plans DXF à 80 % de transparence (20 % d'opacité) ; plans cochés dans Exporter (0.420.0) : 60 %.
+    ctx.globalAlpha = Array.isArray(plans) ? 0.6 : 0.2;
     ctx.drawImage(toilePlans, 0, 0);
     ctx.globalAlpha = 1;
   }
@@ -1908,8 +1910,10 @@ function elementMesureRapide({ id, nom, points, fermee, defaut }) {
     fabriquer: {
       pdf: async ({ selection }) => {
         const { pdfMesureRapide } = await import('./export/mesure-rapide.js');
-        const fond = selection.has('fond:photo') ? await fondDuCroquisMesure(mesure, { photo: true, plans: false }) : null;
-        return pdfMesureRapide({ mesure, fond, titre: `${id === 'mesure-rapide:en-cours' ? 'Mesure rapide' : nom} · ${titreProjet(projet)}`, cartouche: { affaire: cartoucheActif(projet).affaire ?? '', date: new Date().toLocaleDateString('fr-CH') } });
+        // 0.420.0 (demande n° 95) : plans DXF cochés aussi en fond du croquis.
+        const plansFond = plansDuProjet().filter((p) => selection.has(p.id));
+        const fond = selection.has('fond:photo') || plansFond.length ? await fondDuCroquisMesure(mesure, { photo: selection.has('fond:photo'), plans: plansFond }) : null;
+        return pdfMesureRapide({ mesure, fond, titre: `${id === 'mesure-rapide:en-cours' ? 'Mesure rapide' : nom} · ${titreProjet(projet)}`, cartouche: { affaire: cartoucheActif(projet).affaire ?? '', date: new Date().toLocaleDateString('fr-CH'), dessinePar: dessineParRetenu() } });
       },
       dxf: async () => (await import('./export/mesure-rapide.js')).dxfMesureRapide(mesure),
     },
@@ -2642,6 +2646,11 @@ const actionsExport = {
     csvControles: () => csvControles(projet.controles),
     csvImplantations: () => csvImplantations(projet.implantations),
     planDxf: (id) => planDxfPourExport(id),
+    // 0.420.0 (demande n° 95) : plans DXF cochés → fond des PDF (fonction de dessin, ou null s'il n'y en a pas).
+    dessinerPlans: (selection) => {
+      const plans = plansDuProjet().filter((p) => selection.has(p.id));
+      return plans.length ? (canvas, vue) => dessinerPlansDxf(canvas, plans, vue, 1) : null;
+    },
     // 0.405.0 : mesures de Calculs (calculées, avec les points de leurs levés), réseaux, métré.
     mesures: (ids) => {
       const mesures = projet.mesures.filter((m) => ids.includes(m.id)).map((mesure) => ({ mesure, resultat: resultatsMesures.get(mesure.id) })).filter(({ resultat }) => resultat && !resultat.erreurs);
@@ -4559,7 +4568,7 @@ function exporterListe(type, id) {
           titre,
           points,
           roles,
-          cartouche: { affaire: cartoucheActif(projet).affaire ?? '', date: new Date().toLocaleDateString('fr-CH') },
+          cartouche: { affaire: cartoucheActif(projet).affaire ?? '', date: new Date().toLocaleDateString('fr-CH'), dessinePar: dessineParRetenu() },
           photos: choix.photos ? await photosAvecDessins(photos) : [],
         });
         return { blob, nom: `${base}.pdf` };
@@ -9449,10 +9458,11 @@ function elementsExport() {
       { id: 'fond:photo', nom: 'Photo aérienne swisstopo', detail: 'pâlie, internet', defaut: false, formats: ['pdf'] },
       { id: 'fond:cadastre', nom: 'Cadastre swisstopo', detail: 'fond de carte, internet', defaut: false, formats: ['pdf'] },
       ...(parcellesDesPlans(projet.plansDxf ?? []).length ? [{ id: 'fond:parcelles', nom: 'Numéros des parcelles', detail: 'cadastre importé', defaut: true }] : []),
-      ...plans.filter((p) => !p.calage).map((p) => ({ id: p.id, nom: p.nom, detail: p.batiments ? 'bâtiments swisstopo' : p.dao ? 'dessin DAO' : p.recalage?.applique ? 'recalé MN95' : 'plan', defaut: false, formats: ['dxf'], niveau: 'expert', plan: true })),
+      // 0.420.0 (demande n° 95) : un plan sort aussi en fond d'un PDF (mode d'Exporter) ; en DXF : Expert, comme avant.
+      ...plans.filter((p) => !p.calage).map((p) => ({ id: p.id, nom: p.nom, detail: p.batiments ? 'bâtiments swisstopo' : p.dao ? 'dessin DAO' : p.recalage?.applique ? 'recalé MN95' : 'plan', defaut: false, formats: aAcces('expert') ? ['pdf', 'dxf'] : ['pdf'], plan: true })),
     ],
     // 0.409.0 (demande n° 57) : plans calés (appli Calage) dans leur catégorie, plus dans « Fond du plan ».
-    cales: plans.filter((p) => p.calage).map((p) => ({ id: p.id, nom: p.nom, detail: `calé${p.calage.indice ? ` · indice ${p.calage.indice}` : ''}`, defaut: false, formats: ['dxf'], plan: true })),
+    cales: plans.filter((p) => p.calage).map((p) => ({ id: p.id, nom: p.nom, detail: `calé${p.calage.indice ? ` · indice ${p.calage.indice}` : ''}`, defaut: false, formats: ['pdf', 'dxf'], plan: true })),
     listes: [
       ...projet.leves.filter((l) => l.points.length > 0).map((l) => ({
         id: l.id,

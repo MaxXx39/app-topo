@@ -342,6 +342,8 @@ function dessinerEcartsPdf(doc, trianglesEcart, versPapier, palier) {
 export async function preparerCadrePlan(doc, projection, choix) {
   let fond = { message: null, sources: [] };
   if (choix.photo || choix.cadastre) fond = await dessinerFondPdf(doc, projection.versTerrain, projection.mmParMetre, choix);
+  // 0.420.0 (demande n° 95) : plans DXF du projet cochés dans Exporter, en fond (au-dessus de la photo, sous le reste).
+  if (choix.dessinerPlans) dessinerPlansPdf(doc, projection, choix.dessinerPlans);
   // Tout ce qui sort du cadre du plan est coupé (utile si l'échelle imposée est trop grande).
   doc.saveGraphicsState();
   doc.rect(CADRE_PLAN.x, CADRE_PLAN.y, CADRE_PLAN.largeur, CADRE_PLAN.hauteur, null);
@@ -689,6 +691,31 @@ function dessinerEtiquettesPdf(doc, points, positions, et) {
  * Renvoie { message, sources } : message (pas de connexion, cadastre remplacé...) ou null,
  * et la mention de la source de chaque fond dessiné.
  */
+/**
+ * Plans DXF en fond d'un PDF (0.420.0, demande n° 95) : dessinés en image (comme à l'écran, à 60 % d'opacité)
+ * dans le cadre du plan. dessiner(canvas, vue) vient de main.js (dessinerPlansDxf des plans cochés).
+ */
+function dessinerPlansPdf(doc, { versTerrain, mmParMetre }, dessiner) {
+  if (typeof document === 'undefined') return;
+  const pixelsParMm = DPI_FOND / 25.4;
+  const largeur = Math.round(CADRE_PLAN.largeur * pixelsParMm);
+  const hauteur = Math.round(CADRE_PLAN.hauteur * pixelsParMm);
+  const centre = versTerrain(CADRE_PLAN.x + CADRE_PLAN.largeur / 2, CADRE_PLAN.y + CADRE_PLAN.hauteur / 2);
+  const plans = document.createElement('canvas');
+  try {
+    dessiner(plans, { estCentre: centre.est, nordCentre: centre.nord, echelle: mmParMetre * pixelsParMm, largeur, hauteur, rotation: 0 });
+    const toile = document.createElement('canvas');
+    toile.width = largeur;
+    toile.height = hauteur;
+    const ctx = toile.getContext('2d');
+    ctx.globalAlpha = 0.6;
+    ctx.drawImage(plans, 0, 0);
+    doc.addImage(toile.toDataURL('image/png'), 'PNG', CADRE_PLAN.x, CADRE_PLAN.y, CADRE_PLAN.largeur, CADRE_PLAN.hauteur);
+  } catch {
+    // Plan refusé par le navigateur (trop grand…) : le PDF sort sans ce fond, le reste est dessiné.
+  }
+}
+
 async function dessinerFondPdf(doc, versTerrain, mmParMetre, choix) {
   if (typeof document === 'undefined') return { message: 'fond non disponible ici', sources: [] };
   const pixelsParMm = DPI_FOND / 25.4;

@@ -27,7 +27,7 @@ export const titreFormat = (format) => (format === 'txt' ? 'TXT' : format === 'c
 export const CATEGORIES_EXPORT = [
   { cle: 'fond', titre: 'Fond du plan', niveau: 'intermediaire', mot: 'plan', formats: { pdf: '', dxf: '' } },
   // 0.409.0 (demande n° 57, Essai 33) : les plans calés (appli Calage) ont leur catégorie, à part des plans du fond.
-  { cle: 'cales', titre: 'Plans calés', niveau: 'intermediaire', mot: 'plan-cale', formats: { dxf: '' } },
+  { cle: 'cales', titre: 'Plans calés', niveau: 'intermediaire', mot: 'plan-cale', formats: { pdf: '', dxf: '' } },
   { cle: 'listes', titre: 'Listes de points', niveau: 'intermediaire', mot: 'points', formats: { pdf: '', dxf: '', csv: '', txt: '' } },
   { cle: 'volumes', titre: 'Volumes et surfaces', niveau: 'intermediaire', mot: 'volumes', formats: { pdf: '', dxf: '', csv: 'expert', landxml: 'expert' } },
   // 0.405.0 (étape 3) : mesures de Calculs (longueurs, aires), réseaux, métré.
