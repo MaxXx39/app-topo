@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.422.0 — Plans de chantier : nouveaux 2D des blocs choisis le 03.12
+- Demande n° 98 (« go, fais les nouveaux 2D ») : les choix faits bloc par bloc sur les planches du 03.12 (`plan2D` des modèles de `vue3d/realiste/`) sont mis dans la bibliothèque livrée.
+- **29 blocs avec le 2D en traits tiré du modèle 3D** (`primitivesDuModele`) : camions benne (vide, plein, enrobé), camion toupie, chargeuse, pelle 20 t, mini-pelle 5 t, pelle sur pneus, palette de parpaings, bobine de câble, silo à ciment ; avec le texte de l'ancien bloc : conteneurs de base vie (bureau, réfectoire, vestiaire, CM, DT, douches, doubles, outils, contenair) et bennes (déchets, tri bois / métal / inertes / plâtre, recyclage). Les blocs déjà posés sur les plans prennent le nouveau dessin. Les autres gardent leur 2D.
+- Outil `outils-dev/nouveaux-2d.mjs` (+ `charger-json.mjs` pour lancer avec node) : refait les 29 à partir des modèles (même résultat à chaque fois). **Tourelle** des pelles : primitives à la fin, `pivote.depuis` + centre = celui du modèle 3D (groupe `userData.tourelle`). **Couleurs** : engins tirés en jaune `#f5c518`, jaunes et orangés ombrés ramenés aux couleurs que le fichier entreprise sait changer. **Boîte** = vraies dimensions du bloc (le dessin peut dépasser de quelques cm : gouttières, marches).
+- Pas encore fait : grues « les deux » (deux blocs, l'un avec le nouveau 2D) ; base-vie à étage (objet composé). Bibliothèque : +78 Ko compressés.
+- Essai : `tests-ecran/nouveaux-2d.ecran.js` ; tests `symboles-chantier.test.js`.
+
 ## 0.421.0 — Démolir un bâtiment swisstopo, 3D d'un seul stock, zones drapées sur le terrain en 3D
 - Demandes de l'Atelier : n° 79 (Expert), 85 (mode de Calculs), 83 (mode de Plans de chantier).
 - **n° 79** : menu du plan « Bâtiments » (Projet › Plans) : « Démolir un bâtiment » (Expert), puis toucher le bâtiment sur le plan et confirmer : il disparaît du plan 2D et de la maquette 3D (`topo/demolition.js` : `batimentADemolir`, `demolirBatiment`). Gardé à part (`plan.demolis`) : « Remettre (n) » les fait revenir (`remettreBatiments`). Sa clé reste dans `clesBatiments` (une nouvelle zone téléchargée ne le rajoute pas). Essai : `tests-ecran/demolir-batiment.ecran.js`.

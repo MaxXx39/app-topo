@@ -438,12 +438,12 @@ describe('0.292.0 : texte unique, échelle d\'un bloc, tas de stock, nouvelles l
   it('anciens symboles retouchés : benne recyclage jaune avec logo vert, bennes de tri, dumper vide de la couleur des côtés', () => {
     const r = nom('Benne recyclage');
     expect(r.primitives.some((p) => p.g === 't')).toBe(false);
-    expect(r.primitives.filter((p) => p.k === '#1f9d55').length).toBeGreaterThanOrEqual(6);
+    expect(r.plan2D).toBe('nouveau'); // 0.422.0 (n° 98) : nouveau 2D tiré du modèle 3D (logo bleu de la planche du 03.12)
     expect(r.largeur).toBeCloseTo(nom('Benne à déchets').largeur, 2);
     for (const n of ['bois', 'métal', 'inertes', 'plâtre']) expect(nom(`Benne de tri – ${n}`).primitives.some((p) => p.g === 't')).toBe(true);
     const vide = nom('Dumper Vide').primitives[5];
     expect(vide.k).toBe(nom('Dumper Vide').primitives[1].k);
-    expect(nom('Camion Benne Plein').primitives.filter((p) => p.mat === 'gravats').length).toBeGreaterThan(10);
+    expect(nom('Camion Benne Plein').primitives.some((p) => p.g === 'h' && p.k === '#7c6a58')).toBe(true); // 0.422.0 : terre du modèle 3D
     expect(nom('Interdiction de parquer').cle).toBe('base:2.50interdictiondeparquer');
   });
   it('portail refait, 2 balises, 4 signaux de circulation alternée, trilattes + panneau 2 fois plus grand', () => {
@@ -813,5 +813,27 @@ describe('retours du 23.11 (7e lot)', () => {
     expect(FORMATS_FEUILLE.map(([c]) => c)).toContain('a2');
     const m = miseEnPageFeuille('a2', 'paysage', 0);
     expect(m.page.largeur).toBe(594);
+  });
+});
+
+describe('0.422.0 (n° 98) : nouveaux 2D tirés des modèles 3D, choisis le 03.12', () => {
+  const nom = (n) => BIB.find((s) => s.nom === n);
+  it('les blocs choisis ont le nouveau 2D, les autres gardent le leur', () => {
+    for (const n of ['Pelle Chenille 20T', 'Camion Benne Vide', 'Base Vie Bureau', 'Benne de tri – bois', 'Silo à ciment']) expect(nom(n).plan2D).toBe('nouveau');
+    for (const n of ['Dumper Vide', 'Voiture Grise', 'Camion toupie (goulotte dépliée)', 'Cône']) expect(nom(n).plan2D).toBeUndefined();
+  });
+  it('texte gardé sur les conteneurs et bennes de tri ; boîte = vraies dimensions du bloc', () => {
+    expect(nom('Base Vie Bureau').primitives.some((p) => p.g === 't' && p.t === 'Bureau')).toBe(true);
+    expect(nom('Base Vie Bureau').boite[0]).toBeCloseTo(-3.02, 2);
+  });
+  it('la tourelle des pelles reste à la fin et tourne autour du centre du modèle 3D', () => {
+    const p = nom('Pelle Chenille 20T');
+    expect(p.pivote.depuis).toBeGreaterThan(10);
+    expect(p.pivote.depuis).toBeLessThan(p.primitives.length);
+    expect(p.pivote.centre[1]).toBeCloseTo(1.96, 2);
+  });
+  it('jaunes des engins = ceux que le fichier entreprise sait changer', () => {
+    expect(nom('Pelle Chenille 20T').primitives.some((p) => p.k === '#f5c518')).toBe(true);
+    expect(nom('Benne à déchets').primitives.some((p) => p.k === '#f2a20c')).toBe(true);
   });
 });

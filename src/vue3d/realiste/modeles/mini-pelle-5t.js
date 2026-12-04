@@ -46,6 +46,7 @@ function creer({ couleur = couleurEngins(), tourelle = 0, brasDeplie = false } =
 
   // ---------------------------------------------------------------- tourelle (origine : centre de rotation, dessus des chenilles)
   const haut = groupe(g, 0, 0.62, ZP);
+  haut.userData.tourelle = true; // le nouveau 2D garde la tourelle à part (elle tourne sur le plan)
   haut.rotation.y = (Number(tourelle) || 0) * Math.PI / 180; // tourelle tournée comme sur le plan
   const L = 0.9; // demi-largeur
   // plateau, contrepoids arrondi (gris), capot arrière (jaune)
