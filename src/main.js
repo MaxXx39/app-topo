@@ -8603,7 +8603,7 @@ if (recepteurDisponible()) {
     const tablette = !etat.connecte && positionTablette ? { est: positionTablette.est, nord: positionTablette.nord, prete: false, tablette: true, precision: positionTablette.precision, azimut: null } : null;
     suivreCoupeIfcAuRecepteur();
     plan.afficherPosition(position ? { est: position.est, nord: position.nord, prete: Boolean(etat.inclinaisonPrete), azimut: orientation.azimut, coupes: traits, vers, cotesLigne: cotes, delta: decale } : tablette);
-  }, () => terrain.mode === 'lame'); // 0.384.0 : en Guidage, pas d'AUTONOME au-delà de 3,5 cm (voir etatPourGuidage)
+  });
   // GPS de la tablette : gardé ici, montré avec l'état suivant du RX2 (5 fois par seconde).
   ecouterPositionTablette((position) => {
     positionTablette = position && Number.isFinite(position.est) && Number.isFinite(position.nord) ? position : null;

@@ -1,3 +1,4 @@
+// 0.418.0 (demande du 04.12) : RÈGLE DÉSACTIVÉE (plus appelée par android/pont.js), gardée avec ses tests pour pouvoir la remettre.
 // Seuil de précision (0.322.0, demande du 26.11) : si la précision horizontale OU verticale du récepteur dépasse 3,5 cm,
 // la position n'est plus considérée comme FIXE : l'appli la traite comme AUTONOME (affichage rouge, prise de point refusée
 // partout, comme pour les corrections trop anciennes). La précision vient du message GST (null si le récepteur n'en envoie pas :

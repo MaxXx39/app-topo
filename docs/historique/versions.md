@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.418.0 — Règle des 3,5 cm désactivée (récepteur)
+- Demande du 04.12 (« désactive tout de suite tout ce qu'on a changé récemment ») : avec un RS4 et un RX2, l'appli affichait AUTONOME alors que le récepteur était fixe avec des corrections à jour. Cause : la règle de la 0.322.0 (précision H ou V > 3,5 cm = AUTONOME et prise de point refusée) ; les récepteurs annonçaient H 0.125 / V 0.200 (RS4) et 1.000 m fixe (RX2, valeur de remplissage du message GST ; position stable au mm dans le journal).
+- `android/pont.js` : `ecouterRecepteur` transmet l'état du récepteur tel quel (plus d'`appliquerSeuilPrecision`, plus d'`etatPourGuidage` du Guidage 0.384.0). La précision H / V reste affichée. `topo/seuil-precision.js` et ses tests sont gardés (non branchés) pour pouvoir remettre une règle plus tard.
+- Rien d'autre n'avait changé côté récepteur / NTRIP depuis le 18.11 (vérifié dans git).
+
 ## 0.417.0 — Modèles 3D réalistes dans la fenêtre 3D (choix Simples / Réalistes), onglet « 3D » des blocs et des lignes
 - Demandes du 04.12, accord « C'est OK pour moi » + « garde bien les deux modes 3D d'avant et tes nouveaux réalistes, qu'on puisse choisir au cas où ça rame ». Fusion de la branche de l'autre conversation (0.385.0 → 0.416.0) avant de coder.
 - **Fenêtre 3D › Affichage › « Modèles du chantier »** : `Simples (rapide)` = les modèles d'avant (`vue3d/modeles/`), `Réalistes` = `vue3d/realiste/`. Réglage par appareil (`topo-vue3d.modeles`) ; sans choix : Réalistes sur PC, Simples sur tablette / téléphone (fenêtre en plein écran). Les vues 3D enregistrées ne changent pas ce choix.
