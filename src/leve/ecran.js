@@ -152,6 +152,9 @@ export function creerEcranLeve(conteneur, actions) {
   let reglagesCoupesOuverts = false; // roue ⚙ des coupes d'Implanter › Surface (0.144.0)
   const elementsOuverts = new Set(); // lignes du levé dépliées en bas de Lever ('contour', 'ligne-2', 'isoles')
   let accrochesChoisies = false; // flèche de la barre d'accroche : les noms sous les dessins
+  // 0.425.0 (demande n° 90) : Topo Tablette Windows : plan agrandi pendant qu'on touche un point ou une ligne (bande
+  // d'accroches à gauche) ; « ✕ Fini » le referme jusqu'au prochain choix.
+  let planAgrandiFerme = false;
   // 0.167.0 : en Base les noms des accroches restent affichés, sans flèche pour les replier.
   const accrochesOuvertes = () => estModeBase() || accrochesChoisies;
   let gestionControleOuverte = false; // mode Contrôler : roue ⚙ (après le code de sécurité)
@@ -237,6 +240,11 @@ export function creerEcranLeve(conteneur, actions) {
     }
     if (action === 'ouvrirListePoints') {
       ouvrirListePoints({ groupes: actions.groupesPoints(), choisir: (nom) => actions.trouverPoint(nom) });
+      return;
+    }
+    if (action === 'finiPlanAgrandi') {
+      planAgrandiFerme = true;
+      dessiner();
       return;
     }
     if (action === 'basculerAccroches') {
@@ -585,16 +593,18 @@ export function creerEcranLeve(conteneur, actions) {
     const choixImplantation = bandeauImplantation();
     // Rien de choisi : on le rappelle bien en vue (après « ← », on ne savait plus quoi faire).
     const imp = donnees.implanter;
+    // Un point ou une ligne est choisi : le prochain choix agrandira de nouveau le plan (n° 90).
+    if ((reglages.implantation === 'point' && imp.choix) || (['ligne', 'talus'].includes(reglages.implantation) && (imp.pointsLigne.length > 0 || imp.ligneAValider))) planAgrandiFerme = false;
     if (reglages.implantation === 'point') {
-      const invite = imp.choix ? '' : invitation('Touche un point sur le plan');
+      const invite = imp.choix ? '' : invitation('Touche un point sur le plan', true);
       return choixImplantation + barreAccroche() + invite + implanterPoint();
     }
     if (reglages.implantation === 'ligne') {
-      const invite = imp.pointsLigne.length > 0 || imp.ligneAValider ? '' : invitation('Touche une ligne sur le plan');
+      const invite = imp.pointsLigne.length > 0 || imp.ligneAValider ? '' : invitation('Touche une ligne sur le plan', true);
       return choixImplantation + barreAccroche() + invite + implanterLigne();
     }
     if (reglages.implantation === 'talus') {
-      const invite = imp.pointsLigne.length > 0 || imp.ligneAValider ? '' : invitation('Touche la ligne du talus sur le plan');
+      const invite = imp.pointsLigne.length > 0 || imp.ligneAValider ? '' : invitation('Touche la ligne du talus sur le plan', true);
       return choixImplantation + barreAccroche() + invite + implanterLigne() + mesTalus() + talusDesSurfaces();
     }
     if (reglages.implantation === 'altitude') {
@@ -652,10 +662,13 @@ export function creerEcranLeve(conteneur, actions) {
   }
 
   /** Bandeau sarcelle : ce qu'il faut faire maintenant (flèche vers le plan) ; 0.152.0 : une seule ligne courte. */
-  function invitation(titre) {
-    return `<div class="invite-choix invite-courte" role="status">
+  function invitation(titre, selection = false) {
+    // 0.425.0 (n° 90) : choix sur le plan dans Topo Tablette Windows : le plan s'agrandit (voir style.css, .invite-selection-plan).
+    const agrandi = selection && estDansAppliWindows() && !planAgrandiFerme;
+    return `<div class="invite-choix invite-courte ${agrandi ? 'invite-selection-plan' : ''}" role="status">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6" /></svg>
       <strong>${titre}</strong>
+      ${agrandi ? '<button type="button" class="bouton-fini-selection" data-action="finiPlanAgrandi">✕ Fini</button>' : ''}
     </div>`;
   }
 

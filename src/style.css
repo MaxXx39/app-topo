@@ -16199,3 +16199,53 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
   .ecran-reseaux .svg-coupe-reseau { max-width: 100%; height: auto; }
   .ecran-reseaux .liste-reseaux .ligne-reseau { flex-wrap: wrap; }
 }
+
+/* 0.425.0 (demande n° 90, variante A de la planche n° 90) : Topo Tablette Windows (paysage), Implanter : pendant qu'on touche
+   un point ou une ligne sur le plan, le plan prend presque tout l'écran ; les accroches passent dans une bande verte à gauche ;
+   le bandeau « Touche … » et « ✕ Fini » flottent en haut du plan. Revient tout seul dès que le point ou la ligne est choisi. */
+.bouton-fini-selection { display: none; }
+@media (min-width: 900px) {
+  body.appli-windows:has(.colonne-gauche .invite-selection-plan) { --largeur-panneau: 108px; }
+  body.appli-windows:has(.colonne-gauche .invite-selection-plan) .onglets { display: none; }
+  body.appli-windows:has(.colonne-gauche .invite-selection-plan) .colonne-gauche { visibility: hidden; overflow: hidden; }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche {
+    visibility: visible;
+    position: fixed;
+    z-index: 20;
+    left: 8px;
+    top: calc(var(--hauteur-entete) + 16px);
+    bottom: calc(var(--hauteur-bande, 0px) + 16px);
+    width: 96px;
+    padding: 8px;
+    border-radius: 12px;
+    background: #0f766e;
+    overflow-y: auto;
+  }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .accroches { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; background: transparent; padding: 0; }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .bouton-accroche { width: 100%; min-width: 0; height: 60px; flex: none; }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .mot-accroche { display: block; }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche :is(.bouton-deplier-accroches, .separateur-accroche) { display: none; }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .bouton-outil-accroche { width: 100%; min-width: 0; }
+  body.appli-windows .colonne-gauche .invite-selection-plan {
+    visibility: visible;
+    position: fixed;
+    z-index: 20;
+    top: calc(var(--hauteur-entete) + 88px);
+    left: calc(50% + 62px);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 60vw;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  }
+  body.appli-windows .colonne-gauche .invite-selection-plan .bouton-fini-selection {
+    display: inline-flex;
+    margin-left: 12px;
+    padding: 4px 12px;
+    border: 1px solid #0f766e;
+    border-radius: 8px;
+    background: #fff;
+    color: #134e4a;
+    font-weight: 800;
+    font-size: 1rem;
+  }
+}

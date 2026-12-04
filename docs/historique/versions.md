@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.425.0 — Topo Tablette Windows : plan agrandi pendant le choix d'un point ou d'une ligne (demande n° 90)
+
+- Variante A de la planche n° 90 : dans Implanter (Point, Ligne, Talus), tant que rien n'est choisi, le plan prend presque tout l'écran ; les accroches passent dans une bande verte à gauche (dessin + mot) ; le bandeau « Touche … sur le plan » et « ✕ Fini » flottent en haut du plan. Le panneau revient tout seul dès que le point ou la ligne est choisi, ou avec « ✕ Fini » (jusqu'au prochain choix). Seulement Topo Tablette Windows (et Topo Bureau), tous les modes ; Topo Android ne change pas.
+- Code : `invitation(titre, true)` + `planAgrandiFerme` (`leve/ecran.js`), CSS `body.appli-windows:has(.invite-selection-plan)` (`--largeur-panneau: 108px`).
+- Essai d'écran `plan-agrandi-windows.ecran.js`.
+
 ## 0.424.0 — Épaisseur des lignes des plans DXF (demande n° 89)
 
 - **Réglages › Affichage › « Lignes des plans DXF »** : Fin (1 px, comme avant) / Moyen (1,6 px) / Large (2,3 px), comme sur la planche n° 89 validée (« Go comme ça »). Tous les modes, réglage de l'appareil (`topo-reglages.epaisseurDxf`, `EPAISSEURS_DXF`, `epaisseurDxf()` dans `reglages/reglages.js`).
