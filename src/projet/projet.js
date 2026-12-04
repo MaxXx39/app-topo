@@ -33,6 +33,7 @@
 //                                   // Calculs › Dessin (voir topo/dessin.js)
 //   archives: [{ id, type, nom, archiveLe, contenu }],  // éléments archivés (voir projet/archives.js)
 //   canalisations: [{ id, type, nom, diametre (m, ext.), sommets: [{ est, nord, fe }], tranchee, surfaceId, source }],  // réseaux (voir topo/reseau.js)
+//   trancheesCommunes: [{ id, nom, reseaux: [ids], marge, lit, talus }],  // fouilles en escalier de plusieurs réseaux (0.427.0)
 // }
 // Une surface créée à partir de points appartient à un levé : ses noms de points renvoient
 // aux points de ce levé. De même pour une mesure.
@@ -89,6 +90,7 @@ export function creerProjet(nom = '') {
     constructionsPlateformes: [],   // lignes de construction 2D des Plateformes [[e1, n1, e2, n2]]
     couleursListes: {},
     canalisations: [],              // réseaux (0.235.0, application Réseaux) : voir topo/reseau.js
+    trancheesCommunes: [],          // tranchées communes en escalier (0.427.0, demande n° 76) : voir topo/reseau.js
     plansChantier: [],              // plans de chantier (0.286.0) : voir topo/plan-chantier.js
     symboles: [],                   // symboles importés d'un DXF de blocs (0.289.0, plans de chantier) : voir topo/symboles.js
   };
@@ -215,6 +217,7 @@ export function completerProjet(projet) {
   // 0.251.0 : le « type » d'un plan DXF devient un sous-dossier du même nom.
   typesVersSousDossiers(complet);
   complet.canalisations ??= []; // réseaux (0.235.0) ; « reseaux » = ancien Recollement, retiré
+  complet.trancheesCommunes ??= []; // 0.427.0 (n° 76)
   // Surfaces importées : plus de nature depuis 0.90.0 (celle des anciennes est retirée).
   complet.surfaces = (complet.surfaces ?? []).map((surface) => {
     if (!estImportee(surface)) return { nature: 'stock', ...surface };

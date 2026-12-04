@@ -16259,3 +16259,11 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 .titre-distance-ligne { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .valeur-distance-ligne { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 body.theme-sombre .ligne-suivie-surface.choisie { background: #431407; color: #fed7aa; }
+
+/* 0.427.0 (demande n° 76) : Réseaux › Voir : tranchée commune en escalier. */
+.cadre-commune { border-left: 4px solid #b45309; }
+.volume-commune { margin: 6px 0; font-size: 1.05rem; }
+.volume-commune strong { color: #b45309; font-size: 1.25rem; }
+.actions-commune { margin: 4px 0 8px; }
+.svg-coupe-reseau .tranchee-commune-coupe { fill: rgba(180, 83, 9, 0.22); stroke-dasharray: none; }
+.svg-coupe-reseau .fond-commune-coupe { stroke-dasharray: none; stroke-width: 2.5; }

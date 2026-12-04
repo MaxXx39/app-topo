@@ -29,16 +29,20 @@ function cadre({ x0, x1, z0, z1, largeur, hauteur, marge = 12, exageration = 1 }
  * { x, z }) ; options : { largeur, hauteur }.
  * Renvoie le SVG (texte).
  */
-export function svgCoupeEnTravers({ coupe, terrain = [], terrainEn = null, ifc = [], largeur = 720, hauteur = 320 }) {
+export function svgCoupeEnTravers({ coupe, terrain = [], terrainEn = null, ifc = [], commune = null, largeur = 720, hauteur = 320 }) {
   if (!coupe) return '';
   const largeurCoupe = 2 * coupe.demiLargeur;
-  const formes = coupe.tuyaux.filter((t) => t.reseau.tranchee).map((t) => ({ t, forme: formeTranchee(t.x, t.fe, t.reseau.tranchee, terrainEn) }));
+  // 0.427.0 (n° 76) : commune = { forme [{ x, z }], ids (réseaux de la tranchée commune) } : leurs tranchées seules ne sont pas dessinées.
+  const dansCommune = (t) => Boolean(commune?.forme) && commune.ids.includes(t.reseau.id);
+  const formes = coupe.tuyaux.filter((t) => t.reseau.tranchee && !dansCommune(t)).map((t) => ({ t, forme: formeTranchee(t.x, t.fe, t.reseau.tranchee, terrainEn) }));
+  const formeCommune = commune?.forme ?? [];
   const zs = [
     ...coupe.tuyaux.flatMap((t) => [t.fe, t.fe + (t.diametre ?? t.reseau.diametre)]),
     ...formes.flatMap(({ forme }) => forme.map((p) => p.z)),
+    ...formeCommune.map((p) => p.z),
     ...terrain.map((p) => p.z),
   ];
-  const xs = [0, largeurCoupe, ...formes.flatMap(({ forme }) => forme.map((p) => p.x))];
+  const xs = [0, largeurCoupe, ...formes.flatMap(({ forme }) => forme.map((p) => p.x)), ...formeCommune.map((p) => p.x)];
   const z0 = Math.min(...zs, ...formes.map(({ t }) => t.fe - t.reseau.tranchee.hauteur)) - 0.3;
   const z1 = Math.max(...zs) + 0.3;
   const x0 = Math.min(...xs);
@@ -51,6 +55,10 @@ export function svgCoupeEnTravers({ coupe, terrain = [], terrainEn = null, ifc =
   // Tranchées d'abord (sous les tuyaux).
   for (const { t, forme } of formes) {
     s += `<polygon class="tranchee-coupe" points="${pts(forme)}" data-reseau="${echapper(t.reseau.id)}" />`;
+  }
+  if (formeCommune.length > 2) {
+    s += `<polygon class="tranchee-coupe tranchee-commune-coupe" points="${pts(formeCommune)}" />`;
+    s += `<polyline class="fond-tranchee-coupe fond-commune-coupe" points="${pts(formeCommune.slice(1, -1))}" />`;
   }
   if (terrain.length > 1) s += `<polyline class="terrain-coupe" points="${pts(terrain)}" />`;
   // La ligne de la canne : au milieu, celle du réseau choisi.

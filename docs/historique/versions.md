@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.427.0 — Réseaux : tranchée commune en escalier et volume de fouille (demande n° 76)
+
+- Réseaux › Voir (Expert) : « ＋ Tranchée commune » : cocher les autres réseaux de la même fouille, taper la place entre chaque tuyau et le bord de sa marche (tapée à chaque fois, pas de valeur par défaut, réponse du 04.12), le lit sous le FE et le talus des bords (vide = droits). Fond en escalier : chaque tuyau sur sa marche (FE − lit) ; marches qui se recouvrent = la plus basse ; entre deux marches séparées = la plus haute des deux (à faire valider). Volume de fouille : coupes en travers tous les 50 cm le long du 1er réseau, jusqu'à sa surface de référence (aire moyenne × longueur). Coupe en travers : un seul polygone en escalier à la place des tranchées seules. « Supprimer la tranchée commune » (les réseaux restent) ; supprimer un réseau le retire de sa tranchée commune.
+- Données : `projet.trancheesCommunes` [{ id, nom (TC-1…), reseaux, marge, lit, talus }]. Code : `marchesTrancheeCommune`, `formeTrancheeCommune`, `aireTrancheeCommune`, `volumeTrancheeCommune`, `erreurTrancheeCommune`, `trancheeCommuneDe` (`topo/reseau.js`), `htmlCommune` (`reseaux/ecran.js`), option `commune` de `svgCoupeEnTravers`.
+- Pas encore : contour de la tranchée commune sur le plan, implanter ses bords.
+- Tests `tranchee-commune.test.js` (cas fait à la main : 95.700 m³), essai d'écran `tranchee-commune.ecran.js`.
+
 ## 0.426.0 — Implanter › Surface : suivre une ligne (demande n° 88)
 
 - Variante A de la planche n° 88, dès Intermédiaire : bouton « Suivre une ligne » sous Monter / Descendre, puis toucher la ligne sur le plan (côté de dessin, ligne d'un levé ou ligne DXF entière, comme Implanter › Ligne). La ligne passe en orange épais sur le plan (toujours nette) ; « Ligne suivie : BORDURE (DXF) » + « ✕ Retirer » ; bandeau orange « Distance BORDURE (DXF) ← 2.000 m » : distance en plan au point le plus proche de la ligne (sans la prolonger), flèche ← / → = côté où est la ligne selon la direction de marche (sans direction : pas de flèche). Topo Tablette Windows : le plan s'agrandit pendant le choix (comme n° 90).

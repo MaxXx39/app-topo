@@ -5,7 +5,7 @@ import { svgCoupeEnTravers, svgCoupeAxe } from './coupe-svg.js';
 import { nouveauReseau, erreurReseau, coupeEnTravers, croisementsSurAxe, longueurReseau, ligneAImplanterDuReseau, TYPES_RESEAU, fesDuTrace, nomProposeReseau, lireNomCalque, tronconsDeLignes, typesDuProjet, coupeAuToucher, abscissesDesSommets } from '../topo/reseau.js';
 import { tableauPoints } from './ecran.js';
 import { profilSurface } from '../topo/coupe.js';
-import { champsDuReseau, nettoyerTypesReseau } from '../topo/reseau.js';
+import { champsDuReseau, nettoyerTypesReseau, trancheeCommuneDe, formeTrancheeCommune, volumeTrancheeCommune, erreurTrancheeCommune } from '../topo/reseau.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 import { demanderCode } from '../outils/code.js';
 
@@ -45,6 +45,43 @@ export function creerReseaux(deps) {
     return projet.canalisations;
   };
   const choisi = () => liste().find((r) => r.id === etat.selectionId) ?? liste()[0] ?? null;
+  // 0.427.0 (n° 76) : tranchées communes en escalier (plusieurs réseaux dans la même fouille).
+  const communes = () => {
+    const projet = deps.projet();
+    projet.trancheesCommunes ??= [];
+    return projet.trancheesCommunes;
+  };
+
+  /** Ce que la page « Voir » montre de la tranchée commune du réseau choisi : { commune, noms, volume | erreur } ou null. */
+  function infoCommune(r) {
+    const c = r ? trancheeCommuneDe(communes(), r.id) : null;
+    if (!c) return null;
+    const axe = liste().find((x) => x.id === c.reseaux[0]);
+    const v = volumeTrancheeCommune(liste(), c, axe?.surfaceId ? deps.altitudeDe(axe.surfaceId) : null);
+    return { commune: c, noms: c.reseaux.map((id) => liste().find((x) => x.id === id)?.nom ?? '?'), ...v };
+  }
+
+  /** « Enreg. » du formulaire de tranchée commune. */
+  function enregistrerCommune() {
+    const r = choisi();
+    const f = etat.commune;
+    if (!r || !f) return;
+    const nomsPris = new Set(communes().map((c) => c.nom));
+    let n = 1;
+    while (nomsPris.has(`TC-${n}`)) n++;
+    const talus = nombreTape(f.talus);
+    const commune = { id: globalThis.crypto?.randomUUID?.() ?? `tc-${Date.now()}`, nom: `TC-${n}`, reseaux: [r.id, ...f.autres], marge: nombreTape(f.marge), lit: nombreTape(f.lit), talus: talus ?? 0 };
+    const erreur = erreurTrancheeCommune(commune);
+    if (erreur) {
+      deps.message(erreur, 4000);
+      return;
+    }
+    communes().push(commune);
+    etat.commune = null;
+    deps.modifie();
+    deps.message(`Tranchée commune « ${commune.nom} » enregistrée`, 2500);
+    afficher();
+  }
   /** Types proposés : ceux de départ + ceux créés dans ce projet (projet.typesReseau, 0.414.0). */
   // 0.423.0 (n° 13) : + ceux partagés par Drive (listes partagées, partie « typesReseau »), pour tous les projets.
   const types = () => typesDuProjet(deps.projet().typesReseau ?? [], lireListesPartagees().typesReseau ?? []);
@@ -79,8 +116,12 @@ export function creerReseaux(deps) {
       const t = x / (2 * coupe.demiLargeur);
       return deps.altitudeDe(r.surfaceId)?.(coupe.debut.est + (coupe.fin.est - coupe.debut.est) * t, coupe.debut.nord + (coupe.fin.nord - coupe.debut.nord) * t) ?? null;
     }) : null;
+    // 0.427.0 (n° 76) : fouille en escalier des réseaux de la tranchée commune.
+    const tc = trancheeCommuneDe(communes(), r.id);
+    const dedans = tc ? coupe.tuyaux.filter((t) => tc.reseaux.includes(t.reseau.id)) : [];
+    const commune = tc ? { ids: tc.reseaux, forme: formeTrancheeCommune(dedans.map((t) => ({ x: t.x, fe: t.fe, diametre: t.diametre ?? t.reseau.diametre })), tc, terrainEn) } : null;
     return {
-      coupeSvg: svgCoupeEnTravers({ coupe, terrain: profilTerrain(r.surfaceId, coupe.debut, coupe.fin), terrainEn, ifc: deps.ifcSurCoupe?.(coupe.debut, coupe.fin) ?? [] }),
+      coupeSvg: svgCoupeEnTravers({ coupe, terrain: profilTerrain(r.surfaceId, coupe.debut, coupe.fin), terrainEn, ifc: deps.ifcSurCoupe?.(coupe.debut, coupe.fin) ?? [], commune }),
       exageration: 1,
       ligne: { debut: coupe.debut, fin: coupe.fin },
     };
@@ -94,6 +135,8 @@ export function creerReseaux(deps) {
     conteneur.innerHTML = htmlReseaux({
       vue: etat.vue, brouillon: etat.brouillon, surfaces: deps.surfaces(), types: types(), nouveauType: etat.nouveauType, reseaux: liste(), selectionId: choisi()?.id ?? null,
       abscisse: etat.abscisse, coupe: etat.coupe, cible: etat.cible, altitude: etat.altitude, afficher: etat.afficher, coupeSvg, exageration,
+      commune: etat.vue === 'voir' ? infoCommune(choisi()) : null, formCommune: etat.commune,
+      libres: liste().filter((x) => x.id !== choisi()?.id && !trancheeCommuneDe(communes(), x.id)),
     });
     deps.majPlan();
     deps.apresAffichage?.(); // 0.242.0 : la bande du bas (« Enregistrer le réseau ») suit la page
@@ -403,7 +446,7 @@ export function creerReseaux(deps) {
       case 'enlever-point-reseau': b.sommets.pop(); break;
       case 'recommencer-reseau': b.sommets = []; b.troncons = []; b.message = ''; break;
       case 'enregistrer-reseau': enregistrer(); return;
-      case 'choisir-reseau': etat.selectionId = id; etat.abscisse = longueurReseau(liste().find((r) => r.id === id)) / 2; break;
+      case 'choisir-reseau': etat.selectionId = id; etat.commune = null; etat.abscisse = longueurReseau(liste().find((r) => r.id === id)) / 2; break;
       case 'coupe-reseau': etat.coupe = valeur; break;
       case 'afficher-reseau': etat.afficher[valeur] = !etat.afficher[valeur]; break;
       case 'cible-reseau':
@@ -422,10 +465,33 @@ export function creerReseaux(deps) {
         return;
       }
       case 'abscisse-reseau': etat.abscisse = Math.max(0, etat.abscisse + Number(valeur)); break;
+      // 0.427.0 (n° 76) : tranchée commune en escalier.
+      case 'nouvelle-commune': etat.commune = { autres: [], marge: '', lit: '', talus: '' }; break;
+      case 'annuler-commune': etat.commune = null; break;
+      case 'commune-reseau': {
+        if (!etat.commune) return;
+        const a = etat.commune.autres;
+        if (a.includes(id)) a.splice(a.indexOf(id), 1);
+        else a.push(id);
+        break;
+      }
+      case 'enregistrer-commune': enregistrerCommune(); return;
+      case 'supprimer-commune': {
+        const c = communes().find((x) => x.id === id);
+        if (!c || !confirm(`Supprimer la tranchée commune « ${c.nom} » ? Les réseaux restent.`)) return;
+        communes().splice(communes().indexOf(c), 1);
+        deps.modifie();
+        break;
+      }
       case 'supprimer-reseau': {
         const r = liste().find((x) => x.id === id);
         if (!r || !confirm(`Supprimer le réseau « ${r.nom} » ?`)) return;
         liste().splice(liste().indexOf(r), 1);
+        // Tranchée commune : le réseau en sort ; avec un seul réseau, elle n'a plus de sens.
+        for (const c of [...communes()]) {
+          c.reseaux = c.reseaux.filter((x) => x !== r.id);
+          if (c.reseaux.length < 2) communes().splice(communes().indexOf(c), 1);
+        }
         etat.selectionId = null;
         deps.modifie();
         break;
@@ -477,6 +543,7 @@ export function creerReseaux(deps) {
     else if (champ === 'hauteur-tranchee') b.tranchee.hauteur = v;
     else if (champ === 'largeur-tranchee') b.tranchee.largeur = v;
     else if (champ === 'talus-tranchee') b.tranchee.talus = v;
+    else if (['marge-commune', 'lit-commune', 'talus-commune'].includes(champ) && etat.commune) etat.commune[champ.replace('-commune', '')] = v;
     else if (champ === 'fe-point-reseau' || champ === 'pente-point-reseau') {
       // 0.267.0 : FE OU pente pour un point : taper l'un vide l'autre.
       const t = evenement.target.dataset.troncon;

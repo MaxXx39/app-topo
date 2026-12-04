@@ -132,6 +132,7 @@ function htmlVoir(e) {
       <p class="note-reseau">Longueur ${nombre(L)} m · FE ${nombre(choisi.sommets[0].fe)} → ${nombre(choisi.sommets.at(-1).fe)} · pentes ${pentes}${choisi.tranchee ? ` · tranchée ${nombre(choisi.tranchee.largeur)} m au fond, ${choisi.tranchee.talus === 0 ? 'bords droits' : `talus ${nombre(choisi.tranchee.talus)}`}` : ''}</p>
       <div class="cases-reseau">${case_('tranchees', 'Tranchées', e.afficher.tranchees)}${case_('bords', 'Bords G / D du fond', e.afficher.bords)}</div>
       ${tableauTroncons(choisi)}</div>
+    ${htmlCommune(e, choisi)}
     <div class="cadre-reseau"><div class="choix-segment-reseau" role="group" aria-label="Coupe">${coupe('perp', 'Perpendiculaire')}${coupe('axe', 'Dans l\'axe')}</div>
       ${e.coupe === 'perp' ? `<div class="barre-abscisse" style="margin-top:8px"><button type="button" class="bouton-secondaire" data-action="abscisse-reseau" data-valeur="-1" aria-label="Reculer d'un mètre">◀</button>
         <input type="range" min="0" max="${L.toFixed(3)}" step="0.1" value="${Math.min(e.abscisse, L).toFixed(1)}" data-champ="abscisse-reseau" aria-label="Place de la coupe sur le réseau" />
@@ -142,6 +143,42 @@ function htmlVoir(e) {
       <p class="note-reseau">${e.coupe === 'axe' ? `Hauteurs ×${e.exageration ?? 1} par rapport aux longueurs. ` : ''}${choisi.surfaceId ? '' : 'Pas de surface de référence : le terrain n\'est pas dessiné. '}</p>
       <div class="actions-reseau"><button type="button" class="bouton-secondaire" data-action="modifier-reseau" data-id="${echapper(choisi.id)}">✎ Modifier</button>
       <button type="button" class="bouton-secondaire suppression-vraie" data-action="supprimer-reseau" data-id="${echapper(choisi.id)}">Supprimer ce réseau</button></div></div>`;
+}
+
+/**
+ * Tranchée commune en escalier (0.427.0, demande n° 76) : celle du réseau choisi (réseaux, réglages, volume de fouille) ou
+ * « ＋ Tranchée commune » : cocher les autres réseaux de la fouille, taper la place entre chaque tuyau et le bord de sa marche,
+ * le lit sous le FE et le talus des bords.
+ */
+function htmlCommune(e, choisi) {
+  const info = e.commune;
+  if (info) {
+    const c = info.commune;
+    const bords = c.talus === 0 ? 'bords droits' : `talus ${nombre(c.talus)}`;
+    const volume = info.erreur ? `<p class="note-reseau">${echapper(info.erreur)}</p>`
+      : `<p class="volume-commune">Volume de fouille <strong>${nombre(info.volume)} m³</strong> <small>sur ${nombre(info.longueur)} m (le long de ${echapper(info.noms[0])})</small></p>`;
+    return `<div class="cadre-reseau cadre-commune"><h3>Tranchée commune « ${echapper(c.nom)} » ${bulle('trancheeCommune')}</h3>
+      <p class="note-reseau">${info.noms.map(echapper).join(' + ')} · ${nombre(c.marge)} m de chaque côté du tuyau · lit ${nombre(c.lit)} m sous le FE · ${bords}</p>
+      ${volume}
+      <div class="actions-reseau"><button type="button" class="bouton-secondaire suppression-vraie" data-action="supprimer-commune" data-id="${echapper(c.id)}">Supprimer la tranchée commune</button></div></div>`;
+  }
+  const f = e.formCommune;
+  if (!f) {
+    if (!(e.libres?.length > 0)) return '';
+    return `<div class="actions-reseau actions-commune"><button type="button" class="bouton-secondaire" data-action="nouvelle-commune">＋ Tranchée commune</button> ${bulle('trancheeCommune')}</div>`;
+  }
+  const cases = e.libres.map((r) => {
+    const coche = f.autres.includes(r.id);
+    return `<button type="button" class="case-reseau ${coche ? 'actif' : ''}" data-action="commune-reseau" data-id="${echapper(r.id)}" role="switch" aria-checked="${coche}">${coche ? ICONES_LIGNE.caseCochee : ICONES_LIGNE.caseVide} ${echapper(r.nom)} <small>Ø${texteDiametre(r)}</small></button>`;
+  }).join('');
+  const champ = (cle, texte, valeur, exemple) => `<label class="ligne-champ-reseau">${texte}<input data-clavier="chiffres" type="text" inputmode="decimal" data-champ="${cle}-commune" value="${echapper(valeur)}" placeholder="${exemple}" /></label>`;
+  return `<div class="cadre-reseau cadre-commune"><h3>Tranchée commune avec ${echapper(choisi.nom)} ${bulle('trancheeCommune')}</h3>
+    <div class="cases-reseau">${cases}</div>
+    ${champ('marge', 'Tuyau → bord de sa marche (m)', f.marge, 'ex. 0.300')}
+    ${champ('lit', 'Lit sous le FE (m)', f.lit, 'ex. 0.100')}
+    ${champ('talus', 'Talus des bords (H/V, vide = droits)', f.talus, '0')}
+    <div class="actions-reseau"><button type="button" class="bouton" data-action="enregistrer-commune">Enreg.</button>
+      <button type="button" class="bouton-secondaire" data-action="annuler-commune">Abandonner</button></div></div>`;
 }
 
 /** Ø d'un réseau en mm : « 200 », ou « 160–315 » si les tronçons n'ont pas tous le même. */
