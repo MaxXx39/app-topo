@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## Modèles 3D « réalistes » — poses : benne levée, bras déplié, tourelle (04.12, pas dans l'appli, pas de version)
+- Demande du 04.12 : blocs « dynamiques » en 3D. Décisions de l'utilisateur : les 4 points ; **le 2D ne change pas** ; tourelle et flèche = **ce qui est déjà tapé sur le plan** (`o.tourelle`, `o.rotationFleche`, `o.rayonCrochet`, `o.fleche`, `o.hauteur`) ; benne levée pour **tous** les véhicules à benne ; **mode = celui de Plans de chantier** ; réglages 3D dans **un onglet « 3D » du bandeau de l'élément** (comme les onglets de la grue), pas une fenêtre.
+- **Options de `creer()`** : `benneLevee` (camion benne, dumper, dumper sur chenilles, tracteur + benne, fourgon benne ; angle `ANGLE_BENNE` = 48°, **à valider** ; porte / ridelle arrière pendante, vérin sorti, benne levée = vide), `brasDeplie` (pelle 20 t, pelle sur pneus, pelle 5 t : flèche 55°, balancier 40°, godet refermé, **à valider**), `tourelle` en degrés, même sens que le plan (pelles, manuscop, grue mobile, mât de la pompe, goulotte de la toupie dépliée). Aides : `modeles/commun-pose.js` (`pivoter`, `pointPivote`, `verinSorti`).
+- **Grues** : la grue à tour suivait déjà la fiche (flèche, hauteur, rayon du crochet) ; la grue automontante met maintenant son chariot au rayon du crochet du plan, et la générique prend la flèche et la hauteur du plan. La rotation de flèche est donnée par la scène (`chantier-3d.js`).
+- Planches : `poses-planches.js` (n° 401 à 414, dont « Pelle qui charge un camion ») ; `docs/planches-realistes/lot-9-poses.pdf` ; la case « Ton 2D » montre le bloc avec sa tourelle tournée par la fonction du plan (`symboleDeLObjetPose`). Outil : `planche.html?opt={"benneLevee":true}` pour essayer une option.
+- Tests : `tests/poses-realistes.test.js`.
+- **Pas fait** : l'onglet « 3D » dans l'appli (il n'aura d'effet que lorsque les modèles réalistes seront branchés dans la fenêtre 3D : à décider avec l'utilisateur) ; pompe « mât plié » et longueur du mât du plan ; flèche de la grue mobile selon `o.fleche`.
+
 ## Modèles 3D « réalistes » — lot 8 : zones, tas de stock et lignes (04.12, pas dans l'appli, pas de version)
 - Demande du 04.12 : « les lignes et les zones avec les aspects béton, terre végétale, gravier, sable, etc. Et les stocks, faire quelque chose de joli ».
 - **Aspects de sol** (`src/vue3d/realiste/sols.js`, `ASPECTS_SOL`, `matiereSol(cle)`) : béton, enrobé, gravier, grave, béton concassé, sable, terre végétale, remblai, gazon, blocs. Une image dessinée par aspect (raccordable, en mètres) + relief.
