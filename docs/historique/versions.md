@@ -1,6 +1,18 @@
 # Historique détaillé des versions (sorti de CLAUDE.md le 26.11)
 
-Lire seulement la section utile : `grep -n '^## Modèles 3D « réalistes » — lots 5 à 7 : toute la bibliothèque (03.12, pas dans l'appli, pas de version)
+Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
+
+## Modèles 3D « réalistes » — lot 8 : zones, tas de stock et lignes (04.12, pas dans l'appli, pas de version)
+- Demande du 04.12 : « les lignes et les zones avec les aspects béton, terre végétale, gravier, sable, etc. Et les stocks, faire quelque chose de joli ».
+- **Aspects de sol** (`src/vue3d/realiste/sols.js`, `ASPECTS_SOL`, `matiereSol(cle)`) : béton, enrobé, gravier, grave, béton concassé, sable, terre végétale, remblai, gazon, blocs. Une image dessinée par aspect (raccordable, en mètres) + relief.
+- **Zones et tas** (`sols-formes.js`) : `creerZoneSol(points, { aspect })` (dalle béton 20 cm à joints sciés tous les 5 m, enrobé 8 cm, matières en vrac à bord en pente douce avec cailloux / mottes / touffes) ; `creerTas(points, { materiau, tasH, tasTalus })` (pentes au talus demandé, sommet arrondi, bosses, éboulis au pied, blocs empilés pour « blocs »). `nappe` = surface triangulée dans un contour (Delaunator).
+- **Lignes** (`lignes-realistes.js`, `LIGNES_REALISTES[cle](points, o)`) : les 24 genres de `STYLES_LIGNE` (Heras / clôture ajourée, bâchée ou palissade, filet orange, barrière à lattes, glissière béton, échafaudage, palplanches, paroi berlinoise, pieux sécants, haie, marquages au sol, réseaux = trait peint + piquets à plaquette, conduite PE sur cales).
+- **Planches** : `hors-bibliotheque.js` (numéros à partir de 301 ; « Ton 2D » = contour rempli ou la ligne de l'appli) ; `docs/planches-realistes/lot-8-zones-tas-lignes.pdf` (35 planches ; les réseaux élec / gaz / EU / EC / Swisscom = le modèle « Eau » à leur couleur, une seule planche).
+- Tests : `tests/sols-lignes-realistes.test.js` (posé au sol mesuré sommet par sommet, hauteur des tas, épaisseurs).
+- **Choix faits sans l'utilisateur, à valider** : la liste des aspects (enrobé, gazon, béton concassé, blocs ajoutés) ; épaisseurs des couches (béton 20 cm, enrobé 8, gravier 10, grave / concassé 15, sable 12, terre / remblai 20, gazon 6, blocs 30) ; joints du béton tous les 5 m ; étages d'échafaudage de 2,00 m (la 3D actuelle de l'appli : 3 m) ; filet 1,00 m ; haie 1,50 m ; Heras 3,50 × 2,00 m ; glissière béton 0,80 m ; hauteurs en général.
+- **Pas fait / à décider** : les zones de l'appli n'ont pas de réglage « aspect » (seulement le matériau d'un stock) : à créer, liste et mode à demander ; rien n'est branché dans la fenêtre 3D.
+
+## Modèles 3D « réalistes » — lots 5 à 7 : toute la bibliothèque (03.12, pas dans l'appli, pas de version)
 - **Les 144 blocs de la bibliothèque ont leur modèle réaliste** (`tests/modeles-realistes.test.js` : 145 tests). Toujours **pas branché dans l'appli** : attendre la validation des planches, puis demander le mode.
 - **Lot 5, signalisation et sécurité (34)** : `signal.js` (15 signaux sur poteau, panneaux Travaux / TRI / Tri Lattes / Chantier interdit, balises, extincteur, infirmerie, déviation, point de rassemblement, flèche double, portique), `ouvrier.js` (4 blocs). Le dessin 2D du bloc sert de face au panneau (`commun-signal.js` : `matDessin`, `plaqueSignal`, `poteau`, `piedCaoutchouc`).
 - **Lot 6, stockage / installations / base vie (23)** : `stockage.js` (tuyaux PVC, armatures, treillis, regards, big-bags, sacs, plaques de roulage, banche avec lest), `installations.js` (citerne à gasoil, lavage des roues, décrotteur, benne de décantation, benne 6×4, centrale à béton), `base-vie-divers.js` (poubelle, Eau, Elec, armoire électrique, Elec Gene, abri à vélos, parking, portail, portillon).
@@ -26,7 +38,6 @@ Lire seulement la section utile : `grep -n '^## Modèles 3D « réalistes » —
 - Planches : `?etage=N` (0 à 7) montre une autre pose ; PDF `docs/planches-realistes/base-vie-etage.pdf` (planche + les 8 poses). Test : `emprise: false` sur ce modèle (l'escalier dépasse du bloc de la bibliothèque).
 - À valider : dimensions de l'escalier (pente ~45° d'après le bloc 2D, palier à 2,87 m), conteneurs alignés.
 
-## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
 ## Modèles 3D « réalistes » des blocs — lot 1 (03.12, PAS de nouvelle version : rien ne change dans l'appli)
 - Demande du 03.12 : refaire les 3D des blocs de Plans de chantier, beaucoup plus réalistes, avec une planche par bloc (ton 2D, nouveau 2D en traits, nouveau 2D en image, 3 vues 3D). **Pas branché dans l'appli** : validation sur planches d'abord (mode à demander avant de brancher).
