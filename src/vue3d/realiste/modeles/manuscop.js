@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { MAT, peinture, grilleFentes } from '../matieres.js';
 import { groupe, boite, cylindre, barre, patiner } from '../formes.js';
 import { roue, cabine, verin, phareTravail, gyrophare } from '../pieces.js';
+import { pivoter } from './commun-pose.js';
 
-function creer({ couleur = '#c8102e' } = {}) {
+function creer({ couleur = '#c8102e', tourelle = 0 } = {}) {
   const g = new THREE.Group();
   const C = peinture(couleur), N = MAT.chassis, G = MAT.grisEngin, R = 0.6;
   const Z0 = -0.9; // centre de la tourelle
@@ -43,6 +44,7 @@ function creer({ couleur = '#c8102e' } = {}) {
   boite(tete, 1.3, 0.9, 0.08, N, 0.1, 0.75, 2.72, 0.02); // tablier porte-fourches
   for (const s of [-1, 1]) { boite(tete, 0.12, 0.8, 0.05, MAT.acierSombre, 0.1 + s * 0.35, 0.7, 2.78, 0.01); boite(tete, 0.12, 0.05, 1.2, MAT.acierSombre, 0.1 + s * 0.35, 0.3, 3.36, 0.01); }
   phareTravail(t, -0.72, 3.05, Z0 + 0.5, [0, -0.3, 1], 0.09); gyrophare(t, -0.72, 3.02, Z0 - 0.6);
+  if (tourelle) pivoter(t, [0, 0, Z0], 'y', (Number(tourelle) || 0) * Math.PI / 180); // tourelle tournée comme sur le plan
   return patiner(g, { hauteur: 1.3, force: 0.4 });
 }
 

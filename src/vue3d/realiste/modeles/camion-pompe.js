@@ -9,8 +9,10 @@ import { groupe, boite, cylindre, barre, tube, plaque, patiner } from '../formes
 import { verin } from '../pieces.js';
 import { cabineCamion, chassis8x4 } from './commun-camion.js';
 import { stabilisateur } from './commun-grue.js';
+import { pivoter } from './commun-pose.js';
 
-function creer() {
+function creer({ tourelle = 0, pose = null } = {}) {
+  tourelle = Number(tourelle) || Number(pose?.tourelle) || 0;
   const g = new THREE.Group();
   const L = 11.4, zAv = L / 2, zAr = -L / 2;
   const B1 = peinture('#f4f6f8', { rugosite: 0.4, vernis: 0.4, genre2D: 'blanc' }), B2 = peinture('#c9d1d9', { rugosite: 0.45, vernis: 0.3, genre2D: 'blanc' });
@@ -48,7 +50,7 @@ function creer() {
   const ma = groupe(g, 0, 0, 0, 'mat');
   const lon = [7.6, 6.6, 5.6, 4.6, 3.6], ang = [40, 12, 0, -8, -20], pts = [[yP, zP]];
   lon.forEach((l, i) => { const a = (ang[i] * Math.PI) / 180; pts.push([pts[i][0] + l * Math.sin(a), pts[i][1] - l * Math.cos(a)]); });
-  const cheminTuyau = [[0.5, H + 0.6, zAr + 1.9], [0.55, H + 0.75, zP - 1.2], [0.55, yP - 0.3, zP - 0.6]];
+  const cheminTuyau = tourelle ? [[0.55, yP - 0.6, zP - 0.5]] : [[0.5, H + 0.6, zAr + 1.9], [0.55, H + 0.75, zP - 1.2], [0.55, yP - 0.3, zP - 0.6]];
   lon.forEach((l, i) => {
     const [y0, z0] = pts[i], [y1, z1] = pts[i + 1], h = 0.52 - i * 0.065, w = 0.36 - i * 0.04, x = (i % 2 ? -1 : 1) * 0.17;
     const a = (ang[i] * Math.PI) / 180, n = [Math.cos(a), Math.sin(a)]; // normale au-dessus de l'élément (y, z)
@@ -68,6 +70,7 @@ function creer() {
   const [yF, zF] = pts[5], xF = cheminTuyau[cheminTuyau.length - 1][0];
   tube(ma, [[xF, yF, zF + 0.3], [xF, yF - 0.3, zF - 0.25], [xF * 0.5, yF - 1.6, zF - 0.4], [0, yF - 4.0, zF - 0.35]], 0.07, MAT.caoutchouc, { lisse: 0.5, seg: 10 });
 
+  if (tourelle) for (const x of [to, ma]) pivoter(x, [0, 0, zP], 'y', (Number(tourelle) || 0) * Math.PI / 180); // mât tourné comme sur le plan
   return patiner(g, { hauteur: 2.0, force: 0.4 });
 }
 

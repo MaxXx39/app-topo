@@ -9,7 +9,9 @@ import { HORS_BIBLIOTHEQUE } from '../../src/vue3d/realiste/hors-bibliotheque.js
 import { dessinerLigne } from '../../src/plans-chantier/dessin.js';
 import { styleLigne } from '../../src/topo/plan-chantier.js';
 // zones, tas et lignes (demande du 04.12) : à la suite des blocs, numérotés à partir de 301
-const MODELES_REALISTES = [...BLOCS_REALISTES, ...HORS_BIBLIOTHEQUE];
+import { POSES_PLANCHES } from '../../src/vue3d/realiste/poses-planches.js';
+import { symboleDeLObjetPose } from '../../src/topo/grue-mobile.js';
+const MODELES_REALISTES = [...BLOCS_REALISTES, ...HORS_BIBLIOTHEQUE, ...POSES_PLANCHES];
 import { primitivesDuModele, boitePrimitives } from '../../src/vue3d/realiste/plan-2d.js';
 import { rendreVue, rendreDessus, boiteModele, VUES } from './studio.js';
 import base from '../../src/plans-chantier/symboles-base.json';
@@ -48,23 +50,27 @@ const NUMEROS = { 'base:Compact pneu': 201, 'base:Pelle Chenille 20T': 18, 'base
   NUMEROS['base:Compacteur monocylindre (terrassement)'] ??= 164;
 }
 HORS_BIBLIOTHEQUE.forEach((m, i) => { NUMEROS[m.cle] = 301 + i; });
+POSES_PLANCHES.forEach((m, i) => { NUMEROS[m.cle] = 401 + i; }); // poses : benne levée, bras déplié, tourelle
 window.liste = MODELES_REALISTES.map((m) => ({ cle: m.cle, numero: NUMEROS[m.cle] ?? 0, nom: m.nom ?? entrees.find((e) => e.cle === m.cle)?.nom ?? m.cle }));
 if (params.get('liste')) liste.length = 0; // ?liste=1 : seulement la liste (pour capturer.cjs)
 /** Pose d'un bloc ; ?etage=3 : une autre pose de l'escalier de la base vie à étage (0 à 7). */
+/** ?opt={"benneLevee":true} : réglages 3D en plus (benne levée, bras déplié, tourelle…), pour essayer une pose. */
+const OPT = JSON.parse(params.get('opt') || '{}');
 const poseDe = (p) => (params.get('etage') && p?.etage ? { ...p, etage: { ...p.etage, pose: Number(params.get('etage')) } } : p);
 const gros = params.get('gros'); // ?gros=avant : une seule grande vue (pour regarder les détails)
 for (const { m, n } of liste) {
   if (gros) {
     const cv = document.createElement('canvas'); cv.className = 'planche'; cv.style.cssText = 'width:1800px;height:1150px;padding:0;display:block';
     zone.append(cv); cv.width = 1800; cv.height = 1150;
-    const o = m.creer({ pose: poseDe(entreesBibliotheque(base.symboles).find((e) => e.cle === m.cle)?.pose) });
+    const o = m.creer({ pose: poseDe(entreesBibliotheque(base.symboles).find((e) => e.cle === (m.bloc ?? m.cle))?.pose), ...OPT });
     if (params.get('dir')) VUES.libre = { dir: params.get('dir').split(',').map(Number) };
     rendreVue(cv, o, params.get('dir') ? 'libre' : gros, { zoom: Number(params.get('zoom') || 1), vise: params.get('vise')?.split(',').map(Number) });
     continue;
   }
-  const entree = entrees.find((e) => e.cle === m.cle);
-  const sym = entree?.symbole;
-  const objet = m.creer({ pose: poseDe(entree?.pose) });
+  const entree = entrees.find((e) => e.cle === (m.bloc ?? m.cle));
+  // une pose : le 2D du bloc, avec sa tourelle tournée comme le fait le plan
+  const sym = m.bloc && m.options?.tourelle && entree?.symbole ? symboleDeLObjetPose(entrees.map((e) => ({ ...e.symbole, cle: e.cle })), { ...entree.pose, cle: m.bloc, tourelle: m.options.tourelle }) : entree?.symbole;
+  const objet = m.creer({ pose: poseDe(entree?.pose), ...OPT });
   const vue = m.vue2D ?? 'dessus';
   const t0 = performance.now();
   const prims = primitivesDuModele(objet, { vue });

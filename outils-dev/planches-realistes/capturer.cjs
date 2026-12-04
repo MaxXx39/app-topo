@@ -23,7 +23,7 @@ const path = require('node:path');
     // une page par planche : la carte graphique simulée est lente, on évite de tout garder en mémoire
     await page.goto(`${adresse}?cles=${encodeURIComponent(cle)}`, { timeout: 300000 });
     await page.waitForFunction(() => window.pret === true, null, { timeout: 600000 });
-    await page.locator('.planche').first().screenshot({ path: fichier });
+    await page.locator('.planche').first().screenshot({ path: fichier, timeout: 300000 });
     await page.locator('.planche').first().screenshot({ path: fichier.replace(/\.png$/, '.jpg'), type: 'jpeg', quality: 88 }); // image légère pour le PDF
     console.log((await page.evaluate(() => window.infos)).join('\n'));
     images.push(fichier);

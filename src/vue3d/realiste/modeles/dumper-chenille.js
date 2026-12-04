@@ -8,8 +8,10 @@ import { MAT, peinture, nuancer, grilleFentes } from '../matieres.js';
 import { groupe, boite, cylindre, barre, profil, coque, sectionZ, patiner } from '../formes.js';
 import { chenille, verin, cabine, phareTravail, gyrophare, mainCourante, retroviseur, feuArriere, marche } from '../pieces.js';
 import { bandeCreuse, tole3d, echelle } from './commun-lot-a.js';
+import { ANGLE_BENNE, pivoter, pointPivote, verinSorti } from './commun-pose.js';
 
-function creer({ couleur = COULEUR_PERRIN } = {}) {
+function creer({ couleur = COULEUR_PERRIN, benneLevee = false } = {}) {
+  const aB = benneLevee ? (-ANGLE_BENNE * Math.PI) / 180 : 0; // benne levée : elle bascule vers l'arrière
   const g = new THREE.Group();
   const m = groupe(g, 0, 0, 0); m.rotation.y = -Math.PI / 2; // la machine est faite avant vers +z, puis tournée vers −x comme le bloc
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.86)), JI = peinture(nuancer(couleur, 0.8), { rugosite: 0.7, vernis: 0, salete: 0.25 }), N = MAT.chassis;
@@ -63,10 +65,12 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
     barre(b, c(H.av), c(H.ar), 0.07, J, { section: [0.08, 0.07] }); barre(b, c(H.ar), c(H.bec), 0.07, J, { section: [0.08, 0.07] }); // bord renforcé
     for (const z of [0.3, -0.35, -1.0, -1.65]) barre(b, [s * 0.95, PL + 0.15, z], [s * 1.25, PL + 0.9, z], 0.06, JF, { section: [0.09, 0.05] }); // raidisseurs
     barre(b, [s * 0.45, PL + 0.07, 0.6], [s * 0.45, PL + 0.07, -1.9], 0.1, N, { section: [0.1, 0.12] }); // longerons de benne
-    verin(b, [s * 0.62, PL - 0.1, 0.3], [s * 0.62, PL + 0.1, -0.9], 0.055, N, { part: 0.62 }); // vérins de bennage (rentrés)
+    if (benneLevee) verinSorti(m, [s * 0.62, PL - 0.1, 0.3], pointPivote([s * 0.62, PL + 0.1, -0.9], [0, PL + 0.02, -2.0], 'x', aB), 0.055, N, 0.7);
+    else verin(b, [s * 0.62, PL - 0.1, 0.3], [s * 0.62, PL + 0.1, -0.9], 0.055, N, { part: 0.62 }); // vérins de bennage (rentrés)
     feuArriere(m, s * 0.8, PL - 0.18, -2.31, 0.2, 0.08);
   }
   barre(b, H.av, mir(H.av), 0.07, J, { section: [0.08, 0.07] });
+  if (benneLevee) pivoter(b, [0, PL + 0.02, -2.0], 'x', aB);
   boite(m, 1.9, 0.26, 0.1, N, 0, PL - 0.2, -2.26, 0.03); // traverse arrière (axe de bennage)
   cylindre(m, 0.05, 1.7, MAT.acierSombre, 'x', 0, PL + 0.02, -2.0, { seg: 12 });
   patiner(m, { hauteur: 1.2, force: 0.55 });

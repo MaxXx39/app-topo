@@ -12,7 +12,8 @@ import { roue, verin, gyrophare, feuArriere, retroviseur } from '../pieces.js';
 import { echelle } from './commun-lot-a.js';
 import { stabilisateur, moufle } from './commun-grue.js';
 
-function creer({ couleur = COULEUR_PERRIN } = {}) {
+function creer({ couleur = COULEUR_PERRIN, tourelle = 0, pose = null } = {}) {
+  tourelle = Number(tourelle) || Number(pose?.tourelle) || 0;
   const g = new THREE.Group();
   const L = 13.2, W = 2.55, zAv = L / 2, zAr = -L / 2, R = 0.7, yPont = 1.75;
   const J = peinture(couleur, { rugosite: 0.42, vernis: 0.35 });
@@ -57,7 +58,7 @@ function creer({ couleur = COULEUR_PERRIN } = {}) {
   const zP = zAv - L * 0.6;
   cylindre(g, 1.2, 0.24, MAT.acierSombre, 'y', 0, yPont + 0.12, zP, { seg: 40 });
   const t = groupe(g, 0, yPont + 0.24, zP, 'tourelle');
-  t.rotation.y = Math.PI; // dans la tourelle : flèche vers +z, cabine du grutier à +x (= à gauche de la flèche)
+  t.rotation.y = Math.PI + (Number(tourelle) || 0) * Math.PI / 180; // dans la tourelle : flèche vers +z, cabine du grutier à +x (= à gauche de la flèche)
   boite(t, 2.6, 0.5, 2.4, J, 0, 0.25, -0.05, 0.08);
   for (const s of [-1, 1]) profil(t, [[-1.2, 0.45], [0.9, 0.45], [0.5, 0.95], [-0.55, 1.6], [-1.2, 1.6]], 0.08, J, { x: s * 0.66 }); // flasques du pied de flèche
   for (let i = 0; i < 5; i++) boite(t, 2.5, 0.25, 0.95, MAT.grisEngin, 0, 0.2 + i * 0.262, -1.55, 0.04); // contrepoids en plaques

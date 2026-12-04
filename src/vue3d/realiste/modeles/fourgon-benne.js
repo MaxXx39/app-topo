@@ -7,8 +7,9 @@ import { groupe, boite, profil, cylindre, coque, sectionZ, tube, patiner } from 
 import { roue, retroviseur, feuArriere, gyrophare, verin } from '../pieces.js';
 import { gardeBoue, arcProfil, toleProfil } from './commun-lot-a.js';
 import { peau } from './voiture.js';
+import { ANGLE_BENNE, pivoter, pointPivote, verinSorti } from './commun-pose.js';
 
-function creer({ couleur = '#f2f2ee' } = {}) {
+function creer({ couleur = '#f2f2ee', benneLevee = false } = {}) {
   const g = new THREE.Group();
   const C = peinture(couleur), N = MAT.chassis, P = MAT.plastique, A = MAT.alu, R = 0.36;
   const V = peinture('#1f2c35', { rugosite: 0.06, vernis: 1, genre2D: 'verre' }); // vitres teintées
@@ -57,14 +58,20 @@ function creer({ couleur = '#f2f2ee' } = {}) {
     for (const z of [-2.66, -1.0, 0.66]) boite(b, 0.06, 0.46, 0.07, A, s * 1.035, 1.17, z, 0.008); // ranchers
     for (const z of [-1.8, -0.2]) boite(b, 0.03, 0.08, 0.05, MAT.acierSombre, s * 1.065, 1.3, z, 0.004).userData.plan = false; // fermetures
   }
-  boite(b, 2.04, 0.4, 0.035, A, 0, 1.16, -2.68, 0.008).userData.piece = 'ridelles';
-  for (const y of [1.04, 1.16, 1.28]) boite(b, 2.0, 0.012, 0.012, MAT.acier, 0, y, -2.702, 0.002).userData.plan = false;
+  const hayon = groupe(b, 0, 0, 0, 'ridelle arrière');
+  boite(hayon, 2.04, 0.4, 0.035, A, 0, 1.16, -2.68, 0.008);
+  for (const y of [1.04, 1.16, 1.28]) boite(hayon, 2.0, 0.012, 0.012, MAT.acier, 0, y, -2.702, 0.002).userData.plan = false;
   // porte-échelle (protège la cabine) : cadre et grillage
   for (const s of [-1, 1]) boite(b, 0.06, 1.5, 0.06, A, s * 1.0, 1.7, 0.66, 0.01);
   boite(b, 2.06, 0.06, 0.06, A, 0, 2.44, 0.66, 0.01); boite(b, 2.0, 0.5, 0.03, A, 0, 1.2, 0.67, 0.006);
   for (let i = -5; i <= 5; i++) boite(b, 0.012, 0.96, 0.012, MAT.acier, i * 0.17, 1.93, 0.66, 0.002).userData.plan = false;
   for (const y of [1.7, 2.05]) boite(b, 2.0, 0.012, 0.012, MAT.acier, 0, y, 0.66, 0.002).userData.plan = false;
-  verin(b, [0, 0.6, -0.3], [0, 0.86, 0.3], 0.05, N, { part: 0.6 });
+  // vérin de bennage ; benne levée : elle tourne autour de l'axe arrière, la ridelle arrière pend
+  const charniere = [0, 0.8, -2.55], aB = benneLevee ? (-ANGLE_BENNE * Math.PI) / 180 : 0;
+  if (benneLevee) {
+    pivoter(b, charniere, 'x', aB); pivoter(hayon, [0, 1.36, -2.68], 'x', -aB);
+    verinSorti(g, [0, 0.6, -0.3], pointPivote([0, 0.86, 0.3], charniere, 'x', aB), 0.05, N, 0.5);
+  } else verin(b, [0, 0.6, -0.3], [0, 0.86, 0.3], 0.05, N, { part: 0.6 });
   // arrière : barre anti-encastrement, feux, bavettes, plaque
   boite(g, 1.9, 0.1, 0.08, N, 0, 0.5, -2.66, 0.02);
   for (const s of [-1, 1]) { feuArriere(g, s * 0.8, 0.66, -2.7, 0.22, 0.1); boite(g, 0.44, 0.34, 0.012, MAT.caoutchouc, s * 0.78, 0.36, ZAR - 0.5, 0.004).userData.plan = false; gardeBoue(g, s * 0.78, ZAR, R + 0.08, 10, 170, 0.46, P); }

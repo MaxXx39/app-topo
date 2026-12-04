@@ -8,8 +8,9 @@ import { groupe, boite, cylindre, barre, profil, patiner } from '../formes.js';
 import { axe } from '../pieces.js';
 import { cabineCamion, chassis8x4, echappementVertical } from './commun-camion.js';
 import { tas } from './commun-charge.js';
+import { ANGLE_BENNE, pivoter, pointPivote, verinSorti } from './commun-pose.js';
 
-function creer({ couleur, charge = '' } = {}) {
+function creer({ couleur, charge = '', benneLevee = false } = {}) {
   const g = new THREE.Group();
   const ZA = 4.19, ZR = -4.19; // pare-chocs avant, bout arrière
   const kCab = couleur ?? PERRIN_JAUNE, kBenne = couleur ?? PERRIN_ORANGE;
@@ -63,15 +64,24 @@ function creer({ couleur, charge = '' } = {}) {
   // vérin de levage télescopique (rentré) entre la cabine et la benne, avec sa chape sur la face avant
   const v = groupe(g, 0, 0, 0, 'vérin');
   boite(v, 0.5, 0.1, 0.3, N, 0, H + 0.03, zAv + 0.17, 0.01);
-  cylindre(v, 0.105, 1.0, N, 'y', 0, H + 0.55, zAv + 0.17, { seg: 20 });
-  cylindre(v, 0.09, 0.2, MAT.chrome, 'y', 0, H + 1.14, zAv + 0.17, { seg: 20 });
-  cylindre(v, 0.075, 0.2, MAT.chrome, 'y', 0, H + 1.32, zAv + 0.17, { seg: 20 });
-  cylindre(v, 0.05, 0.3, MAT.acier, 'x', 0, H + 1.46, zAv + 0.17, { seg: 12 });
-  for (const s of [-1, 1]) profil(v, [[zAv, H + 1.25], [zAv + 0.27, H + 1.38], [zAv + 0.27, H + 1.54], [zAv, H + 1.7]], 0.03, B, { x: s * 0.14, arrondi: 0.006 });
+  const charniere = [0, H - 0.08, zAr + 0.4], aB = benneLevee ? (-ANGLE_BENNE * Math.PI) / 180 : 0, chape = [0, H + 1.46, zAv + 0.17];
+  if (benneLevee) { // benne levée : elle tourne autour de l'axe arrière, la porte pend, le vérin télescopique est sorti
+    pivoter(b, charniere, 'x', aB);
+    pivoter(p, [0, yH + 0.12, zAr + 0.24], 'x', -aB);
+    const haut = pointPivote(chape, charniere, 'x', aB), bas = [0, H + 0.1, zAv + 0.17], d = haut.map((c, i) => c - bas[i]);
+    [[0, 0.3, 0.21, N], [0.28, 0.52, 0.18, MAT.chrome], [0.5, 0.76, 0.15, MAT.chrome], [0.74, 1, 0.12, MAT.chrome]].forEach(([k0, k1, ep2, m]) => barre(v, bas.map((c, i) => c + d[i] * k0), bas.map((c, i) => c + d[i] * k1), ep2, m, { rond: true, seg: 20 }));
+  } else {
+    cylindre(v, 0.105, 1.0, N, 'y', 0, H + 0.55, zAv + 0.17, { seg: 20 });
+    cylindre(v, 0.09, 0.2, MAT.chrome, 'y', 0, H + 1.14, zAv + 0.17, { seg: 20 });
+    cylindre(v, 0.075, 0.2, MAT.chrome, 'y', 0, H + 1.32, zAv + 0.17, { seg: 20 });
+  }
+  cylindre(b, 0.05, 0.3, MAT.acier, 'x', ...chape, { seg: 12 });
+  for (const s of [-1, 1]) profil(b, [[zAv, H + 1.25], [zAv + 0.27, H + 1.38], [zAv + 0.27, H + 1.54], [zAv, H + 1.7]], 0.03, B, { x: s * 0.14, arrondi: 0.006 });
   // échelle d'accès à la benne (côté gauche, à l'avant)
   for (let i = 0; i < 4; i++) barre(b, [lExt / 2 + 0.03, yF + 0.1 + i * 0.3, zAv - 0.55], [lExt / 2 + 0.03, yF + 0.1 + i * 0.3, zAv - 0.2], 0.022, MAT.acier, { rond: true });
   for (const z of [zAv - 0.55, zAv - 0.2]) barre(b, [lExt / 2 + 0.03, yF, z], [lExt / 2 + 0.03, yH - 0.05, z], 0.025, N, { rond: true });
   // chargement : terre en tas qui dépasse des ridelles, ou enrobé (tas plus bas, lisse et noir)
+  if (benneLevee) charge = ''; // benne levée = elle vient de se vider
   if (charge === 'terre') tas(b, { l: lExt - 2 * ep - 0.02, L: zAv - zAr - 0.16, y: yH - 0.42, z: (zAv + zAr) / 2, h: 0.85, matiere: 'terre', cailloux: 70 });
   if (charge === 'enrobe') tas(b, { l: lExt - 2 * ep - 0.02, L: zAv - zAr - 0.16, y: yH - 0.5, z: (zAv + zAr) / 2, h: 0.6, matiere: 'enrobe', bosses: 0.25, cailloux: 0, graine: 11 });
   return patiner(g, { hauteur: 1.5, force: 0.4 });

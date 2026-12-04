@@ -90,7 +90,7 @@ function creerAutomontante(o) {
   boite(fl, 0.5, 0.5, 0.06, peinture('#d91f26', { rugosite: 0.5 }), fleche - 0.1, yFb + 0.3, 0, 0.01); // voyant de bout de flèche
 
   // ---- chariot, câble de levage et crochet
-  const xC = fleche * 0.6;
+  const xC = Math.max(2.6, Math.min(fleche - 0.8, Number(o.rayon) || fleche * 0.6)); // chariot au rayon du crochet du plan
   const chr = groupe(g, xC, 0, 0, 'chariot');
   boite(chr, 1.1, 0.12, lFl + 0.16, JF, 0, yFb - 0.2, 0, 0.02);
   for (const sx of [-1, 1]) for (const s of [-1, 1]) { boite(chr, 0.08, 0.34, 0.05, JF, sx * 0.42, yFb - 0.05, s * (lFl / 2 + 0.07), 0.01); cylindre(chr, 0.07, 0.06, MAT.acier, 'z', sx * 0.42, yFb + 0.1, s * (lFl / 2 + 0.02), { seg: 12 }); }
@@ -118,16 +118,22 @@ function creerAutomontante(o) {
 function deLaFiche(modeleGrue, pose) {
   const R = reglagesGrue({ hauteur: 30, ...(pose ?? {}), modele: 'fiche', modeleGrue });
   const D = R.modele.dim, nv = niveauxGrue({ ...R, zPied: 0 });
-  return { fleche: boutDeFleche(R.modele, R.fleche), yFb: nv.flecheBas, yFh: nv.flecheHaut, yHaut: nv.haut, hsc: nv.crochet, mat: R.tour.mat, c: R.tour.pied?.c ?? 4.5, arriere: D.contreFlecheArriere, lArr: Math.max(D.contreFlecheLargeur, 1.8), lFl: D.flecheLargeur, cabine: D.cabine };
+  return { rayon: R.r, fleche: boutDeFleche(R.modele, R.fleche), yFb: nv.flecheBas, yFh: nv.flecheHaut, yHaut: nv.haut, hsc: nv.crochet, mat: R.tour.mat, c: R.tour.pied?.c ?? 4.5, arriere: D.contreFlecheArriere, lArr: Math.max(D.contreFlecheLargeur, 1.8), lFl: D.flecheLargeur, cabine: D.cabine };
 }
 
 const GENERIQUE = { fleche: 35, yFb: 24, yFh: 24.8, yHaut: 27.6, hsc: 22, mat: 1.2, c: 4.2, arriere: 2.5, lArr: 2.2, lFl: 0.9, cabine: null };
+
+/** Grue générique réglée comme sur le plan : longueur de flèche, hauteur sous crochet et rayon du crochet (sinon 35 m / 22 m). */
+function generique(pose) {
+  const fleche = Number(pose?.fleche) || GENERIQUE.fleche, hsc = Number(pose?.hauteur) || GENERIQUE.hsc, d = hsc - GENERIQUE.hsc;
+  return { ...GENERIQUE, fleche, hsc, yFb: GENERIQUE.yFb + d, yFh: GENERIQUE.yFh + d, yHaut: GENERIQUE.yHaut + d, rayon: Number(pose?.rayonCrochet) || null };
+}
 
 export default {
   plan2D: 'les-deux',
   cle: 'grue:auto',
   machine: 'Grue automontante générique : flèche de 35 m, appuis 4,20 × 4,20 m, rayon arrière 2,50 m ; hauteur sous crochet 22 m (À VALIDER)',
-  creer: ({ couleur } = {}) => creerAutomontante({ ...GENERIQUE, couleur: couleur ?? COULEUR_PERRIN }),
+  creer: ({ couleur, pose } = {}) => creerAutomontante({ ...generique(pose), couleur: couleur ?? COULEUR_PERRIN }),
 };
 
 export const variantes = [

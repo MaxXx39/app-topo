@@ -14,7 +14,7 @@ function demiTube(parent, r, L, mat, r2 = r) {
   return ajouter(parent, new THREE.LatheGeometry(pts, 14, Math.PI / 2, Math.PI), mat);
 }
 
-function creer({ couleur, depliee = false } = {}) {
+function creer({ couleur, depliee = false, tourelle = 0 } = {}) {
   const g = new THREE.Group();
   const ZA = 4.25, ZR = -4.25; // pare-chocs avant, bout de la goulotte
   const kBlanc = couleur ?? '#f3f4f1', kBleu = '#3a62b0';
@@ -111,7 +111,7 @@ function creer({ couleur, depliee = false } = {}) {
   coque(bec, tranchesB, GR, { bouchons: false });
   coque(bec, [...tranchesB].reverse().map((s) => s.map(([x, y, z]) => [x * 0.96, y, -3.45 + (z + 3.45) * 0.96])), BET, { bouchons: false });
   // goulotte pivotante (droit vers l'arrière), rallonge repliée dessus, vérin de réglage
-  const go = groupe(g, 0, 1.96, -3.47, 'goulotte'); go.rotation.x = -(Math.PI / 2 + (depliee ? 0.2 : 0.44)); // y local = le long de la goulotte, vers l'arrière et le bas
+  const go = groupe(g, 0, 1.96, -3.47, 'goulotte'); go.rotation.set(-(Math.PI / 2 + (depliee ? 0.2 : 0.44)), depliee ? (Number(tourelle) || 0) * Math.PI / 180 : 0, 0, 'YXZ'); // y local = le long de la goulotte, vers l'arrière et le bas
   cylindre(go, 0.27, 0.05, N, 'y', 0, -0.02, -0.02, { seg: 20 }); // couronne de pivot
   demiTube(go, 0.24, 0.7, GR, 0.21);
   if (depliee) { // goulotte dépliée : 3 rallonges bout à bout jusqu'au sol, loin derrière (comme sur ton bloc)

@@ -9,7 +9,10 @@ import { groupe, boite, cylindre, barre, tube, profil, dessus, plaque, patiner }
 import { gardeBoue, toleProfil, arcProfil } from './commun-lot-a.js';
 import { roue, chenille, verin, flexible, axe, cabine, phareTravail, gyrophare, retroviseur, marche, mainCourante, godetPelle } from '../pieces.js';
 
-function creer({ couleur = COULEUR_PERRIN, pneus = false } = {}) {
+// Bras déplié, comme pour charger un camion : flèche levée, balancier tendu vers l'avant, godet refermé (degrés). À VALIDER.
+const POSE_DEPLIEE = { fleche: 55, balancier: 40, godet: -41.5 };
+
+function creer({ couleur = COULEUR_PERRIN, pneus = false, tourelle = 0, brasDeplie = false } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.9)), G = MAT.grisEngin, N = MAT.chassis;
   const ZP = pneus ? -1.88 : -1.96; // centre de rotation de la tourelle (z)
@@ -62,6 +65,7 @@ function creer({ couleur = COULEUR_PERRIN, pneus = false } = {}) {
   }
   // ---------------------------------------------------------------- tourelle
   const haut = groupe(g, 0, YH, ZP);
+  haut.rotation.y = (Number(tourelle) || 0) * Math.PI / 180; // tourelle tournée comme sur le plan (degrés, sens inverse des aiguilles vu de dessus)
   // plateau (tôle de fond) et jupes jaunes
   dessus(haut, [[-1.22, 1.3], [-0.45, 1.3], [-0.45, 0.95], [0.25, 0.95], [0.25, 1.32], [1.22, 1.32], [1.22, -1.5], [-1.22, -1.5]], 0.14, N, { y: 0, arrondi: 0.02 });
   boite(haut, 0.05, 0.3, 2.75, J, -1.225, 0.2, -0.13, 0.015); // jupe droite
@@ -119,7 +123,7 @@ function creer({ couleur = COULEUR_PERRIN, pneus = false } = {}) {
   marche(haut, 0.28, 0.2, C + 0.3, 0.02, 1.42, { h: 0.01, mat: N });
 
   // ---------------------------------------------------------------- équipement : flèche, balancier, godet
-  const FZ = 0.35, FY = 0.78, alpha = (22.9 * Math.PI) / 180, ca = Math.cos(alpha), sa = Math.sin(alpha), LB = 5.1;
+  const FZ = 0.35, FY = 0.78, alpha = ((brasDeplie ? POSE_DEPLIEE.fleche : 22.9) * Math.PI) / 180, ca = Math.cos(alpha), sa = Math.sin(alpha), LB = 5.1;
   const Bp = (s, n) => [FZ + s * ca - n * sa, FY + s * sa + n * ca]; // point de la flèche : s le long de la corde, n au-dessus
   // chape du pied de flèche (deux flasques) et pieds des vérins
   for (const s of [-1, 1]) profil(haut, [[-0.35, 0.14], [1.05, 0.14], [1.05, 0.42], [0.55, 0.98], [0.15, 0.98], [-0.35, 0.5]], 0.05, J, { x: -0.05 + s * 0.27, arrondi: 0.012 });
@@ -139,7 +143,7 @@ function creer({ couleur = COULEUR_PERRIN, pneus = false } = {}) {
   axe(haut, -0.05, teteV[1], teteV[0], 0.72, 0.045);
   axe(haut, -0.05, piedV[1], piedV[0], 0.78, 0.045);
   // balancier
-  const T = Bp(LB, 0), th = (-1.5 * Math.PI) / 180, st = Math.sin(th), ct = Math.cos(th), LS = 2.6;
+  const T = Bp(LB, 0), th = ((brasDeplie ? POSE_DEPLIEE.balancier : -1.5) * Math.PI) / 180, st = Math.sin(th), ct = Math.cos(th), LS = 2.6;
   const Sp = (s, n) => [T[0] + s * st + n * ct, T[1] - s * ct + n * st]; // s vers le godet, n vers l'avant (côté vérin de godet)
   const bal = [[-0.72, 0.12], [-0.2, 0.3], [0.3, 0.29], [2.55, 0.13], [2.72, 0.02], [2.62, -0.13], [0.4, -0.29], [0.0, -0.29], [-0.5, -0.17], [-0.78, -0.08], [-0.8, 0.04]];
   profil(haut, bal.map(([s, n]) => Sp(s, n)), 0.3, J, { x: -0.05, arrondi: 0.025 });
@@ -148,7 +152,7 @@ function creer({ couleur = COULEUR_PERRIN, pneus = false } = {}) {
   // vérin de balancier (sur le dos de la flèche)
   { const a = Bp(2.5, 1.02), b = Sp(-0.68, 0.02); verin(haut, [-0.05, a[1], a[0]], [-0.05, b[1], b[0]], 0.085, J, { part: 0.6 }); }
   // godet et biellettes
-  const Bg = Sp(LS, 0), tg = 0;
+  const Bg = Sp(LS, 0), tg = brasDeplie ? (POSE_DEPLIEE.godet * Math.PI) / 180 : 0;
   const god = godetPelle(haut, 0.95, { profondeur: 1.0, hauteur: 0.92, dents: 5, mat: N });
   god.position.set(-0.05, Bg[1], Bg[0]); god.rotation.x = tg;
   const Gp = (z, y) => [Bg[0] + y * Math.sin(tg) + z * Math.cos(tg), Bg[1] + y * Math.cos(tg) - z * Math.sin(tg)];

@@ -10,8 +10,9 @@ import { groupe, boite, cylindre, barre, tube, profil, dessus, plaque, sphere, p
 import { roue, verin, flexible, axe, siege, phareTravail, gyrophare, marche, mainCourante, feuArriere } from '../pieces.js';
 import { tas } from './commun-charge.js';
 import { arcDessus, volant, toleProfil, tole3d, phareRoute, arceau } from './commun-lot-a.js';
+import { ANGLE_BENNE, pivoter, pointPivote, verinSorti } from './commun-pose.js';
 
-function creer({ couleur = COULEUR_PERRIN, charge = '' } = {}) {
+function creer({ couleur = COULEUR_PERRIN, charge = '', benneLevee = false } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.88)), G = MAT.grisEngin, N = MAT.chassis;
   const R = 0.48, W = 0.34, XR = 0.8; // roue : rayon, largeur, demi-voie
@@ -35,7 +36,6 @@ function creer({ couleur = COULEUR_PERRIN, charge = '' } = {}) {
     axe(av, s * 0.36, 0.84, 1.8, 0.14, 0.03);
   }
   boite(av, 0.78, 0.12, 0.08, N, 0, 0.5, 1.74, 0.02); // pare-chocs avant
-  verin(av, [0, 0.74, 1.3], [0, 0.86, 0.5], 0.05, N, { part: 0.62 }); // vérin de basculement (rentré, sous la benne)
 
   // ---------------------------------------------------------------- benne basculante, vide
   const benne = groupe(g, 0, 0, 0, 'benne');
@@ -65,6 +65,11 @@ function creer({ couleur = COULEUR_PERRIN, charge = '' } = {}) {
   const bord = [mir(H.ar), H.ar, H.mi, H.bec, mir(H.bec), mir(H.mi)];
   bord.forEach((p, i) => barre(benne, p, bord[(i + 1) % bord.length], 0.055, J, { section: [0.06, 0.05] }));
   for (const p of bord) sphere(benne, 0.036, J, ...p, { seg: 8 });
+
+  // vérin de basculement sous la benne ; benne levée : elle bascule vers l'avant autour de la charnière du nez
+  const charniere = [0, 0.86, 1.8], aB = benneLevee ? (ANGLE_BENNE * Math.PI) / 180 : 0;
+  if (benneLevee) { pivoter(benne, charniere, 'x', aB); verinSorti(av, [0, 0.74, 1.3], pointPivote([0, 0.86, 0.5], charniere, 'x', aB), 0.05, N, 0.5); }
+  else verin(av, [0, 0.74, 1.3], [0, 0.86, 0.5], 0.05, N, { part: 0.62 });
 
   // ---------------------------------------------------------------- châssis arrière : caisson, capot moteur, garde-boue
   const ar = groupe(g, 0, 0, 0, 'chassis-arriere');
@@ -116,7 +121,7 @@ function creer({ couleur = COULEUR_PERRIN, charge = '' } = {}) {
   }
   gyrophare(rops, 0, 2.66, -1.6);
 
-  if (charge) tas(g, { l: 1.42, L: 1.62, y: 1.24, z: 0.96, h: 0.62, matiere: charge, cailloux: 45, graine: 5 }); // benne pleine de terre
+  if (charge && !benneLevee) tas(g, { l: 1.42, L: 1.62, y: 1.24, z: 0.96, h: 0.62, matiere: charge, cailloux: 45, graine: 5 }); // benne pleine de terre
   return patiner(g, { hauteur: 1.2, force: 0.55 });
 }
 

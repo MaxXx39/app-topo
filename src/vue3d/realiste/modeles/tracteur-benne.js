@@ -8,8 +8,9 @@ import { MAT, peinture, nuancer, grilleFentes } from '../matieres.js';
 import { groupe, boite, cylindre, barre, profil, coque, sectionZ, tube, patiner } from '../formes.js';
 import { roue, verin, cabine, phareTravail, gyrophare, mainCourante, retroviseur, feuArriere, marche } from '../pieces.js';
 import { gardeBoue, phareRoute, tole3d, echelle } from './commun-lot-a.js';
+import { ANGLE_BENNE, pivoter, pointPivote, verinSorti } from './commun-pose.js';
 
-function creer({ couleur = '#2a5db0', couleurBenne = '#2f9e55' } = {}) {
+function creer({ couleur = '#2a5db0', couleurBenne = '#2f9e55', benneLevee = false } = {}) {
   const g = new THREE.Group();
   const B = peinture(couleur), BF = peinture(nuancer(couleur, 0.8)), N = MAT.chassis, G = MAT.grisEngin;
   const V = peinture(couleurBenne, { rugosite: 0.5, vernis: 0.25 }), VF = peinture(nuancer(couleurBenne, 0.82), { rugosite: 0.55, vernis: 0.2 }), VI = peinture(nuancer(couleurBenne, 0.75), { rugosite: 0.75, vernis: 0, salete: 0.3 });
@@ -71,17 +72,23 @@ function creer({ couleur = '#2a5db0', couleurBenne = '#2f9e55' } = {}) {
   const F = (z) => [lb, yF, z], Hh = (z) => [lh, yH, z], mir = ([x, y, z]) => [-x, y, z];
   tole3d(c, [mir(F(zb1)), F(zb1), F(zb0), mir(F(zb0))], 0.04, VI); // fond
   tole3d(c, [mir(F(zb0)), F(zb0), Hh(zb0 + 0.12), mir(Hh(zb0 + 0.12))], 0.04, V); // face avant inclinée
-  tole3d(c, [F(zb1), mir(F(zb1)), mir(Hh(zb1)), Hh(zb1)], 0.04, V).userData.piece = 'porte'; // porte arrière
+  const porte = groupe(c, 0, 0, 0, 'porte');
+  tole3d(porte, [F(zb1), mir(F(zb1)), mir(Hh(zb1)), Hh(zb1)], 0.04, V); // porte arrière
   for (const s of [-1, 1]) {
     const k = (p) => (s > 0 ? p : mir(p));
     tole3d(c, s > 0 ? [F(zb0), F(zb1), Hh(zb1), Hh(zb0 + 0.12)] : [k(Hh(zb0 + 0.12)), k(Hh(zb1)), k(F(zb1)), k(F(zb0))], 0.04, V);
     barre(c, k(Hh(zb0 + 0.12)), k(Hh(zb1)), 0.09, V, { section: [0.1, 0.09] }); // rive haute
     for (let z = zb0 - 0.5; z > zb1 + 0.3; z -= 0.78) barre(c, [s * (lb + 0.03), yF, z], [s * (lh + 0.03), yH - 0.05, z], 0.06, VF, { section: [0.09, 0.05] }); // nervures
-    verin(c, [s * (lh + 0.06), yH - 0.2, zb1 + 0.9], [s * (lb + 0.1), yF + 0.2, zb1 + 0.1], 0.03, N, { part: 0.6 }); // vérins de la porte
+    if (!benneLevee) verin(c, [s * (lh + 0.06), yH - 0.2, zb1 + 0.9], [s * (lb + 0.1), yF + 0.2, zb1 + 0.1], 0.03, N, { part: 0.6 }); // vérins de la porte
   }
   barre(c, Hh(zb0 + 0.12), mir(Hh(zb0 + 0.12)), 0.09, V, { section: [0.09, 0.1] }); barre(c, Hh(zb1), mir(Hh(zb1)), 0.09, V, { section: [0.09, 0.1] });
-  for (const x of [-0.5, 0.5]) barre(c, [x, yF + 0.05, zb1 - 0.03], [x, yH - 0.05, zb1 - 0.03], 0.05, VF, { section: [0.08, 0.05] });
-  verin(c, [0, H - 0.1, zb0 - 0.9], [0, yF + 0.9, zb0 + 0.02], 0.07, N, { part: 0.62 }); // vérin de bennage frontal
+  for (const x of [-0.5, 0.5]) barre(porte, [x, yF + 0.05, zb1 - 0.03], [x, yH - 0.05, zb1 - 0.03], 0.05, VF, { section: [0.08, 0.05] });
+  // vérin de bennage frontal ; benne levée : la caisse tourne autour de l'axe arrière, la porte pend
+  const charniere = [0, H - 0.05, zb1 + 0.6], aB = benneLevee ? (-ANGLE_BENNE * Math.PI) / 180 : 0;
+  if (benneLevee) {
+    pivoter(c, charniere, 'x', aB); pivoter(porte, [0, yH, zb1], 'x', -aB);
+    verinSorti(r, [0, H - 0.1, zb0 - 0.9], pointPivote([0, yF + 0.9, zb0 + 0.02], charniere, 'x', aB), 0.07, N, 1.2);
+  } else verin(c, [0, H - 0.1, zb0 - 0.9], [0, yF + 0.9, zb0 + 0.02], 0.07, N, { part: 0.62 });
   echelle(c, lb + 0.1, yF, zb0 - 0.4, 1.0, { l: 0.34, n: 3, axe: 'z' });
   return patiner(g, { hauteur: 1.4, force: 0.5 });
 }
