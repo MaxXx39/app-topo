@@ -60,14 +60,17 @@ const OPT = JSON.parse(params.get('opt') || '{}');
 const poseDe = (p) => (params.get('etage') && p?.etage ? { ...p, etage: { ...p.etage, pose: Number(params.get('etage')) } } : p);
 // ?style=doux : essai d'un style plus doux (04.12) ; ?perrin=1 : couleurs du fichier Perrin (sinon engins gris)
 const DOUX = params.get('style') === 'doux';
-if (DOUX) choisirStyle('doux');
+// ?style=cartoon : essai de modèles redessinés en plus simple (cartoon/index.js), pour les blocs qui en ont un
+const CARTOON = params.get('style') === 'cartoon';
+const CARTOONS = CARTOON ? (await import('./cartoon/index.js')).CARTOONS : {};
+if (DOUX || CARTOON) choisirStyle('doux');
 if (params.get('perrin')) definirEntreprise({ nom: 'Perrin', couleurs: { ...COULEURS_PERRIN } });
 const gros = params.get('gros'); // ?gros=avant : une seule grande vue (pour regarder les détails)
 for (const { m, n } of liste) {
   if (gros) {
     const cv = document.createElement('canvas'); cv.className = 'planche'; cv.style.cssText = 'width:1800px;height:1150px;padding:0;display:block';
     zone.append(cv); cv.width = 1800; cv.height = 1150;
-    const o = m.creer({ pose: poseDe(entreesBibliotheque(base.symboles).find((e) => e.cle === (m.bloc ?? m.cle))?.pose), ...OPT });
+    const o = CARTOONS[m.cle] ? CARTOONS[m.cle]() : m.creer({ pose: poseDe(entreesBibliotheque(base.symboles).find((e) => e.cle === (m.bloc ?? m.cle))?.pose), ...OPT });
     if (DOUX) adoucir(o);
     if (params.get('dir')) VUES.libre = { dir: params.get('dir').split(',').map(Number) };
     rendreVue(cv, o, params.get('dir') ? 'libre' : gros, { zoom: Number(params.get('zoom') || 1), vise: params.get('vise')?.split(',').map(Number) });
@@ -76,7 +79,7 @@ for (const { m, n } of liste) {
   const entree = entrees.find((e) => e.cle === (m.bloc ?? m.cle));
   // une pose : le 2D du bloc, avec sa tourelle tournée comme le fait le plan
   const sym = m.bloc && m.options?.tourelle && entree?.symbole ? symboleDeLObjetPose(entrees.map((e) => ({ ...e.symbole, cle: e.cle })), { ...entree.pose, cle: m.bloc, tourelle: m.options.tourelle }) : entree?.symbole;
-  const objet = m.creer({ pose: poseDe(entree?.pose), ...OPT });
+  const objet = CARTOONS[m.cle] ? CARTOONS[m.cle]() : m.creer({ pose: poseDe(entree?.pose), ...OPT });
   const vue = m.vue2D ?? 'dessus';
   const t0 = performance.now();
   const prims = primitivesDuModele(objet, { vue });
@@ -90,10 +93,10 @@ for (const { m, n } of liste) {
   const lB = bx[2] - bx[0], hB = bx[3] - bx[1], empile = lB > hB * 1.15;
   const pl = document.createElement('section'); pl.className = 'planche';
   const dim = (b) => `${(b[2] - b[0]).toFixed(2)} × ${(b[3] - b[1]).toFixed(2)} m`;
-  pl.innerHTML = `<header><b>${NUMEROS[m.cle] ?? n}</b><h1>${m.nom ?? entree?.nom ?? m.cle}${DOUX ? ' · essai de style doux' : ''}</h1><span>${m.machine ?? ''}</span><small>${m.categorie ?? entree?.categorie ?? ''} · hauteur ${(b3.max.y).toFixed(2)} m</small></header>
-  <div class="corps"><div class="deuxd" style="${DOUX ? 'grid-template-rows:1fr 1fr' : ''}">
+  pl.innerHTML = `<header><b>${NUMEROS[m.cle] ?? n}</b><h1>${m.nom ?? entree?.nom ?? m.cle}${DOUX ? ' · essai de style doux' : CARTOON ? ' · essai de style cartoon' : ''}</h1><span>${m.machine ?? ''}</span><small>${m.categorie ?? entree?.categorie ?? ''} · hauteur ${(b3.max.y).toFixed(2)} m</small></header>
+  <div class="corps"><div class="deuxd" style="${DOUX || CARTOON ? 'grid-template-rows:1fr 1fr' : ''}">
     <div class="case"><canvas data-v="ancien"></canvas><label>Ton 2D <i>(bibliothèque actuelle, gardé)</i></label><span class="dim">${dim(bA)}</span></div>
-    ${DOUX ? '<div class="case"><canvas data-v="doux"></canvas><label>2D doux <i>(essai : le modèle vu de dessus)</i></label></div>' : ''}
+    ${DOUX || CARTOON ? `<div class="case"><canvas data-v="doux"></canvas><label>2D ${CARTOON ? 'cartoon' : 'doux'} <i>(essai : le modèle vu de dessus)</i></label></div>` : ''}
   </div><div class="troisd">
     <div class="case"><canvas data-v="avant"></canvas><label>3D · trois-quarts avant</label></div>
     <div class="bas"><div class="case"><canvas data-v="cote"></canvas><label>3D · de côté</label></div><div class="case"><canvas data-v="arriere"></canvas><label>3D · trois-quarts arrière</label></div></div>
@@ -112,7 +115,7 @@ for (const { m, n } of liste) {
     const ctx = preparer(ca), st = styleLigne(m.ligne);
     dessinerLigne(ctx, m.points.map(([x, y]) => [ca.width / 2 + (x - cx) * e, ca.height / 2 - (y - cy) * e]), st, st.couleur, e / 5, {}, e);
   } else preparer(ca);
-  if (DOUX) { preparer(c('doux')); rendreDessus(c('doux'), objet, e, cx, cy); }
+  if (DOUX || CARTOON) { preparer(c('doux')); rendreDessus(c('doux'), objet, e, cx, cy); }
   for (const v of ['avant', 'cote', 'arriere']) { preparer(c(v)); rendreVue(c(v), objet, v); }
   window.infos.push(`${m.cle} : ${prims.length} primitives 2D (${dt} ms), ${tris} triangles, 3D ${(b3.max.x - b3.min.x).toFixed(2)} × ${(b3.max.z - b3.min.z).toFixed(2)} × ${b3.max.y.toFixed(2)} m, bloc ${dim(bA)}, nouveau 2D ${dim(bN)}`);
 }
