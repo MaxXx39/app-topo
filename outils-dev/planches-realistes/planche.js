@@ -4,7 +4,12 @@
 // ?cles=cle1,cle2 : seulement ces blocs. ?n=3 : seulement le 3e de la liste.
 import { dessinerPrimitives } from '../../src/plans-chantier/dessin.js';
 import { entreesBibliotheque } from '../../src/plans-chantier/bibliotheque.js';
-import { MODELES_REALISTES } from '../../src/vue3d/realiste/index.js';
+import { MODELES_REALISTES as BLOCS_REALISTES } from '../../src/vue3d/realiste/index.js';
+import { HORS_BIBLIOTHEQUE } from '../../src/vue3d/realiste/hors-bibliotheque.js';
+import { dessinerLigne } from '../../src/plans-chantier/dessin.js';
+import { styleLigne } from '../../src/topo/plan-chantier.js';
+// zones, tas et lignes (demande du 04.12) : à la suite des blocs, numérotés à partir de 301
+const MODELES_REALISTES = [...BLOCS_REALISTES, ...HORS_BIBLIOTHEQUE];
 import { primitivesDuModele, boitePrimitives } from '../../src/vue3d/realiste/plan-2d.js';
 import { rendreVue, rendreDessus, boiteModele, VUES } from './studio.js';
 import base from '../../src/plans-chantier/symboles-base.json';
@@ -42,7 +47,8 @@ const NUMEROS = { 'base:Compact pneu': 201, 'base:Pelle Chenille 20T': 18, 'base
   tri.forEach((e, i) => { NUMEROS[e.cle] ??= i + 1; });
   NUMEROS['base:Compacteur monocylindre (terrassement)'] ??= 164;
 }
-window.liste = MODELES_REALISTES.map((m) => ({ cle: m.cle, numero: NUMEROS[m.cle] ?? 0, nom: entrees.find((e) => e.cle === m.cle)?.nom ?? m.cle }));
+HORS_BIBLIOTHEQUE.forEach((m, i) => { NUMEROS[m.cle] = 301 + i; });
+window.liste = MODELES_REALISTES.map((m) => ({ cle: m.cle, numero: NUMEROS[m.cle] ?? 0, nom: m.nom ?? entrees.find((e) => e.cle === m.cle)?.nom ?? m.cle }));
 if (params.get('liste')) liste.length = 0; // ?liste=1 : seulement la liste (pour capturer.cjs)
 /** Pose d'un bloc ; ?etage=3 : une autre pose de l'escalier de la base vie à étage (0 à 7). */
 const poseDe = (p) => (params.get('etage') && p?.etage ? { ...p, etage: { ...p.etage, pose: Number(params.get('etage')) } } : p);
@@ -63,14 +69,15 @@ for (const { m, n } of liste) {
   const t0 = performance.now();
   const prims = primitivesDuModele(objet, { vue });
   const dt = Math.round(performance.now() - t0);
-  const bA = sym ? boitePrimitives(sym.primitives) : [-1, -1, 1, 1], bN = boitePrimitives(prims);
+  const ptsA = m.contour ?? m.points ?? null;
+  const bA = sym ? boitePrimitives(sym.primitives) : ptsA ? [Math.min(...ptsA.map((q) => q[0])) - 0.6, Math.min(...ptsA.map((q) => q[1])) - 0.6, Math.max(...ptsA.map((q) => q[0])) + 0.6, Math.max(...ptsA.map((q) => q[1])) + 0.6] : [-1, -1, 1, 1], bN = boitePrimitives(prims);
   const b3 = boiteModele(objet);
   const tris = (() => { let t = 0; objet.traverse((o) => { if (o.isMesh) t += ((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1); }); return Math.round(t); })();
   const bx = bA;
   const lB = bx[2] - bx[0], hB = bx[3] - bx[1], empile = lB > hB * 1.15;
   const pl = document.createElement('section'); pl.className = 'planche';
   const dim = (b) => `${(b[2] - b[0]).toFixed(2)} × ${(b[3] - b[1]).toFixed(2)} m`;
-  pl.innerHTML = `<header><b>${NUMEROS[m.cle] ?? n}</b><h1>${entree?.nom ?? m.cle}</h1><span>${m.machine ?? ''}</span><small>${entree?.categorie ?? ''} · hauteur ${(b3.max.y).toFixed(2)} m</small></header>
+  pl.innerHTML = `<header><b>${NUMEROS[m.cle] ?? n}</b><h1>${m.nom ?? entree?.nom ?? m.cle}</h1><span>${m.machine ?? ''}</span><small>${m.categorie ?? entree?.categorie ?? ''} · hauteur ${(b3.max.y).toFixed(2)} m</small></header>
   <div class="corps"><div class="deuxd">
     <div class="case"><canvas data-v="ancien"></canvas><label>Ton 2D <i>(bibliothèque actuelle, gardé)</i></label><span class="dim">${dim(bA)}</span></div>
   </div><div class="troisd">
@@ -82,7 +89,15 @@ for (const { m, n } of liste) {
   // le 2D de la bibliothèque (demande du 03.12 : plus de nouveau 2D vu de dessus sur les planches)
   const ca = c('ancien'), e = Math.min((ca.clientWidth * 2 * 0.86) / lB, (ca.clientHeight * 2 * 0.84) / hB, 260);
   const cx = (bx[0] + bx[2]) / 2, cy = (bx[1] + bx[3]) / 2;
-  if (sym) dessiner2D(ca, sym.primitives, e, cx, cy); else preparer(ca);
+  if (sym) dessiner2D(ca, sym.primitives, e, cx, cy);
+  else if (m.contour) { // zone ou tas : le contour rempli, comme sur le plan
+    const ctx = preparer(ca); ctx.translate(ca.width / 2, ca.height / 2); ctx.scale(e, -e); ctx.translate(-cx, -cy);
+    ctx.beginPath(); m.contour.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+    ctx.fillStyle = m.couleur; ctx.globalAlpha = 0.45; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = m.couleur; ctx.lineWidth = 3 / e; ctx.stroke();
+  } else if (m.ligne) { // ligne : dessinée par l'appli (même fonction que le plan)
+    const ctx = preparer(ca), st = styleLigne(m.ligne);
+    dessinerLigne(ctx, m.points.map(([x, y]) => [ca.width / 2 + (x - cx) * e, ca.height / 2 - (y - cy) * e]), st, st.couleur, e / 5, {}, e);
+  } else preparer(ca);
   for (const v of ['avant', 'cote', 'arriere']) { preparer(c(v)); rendreVue(c(v), objet, v); }
   window.infos.push(`${m.cle} : ${prims.length} primitives 2D (${dt} ms), ${tris} triangles, 3D ${(b3.max.x - b3.min.x).toFixed(2)} × ${(b3.max.z - b3.min.z).toFixed(2)} × ${b3.max.y.toFixed(2)} m, bloc ${dim(bA)}, nouveau 2D ${dim(bN)}`);
 }
