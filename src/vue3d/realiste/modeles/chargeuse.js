@@ -6,13 +6,13 @@
 // La machine est construite « avant vers +z » dans un groupe, puis ce groupe est tourné d'un quart de tour (avant vers +x).
 // Dimensions indicatives, À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer, grilleFentes, grilleTrous } from '../matieres.js';
 import { groupe, boite, cylindre, barre, profil, dessus, plaque, sphere, patiner } from '../formes.js';
 import { roue, verin, flexible, axe, cabine, phareTravail, gyrophare, retroviseur, mainCourante, feuArriere } from '../pieces.js';
 import { arcDessus, volant, echelle, toleProfil, gardeBoue, phareRoute } from './commun-lot-a.js';
 
-function creer({ couleur = COULEUR_PERRIN } = {}) {
+function creer({ couleur = couleurEngins() } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.9)), G = MAT.grisEngin, N = MAT.chassis;
   const m = groupe(g, 0, 0, 0); // la machine, avant vers +z

@@ -3,13 +3,13 @@
 // d'eau galbé devant, capot moteur galbé derrière, poste ouvert (siège, volant, leviers), arceau repliable, racleurs,
 // rampes d'arrosage, anneaux de levage. Dimensions de ton bloc, hauteur ~2,4 m arceau levé, À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer, grilleFentes } from '../matieres.js';
 import { groupe, boite, cylindre, profil, coque, sectionZ, revolution, tube, sphere, patiner } from '../formes.js';
 import { verin, siege, phareTravail, gyrophare, mainCourante, feuArriere } from '../pieces.js';
 import { volant, arceau } from './commun-lot-a.js';
 
-function creer({ couleur = COULEUR_PERRIN } = {}) {
+function creer({ couleur = couleurEngins() } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.86)), N = MAT.chassis, G = MAT.grisEngin;
   const R = 0.36, L = 0.9, ZB = 0.74, PL = 0.86; // bille : rayon, largeur, position ; plancher

@@ -4,7 +4,7 @@
 // Pose : flèche levée d'environ 30°, balancier presque vertical, godet posé au sol. Avant (godet, lame) vers +z.
 // Dimensions indicatives, À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer, grilleFentes, toleLarmee } from '../matieres.js';
 import { groupe, boite, cylindre, barre, tube, profil, dessus, plaque, patiner } from '../formes.js';
 import { bandeCreuse } from './commun-lot-a.js';
@@ -17,7 +17,7 @@ function arcArriere(l, p, z0, n = 48) {
   return pts;
 }
 
-function creer({ couleur = COULEUR_PERRIN, tourelle = 0, brasDeplie = false } = {}) {
+function creer({ couleur = couleurEngins(), tourelle = 0, brasDeplie = false } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.9)), G = MAT.grisEngin, N = MAT.chassis;
   const ZC = -1.115; // milieu des chenilles (z)

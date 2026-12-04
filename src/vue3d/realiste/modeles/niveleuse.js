@@ -3,13 +3,13 @@
 // (tenue par le timon, le cercle et 2 vérins de levage), cabine vitrée, capot moteur galbé, 4 roues arrière en tandem,
 // scarificateur à 3 dents derrière. Dimensions de ton bloc, hauteur ~3,3 m, À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer, grilleFentes } from '../matieres.js';
 import { groupe, boite, cylindre, barre, profil, coque, sectionZ, patiner } from '../formes.js';
 import { roue, verin, cabine, phareTravail, gyrophare, mainCourante, retroviseur, feuArriere } from '../pieces.js';
 import { echelle, gardeBoue, toleProfil, arcProfil, phareRoute } from './commun-lot-a.js';
 
-function creer({ couleur = COULEUR_PERRIN } = {}) {
+function creer({ couleur = couleurEngins() } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.86)), N = MAT.chassis, G = MAT.grisEngin;
   const R = 0.66, PL = 1.5, ZAV = 4.52, ZT = [-2.93, -4.12]; // rayon des roues, plancher de cabine, essieu avant, roues du tandem

@@ -5,14 +5,14 @@
 // contrepoids du côté opposé à la flèche (sur le 2D il est dessiné sous la flèche : impossible en vrai).
 // Hauteurs ESTIMÉES d'après une grue de 100 t courante (pont à 1,75 m, cabine du porteur 2,65 m) : À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer } from '../matieres.js';
 import { groupe, boite, cylindre, barre, profil, patiner } from '../formes.js';
 import { roue, verin, gyrophare, feuArriere, retroviseur } from '../pieces.js';
 import { echelle } from './commun-lot-a.js';
 import { stabilisateur, moufle } from './commun-grue.js';
 
-function creer({ couleur = COULEUR_PERRIN, tourelle = 0, pose = null } = {}) {
+function creer({ couleur = couleurEngins(), tourelle = 0, pose = null } = {}) {
   tourelle = Number(tourelle) || Number(pose?.tourelle) || 0;
   const g = new THREE.Group();
   const L = 13.2, W = 2.55, zAv = L / 2, zAr = -L / 2, R = 0.7, yPont = 1.75;

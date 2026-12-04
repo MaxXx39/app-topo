@@ -3,13 +3,13 @@
 // capot moteur galbé derrière, réservoir d'eau galbé devant, rampes d'arrosage, racleurs, échelles, mains courantes.
 // Refait le 03.12 au niveau des premiers modèles (la version « légère » a été refusée). Dimensions À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer, grilleFentes } from '../matieres.js';
 import { groupe, boite, cylindre, profil, coque, sectionZ, tube, revolution, patiner } from '../formes.js';
 import { roue, cabine, phareTravail, gyrophare, mainCourante, retroviseur, feuArriere, axe } from '../pieces.js';
 import { echelle } from './commun-lot-a.js';
 
-function creer({ couleur = COULEUR_PERRIN, mixte = false } = {}) {
+function creer({ couleur = couleurEngins(), mixte = false } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.86)), N = MAT.chassis, G = MAT.grisEngin;
   const R = 0.6, L = 1.5, ZB = 1.47, PL = 1.3; // bille : rayon, largeur, position ; plancher du poste

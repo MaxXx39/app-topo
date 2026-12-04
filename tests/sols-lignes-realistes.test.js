@@ -33,7 +33,7 @@ describe('zones, tas et lignes réalistes', () => {
     expect(b.min.y).toBeLessThan(0.06);
   });
   it('chaque genre de ligne de l\'appli a son modèle', () => { for (const s of STYLES_LIGNE) expect(typeof LIGNES_REALISTES[s.cle], s.cle).toBe('function'); });
-  it('chaque matériau de tas a son aspect', () => { for (const m of MATERIAUX_TAS) expect(ASPECTS_SOL.some((a) => a.cle === m.cle), m.cle).toBe(true); });
+  it('chaque matériau de tas a son aspect', () => { for (const m of MATERIAUX_TAS) expect(ASPECTS_SOL.some((a) => a.cle === (m.cle === 'revetement' ? 'enrobe' : m.cle)), m.cle).toBe(true); }); // « Enrobé (revêtement) » = l'aspect enrobé
   it('un tas de 2 m sur un carré de 10 m monte à 2 m (± les bosses), jamais hors du contour', () => {
     const b = boite(creerTas(CARRE, { materiau: 'sable', tasH: 2, tasTalus: 1 }));
     expect(b.max.y).toBeGreaterThan(1.8); expect(b.max.y).toBeLessThan(2.3);

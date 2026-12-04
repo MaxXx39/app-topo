@@ -6,7 +6,7 @@
 // ESTIMÉ, À VALIDER : forme du châssis et de la plate-forme, taille des blocs de lest, sections des profilés, tirants ;
 // pour la grue générique : hauteur sous crochet de 22 m, mât de 1,20 m.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { reglagesGrue, boutDeFleche, niveauxGrue } from '../../../topo/grue-fiche.js';
 import { MAT, peinture, nuancer } from '../matieres.js';
 import { groupe, boite, cylindre, barre, patiner } from '../formes.js';
@@ -20,7 +20,7 @@ import { lot, matTreillis, flecheTreillis, moufle } from './commun-grue.js';
  */
 function creerAutomontante(o) {
   const g = new THREE.Group();
-  const { fleche, yFb, yFh, yHaut, hsc, mat, c, arriere, lFl, cabine = null, couleur = COULEUR_PERRIN } = o;
+  const { fleche, yFb, yFh, yHaut, hsc, mat, c, arriere, lFl, cabine = null, couleur = couleurEngins() } = o;
   const lArr = Math.min(o.lArr, 2.5);
   const J = peinture(couleur, { rugosite: 0.42, vernis: 0.35 });
   const JF = peinture(nuancer(couleur, 0.8), { rugosite: 0.5, vernis: 0.2 });
@@ -133,10 +133,10 @@ export default {
   plan2D: 'les-deux',
   cle: 'grue:auto',
   machine: 'Grue automontante générique : flèche de 35 m, appuis 4,20 × 4,20 m, rayon arrière 2,50 m ; hauteur sous crochet 22 m (À VALIDER)',
-  creer: ({ couleur, pose } = {}) => creerAutomontante({ ...generique(pose), couleur: couleur ?? COULEUR_PERRIN }),
+  creer: ({ couleur, pose } = {}) => creerAutomontante({ ...generique(pose), couleur: couleur ?? couleurEngins() }),
 };
 
 export const variantes = [
-  { plan2D: 'les-deux', cle: 'grue:fiche:condecta-euro-4513', machine: 'Grue automontante type Condecta EURO 4513 : flèche 40 m, mât 1,40 m, appuis 4,50 m, rayon arrière 2,75 m, hauteur sous crochet 30 m (cotes de la fiche)', creer: ({ couleur, pose } = {}) => creerAutomontante({ ...deLaFiche('condecta-euro-4513', pose), couleur: couleur ?? COULEUR_PERRIN }) },
-  { plan2D: 'les-deux', cle: 'grue:fiche:liebherr-81k1', machine: 'Grue automontante type Liebherr 81 K.1 : flèche 42 m, mât 1,10 m, châssis 4,50 m, rayon arrière 3,50 m, hauteur sous crochet 30,8 m (cotes de la fiche)', creer: ({ couleur, pose } = {}) => creerAutomontante({ ...deLaFiche('liebherr-81k1', pose), couleur: couleur ?? COULEUR_PERRIN }) },
+  { plan2D: 'les-deux', cle: 'grue:fiche:condecta-euro-4513', machine: 'Grue automontante type Condecta EURO 4513 : flèche 40 m, mât 1,40 m, appuis 4,50 m, rayon arrière 2,75 m, hauteur sous crochet 30 m (cotes de la fiche)', creer: ({ couleur, pose } = {}) => creerAutomontante({ ...deLaFiche('condecta-euro-4513', pose), couleur: couleur ?? couleurEngins() }) },
+  { plan2D: 'les-deux', cle: 'grue:fiche:liebherr-81k1', machine: 'Grue automontante type Liebherr 81 K.1 : flèche 42 m, mât 1,10 m, châssis 4,50 m, rayon arrière 3,50 m, hauteur sous crochet 30,8 m (cotes de la fiche)', creer: ({ couleur, pose } = {}) => creerAutomontante({ ...deLaFiche('liebherr-81k1', pose), couleur: couleur ?? couleurEngins() }) },
 ];

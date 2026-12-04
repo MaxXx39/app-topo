@@ -3,13 +3,13 @@
 // articulation centrale, deux gros pneus de tracteur derrière, capot moteur galbé plongeant, cabine vitrée au-dessus de
 // l'articulation, racleurs, échelles, mains courantes, garde-boue. Dimensions de ton bloc, hauteur ~3,0 m, À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer, grilleFentes } from '../matieres.js';
 import { groupe, boite, cylindre, profil, coque, sectionZ, revolution, patiner } from '../formes.js';
 import { roue, verin, cabine, phareTravail, gyrophare, mainCourante, retroviseur, feuArriere, axe } from '../pieces.js';
 import { echelle, gardeBoue } from './commun-lot-a.js';
 
-function creer({ couleur = COULEUR_PERRIN } = {}) {
+function creer({ couleur = couleurEngins() } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.86)), N = MAT.chassis, G = MAT.grisEngin;
   const R = 0.76, L = 2.12, ZB = 1.78; // bille : rayon, largeur, position

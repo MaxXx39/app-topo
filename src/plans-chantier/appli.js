@@ -9,6 +9,7 @@
 // une page par phase), PDF et DXF.
 // Calculs : topo/plan-chantier.js, topo/symboles.js, topo/feuille-chantier.js, topo/plan-chantier-dxf.js ; vue : vue.js ;
 // dessin : dessin.js ; feuille : feuille.js. Rangé dans le projet : projet.plansChantier, projet.symboles (Drive).
+import { reglages3dDuBloc } from '../topo/poses-3d.js';
 import { lireFacteurTexte, pasFacteurTexte } from '../topo/facteur-texte.js';
 import { messageToutCache } from '../topo/message-tout-cache.js';
 import { libellePhase, nomSansNumero } from '../topo/phases-chantier.js';
@@ -3410,20 +3411,22 @@ export function ouvrirPlansChantier({
             ${champNombre('Talus (m horizontal pour 1 m de haut)', 'prop', 'tasTalus', o.tasTalus ?? TAS_TALUS, 0.1, 10, 0.1, '/ 1')}
             ${champCase('Écrire la hauteur', 'prop-case', 'afficherHauteur', o.afficherHauteur)}
             ${aAcces('expert') ? champCase('Écrire le volume', 'prop-case', 'afficherVolume', o.afficherVolume) + texteVolumeTas(o) : ''}` : ''}</div>`,
-        ligne: `${selectGenres('ligne', styleLigne(o.style).cle)}
-          ${styleLigne(o.style).cle === 'echafaudage' ? champNombre('Nombre d\'étages (3 m par étage, 3D)', 'prop', 'etages', o.etages ?? 3, 1, 20, 1, '') : ''}
+        // 0.417.0 : les réglages qui ne changent que la 3D sont dans un onglet « 3D » à part
+        ligne: ((troisD, reste) => (troisD.trim() ? `<div class="groupe-grue"><b>Ligne</b>${selectGenres('ligne', styleLigne(o.style).cle)}${reste}</div><div class="groupe-grue"><b>3D</b>${troisD}</div>` : `${selectGenres('ligne', styleLigne(o.style).cle)}${reste}`))(`
+          ${styleLigne(o.style).cle === 'echafaudage' ? champNombre('Nombre d\'étages', 'prop', 'etages', o.etages ?? 3, 1, 20, 1, '') : ''}
           ${['palplanches', 'berlinoise', 'pieux'].includes(styleLigne(o.style).cle) ? champNombre('Hauteur de la paroi (3D)', 'prop', 'hauteurParoi', o.hauteurParoi ?? 3, 0.5, 40, 0.5, 'm') : ''}
           ${['cloture', 'heras'].includes(styleLigne(o.style).cle) ? `<label class="champ-calage"><span>Clôture en 3D</span><select data-prop="cloture3d">${[['ajouree', 'Heras ajourée'], ['bachee', 'Heras bâchée (opaque)'], ['palissade', 'Palissade pleine (opaque)']].map(([v, t]) => `<option value="${v}" ${(o.cloture3d ?? 'ajouree') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
             ${o.cloture3d === 'bachee' || o.cloture3d === 'palissade' ? `<label class="champ-calage"><span>Couleur ${o.cloture3d === 'bachee' ? 'de la bâche' : 'de la palissade'} (3D)</span><input type="color" value="${echapper(o.couleurOpaque || '#f4f4f2' /* 0.415.0 (n° 69) : blanc au départ, comme COULEUR_OPAQUE */)}" data-prop="couleurOpaque"></label>` : ''}
             ${o.cloture3d === 'bachee' && imageLogo('defaut') ? `${champCase('Logo de l\'entreprise sur la bâche (3D)', 'prop-case', 'logoBache', Boolean(o.logoBache))}
               ${o.logoBache ? `${champNombre('Largeur du logo', 'prop', 'logoLargeur', o.logoLargeur ?? 1.5, 0.3, 3.3, 0.1, 'm')}
               ${champNombre('Un logo tous les … panneaux', 'prop', 'logoFrequence', o.logoFrequence ?? 1, 1, 20, 1, '')}` : ''}` : ''}` : ''}
+          `, `
           ${styleLigne(o.style).motif?.largeurM ? champNombre('Largeur de la bande', 'prop', 'largeurM', o.largeurM ?? styleLigne(o.style).motif.largeurM, 0.1, 20, 0.1, 'm') : champNombre('Épaisseur', 'prop', 'epaisseurMm', epaisseurLigneMm(o), 0.05, 5, 0.05, 'mm')}
           ${champNombre('Échelle du motif', 'prop', 'echelleMotif', o.echelleMotif ?? 1, 0.3, 5, 0.1, '×')}
           <label class="champ-calage"><span>Texte le long de la ligne</span><input type="text" data-prop="texteLigne" maxlength="40" value="${echapper(o.texteLigne ?? styleLigne(o.style).texteDefaut ?? '')}" placeholder="aucun"></label>
           ${champNombre('Un texte tous les', 'prop', 'texteTousM', o.texteTousM ?? styleLigne(o.style).texteTousM ?? 15, 1, 500, 1, 'm')}
           ${champNombre('Hauteur du texte', 'prop', 'texteLigneMm', o.texteLigneMm ?? 2.5, 1, 10, 0.5, 'mm')}
-          `,
+          `),
         piste: champNombre('Largeur', 'prop', 'largeur', o.largeur ?? 4, 1, 30, 0.5, 'm'),
         cotation: (o.genre === 'angle' ? '' : listeChoix('Valeur', 'prop', 'cotePos', COTE_POS, o.cotePos ?? 'dessus') + '<details class="style-cote"><summary>⚙ Style de cote</summary>' + listeChoix('Style de la valeur', 'prop', 'styleCote', STYLES_COTE, o.styleCote ?? 'dessus') + listeChoix('Bouts', 'prop', 'fleche', FLECHES_COTE, o.fleche ?? 'fleche') + champNombre('Taille des bouts', 'prop', 'tailleFlecheMm', o.tailleFlecheMm ?? 2.6, 0.8, 8, 0.2, 'mm') + listeChoix('Cote courte : valeur au', 'prop', 'coteTexte', [['fin', 'bout B'], ['debut', 'bout A']], o.coteTexte ?? 'fin')) + listeChoix('Coins du cadre', 'prop', 'arrondi', ARRONDIS, o.arrondi ?? 'peu') + champCase('Valeur sans cadre ni fond', 'prop-case', 'nu', Boolean(o.nu)) + (o.genre === 'angle' ? '' : '</details>') + (o.genre === 'angle' ? champNombre('Rayon de l\'arc', 'prop', 'rayon', o.rayon ?? Math.round((geometrieCotation(o)?.arc?.[0] ? Math.hypot(geometrieCotation(o).arc[0][0] - geometrieCotation(o).sommet[0], geometrieCotation(o).arc[0][1] - geometrieCotation(o).sommet[1]) : 1) * 100) / 100, 0.1, 500, 0.1, 'm') : champNombre('Distance de la ligne de cote (+ gauche, − droite)', 'prop', 'decalage', o.decalage ?? 1, -500, 500, 0.1, 'm')),
         texte: `<label class="champ-calage"><span>Texte (Entrée = nouvelle ligne)</span><textarea data-prop="texte" maxlength="400" rows="2">${echapper(o.texte)}</textarea></label>
@@ -3678,7 +3681,10 @@ export function ouvrirPlansChantier({
     const etiq = `<label class="champ-calage"><span>Texte sur le bloc</span><input type="text" maxlength="40" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Bureaux" data-prop="etiquette"></label>`;
     // 0.380.0 : couleur de base (le jaune des engins) : change le bloc en 2D et en 3D
     const couleurBase = sy && aCouleurDeBase(sy.primitives) ? `<label class="champ-calage"><span>Couleur de base</span><span class="ligne-couleur-outil"><input type="color" value="${echapper(o.couleurBase ?? couleursEntreprise().engins)}" data-prop="couleurBase"><button type="button" class="bouton-secondaire petit" data-action="couleur-base-origine" title="Couleur d'origine du bloc">↺</button></span></label>` : '';
-    return `<p class="resume-chantier">${echapper(sy?.nom ?? 'Symbole introuvable')}</p>${dims}${tourelle}${couleurBase}${etiq}${rotation}${orienter}`;
+    // 0.417.0 : onglet « 3D » des blocs qui ont une pose en 3D (benne levée, bras déplié) ; le plan 2D ne change pas
+    const cases3d = reglages3dDuBloc(o.cle).map((r) => champCase(r.nom, 'prop-case', r.cle, o[r.cle] === true)).join('');
+    const bloc = `<p class="resume-chantier">${echapper(sy?.nom ?? 'Symbole introuvable')}</p>${dims}${tourelle}${couleurBase}${etiq}${rotation}${orienter}`;
+    return cases3d ? `<div class="groupe-grue"><b>Bloc</b>${bloc}</div><div class="groupe-grue"><b>3D</b>${cases3d}</div>` : bloc;
   }
 
   /** Vignette d'une pose de la base-vie à étage. */

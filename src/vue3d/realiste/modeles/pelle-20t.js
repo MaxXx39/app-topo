@@ -3,7 +3,7 @@
 // portée 6,02 m. Pose : flèche levée d'environ 22°, balancier presque vertical, godet posé au sol. Avant (godet) vers +z.
 // Cabine à gauche du conducteur (x > 0), comme sur le bloc. Dimensions indicatives, À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer, grilleFentes, grilleTrous, toleLarmee } from '../matieres.js';
 import { groupe, boite, cylindre, barre, tube, profil, dessus, plaque, patiner } from '../formes.js';
 import { gardeBoue, toleProfil, arcProfil } from './commun-lot-a.js';
@@ -12,7 +12,7 @@ import { roue, chenille, verin, flexible, axe, cabine, phareTravail, gyrophare, 
 // Bras déplié, comme pour charger un camion : flèche levée, balancier tendu vers l'avant, godet refermé (degrés). À VALIDER.
 const POSE_DEPLIEE = { fleche: 55, balancier: 40, godet: -41.5 };
 
-function creer({ couleur = COULEUR_PERRIN, pneus = false, tourelle = 0, brasDeplie = false } = {}) {
+function creer({ couleur = couleurEngins(), pneus = false, tourelle = 0, brasDeplie = false } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.9)), G = MAT.grisEngin, N = MAT.chassis;
   const ZP = pneus ? -1.88 : -1.96; // centre de rotation de la tourelle (z)

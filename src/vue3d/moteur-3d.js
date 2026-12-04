@@ -253,7 +253,7 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
    * 'reseaux', 'coupes'), couleur, triangles | points | lignes | tubes | coupes }] (MN95). cadreScene : cadreDesSommets de tout.
    * couleurs : 'altitude' (surfaces) ou 'element'.
    */
-  function mettre(elements, cadreScene, { couleurs = 'altitude' } = {}) {
+  function mettre(elements, cadreScene, { couleurs = 'altitude', realiste = null } = {}) {
     for (const o of objets.values()) {
       monde.remove(o);
       vider(o);
@@ -271,7 +271,7 @@ export function creerScene3d(toile, { quandVueChange = () => {} } = {}) {
       else if (e.sorte === 'lignes') objet = traits(e.lignes, e.couleur);
       else if (e.sorte === 'reseaux') objet = tuyaux(e.tubes);
       else if (e.sorte === 'coupes') objet = plansDeCoupe(e.coupes);
-      else if (e.sorte === 'chantier') objet = groupeChantier(e, cadre.centre); // 0.383.0 : plans de chantier
+      else if (e.sorte === 'chantier') objet = groupeChantier(e, cadre.centre, realiste); // 0.383.0 : plans de chantier
       if (!objet) continue;
       objet.userData.id = e.id;
       objets.set(e.id, objet);

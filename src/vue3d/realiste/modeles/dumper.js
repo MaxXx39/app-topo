@@ -4,7 +4,7 @@
 // arceau de sécurité repliable, capot moteur à l'arrière, garde-boue arrière, marchepied, phares, gyrophare.
 // Dimensions indicatives, À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer, grilleFentes, toleLarmee } from '../matieres.js';
 import { groupe, boite, cylindre, barre, tube, profil, dessus, plaque, sphere, patiner } from '../formes.js';
 import { roue, verin, flexible, axe, siege, phareTravail, gyrophare, marche, mainCourante, feuArriere } from '../pieces.js';
@@ -12,7 +12,7 @@ import { tas } from './commun-charge.js';
 import { arcDessus, volant, toleProfil, tole3d, phareRoute, arceau } from './commun-lot-a.js';
 import { ANGLE_BENNE, pivoter, pointPivote, verinSorti } from './commun-pose.js';
 
-function creer({ couleur = COULEUR_PERRIN, charge = '', benneLevee = false } = {}) {
+function creer({ couleur = couleurEngins(), charge = '', benneLevee = false } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.88)), G = MAT.grisEngin, N = MAT.chassis;
   const R = 0.48, W = 0.34, XR = 0.8; // roue : rayon, largeur, demi-voie

@@ -8,7 +8,7 @@
 // 2,9 m au-dessus du crochet, haut de la grue 2,5 m au-dessus de la flèche), le niveau de la plate-forme (1,0 m sous la
 // flèche), la forme de la tête, les tirants de contre-flèche, les sections des profilés, le pas des treillis, le treuil.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { reglagesGrue, boutDeFleche, niveauxGrue, contrepoidsDe } from '../../../topo/grue-fiche.js';
 import { MAT, peinture, nuancer, autocollant, bandesDanger, plaqueTexte, grilleFentes } from '../matieres.js';
 import { groupe, boite, cylindre, sphere, barre, tube, face, plaque, copies, patiner } from '../formes.js';
@@ -34,7 +34,7 @@ function poseBarre(a, b, l, e = l, ref = null) {
   return { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q, e: [l, L, e] };
 }
 
-function creer({ couleur = COULEUR_PERRIN, pose = null } = {}) {
+function creer({ couleur = couleurEngins(), pose = null } = {}) {
   const g = new THREE.Group();
   const R = reglagesGrue({ ...(pose ?? {}), modeleGrue: pose?.modeleGrue ?? 'liebherr-172-ecb' });
   const M = R.modele, D = M.dim, T = R.tour;

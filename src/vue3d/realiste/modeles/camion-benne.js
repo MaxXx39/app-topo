@@ -2,7 +2,7 @@
 // Scania série P 8×4 à benne en acier (décidé le 01.12), sans logo : cabine jaune, benne orange (couleurs du bloc 2D).
 // Avant (cabine) vers +z, comme le bas du bloc. Longueur 8,37 m, largeur de caisse 2,50 m, hauteur ~3,2 m. À VALIDER.
 import * as THREE from 'three';
-import { PERRIN_JAUNE, PERRIN_ORANGE } from '../../../topo/symboles-outils.js';
+import { jauneCamion, orangeCamion } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer } from '../matieres.js';
 import { groupe, boite, cylindre, barre, profil, patiner } from '../formes.js';
 import { axe } from '../pieces.js';
@@ -13,7 +13,7 @@ import { ANGLE_BENNE, pivoter, pointPivote, verinSorti } from './commun-pose.js'
 function creer({ couleur, charge = '', benneLevee = false } = {}) {
   const g = new THREE.Group();
   const ZA = 4.19, ZR = -4.19; // pare-chocs avant, bout arrière
-  const kCab = couleur ?? PERRIN_JAUNE, kBenne = couleur ?? PERRIN_ORANGE;
+  const kCab = couleur ?? jauneCamion(), kBenne = couleur ?? orangeCamion();
   cabineCamion(g, ZA, kCab);
   const { haut: H } = chassis8x4(g, ZA, ZR + 0.12, { gardeBoue: 'arc' });
   echappementVertical(g, ZA - 2.05, 2.86);

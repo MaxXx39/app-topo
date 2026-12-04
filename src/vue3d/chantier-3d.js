@@ -121,7 +121,7 @@ export function elementsChantier(chantiers, bib, sol, altDefaut = 0) {
           const volume = Boolean(nv);
           const { zBas, zHaut } = nv ?? {};
           const opacite = Math.min(0.85, Math.max(0.3, (Number(o.opacite ?? 20) || 20) / 100 + 0.25));
-          ajouter('zones', { genre: 'zone', points: pts, couleur: couleur ?? categorieZone(o.categorie).couleur, opacite, ...(volume ? { zBas, zHaut } : {}) }, volume ? [...pts.map((p) => ({ ...p, altitude: zBas })), ...pts.map((p) => ({ ...p, altitude: zHaut }))] : pts);
+          ajouter('zones', { genre: 'zone', points: pts, materiau: o.materiau || null, couleur: couleur ?? categorieZone(o.categorie).couleur, opacite, ...(volume ? { zBas, zHaut } : {}) }, volume ? [...pts.map((p) => ({ ...p, altitude: zBas })), ...pts.map((p) => ({ ...p, altitude: zHaut }))] : pts);
         }
       }
     }

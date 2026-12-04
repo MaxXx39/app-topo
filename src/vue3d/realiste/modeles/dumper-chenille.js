@@ -3,14 +3,14 @@
 // caoutchouc, cabine vitrée à l'avant d'un côté, capot moteur galbé à côté, benne basculante en acier aux flancs évasés
 // derrière, vérins de bennage, échelle, mains courantes, rétroviseurs. Dimensions de ton bloc, hauteur ~2,7 m, À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer, grilleFentes } from '../matieres.js';
 import { groupe, boite, cylindre, barre, profil, coque, sectionZ, patiner } from '../formes.js';
 import { chenille, verin, cabine, phareTravail, gyrophare, mainCourante, retroviseur, feuArriere, marche } from '../pieces.js';
 import { bandeCreuse, tole3d, echelle } from './commun-lot-a.js';
 import { ANGLE_BENNE, pivoter, pointPivote, verinSorti } from './commun-pose.js';
 
-function creer({ couleur = COULEUR_PERRIN, benneLevee = false } = {}) {
+function creer({ couleur = couleurEngins(), benneLevee = false } = {}) {
   const aB = benneLevee ? (-ANGLE_BENNE * Math.PI) / 180 : 0; // benne levée : elle bascule vers l'arrière
   const g = new THREE.Group();
   const m = groupe(g, 0, 0, 0); m.rotation.y = -Math.PI / 2; // la machine est faite avant vers +z, puis tournée vers −x comme le bloc

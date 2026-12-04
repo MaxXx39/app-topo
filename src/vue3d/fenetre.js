@@ -351,6 +351,12 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     elements.cadre = cadre;
   }
 
+  // Modèles du chantier (0.417.0) : « simple » (les modèles d'avant, rapides) ou « realiste ». Sans choix de l'utilisateur :
+  // réalistes sur PC, simples sur tablette et téléphone (fenêtre en plein écran), où ils pourraient ramer.
+  let realiste = null;
+  let chargementRealiste = null;
+  const modelesChoisis = () => (reglages.modeles === 'simple' || reglages.modeles === 'realiste' ? reglages.modeles : fenetreEnPleinEcran() ? 'simple' : 'realiste');
+
   function mettreDansLaScene() {
     if (!moteur) return;
     const vide = fenetre.querySelector('.vide-3d');
@@ -360,7 +366,17 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
       return;
     }
     vide.hidden = true;
-    moteur.mettre(elements, elements.cadre, { couleurs: reglages.couleurs });
+    // 0.417.0 : modèles du chantier « Réalistes » : chargés à la demande (gros fichier), les simples en attendant
+    const veutRealiste = modelesChoisis() === 'realiste' && elements.some((e) => e.sorte === 'chantier');
+    if (veutRealiste && !realiste && !chargementRealiste) {
+      chargementRealiste = import('./realiste/branchement.js').then((m) => {
+        realiste = m;
+        mettreDansLaScene();
+      }).catch(() => {
+        message('Les modèles réalistes n\'ont pas pu être chargés (hors ligne ?) : modèles simples gardés.');
+      }).finally(() => { chargementRealiste = null; });
+    }
+    moteur.mettre(elements, elements.cadre, { couleurs: reglages.couleurs, realiste: veutRealiste ? realiste : null });
     appliquerReglages();
     poserImages();
     montrerEtiquettes();
@@ -459,7 +475,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     const vue = vues().find((v) => v.id === id);
     if (!vue || !moteur) return;
     const couleursAvant = reglages.couleurs;
-    reglages = reglagesDeLaVue(vue, reglages);
+    reglages = { ...reglagesDeLaVue(vue, reglages), modeles: reglages.modeles }; // le choix simple / réaliste reste celui de l'appareil
     ecrireReglages(reglages);
     if (reglages.couleurs !== couleursAvant) mettreDansLaScene();
     else {
@@ -553,6 +569,10 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
       reglages.images = { ...reglages.images, [c.dataset.id]: c.value };
       ecrireReglages(reglages);
       return poserImages();
+    } else if (champ === 'modeles') {
+      reglages.modeles = c.value;
+      ecrireReglages(reglages);
+      return mettreDansLaScene();
     } else if (champ === 'couleurs') {
       reglages.couleurs = c.value;
       ecrireReglages(reglages);
@@ -644,7 +664,8 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
         <label class="case"><input type="checkbox" data-champ="grille" ${reglages.grille ? 'checked' : ''} /> Grille au sol</label>
         <label class="case"><input type="checkbox" data-champ="axes" ${reglages.axes ? 'checked' : ''} /> Axes (rouge Est, bleu Nord, vert haut)</label>
         <div class="ligne-coupe"><span>Hauteurs</span><select data-champ="exageration">${options(EXAGERATIONS_3D.map((v) => [v, `×${v}`]), reglages.exageration)}</select></div>
-        <div class="ligne-coupe"><span>Couleurs des surfaces</span><select data-champ="couleurs">${options([['altitude', 'Selon l\'altitude'], ['element', 'Par élément']], reglages.couleurs)}</select></div>`;
+        <div class="ligne-coupe"><span>Couleurs des surfaces</span><select data-champ="couleurs">${options([['altitude', 'Selon l\'altitude'], ['element', 'Par élément']], reglages.couleurs)}</select></div>
+        <div class="ligne-coupe"><span>Modèles du chantier ${bulle('modeles3d')}</span><select data-champ="modeles">${options([['simple', 'Simples (rapide)'], ['realiste', 'Réalistes']], modelesChoisis())}</select></div>`;
     fenetre.querySelector('.panneau-3d').innerHTML = `
       <div class="onglets-coupes onglets-3d" role="tablist">${ongletBouton('elements', 'Éléments')}${ongletBouton('images', 'Images')}${ongletBouton('affichage', 'Affichage')}${ongletBouton('etiquettes', 'Étiquettes')}${ongletBouton('vues', 'Vues')}</div>
       ${contenu}`;

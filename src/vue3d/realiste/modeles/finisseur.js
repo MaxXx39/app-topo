@@ -4,13 +4,13 @@
 // toit sur 4 montants pour le grand), vis de répartition et table lisseuse avec ses extensions, passerelle et
 // garde-corps derrière. Dimensions de tes blocs, À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, nuancer, grilleFentes, toleLarmee } from '../matieres.js';
 import { groupe, boite, cylindre, barre, profil, coque, sectionZ, patiner } from '../formes.js';
 import { chenille, verin, siege, phareTravail, gyrophare, mainCourante } from '../pieces.js';
 import { tole3d, echelle, volant } from './commun-lot-a.js';
 
-function creerFinisseur({ couleur = COULEUR_PERRIN, L = 6.03, W = 3.3, grand = true } = {}) {
+function creerFinisseur({ couleur = couleurEngins(), L = 6.03, W = 3.3, grand = true } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), JF = peinture(nuancer(couleur, 0.86)), N = MAT.chassis, G = MAT.grisEngin;
   const US = peinture('#6f757b', { rugosite: 0.6, metal: 0.6, vernis: 0, salete: 0.3 }); // tôles usées par l'enrobé

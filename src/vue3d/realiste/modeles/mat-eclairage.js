@@ -1,12 +1,12 @@
 // Mât d'éclairage (bloc « Mât d'éclairage », 3,60 × 2,20 m). Tour d'éclairage de chantier sur remorque : caisson du groupe
 // électrogène, timon, 4 béquilles sorties, mât télescopique de 7 m, 4 projecteurs à LED. Détail « moyen ». À VALIDER.
 import * as THREE from 'three';
-import { COULEUR_PERRIN } from '../../../topo/couleur-perrin.js';
+import { couleurEngins } from '../couleurs-engins.js';
 import { MAT, peinture, grilleFentes } from '../matieres.js';
 import { boite, cylindre, barre, patiner } from '../formes.js';
 import { roue } from '../pieces.js';
 
-function creer({ couleur = COULEUR_PERRIN } = {}) {
+function creer({ couleur = couleurEngins() } = {}) {
   const g = new THREE.Group();
   const J = peinture(couleur), N = MAT.chassis;
   boite(g, 1.1, 0.9, 1.5, J, 0, 0.95, -0.1, 0.06).userData.piece = 'caisson';
