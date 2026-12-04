@@ -855,7 +855,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       if (couleur) element.style.stroke = couleur;
       if (ligne.epaisseur) element.style.strokeWidth = String(ligne.epaisseur); // 0.223.0 : lignes du calage par axes
       // Ligne du levé libre en cours (Lever) : nette, même si les autres sont pâlies.
-      (palir && ligne.id === palir.stockId ? groupe : autres).append(element);
+      (palir && (ligne.id === palir.stockId || ligne.net) ? groupe : autres).append(element); // net : ligne suivie d'Implanter › Surface (0.426.0)
     }
     // Levé chantier (0.175.0) : ouvrage rond = cercle de 60 cm (arbitraire), rectangulaire = son cadre à l'échelle.
     for (const forme of implantation.chantiers ?? []) {

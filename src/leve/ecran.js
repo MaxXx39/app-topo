@@ -561,6 +561,15 @@ export function creerEcranLeve(conteneur, actions) {
           <span class="detail-ecart">${donnees.controle.implantation === 'altitude' ? 'voulue' : 'surface'} ${formaterNombre(c.altitudeSurface)} · canne ${formaterNombre(c.altitudeCanne)}</span>`;
       }
     }
+    // 0.426.0 (n° 88) : distance à la ligne suivie, avec le côté où elle est (← / →, selon la direction de marche).
+    const distance = conteneur.querySelector('[data-vivant="distance-ligne"]');
+    if (distance) {
+      const l = c?.ligne;
+      distance.classList.toggle('attente', !l);
+      const fleche = l?.cote === 'gauche' ? '← ' : '';
+      const flecheDroite = l?.cote === 'droite' ? ' →' : '';
+      distance.querySelector('.valeur-distance-ligne').textContent = l ? `${fleche}${formaterNombre(l.distance)} m${flecheDroite}` : '—';
+    }
     const regle = conteneur.querySelector('[data-vivant="regle"]');
     if (regle) regle.innerHTML = htmlRegleHauteur(c?.ecart ?? null);
     for (const sens of ['perpendiculaire', 'axe']) {
@@ -595,6 +604,7 @@ export function creerEcranLeve(conteneur, actions) {
     const imp = donnees.implanter;
     // Un point ou une ligne est choisi : le prochain choix agrandira de nouveau le plan (n° 90).
     if ((reglages.implantation === 'point' && imp.choix) || (['ligne', 'talus'].includes(reglages.implantation) && (imp.pointsLigne.length > 0 || imp.ligneAValider))) planAgrandiFerme = false;
+    if (reglages.implantation === 'surface' && donnees.ligneSuivie?.nom) planAgrandiFerme = false;
     if (reglages.implantation === 'point') {
       const invite = imp.choix ? '' : invitation('Touche un point sur le plan', true);
       return choixImplantation + barreAccroche() + invite + implanterPoint();
@@ -624,6 +634,7 @@ export function creerEcranLeve(conteneur, actions) {
           </select>`
         : '<p class="vide">Aucune surface.</p>'}
       ${ecartEtRegle()}
+      ${aAcces('intermediaire') ? blocLigneSuivie() : ''}
       <div class="ligne-choix choix-coupe seulement-intermediaire">${boutonsChoix('choisirVueCoupes', VUES_COUPES, vue)}
         ${aAcces('expert') && donnees.nbReseaux > 0 ? `<button type="button" class="puce-choix ${reglages.cana ? 'actif' : ''}" data-action="basculerCana" role="switch" aria-checked="${Boolean(reglages.cana)}" title="Montrer les tuyaux et les tranchées des réseaux dans les coupes">${reglages.cana ? '☑' : '☐'} Cana</button>` : ''}
         <button type="button" class="bouton-roue ${reglagesCoupesOuverts ? 'actif' : ''}" data-action="basculerReglagesCoupes" aria-label="Réglages des coupes" aria-expanded="${reglagesCoupesOuverts}">⚙</button></div>
@@ -635,6 +646,24 @@ export function creerEcranLeve(conteneur, actions) {
         </div>
       </div>
       <p class="aide" data-vivant="orientation"></p>`;
+  }
+
+  /**
+   * 0.426.0 (demande n° 88, dès Intermédiaire) : suivre une ligne du plan (bordure…) en implantant une surface : on la touche
+   * sur le plan, puis la distance à cette ligne (et le côté, ← / →) s'affiche sous le Δ hauteur.
+   */
+  function blocLigneSuivie() {
+    const l = donnees.ligneSuivie ?? {};
+    if (l.enChoix) {
+      return `${invitation('Touche la ligne à suivre sur le plan', true)}
+        <div class="ligne-choix ligne-suivie-surface"><button type="button" class="bouton-secondaire" data-action="suivreLigne">✕ Abandonner</button></div>`;
+    }
+    if (!l.nom) return `<div class="ligne-choix ligne-suivie-surface"><button type="button" class="bouton-secondaire" data-action="suivreLigne">Suivre une ligne</button> ${bulle('ligneSuivie')}</div>`;
+    return `<div class="ligne-suivie-surface choisie">
+        <span class="nom-ligne-suivie">Ligne suivie : <b>${echapper(l.nom)}</b></span>
+        <button type="button" class="bouton-secondaire" data-action="retirerLigneSuivie">✕ Retirer</button>
+      </div>
+      <div class="distance-ligne-suivie attente" data-vivant="distance-ligne"><span class="titre-distance-ligne">Distance ${echapper(l.nom)}</span><span class="valeur-distance-ligne">—</span></div>`;
   }
 
   /** Delta Z de la surface (0.152.0, dès Intermédiaire) : champ (m, + = plus haut) et bouton « 0 ». */

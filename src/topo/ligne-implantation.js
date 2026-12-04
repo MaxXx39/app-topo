@@ -189,3 +189,35 @@ export function pointALAbscisse(sommets, abscisse) {
 export function ecartAuBout(abscisse, longueur) {
   return Math.min(Math.abs(abscisse), Math.abs(longueur - abscisse));
 }
+
+/**
+ * Ligne suivie en Implanter › Surface (0.426.0, demande n° 88) : distance en plan (m) de la position "p" au point le plus
+ * proche de la ligne (sans la prolonger) et côté où se trouve la ligne pour celui qui marche dans la direction "azimut"
+ * (degrés depuis le nord, sens des aiguilles d'une montre) : 'gauche', 'droite', ou null (sans direction, ou sur la ligne).
+ * Renvoie { distance, cote, proche: { est, nord } }, ou null sans ligne.
+ */
+export function distanceALigneSuivie(p, sommets, azimut = null) {
+  let meilleur = null;
+  for (let i = 0; i + 1 < (sommets?.length ?? 0); i++) {
+    const a = sommets[i];
+    const b = sommets[i + 1];
+    const dx = b.est - a.est;
+    const dy = b.nord - a.nord;
+    const carre = dx * dx + dy * dy;
+    const t = carre === 0 ? 0 : Math.max(0, Math.min(1, ((p.est - a.est) * dx + (p.nord - a.nord) * dy) / carre));
+    const proche = { est: a.est + dx * t, nord: a.nord + dy * t };
+    const distance = Math.hypot(p.est - proche.est, p.nord - proche.nord);
+    if (!meilleur || distance < meilleur.distance) meilleur = { distance, proche };
+  }
+  if (!meilleur) return null;
+  let cote = null;
+  if (azimut != null && Number.isFinite(azimut) && meilleur.distance >= 0.0005) {
+    const angle = (azimut * Math.PI) / 180;
+    // Produit vectoriel (direction de marche × vers la ligne) : positif = la ligne est à gauche.
+    const vEst = meilleur.proche.est - p.est;
+    const vNord = meilleur.proche.nord - p.nord;
+    const produit = Math.sin(angle) * vNord - Math.cos(angle) * vEst;
+    cote = produit > 0 ? 'gauche' : 'droite';
+  }
+  return { ...meilleur, cote };
+}

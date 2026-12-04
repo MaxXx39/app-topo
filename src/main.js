@@ -115,7 +115,7 @@ import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
 import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
 import { altitudeSurSurface, ecartSurface, classeEcart, extremitesCoupe, chercheurAltitude, directionDeMarche, pointLePlusProche } from './topo/implantation.js';
 import { guidageTalus, zoneTalus, sourceAltitudeLigne, talusComplet, textePente } from './topo/talus.js';
-import { guidageLigne, sommetsChoisis, longueurPolyligne, ligneParallele, ecartAuBout, positionSurLigne, altitudeSurLigne } from './topo/ligne-implantation.js';
+import { guidageLigne, sommetsChoisis, longueurPolyligne, ligneParallele, ecartAuBout, positionSurLigne, altitudeSurLigne, distanceALigneSuivie } from './topo/ligne-implantation.js';
 import { tuyauxSurCoupe, croisementsSurAxe, longueurReseau } from './topo/reseau.js';
 import { svgCoupeAxe } from './reseaux/coupe-svg.js';
 import { MODES_ACCROCHE, piedPerpendiculaire, accrocher, accrocherTrait, sourcesDesPlans, guidage, ecartsImplantation, classeDistance, nomPointAImplanter, csvImplantations } from './topo/accroche.js';
@@ -369,7 +369,7 @@ function outilAUnGnss() {
 // ouvert (ses changements y sont gardés), ou null.
 // voirLigne (0.118.0) : case « Voir toute la ligne » du plan, décochée au départ et pour chaque nouvelle ligne.
 // ligneAValider (0.137.0) : ligne touchée sur le plan, montrée en fiche, pas encore implantée (bouton « Implanter »).
-const implanter = { choix: null, cible: null, pointsLigne: [], ligne: null, ligneAValider: false, talusId: null, voirLigne: false };
+const implanter = { choix: null, cible: null, pointsLigne: [], ligne: null, ligneAValider: false, talusId: null, voirLigne: false, ligneSuivie: null, choixLigneSuivie: false };
 // Mode Contrôler (autocontrôle) : point de contrôle vers lequel on guide ({ id, nom, est, nord, altitude }) ou null.
 const autocontrole = { cible: null };
 const suiviOrientation = creerSuiviOrientation(terrain.sourceOrientation);
@@ -3792,6 +3792,17 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         retenirReglagesTerrain();
         recalculer();
       },
+      // 0.426.0 (n° 88) : « Suivre une ligne » (toucher la ligne sur le plan), « ✕ Retirer ».
+      suivreLigne: () => {
+        implanter.choixLigneSuivie = !implanter.choixLigneSuivie;
+        montrerImplantation();
+      },
+      retirerLigneSuivie: () => {
+        implanter.ligneSuivie = null;
+        implanter.choixLigneSuivie = false;
+        recalculer();
+        montrerImplantation();
+      },
       // 0.236.0 : case « Cana » : les tuyaux et tranchées des réseaux dans les coupes d'Implanter › Surface.
       basculerCana: () => {
         terrain.cana = !terrain.cana;
@@ -4400,7 +4411,7 @@ function gererLoupeImplantation() {
 
 function envoyerImplantationAuPlan() {
   // Terrain › Contrôle (sans point choisi) : toucher le plan choisit un point de contrôle.
-  const accrocheActive = reseauxActif() || mesureRapideActive() || annotationActive() || choixLignesGuidageActif() || ((enImplantationDePoint() || enImplantationDeLigne() || (enAutocontrole() && !autocontrole.cible)) && ongletContexte === 'terrain') || pointage.actif || demolition.actif || ajoutLevee.actif || Boolean(recalage.planId) || Boolean(controlePlan.planId);
+  const accrocheActive = reseauxActif() || mesureRapideActive() || annotationActive() || choixLignesGuidageActif() || choixLigneSuivieActif() || ((enImplantationDePoint() || enImplantationDeLigne() || (enAutocontrole() && !autocontrole.cible)) && ongletContexte === 'terrain') || pointage.actif || demolition.actif || ajoutLevee.actif || Boolean(recalage.planId) || Boolean(controlePlan.planId);
   // 0.159.0 : les applications sont indépendantes : la Mesure rapide ne montre rien d'Implanter.
   const mesure = mesureRapideActive() || annotationActive() || reseauxActif();
   const enLigne = accrocheActive && !mesure && !pointage.actif && !ajoutLevee.actif && enImplantationDeLigne();
@@ -4412,7 +4423,9 @@ function envoyerImplantationAuPlan() {
   const gardees = listesDuTravail(listesDePoints(projet));
   // Lignes suivies en Guidage (0.154.0) : en violet.
   const lignesSuivies = ongletContexte === 'terrain' && terrain.mode === 'lame' ? [...lignesGuidage.liste, ...(lignesGuidage.candidat ? [lignesGuidage.candidat] : [])].map((l) => ({ id: 'ligne-guidage', sommets: l.sommets, fermee: false, couleur: ['#7c3aed', '#ea580c'][l.place] })) : [];
-  const lignesAutres = [...(seul ? [] : lignesDesAutres().filter((l) => !gardees || gardees.has(l.id))), ...lignesSuivies, ...lignesAxesRecalage()];
+  // 0.426.0 (n° 88) : Implanter › Surface : la ligne suivie, en orange, toujours nette.
+  const ligneSurface = ligneSuivieActive() ? [{ id: 'ligne-suivie', sommets: implanter.ligneSuivie.sommets, fermee: false, couleur: '#ea580c', epaisseur: 4, net: true }] : [];
+  const lignesAutres = [...(seul ? [] : lignesDesAutres().filter((l) => !gardees || gardees.has(l.id))), ...lignesSuivies, ...ligneSurface, ...lignesAxesRecalage()];
   const chantiers = seul ? [] : formesDuChantier().filter((f) => !gardees || gardees.has(f.id));
   // Points de contrôle : dessinés si leur case « Points de contrôle » est cochée (menu Afficher).
   const pointsControle = seul || (gardees && !gardees.has(LISTE_CONTROLE)) || (projet.listesCachees ?? []).includes(LISTE_CONTROLE) ? [] : projet.pointsControle;
@@ -6458,6 +6471,36 @@ function avecToutesLesLignes(mode, sources) {
 }
 
 /** Toucher du plan pendant l'implantation d'une ligne : une ligne du DXF, ou un point de plus. */
+/** 0.426.0 (n° 88) : Implanter › Surface (dès Intermédiaire) : on attend que l'utilisateur touche la ligne à suivre sur le plan. */
+function choixLigneSuivieActif() {
+  return Boolean(ecranLeve) && ongletContexte === 'terrain' && terrain.mode === 'controler' && terrain.implantation === 'surface' && implanter.choixLigneSuivie && aAcces('intermediaire');
+}
+
+/** Une ligne est suivie en Implanter › Surface (distance affichée à côté du Δ hauteur). */
+function ligneSuivieActive() {
+  return Boolean(ecranLeve) && terrain.mode === 'controler' && terrain.implantation === 'surface' && Boolean(implanter.ligneSuivie) && aAcces('intermediaire');
+}
+
+/**
+ * Ligne touchée sur le plan pour « Suivre une ligne » (comme l'accroche « Ligne entière » d'Implanter › Ligne) :
+ * côté d'un dessin, ligne d'un levé, puis ligne d'un plan DXF.
+ */
+function toucherPourLigneSuivie(position, tolerance) {
+  const cote = coteSousLeDoigt(position, tolerance, dessinsVisibles().flatMap((d) => cotesDuDessin(d, projet.dessins)));
+  const deLeve = cote ? null : accrocherTrait(position, tolerance, lignesDesLeves());
+  const deDxf = cote || deLeve ? null : accrocherTrait(position, tolerance, sourcesDesPlans(plansAccrochables(), position, tolerance).lignes);
+  const trouve = cote ?? deLeve ?? deDxf;
+  if (!trouve) {
+    afficherMessage('Aucune ligne (DXF, levé) ni côté de dessin sous le doigt', 3000);
+    return;
+  }
+  const nom = cote ? cote.nom : deLeve ? deLeve.ligne.nom : (deDxf.ligne?.calque ? `${deDxf.ligne.calque} (DXF)` : 'Ligne DXF');
+  implanter.ligneSuivie = { nom: nom || 'Ligne', sommets: trouve.sommets.map((p) => ({ est: p.est, nord: p.nord })) };
+  implanter.choixLigneSuivie = false;
+  recalculer();
+  montrerImplantation();
+}
+
 function toucherPourLigne(position, tolerance) {
   const mm = (p) => ({ ...p, est: Math.round(p.est * 1000) / 1000, nord: Math.round(p.nord * 1000) / 1000, altitude: p.altitude != null ? Math.round(p.altitude * 1000) / 1000 : null });
   if (terrain.accrocheLigne === 'trait') {
@@ -6567,6 +6610,10 @@ function toucherPourImplantation(position, tolerance) {
   }
   if (choixLignesGuidageActif()) {
     toucherPourLigneGuidage(position, tolerance);
+    return;
+  }
+  if (choixLigneSuivieActif()) {
+    toucherPourLigneSuivie(position, tolerance);
     return;
   }
   if (piloteActif()) {
@@ -8406,6 +8453,8 @@ function donneesCommunes() {
     controle: terrain,
     deltaSurface, // 0.152.0 : delta Z de la surface (Implanter › Surface)
     nbReseaux: (projet.canalisations ?? []).length, // 0.236.0 : case « Cana » d'Implanter › Surface
+    // 0.426.0 (n° 88) : Implanter › Surface : ligne suivie (nom) et choix en cours.
+    ligneSuivie: { nom: implanter.ligneSuivie?.nom ?? null, enChoix: Boolean(implanter.choixLigneSuivie) },
     // Mode Lame : surfaces (terrassement d'abord), surface suivie, tolérances, 2e RX2 connecté ?
     lame: {
       surfaces: projet.surfaces.filter((s) => s.id === terrain.lame.surfaceId || estMontre(projet, s, 'surface')).sort((a, b) => Number(['terrassement', 'surface'].includes(b.nature)) - Number(['terrassement', 'surface'].includes(a.nature))).map((s) => ({ id: s.id, etiquette: etiquetteSurface(s) })),
@@ -8572,6 +8621,13 @@ function calculerAltitudeVoulue(etat) {
  * surface choisie, et les coupes autour du récepteur. L'écart n'est donné que si le point serait
  * accepté par la règle de prise de point (RTK fixe et inclinaison prête) ; sinon, la raison.
  */
+/** 0.426.0 (n° 88) : distance à la ligne suivie et côté (selon la direction de marche), ou null. */
+function ligneSuivieControle(position, orientation) {
+  if (!ligneSuivieActive() || !position) return null;
+  const resultat = distanceALigneSuivie(position, implanter.ligneSuivie.sommets, orientation?.azimut ?? null);
+  return resultat ? { nom: implanter.ligneSuivie.nom, distance: resultat.distance, cote: resultat.cote } : null;
+}
+
 function calculerControle(etat, orientation) {
   if (terrain.implantation === 'altitude') return calculerAltitudeVoulue(etat);
   const surface = projet.surfaces.find((s) => s.id === terrain.surfaceId);
@@ -8619,7 +8675,7 @@ function calculerControle(etat, orientation) {
   // dans quel sens est la coupe : pas de coupe (cadre vide + message), au lieu d'une coupe nord-sud / est-ouest trompeuse.
   if (orientation.azimut == null) {
     const messageCoupes = suiviOrientation.source === 'marche' ? 'avance pour donner la direction' : 'inclinaison en attente';
-    return { ecart, classe: ecart == null ? null : classeEcart(ecart), altitudeSurface, altitudeCanne: position.altitude, message, coupes: null, messageCoupes };
+    return { ecart, classe: ecart == null ? null : classeEcart(ecart), altitudeSurface, altitudeCanne: position.altitude, message, coupes: null, messageCoupes, ligne: ligneSuivieControle(position, orientation) };
   }
   return {
     ecart,
@@ -8628,6 +8684,7 @@ function calculerControle(etat, orientation) {
     altitudeCanne: position.altitude,
     message,
     coupes,
+    ligne: ligneSuivieControle(position, orientation),
   };
 }
 

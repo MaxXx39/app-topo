@@ -16249,3 +16249,13 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
     font-size: 1rem;
   }
 }
+
+/* 0.426.0 (demande n° 88) : Implanter › Surface : ligne suivie (orange) et sa distance sous le Δ hauteur. */
+.ligne-suivie-surface { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.ligne-suivie-surface.choisie { justify-content: space-between; padding: 6px 10px; border: 2px solid #ea580c; border-radius: 10px; background: #fff7ed; color: #9a3412; }
+.nom-ligne-suivie { min-width: 0; overflow-wrap: anywhere; }
+.distance-ligne-suivie { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 4px 0 6px; padding: 6px 12px; border-radius: 10px; background: #ea580c; color: #fff; }
+.distance-ligne-suivie.attente { background: #fed7aa; color: #9a3412; }
+.titre-distance-ligne { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.valeur-distance-ligne { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+body.theme-sombre .ligne-suivie-surface.choisie { background: #431407; color: #fed7aa; }

@@ -341,7 +341,7 @@ export function sourcesDesPlans(plans, position, rayon) {
       if (!pres(xMin, yMin, xMax, yMax)) continue;
       const sommets = [];
       for (let i = 0; i < p.length; i += 2) sommets.push({ est: e0 + p[i], nord: n0 + p[i + 1], altitude: altitude(trait.z?.[i / 2]) });
-      lignes.push({ points: sommets, ferme: Boolean(trait.f) });
+      lignes.push({ points: sommets, ferme: Boolean(trait.f), calque: plan.calques[trait.c]?.nom ?? null });
     }
     for (const cercle of plan.contenu.cercles ?? []) {
       if (!visible(cercle) || !pres(cercle.x - cercle.r, cercle.y - cercle.r, cercle.x + cercle.r, cercle.y + cercle.r)) continue;

@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.426.0 — Implanter › Surface : suivre une ligne (demande n° 88)
+
+- Variante A de la planche n° 88, dès Intermédiaire : bouton « Suivre une ligne » sous Monter / Descendre, puis toucher la ligne sur le plan (côté de dessin, ligne d'un levé ou ligne DXF entière, comme Implanter › Ligne). La ligne passe en orange épais sur le plan (toujours nette) ; « Ligne suivie : BORDURE (DXF) » + « ✕ Retirer » ; bandeau orange « Distance BORDURE (DXF) ← 2.000 m » : distance en plan au point le plus proche de la ligne (sans la prolonger), flèche ← / → = côté où est la ligne selon la direction de marche (sans direction : pas de flèche). Topo Tablette Windows : le plan s'agrandit pendant le choix (comme n° 90).
+- Code : `distanceALigneSuivie` (`topo/ligne-implantation.js`), `implanter.ligneSuivie` / `choixLigneSuivie`, `toucherPourLigneSuivie`, `ligneSuivieControle` (`main.js`), `blocLigneSuivie` (`leve/ecran.js`), nom du calque des lignes DXF accrochées (`sourcesDesPlans`), option `net` des `lignesAutres` du plan.
+- Tests `ligne-suivie.test.js`, essai d'écran `ligne-suivie-surface.ecran.js`.
+
 ## 0.425.0 — Topo Tablette Windows : plan agrandi pendant le choix d'un point ou d'une ligne (demande n° 90)
 
 - Variante A de la planche n° 90 : dans Implanter (Point, Ligne, Talus), tant que rien n'est choisi, le plan prend presque tout l'écran ; les accroches passent dans une bande verte à gauche (dessin + mot) ; le bandeau « Touche … sur le plan » et « ✕ Fini » flottent en haut du plan. Le panneau revient tout seul dès que le point ou la ligne est choisi, ou avec « ✕ Fini » (jusqu'au prochain choix). Seulement Topo Tablette Windows (et Topo Bureau), tous les modes ; Topo Android ne change pas.
