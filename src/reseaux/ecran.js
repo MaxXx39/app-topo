@@ -14,17 +14,23 @@ import { ICONES_LIGNE } from '../outils/icones.js';
 const nombre = (v) => (v == null ? '—' : formaterNombre(v));
 
 /**
- * Puces des types (ceux de départ + ceux créés dans le projet) et « ＋ Type » (0.414.0, demande n° 66) : un petit
- * formulaire (nom, couleur) pour créer un nouveau type de réseau, gardé dans le projet.
+ * Puces des types (ceux de départ + ceux partagés par Drive + ceux créés dans le projet) et « ＋ Type » (0.414.0, demande
+ * n° 66) : un petit formulaire (nom, couleur) pour créer un nouveau type de réseau, gardé dans le projet ou, avec la case
+ * « Pour tous les projets » (0.423.0, n° 13, code de sécurité), dans les listes partagées par Drive. Le formulaire ouvert
+ * montre aussi les types ajoutés, avec ✕ pour les retirer.
  */
 function puces(types, actif, nouveauType = null) {
   const liste = types.map((t) => `<button type="button" class="puce-type ${t.cle === actif ? 'actif' : ''}" style="--couleur:${t.couleur}" data-action="type-reseau" data-valeur="${echapper(t.cle)}" aria-pressed="${t.cle === actif}">${echapper(t.cle)}</button>`).join('');
   const plus = nouveauType ? '' : '<button type="button" class="puce-type nouveau-type-reseau" data-action="nouveau-type-reseau" title="Nouveau type de réseau" aria-label="Nouveau type de réseau">＋ Type</button>';
+  const ajoutes = types.filter((t) => t.ajoute);
   const formulaire = nouveauType ? `<div class="formulaire-type-reseau">
       <input type="text" data-champ="nom-type-reseau" value="${echapper(nouveauType.nom)}" placeholder="Nom du type (ex. Fibre)" autocomplete="off" aria-label="Nom du nouveau type" />
       <input type="color" data-champ="couleur-type-reseau" value="${echapper(nouveauType.couleur)}" aria-label="Couleur du nouveau type" />
       <button type="button" class="bouton" data-action="ajouter-type-reseau">Ajouter</button>
-      <button type="button" class="bouton-secondaire" data-action="annuler-type-reseau" aria-label="Fermer">✕</button></div>` : '';
+      <button type="button" class="bouton-secondaire" data-action="annuler-type-reseau" aria-label="Fermer">✕</button>
+      <button type="button" class="bouton-secondaire case-tous-projets" data-action="type-partage-reseau" role="switch" aria-checked="${Boolean(nouveauType.partage)}">${nouveauType.partage ? ICONES_LIGNE.caseCochee : ICONES_LIGNE.caseVide} Pour tous les projets (Drive) ${bulle('reseauxTypesPartages')}</button>
+      ${ajoutes.length ? `<ul class="types-ajoutes-reseau">${ajoutes.map((t) => `<li><span class="pastille-reseau" style="--couleur:${t.couleur}"></span>${echapper(t.cle)} <small>${t.partage ? 'tous les projets' : 'ce projet'}</small>
+        <button type="button" class="bouton-lien" data-action="retirer-type-reseau" data-valeur="${echapper(t.cle)}" aria-label="Retirer le type ${echapper(t.cle)}">✕</button></li>`).join('')}</ul>` : ''}</div>` : '';
   return `<div class="puces-types" role="group" aria-label="Type de réseau">${liste}${plus}</div>${formulaire}`;
 }
 
@@ -71,8 +77,9 @@ function barreAccroches(active) {
 
 function htmlCreer(b, surfaces, types, nouveauType) {
   const mode = (cle, titre) => `<button type="button" data-action="mode-reseau" data-valeur="${cle}" class="${b.mode === cle ? 'actif' : ''}" aria-pressed="${b.mode === cle}">${titre}</button>`;
-  const selection = `<div class="choix-segment-reseau" role="group" aria-label="Façon de choisir le tracé">
-      ${mode('dxf', 'Clic sur le DXF')}${mode('points', 'Point par point')}${mode('calque', 'Par calque')}</div>
+  // 0.423.0 (n° 13) : un réseau modifié se continue point par point (pas de changement de façon de choisir le tracé).
+  const selection = `${b.modifieId ? '' : `<div class="choix-segment-reseau" role="group" aria-label="Façon de choisir le tracé">
+      ${mode('dxf', 'Clic sur le DXF')}${mode('points', 'Point par point')}${mode('calque', 'Par calque')}</div>`}
       ${b.mode === 'points' ? barreAccroches(b.accroche) : ''}`;
   const vide = b.mode === 'calque' ? b.troncons.length === 0 : b.sommets.length === 0;
   const invites = { dxf: 'Touche une polyligne sur le plan', points: 'Touche le premier point sur le plan', calque: 'Touche une ligne du calque sur le plan' };
@@ -89,7 +96,9 @@ function htmlCreer(b, surfaces, types, nouveauType) {
   }
   const t = b.tranchee;
   const options = surfaces.map((s) => `<option value="${echapper(s.id)}" ${b.surfaceId === s.id ? 'selected' : ''}>${echapper(s.nom)}</option>`).join('');
-  return `<div class="cadre-reseau"><h3>Tracé ${bulle('reseaux')}</h3>${selection}${invite}</div>
+  const titre = b.modifieId ? `<div class="cadre-reseau bandeau-modif-reseau"><strong>Modifier « ${echapper(b.nomAvant)} »</strong>
+      <button type="button" class="bouton-secondaire" data-action="abandonner-modif-reseau">Abandonner</button></div>` : '';
+  return `${titre}<div class="cadre-reseau"><h3>Tracé ${bulle('reseaux')}</h3>${selection}${invite}</div>
     ${points}
     <div class="cadre-reseau"><h3>Réseau</h3>${puces(types, b.type, nouveauType)}
       <label class="ligne-champ-reseau">Nom<input type="text" data-champ="nom-reseau" value="${echapper(b.nom)}" placeholder="ex. EU-1" autocomplete="off" /></label>
@@ -102,8 +111,8 @@ function htmlCreer(b, surfaces, types, nouveauType) {
         <label class="ligne-champ-reseau">Largeur au fond (m)<input type="text" inputmode="decimal" data-champ="largeur-tranchee" value="${echapper(t.largeur)}" placeholder="ex. 0.800" /></label>
         <button type="button" class="bouton-secondaire" data-action="bords-droits-reseau" role="switch" aria-checked="${t.droit}">${t.droit ? ICONES_LIGNE.caseCochee : ICONES_LIGNE.caseVide} Bords droits (blindage, sans talus)</button>
         ${t.droit ? '' : `<label class="ligne-champ-reseau">Pente du talus (H/V)<input type="text" inputmode="decimal" data-champ="talus-tranchee" value="${echapper(t.talus)}" placeholder="ex. 0.500" /></label>`}` : ''}</div>
-    <div class="cadre-reseau"><button type="button" class="bouton" data-action="enregistrer-reseau">Enregistrer le réseau</button>
-      <button type="button" class="bouton-secondaire" data-action="recommencer-reseau" ${vide ? 'disabled' : ''}>Recommencer</button></div>`;
+    <div class="cadre-reseau"><button type="button" class="bouton" data-action="enregistrer-reseau">${b.modifieId ? 'Enregistrer les changements' : 'Enregistrer le réseau'}</button>
+      ${b.modifieId ? '' : `<button type="button" class="bouton-secondaire" data-action="recommencer-reseau" ${vide ? 'disabled' : ''}>Recommencer</button>`}</div>`;
 }
 
 function htmlVoir(e) {
@@ -131,7 +140,8 @@ function htmlVoir(e) {
       <div class="puces-points-coupe" role="group" aria-label="Coupe sur un point du réseau">${choisi.sommets.map((s, k) => `<button type="button" class="puce-choix" data-action="coupe-sommet-reseau" data-valeur="${k}" title="Coupe sur le point ${k + 1}">${echapper(String(s.nom ?? k + 1))}</button>`).join('')}</div>` : ''}
       <div style="margin-top:8px">${e.coupeSvg || '<p class="note-reseau">Pas de coupe à cet endroit.</p>'}</div>
       <p class="note-reseau">${e.coupe === 'axe' ? `Hauteurs ×${e.exageration ?? 1} par rapport aux longueurs. ` : ''}${choisi.surfaceId ? '' : 'Pas de surface de référence : le terrain n\'est pas dessiné. '}</p>
-      <button type="button" class="bouton-secondaire suppression-vraie" data-action="supprimer-reseau" data-id="${echapper(choisi.id)}">Supprimer ce réseau</button></div>`;
+      <div class="actions-reseau"><button type="button" class="bouton-secondaire" data-action="modifier-reseau" data-id="${echapper(choisi.id)}">✎ Modifier</button>
+      <button type="button" class="bouton-secondaire suppression-vraie" data-action="supprimer-reseau" data-id="${echapper(choisi.id)}">Supprimer ce réseau</button></div></div>`;
 }
 
 /** Ø d'un réseau en mm : « 200 », ou « 160–315 » si les tronçons n'ont pas tous le même. */

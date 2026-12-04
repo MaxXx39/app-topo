@@ -5,6 +5,9 @@ import { svgCoupeEnTravers, svgCoupeAxe } from './coupe-svg.js';
 import { nouveauReseau, erreurReseau, coupeEnTravers, croisementsSurAxe, longueurReseau, ligneAImplanterDuReseau, TYPES_RESEAU, fesDuTrace, nomProposeReseau, lireNomCalque, tronconsDeLignes, typesDuProjet, coupeAuToucher, abscissesDesSommets } from '../topo/reseau.js';
 import { tableauPoints } from './ecran.js';
 import { profilSurface } from '../topo/coupe.js';
+import { champsDuReseau, nettoyerTypesReseau } from '../topo/reseau.js';
+import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
+import { demanderCode } from '../outils/code.js';
 
 const nombreTape = (texte) => {
   const t = String(texte ?? '').trim().replace(',', '.');
@@ -43,7 +46,8 @@ export function creerReseaux(deps) {
   };
   const choisi = () => liste().find((r) => r.id === etat.selectionId) ?? liste()[0] ?? null;
   /** Types proposés : ceux de départ + ceux créés dans ce projet (projet.typesReseau, 0.414.0). */
-  const types = () => typesDuProjet(deps.projet().typesReseau ?? []);
+  // 0.423.0 (n° 13) : + ceux partagés par Drive (listes partagées, partie « typesReseau »), pour tous les projets.
+  const types = () => typesDuProjet(deps.projet().typesReseau ?? [], lireListesPartagees().typesReseau ?? []);
 
   /** Profil du terrain le long d'une droite debut → fin : [{ x, z }] (morceaux mis bout à bout). */
   function profilTerrain(surfaceId, debut, fin) {
@@ -217,8 +221,47 @@ export function creerReseaux(deps) {
     return reseau;
   }
 
+  /** 0.423.0 (n° 13) : « Enregistrer les changements » d'un réseau modifié : il garde sa place, son id et ses dossiers. */
+  function enregistrerModification() {
+    const b = etat.brouillon;
+    const ancien = liste().find((r) => r.id === b.modifieId);
+    if (!ancien) {
+      deps.message('Ce réseau n\'existe plus (supprimé ?) : enregistré comme nouveau réseau', 4000);
+      delete b.modifieId;
+      enregistrer();
+      return;
+    }
+    const neuf = lireBrouillon(b.sommets, b.nom.trim());
+    const erreur = erreurReseau(neuf);
+    if (erreur) {
+      alert(`Changements non enregistrés : ${erreur}`);
+      return;
+    }
+    if (liste().some((r) => r !== ancien && r.nom === neuf.nom)) {
+      alert(`Changements non enregistrés : le nom « ${neuf.nom} » existe déjà.`);
+      return;
+    }
+    // Ce que l'écran ne montre pas (dossiers, couleur d'un type d'un autre projet…) est gardé ; le reste est remplacé.
+    const remplace = { ...ancien, ...neuf, id: ancien.id, source: ancien.source };
+    if (!neuf.couleur && ancien.type === neuf.type && ancien.couleur) remplace.couleur = ancien.couleur;
+    if (!neuf.couleur && ancien.type !== neuf.type) delete remplace.couleur;
+    remplace.sommets = neuf.sommets.map((s, k) => ({ ...s, ...(b.sommets[k]?.nom != null ? { nom: b.sommets[k].nom } : {}) }));
+    liste().splice(liste().indexOf(ancien), 1, remplace);
+    etat.selectionId = remplace.id;
+    etat.abscisse = Math.min(etat.abscisse, longueurReseau(remplace));
+    etat.brouillon = { ...brouillonVide(), type: remplace.type, accroche: b.accroche };
+    etat.vue = 'voir';
+    deps.modifie();
+    deps.message(`Réseau « ${remplace.nom} » modifié`, 2500);
+    afficher();
+  }
+
   function enregistrer() {
     const b = etat.brouillon;
+    if (b.modifieId) {
+      enregistrerModification();
+      return;
+    }
     // « Par calque » (0.266.0) : un réseau par tronçon, nommés « nom-1 », « nom-2 »… s'il y en a plusieurs.
     const listes = b.mode === 'calque' ? b.troncons.map((t) => t.sommets) : [b.sommets];
     if (listes.length === 0) {
@@ -245,10 +288,63 @@ export function creerReseaux(deps) {
     const reseau = reseaux[0];
     etat.selectionId = reseau.id;
     etat.abscisse = longueurReseau(reseau) / 2;
-    etat.brouillon = { ...brouillonVide(), type: etat.brouillon.type, mode: etat.brouillon.mode };
+    etat.brouillon = { ...brouillonVide(), type: etat.brouillon.type, mode: etat.brouillon.mode, accroche: etat.brouillon.accroche };
     etat.vue = 'voir';
     deps.modifie();
     deps.message(reseaux.length > 1 ? `${reseaux.length} réseaux enregistrés (${reseaux[0].nom} … ${reseaux.at(-1).nom})` : `Réseau « ${reseau.nom} » enregistré`, 2500);
+    afficher();
+  }
+
+  /**
+   * « Ajouter » du formulaire « ＋ Type » : dans le projet, ou (case « Pour tous les projets », 0.423.0, n° 13) dans les
+   * listes partagées par Drive, avec le code de sécurité. Un type du projet ajouté « pour tous les projets » y passe.
+   */
+  async function ajouterType() {
+    const nt = etat.nouveauType;
+    const nom = nt?.nom.trim() ?? '';
+    if (!nom) {
+      deps.message('Tape d\'abord le nom du type', 3000);
+      return;
+    }
+    const meme = (t) => t.cle.toLowerCase() === nom.toLowerCase();
+    const projet = deps.projet();
+    const existant = types().find(meme);
+    const duProjet = existant?.ajoute && !existant.partage;
+    if (existant && !(nt.partage && duProjet)) {
+      deps.message(`Le type « ${existant.cle} » existe déjà${existant.partage ? ' (pour tous les projets)' : ''}`, 3000);
+      return;
+    }
+    if (nt.partage) {
+      if (!(await demanderCode('Type de réseau pour tous les projets'))) return;
+      const listes = lireListesPartagees();
+      ecrireListesPartagees({ ...listes, typesReseau: nettoyerTypesReseau([...(listes.typesReseau ?? []), { cle: duProjet ? existant.cle : nom, couleur: nt.couleur }]) });
+      if (duProjet) projet.typesReseau = (projet.typesReseau ?? []).filter((t) => !meme(t));
+    } else projet.typesReseau = [...(projet.typesReseau ?? []), { cle: nom, couleur: nt.couleur }];
+    etat.brouillon.type = duProjet ? existant.cle : nom;
+    etat.nouveauType = null;
+    deps.modifie();
+    deps.message(nt.partage ? `Type « ${nom} » ajouté pour tous les projets (Drive)` : `Type « ${nom} » ajouté au projet`, 3000);
+    afficher();
+  }
+
+  /** ✕ d'un type ajouté (0.423.0, n° 13) : retiré du projet, ou des listes partagées (code de sécurité). Les réseaux déjà faits gardent leur couleur. */
+  async function retirerType(cle) {
+    const t = types().find((x) => x.ajoute && x.cle === cle);
+    if (!t) return;
+    const projet = deps.projet();
+    const utilises = liste().filter((r) => r.type === cle).length;
+    if (!confirm(`Retirer le type « ${cle} »${t.partage ? ' pour tous les projets' : ' de ce projet'} ?${utilises ? ` Les ${utilises} réseau${utilises > 1 ? 'x' : ''} de ce type le gardent.` : ''}`)) return;
+    if (t.partage) {
+      if (!(await demanderCode('Type de réseau pour tous les projets'))) return;
+      const listes = lireListesPartagees();
+      ecrireListesPartagees({ ...listes, typesReseau: (listes.typesReseau ?? []).filter((x) => x.cle !== cle) });
+    } else {
+      projet.typesReseau = (projet.typesReseau ?? []).filter((x) => x.cle !== cle);
+      deps.modifie();
+    }
+    // Les réseaux de ce type gardent leur couleur (elle n'est plus dans la liste des types).
+    for (const r of liste()) if (r.type === cle && !r.couleur) { r.couleur = t.couleur; deps.modifie(); }
+    if (etat.brouillon.type === cle) etat.brouillon.type = TYPES_RESEAU[1].cle;
     afficher();
   }
 
@@ -278,26 +374,24 @@ export function creerReseaux(deps) {
         break;
       }
       case 'type-reseau': b.type = valeur; break;
-      case 'nouveau-type-reseau': etat.nouveauType = { nom: '', couleur: '#9333ea' }; break;
-      case 'annuler-type-reseau': etat.nouveauType = null; break;
-      case 'ajouter-type-reseau': {
-        const nom = etat.nouveauType?.nom.trim() ?? '';
-        if (!nom) {
-          deps.message('Tape d\'abord le nom du type', 3000);
-          return;
-        }
-        if (types().some((t) => t.cle.toLowerCase() === nom.toLowerCase())) {
-          deps.message(`Le type « ${nom} » existe déjà`, 3000);
-          return;
-        }
-        const projet = deps.projet();
-        projet.typesReseau = [...(projet.typesReseau ?? []), { cle: nom, couleur: etat.nouveauType.couleur }];
-        b.type = nom;
+      case 'nouveau-type-reseau': etat.nouveauType = { nom: '', couleur: '#9333ea', partage: false }; break;
+      case 'type-partage-reseau': if (etat.nouveauType) etat.nouveauType.partage = !etat.nouveauType.partage; break;
+      case 'retirer-type-reseau': retirerType(valeur); return;
+      case 'modifier-reseau': {
+        // 0.423.0 (n° 13) : le réseau est remis dans « Créer » (points, FE, Ø, tranchée…) ; on peut ajouter des points au bout.
+        const r = liste().find((x) => x.id === id);
+        if (!r) return;
+        etat.brouillon = { ...brouillonVide(), ...champsDuReseau(r), mode: 'points', accroche: b.accroche, nomTouche: true, surfaceTouchee: true, modifieId: r.id, nomAvant: r.nom, message: 'Touche le plan pour ajouter un point au bout' };
         etat.nouveauType = null;
-        deps.modifie();
-        deps.message(`Type « ${nom} » ajouté au projet`, 2500);
+        etat.vue = 'creer';
         break;
       }
+      case 'abandonner-modif-reseau':
+        etat.brouillon = { ...brouillonVide(), type: b.type, accroche: b.accroche };
+        etat.vue = 'voir';
+        break;
+      case 'annuler-type-reseau': etat.nouveauType = null; break;
+      case 'ajouter-type-reseau': ajouterType(); return;
       case 'coupe-sommet-reseau': {
         const r = choisi();
         if (!r) return;

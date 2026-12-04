@@ -14134,6 +14134,14 @@ body.mode-telephone .pastille-hors-ligne { top: 4px; right: 6px; width: 60px; mi
 .formulaire-type-reseau { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .formulaire-type-reseau input[type="text"] { flex: 1 1 140px; min-height: 36px; }
 .formulaire-type-reseau input[type="color"] { width: 44px; height: 36px; padding: 2px; }
+/* 0.423.0 (n° 13) : types partagés par Drive, liste des types ajoutés, modifier un réseau. */
+.formulaire-type-reseau .case-tous-projets { flex: 1 1 100%; text-align: left; display: flex; align-items: center; gap: 6px; }
+.types-ajoutes-reseau { list-style: none; margin: 4px 0 0; padding: 0; flex: 1 1 100%; }
+.types-ajoutes-reseau li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid #e2e8f0; }
+.types-ajoutes-reseau li small { color: #64748b; flex: 1; }
+.types-ajoutes-reseau .pastille-reseau { width: 14px; height: 14px; border-radius: 50%; background: var(--couleur); flex: none; }
+.ecran-reseaux .bandeau-modif-reseau { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fef3c7; border: 2px solid #d97706; }
+.ecran-reseaux .actions-reseau { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .points-reseau .cellule-diametre input { width: 4.5em; }
 .troncons-reseau { margin-top: 8px; }
 .puces-points-coupe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -16168,3 +16176,26 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 .bandeau-seulement-3d { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100% - 120px); padding: 4px 6px 4px 12px; border-radius: 10px; background: rgba(17, 24, 39, 0.82); color: #ffffff; font-weight: 700; font-size: 0.9rem; z-index: 2; }
 .bandeau-seulement-3d span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bandeau-seulement-3d .bouton-secondaire { min-height: 32px; padding: 2px 10px; }
+
+/* 0.423.0 (demande n° 13) : Réseaux sur un téléphone (moins de 500 px) : rien ne dépasse en largeur. */
+@media (max-width: 499px) {
+  .ecran-reseaux { padding: 6px 6px 16px; }
+  .ecran-reseaux .cadre-reseau { padding: 10px 8px; }
+  .ecran-reseaux .ligne-champ-reseau { flex-wrap: wrap; }
+  .ecran-reseaux .ligne-champ-reseau > input, .ecran-reseaux .ligne-champ-reseau > select { min-width: 0; max-width: none; flex: 1 1 9rem; }
+  .ecran-reseaux .champ-diametre-reseau { display: flex; flex: 1 1 100%; min-width: 0; }
+  .ecran-reseaux .champ-diametre-reseau input { flex: 1 1 auto; min-width: 0; max-width: none; width: 0; }
+  .ecran-reseaux .champ-diametre-reseau select { flex: none; min-width: 0; max-width: 6.5rem; }
+  .ecran-reseaux table.points-reseau:not(.troncons-reseau) { table-layout: fixed; }
+  .ecran-reseaux table.points-reseau td, .ecran-reseaux table.points-reseau th { padding: 4px 2px; font-size: 0.8rem; }
+  .ecran-reseaux table.points-reseau input { width: 100%; min-width: 0; padding: 4px 3px; font-size: 0.85rem; box-sizing: border-box; }
+  .ecran-reseaux table.points-reseau:not(.troncons-reseau) th:first-child { width: 1.4rem; }
+  .ecran-reseaux table.troncons-reseau input { width: 5rem; }
+  .ecran-reseaux .coord-reseau { font-size: 0.7rem; word-break: break-all; }
+  .ecran-reseaux .cellule-pente { white-space: nowrap; }
+  .ecran-reseaux table.points-reseau .cellule-pente input { width: calc(100% - 22px); }
+  .ecran-reseaux .bouton-meme-pente { width: 20px; padding: 0; }
+  .ecran-reseaux .choix-segment-reseau button { font-size: 0.9rem; padding: 10px 4px; }
+  .ecran-reseaux .svg-coupe-reseau { max-width: 100%; height: auto; }
+  .ecran-reseaux .liste-reseaux .ligne-reseau { flex-wrap: wrap; }
+}

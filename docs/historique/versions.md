@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.423.0 — Réseaux : modifier après coup, types pour tous les projets, téléphone (demande n° 13)
+
+- **✎ Modifier** (page « Voir », Expert comme Réseaux) : le réseau revient dans « Créer » (points, FE, Ø par tronçon, type, nom, tranchée, surface ; un FE interpolé reste vide et se recalcule : `champsDuReseau`, `topo/reseau.js`), bandeau « Modifier « EU-1 » » + « Abandonner » ; toucher le plan ajoute un point au bout (accroche gardée) ; « Enregistrer les changements » (et « Enreg. » de la bande du bas) remplace le réseau à sa place, avec son id, ses dossiers et la couleur de son type.
+- **Types pour tous les projets** : case « Pour tous les projets (Drive) » du formulaire « ＋ Type » (code de sécurité) : le type va dans les listes partagées (partie `typesReseau`, `nettoyerTypesReseau`), proposé dans tous les projets et sur tous les appareils ; un type du projet ajouté avec la case y passe. Le formulaire ouvert liste les types ajoutés (« ce projet » / « tous les projets ») avec ✕ pour les retirer (les réseaux déjà faits gardent leur couleur).
+- **Téléphone** (< 500 px) : champs sur toute la largeur, tableau des points serré (rien ne dépasse), tableau des tronçons lisible.
+- **Pas fait** : « profondeur seule » (question n° 13 dans l'Atelier : la profondeur va du terrain jusqu'où ?).
+- Tests `reseau-modifier.test.js` ; essai d'écran `reseaux-modifier.ecran.js` (PC : modifier, abandonner, type partagé ; téléphone 390 px : Créer, tableau des points, Voir).
+
 ## 0.422.0 — Plans de chantier : nouveaux 2D des blocs choisis le 03.12
 - Demande n° 98 (« go, fais les nouveaux 2D ») : les choix faits bloc par bloc sur les planches du 03.12 (`plan2D` des modèles de `vue3d/realiste/`) sont mis dans la bibliothèque livrée.
 - **29 blocs avec le 2D en traits tiré du modèle 3D** (`primitivesDuModele`) : camions benne (vide, plein, enrobé), camion toupie, chargeuse, pelle 20 t, mini-pelle 5 t, pelle sur pneus, palette de parpaings, bobine de câble, silo à ciment ; avec le texte de l'ancien bloc : conteneurs de base vie (bureau, réfectoire, vestiaire, CM, DT, douches, doubles, outils, contenair) et bennes (déchets, tri bois / métal / inertes / plâtre, recyclage). Les blocs déjà posés sur les plans prennent le nouveau dessin. Les autres gardent leur 2D.

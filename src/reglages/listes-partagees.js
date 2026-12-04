@@ -10,6 +10,7 @@
 import { nettoyerGabaritsMiseEnPage } from '../topo/gabarits-mise-en-page.js';
 import { nettoyerEntreprise, definirEntreprise } from '../topo/entreprise.js';
 import { abreviationsALaNouvelleRegle } from '../topo/utilisateurs.js';
+import { nettoyerTypesReseau } from '../topo/reseau.js';
 
 const CLE = 'topo-listes-partagees';
 const VIDE = { adresses: [], swipos: [], modifieLe: null };
@@ -58,14 +59,16 @@ export function nettoyerListes(listes) {
   const gabaritsMiseEnPage = Array.isArray(listes?.gabaritsMiseEnPage) ? nettoyerGabaritsMiseEnPage(listes.gabaritsMiseEnPage) : undefined;
   // Fichier entreprise (0.406.0, demande n° 42, voir topo/entreprise.js) : identité, logos, couleurs ; absent = appli neutre.
   const entreprise = listes?.entreprise && typeof listes.entreprise === 'object' ? nettoyerEntreprise(listes.entreprise) : undefined;
+  // Types de réseau pour tous les projets (0.423.0, demande n° 13, voir topo/reseau.js) : [{ cle, couleur }].
+  const typesReseau = Array.isArray(listes?.typesReseau) ? nettoyerTypesReseau(listes.typesReseau) : undefined;
   // Date de dernière modification de chaque partie (0.136.0) : sert à fusionner partie par partie.
   const dates = {};
   for (const [partie, date] of Object.entries(listes?.dates ?? {})) if (PARTIES.includes(partie) && date) dates[partie] = String(date);
-  return { adresses, swipos, ...(libelles ? { libelles } : {}), ...(chantier ? { chantier } : {}), ...(typesDxf ? { typesDxf } : {}), ...(dossiers ? { dossiers } : {}), ...(sousDossiers ? { sousDossiers } : {}), ...(categoriesAffaires ? { categoriesAffaires } : {}), ...(gabarits ? { gabarits } : {}), ...(structures ? { structures } : {}), ...(utilisateurs ? { utilisateurs } : {}), ...(gabaritsMiseEnPage ? { gabaritsMiseEnPage } : {}), ...(entreprise ? { entreprise } : {}), dates, modifieLe: listes?.modifieLe ?? null };
+  return { adresses, swipos, ...(libelles ? { libelles } : {}), ...(chantier ? { chantier } : {}), ...(typesDxf ? { typesDxf } : {}), ...(dossiers ? { dossiers } : {}), ...(sousDossiers ? { sousDossiers } : {}), ...(categoriesAffaires ? { categoriesAffaires } : {}), ...(gabarits ? { gabarits } : {}), ...(structures ? { structures } : {}), ...(utilisateurs ? { utilisateurs } : {}), ...(gabaritsMiseEnPage ? { gabaritsMiseEnPage } : {}), ...(entreprise ? { entreprise } : {}), ...(typesReseau ? { typesReseau } : {}), dates, modifieLe: listes?.modifieLe ?? null };
 }
 
 /** Les parties des listes, chacune avec sa propre date de modification (0.136.0). */
-export const PARTIES = ['adresses', 'swipos', 'libelles', 'chantier', 'dossiers', 'typesDxf', 'sousDossiers', 'categoriesAffaires', 'gabarits', 'structures', 'utilisateurs', 'gabaritsMiseEnPage', 'entreprise'];
+export const PARTIES = ['adresses', 'swipos', 'libelles', 'chantier', 'dossiers', 'typesDxf', 'sousDossiers', 'categoriesAffaires', 'gabarits', 'structures', 'utilisateurs', 'gabaritsMiseEnPage', 'entreprise', 'typesReseau'];
 
 const existe = (listes, partie) => (Array.isArray(listes?.[partie]) ? listes[partie].length > 0 : listes?.[partie] !== undefined);
 

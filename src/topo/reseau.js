@@ -26,17 +26,61 @@ export function couleurDuReseau(reseau) {
   return reseau?.couleur || couleurDuType(reseau?.type);
 }
 
-/** Types proposés : ceux de départ, puis ceux créés dans le projet ([{ cle, couleur }], noms en double ignorés). */
-export function typesDuProjet(autres = []) {
+/**
+ * Types proposés : ceux de départ, puis ceux partagés par Drive (0.423.0, demande n° 13, pour tous les appareils et tous
+ * les projets, marqués partage: true), puis ceux créés dans le projet (marqués ajoute: true). [{ cle, couleur }] ; un nom
+ * déjà vu (sans tenir compte des majuscules) est ignoré.
+ */
+export function typesDuProjet(autres = [], partages = []) {
   const vus = new Set(TYPES_RESEAU.map((t) => t.cle.toLowerCase()));
   const res = [...TYPES_RESEAU];
-  for (const t of autres ?? []) {
+  const ajouter = (liste, marque) => {
+    for (const t of liste ?? []) {
+      const cle = String(t?.cle ?? '').trim();
+      if (!cle || vus.has(cle.toLowerCase())) continue;
+      vus.add(cle.toLowerCase());
+      res.push({ cle, couleur: t.couleur || '#64748b', ajoute: true, ...(marque ? { partage: true } : {}) });
+    }
+  };
+  ajouter(partages, true);
+  ajouter(autres, false);
+  return res;
+}
+
+/** Types de réseau partagés remis en ordre : [{ cle, couleur }] avec un nom, couleur '#rrggbb', sans double. */
+export function nettoyerTypesReseau(liste) {
+  const vus = new Set();
+  const res = [];
+  for (const t of Array.isArray(liste) ? liste : []) {
     const cle = String(t?.cle ?? '').trim();
     if (!cle || vus.has(cle.toLowerCase())) continue;
     vus.add(cle.toLowerCase());
-    res.push({ cle, couleur: t.couleur || '#64748b', ajoute: true });
+    res.push({ cle, couleur: /^#[0-9a-f]{6}$/i.test(String(t.couleur ?? '')) ? t.couleur : '#64748b' });
   }
   return res;
+}
+
+/**
+ * Brouillon de l'écran « Créer » rempli avec un réseau déjà enregistré (0.423.0, demande n° 13 : modifier après coup).
+ * Les textes sont ceux des champs (FE en m à 3 décimales, Ø en mm) ; un FE interpolé reste vide (il est recalculé).
+ */
+export function champsDuReseau(r) {
+  const mmTexte = (m) => String(Math.round(m * 1000));
+  return {
+    type: r.type,
+    nom: r.nom,
+    diametre: mmTexte(r.diametre),
+    sommets: r.sommets.map((s) => ({
+      est: s.est, nord: s.nord, ...(s.nom != null ? { nom: s.nom } : {}),
+      fe: s.interpole || !nombreOk(s.fe) ? '' : s.fe.toFixed(3),
+      pente: '',
+      ...(typeof s.diametre === 'number' && s.diametre > 0 ? { diametre: mmTexte(s.diametre) } : {}),
+    })),
+    surfaceId: r.surfaceId ?? '',
+    tranchee: r.tranchee
+      ? { actif: true, hauteur: r.tranchee.hauteur.toFixed(3), largeur: r.tranchee.largeur.toFixed(3), talus: r.tranchee.talus === 0 ? '' : r.tranchee.talus.toFixed(3), droit: r.tranchee.talus === 0 }
+      : { actif: false, hauteur: '', largeur: '', talus: '', droit: false },
+  };
 }
 
 /**
