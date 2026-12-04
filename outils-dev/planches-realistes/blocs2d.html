@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Outil de Claude : mosaïque du dessin 2D des blocs de la bibliothèque. ?q=Signal (filtre sur le nom ou la clé), ?sans=1 : seulement ceux sans modèle réaliste -->
+<html lang="fr"><head><meta charset="utf-8"><title>Blocs 2D</title>
+<style>body{margin:0;font:13px system-ui;display:grid;grid-template-columns:repeat(6,300px)}div{position:relative;border:1px solid #ccc;width:298px;height:298px}canvas{width:298px;height:270px}span{position:absolute;left:4px;bottom:2px}</style></head>
+<body><script type="module">
+import { dessinerPrimitives } from '../../src/plans-chantier/dessin.js';
+import { entreesBibliotheque } from '../../src/plans-chantier/bibliotheque.js';
+import { boitePrimitives } from '../../src/vue3d/realiste/plan-2d.js';
+import { MODELES_REALISTES } from '../../src/vue3d/realiste/index.js';
+import base from '../../src/plans-chantier/symboles-base.json';
+const p = new URLSearchParams(location.search), q = (p.get('q') || '').toLowerCase(), faits = new Set(MODELES_REALISTES.map((m) => m.cle));
+for (const e of entreesBibliotheque(base.symboles)) {
+  if (!e.symbole?.primitives || (q && !q.split('|').some((m) => (e.nom + ' ' + e.cle + ' ' + e.categorie).toLowerCase().includes(m))) || (p.get('sans') && faits.has(e.cle))) continue;
+  const d = document.createElement('div'), c = document.createElement('canvas'); c.width = 596; c.height = 540;
+  const b = boitePrimitives(e.symbole.primitives), ech = Math.min(520 / (b[2] - b[0]), 480 / (b[3] - b[1]));
+  const ctx = c.getContext('2d'); ctx.translate(298, 270); ctx.scale(ech, -ech); ctx.translate(-(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2);
+  dessinerPrimitives(ctx, e.symbole.primitives, ech, ech * 0.2, { ombre: false });
+  d.append(c); d.insertAdjacentHTML('beforeend', `<span>${e.nom} · ${(b[2] - b[0]).toFixed(2)} × ${(b[3] - b[1]).toFixed(2)}</span>`); document.body.append(d);
+}
+window.pret = true;
+</script></body></html>

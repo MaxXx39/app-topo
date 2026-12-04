@@ -8,7 +8,7 @@ import { formaterNombre } from '../topo/format.js';
 import { bulle } from '../aide/bulles.js';
 
 const MODES = { loupe: 'Loupe', gnss: 'GNSS', tablette: 'Tablette' };
-const SOURCES = { loupe: 'Manuel', gnss: 'GNSS', tablette: 'GPS tablette' };
+const SOURCES = { loupe: 'Manuel', gnss: 'GNSS', tablette: 'GPS tablette', photo: 'GPS de la photo' }; // photo : 0.416.0 (n° 78)
 
 /** Petites icônes des 3 façons de prendre la position (0.322.0 : pour voir tout de suite dans quel mode on est). */
 export const ICONES_SOURCE = {
@@ -115,7 +115,9 @@ export function htmlAnnotation({ mode, fiche, photos = [], manuel, tablette, lis
         : 'Choisis Manuel, GNSS ou GPS tablette en bas';
   return `<div class="ecran-annotation">
       <div class="entete-annotation"><button type="button" class="bouton-engrenage-annotation ${reglages ? 'actif' : ''}" data-action="basculer-reglages-annotation" title="Réglage du GPS de la tablette" aria-label="Réglage du GPS de la tablette" aria-expanded="${reglages}">⚙</button>
-        ${fiche ? '<span class="invite-annotation"></span>' : `<span class="invite-annotation"><strong>${invite}</strong></span>`}${bulle('annotation')}</div>
+        ${fiche ? '<span class="invite-annotation"></span>' : `<span class="invite-annotation"><strong>${invite}</strong></span>`}
+        ${fiche ? '' : `<label class="bouton-secondaire bouton-photo-gps-annotation" title="Importer une photo : elle se place sur le plan à sa position GPS"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg> Photo GPS
+          <input type="file" data-champ="photo-gps-annotation" accept="image/*,.heic,.heif" hidden /></label>`}${bulle('annotation')}</div>
       ${reglages ? `<div class="reglages-annotation"><label class="reglage-precision-annotation">GPS tablette : précision demandée (m, au mieux)
         <input type="number" inputmode="decimal" min="0.5" max="50" step="0.5" value="${tablette.maximum}" data-champ="precision-tablette-max" /></label>
         <small class="precision-annotation" data-champ="precision-tablette">${echapper(tablette.texte)}</small></div>` : ''}

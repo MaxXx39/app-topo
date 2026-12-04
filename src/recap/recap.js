@@ -64,9 +64,14 @@ export function celluleEcart(valeur, classe, tolerance) {
 
 /** Nom affiché d'un appareil (son nom, sinon son identifiant). */
 const nomAppareil = (journal) => journal.appareil || journal.appareilId || 'appareil sans nom';
-/** Appareil et utilisateur d'une ligne du journal (0.162.0 : notés au moment de la ligne ; les anciennes lignes prennent le nom actuel). */
+/**
+ * Appareil et utilisateur d'une ligne du journal (0.162.0 : notés au moment de la ligne ; les anciennes lignes prennent le nom actuel).
+ * 0.415.0 (demande n° 72) : l'un ou l'autre, jamais les deux : l'article du parc s'il y en a un (« Article 953 »), sinon le
+ * nom de l'appareil (un PC n'a pas d'article).
+ */
 const qui = (element, journal) => {
-  const appareil = element.appareil || nomAppareil(journal);
+  const article = String(element.article || journal.article || '').trim();
+  const appareil = article ? `Article ${article}` : element.appareil || nomAppareil(journal);
   return element.utilisateur ? `${appareil} (${element.utilisateur})` : appareil;
 };
 

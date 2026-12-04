@@ -8,10 +8,14 @@
 //   créer, ranger, déplacer : Expert.
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 import { dansAffaire, affaireChoisie } from './affaires.js';
+import { nettoyerEntreprise } from './entreprise.js';
 
 // Liste de départ réorganisée le 17.11 (TER., CANA, TS, AMEX, BAT, SITU, PIC, PERRIN1, PERRIN2, GEOOFF, GEOPERRIN, OLD, Autre), une couleur différente chacune.
 // 0.257.0 : + PIC (plan d'installation de chantier). Les levés et les annotations n'ont PAS de dossier de base (0.260.0) : ils restent dans leurs catégories.
-export const SOUS_DOSSIERS_DEPART = ['TER.', 'CANA', 'TS', 'AMEX', 'BAT', 'SITU', 'PIC', 'PERRIN1', 'PERRIN2', 'GEOOFF', 'GEOPERRIN', 'OLD', 'BORDURE', 'Autre'];
+// 0.406.0 (demande n° 42) : sans les dossiers propres à Perrin (PERRIN1, PERRIN2, GEOPERRIN), qui viennent du fichier entreprise.
+export const SOUS_DOSSIERS_DEPART = ['TER.', 'CANA', 'TS', 'AMEX', 'BAT', 'SITU', 'PIC', 'GEOOFF', 'OLD', 'BORDURE', 'Autre'];
+/** Liste de départ d'avant le fichier entreprise (mise dans le fichier Perrin : outils-dev/fichier-entreprise-perrin.mjs). */
+export const SOUS_DOSSIERS_PERRIN = ['TER.', 'CANA', 'TS', 'AMEX', 'BAT', 'SITU', 'PIC', 'PERRIN1', 'PERRIN2', 'GEOOFF', 'GEOPERRIN', 'OLD', 'BORDURE', 'Autre'];
 /** Dossier « Autre » (0.261.0) : toujours le dernier de la liste (remplace la puce « Sans dossier »). */
 export const DOSSIER_AUTRE = 'Autre';
 // 15 couleurs distinctes (0.271.0 : choix de l'utilisateur pour les 13 premiers), dans l'ordre de la liste (les dossiers ajoutés ensuite reprennent la 1re, etc.).
@@ -46,7 +50,9 @@ export function nettoyerSousDossiers(texteOuListe) {
 /** Sous-dossiers proposés : la liste partagée, sinon ceux de départ ; + ceux déjà utilisés par des éléments du projet. [{ nom, couleur }] */
 export function lireSousDossiers(projet = null, listes = lireListesPartagees()) {
   const propres = nettoyerSousDossiers(listes?.sousDossiers ?? []);
-  const noms = propres.length > 0 ? propres : [...SOUS_DOSSIERS_DEPART];
+  // 0.406.0 : sans liste partagée, ceux de départ du fichier entreprise (Perrin : avec PERRIN1, PERRIN2, GEOPERRIN), sinon les neutres.
+  const depart = nettoyerSousDossiers(nettoyerEntreprise(listes?.entreprise).sousDossiers);
+  const noms = propres.length > 0 ? propres : depart.length > 0 ? depart : [...SOUS_DOSSIERS_DEPART];
   // 0.272.1 : dossiers créés dans CE projet (jamais envoyés aux autres projets) ; puis ceux déjà utilisés par des éléments.
   for (const nom of [...nettoyerSousDossiers(projet?.sousDossiersPropres ?? []), ...sousDossiersUtilises(projet)]) if (!noms.some((n) => n.toLowerCase() === nom.toLowerCase())) noms.push(nom);
   // 0.322.0 : BORDURE (marron) est toujours proposé, même si la liste partagée sur Drive ne l'a pas encore.

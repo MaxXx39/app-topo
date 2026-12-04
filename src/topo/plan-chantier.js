@@ -106,6 +106,9 @@ export const MATERIAUX_TAS = [
   { cle: 'concasse', nom: 'Béton concassé', couleur: '#9ca3a8' },
   { cle: 'enrobe', nom: 'Enrobé / fraisât', couleur: '#454b50' },
   { cle: 'blocs', nom: 'Blocs', couleur: '#78716c' },
+  // 0.386.0 (demande du 02.12) : pour toutes les zones (pas seulement les stocks)
+  { cle: 'beton', nom: 'Béton', couleur: '#bdbfbb' },
+  { cle: 'revetement', nom: 'Enrobé (revêtement)', couleur: '#3b3f44' },
 ];
 export const materiauTas = (cle) => MATERIAUX_TAS.find((m) => m.cle === cle) ?? null;
 export const TAS_HAUTEUR = 3; // m, au départ
@@ -505,6 +508,7 @@ export function resumeObjet(o) {
   if (o.type === 'grue') return `Grue ${o.modele === 'auto' ? 'automontante' : 'à tour'} · flèche ${o.fleche ?? 40} m${o.chassis && o.chassis !== 'aucun' ? ` · châssis ${o.chassis}` : ''}`;
   if (o.type === 'symbole' && o.cle === 'dyn:pompe') return o.deploye === false ? 'Pompe à béton · mât plié' : `Pompe à béton · mât ${o.longueur ?? 28} m`;
   if (o.type === 'symbole' && o.cle === 'dyn:parking') return `Parking réservé · ${o.nombre ?? 1} place${(o.nombre ?? 1) > 1 ? 's' : ''}`;
+  if (o.type === 'symbole' && o.cle === 'dyn:mat') return `${{ eclairage: 'Mât d\'éclairage', cff: 'Mât CFF' }[o.genre] ?? 'Pylône électrique'} · H ${Number(o.hauteur ?? 0).toFixed(1)} m`; // 0.411.0 (n° 60)
   if (o.type === 'symbole' && o.cle === 'dyn:deviation') return `Panneau de déviation « ${o.texte ?? ''} »`;
   if (o.type === 'symbole') return o.etage ? 'Base-vie à étage' : String(o.cle ?? '').replace(/^[a-z]+:/, '');
   return o.type;
@@ -610,6 +614,32 @@ export function dimensionsFleche(o) {
   const largeur = o.largeur ?? LARGEUR_FLECHE;
   const echelle = o.echelle ?? (o.pointe ? o.pointe / POINTE_LONGUEUR : 1);
   return { largeur, echelle, longueurPointe: POINTE_LONGUEUR * echelle, largeurPointe: Math.max(POINTE_LARGEUR * echelle, largeur * 2) };
+}
+
+/** Places du texte d'une flèche (0.400.0, demande du 02.12) : au-dessus du trait, en dessous, ou sur le trait (comme une ligne). */
+export const POSITIONS_TEXTE_FLECHE = [['dessus', 'Au-dessus du trait'], ['dessous', 'En dessous du trait'], ['sur', 'Sur le trait']];
+
+/**
+ * Où écrire le texte d'une flèche, à l'écran (pixels, y vers le bas) : au milieu du corps (pts = corps de la flèche, sans la
+ * pointe), jamais à l'envers. « dessus » / « dessous » : décalé de la demi-épaisseur du trait + la demi-hauteur du texte + un
+ * petit vide (le texte ne touche jamais le trait, quelle que soit son épaisseur) ; « sur » : centré sur le trait.
+ * Renvoie { x, y, angle (radians) } ou null.
+ */
+export function placeTexteFleche(pts, epaisseurPx, hauteurTextePx, position = 'dessus') {
+  if (!Array.isArray(pts) || pts.length < 2) return null;
+  let total = 0;
+  for (let i = 0; i + 1 < pts.length; i++) total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  if (!(total > 0)) return null;
+  const r = positionsLeLong(pts, total, total / 2)[0];
+  if (!r) return null;
+  let angle = r.angle;
+  if (angle > Math.PI / 2 || angle < -Math.PI / 2) angle += Math.PI; // jamais à l'envers
+  if (angle > Math.PI) angle -= 2 * Math.PI;
+  if (position === 'sur') return { x: r.x, y: r.y, angle };
+  const ecart = epaisseurPx / 2 + hauteurTextePx * 0.6 + 2;
+  // Normale « vers le haut de l'écran » du texte remis à l'endroit : (sin a, −cos a).
+  const sens = position === 'dessous' ? -1 : 1;
+  return { x: r.x + Math.sin(angle) * ecart * sens, y: r.y - Math.cos(angle) * ecart * sens, angle };
 }
 
 /** Centre d'une zone (centre de gravité du polygone ; milieu des bornes si la zone est plate). */
@@ -1267,6 +1297,50 @@ export function estRectangle(o) {
     if (Math.abs((u[0] * v[0] + u[1] * v[1]) / (lu * lv)) > Math.sin(Math.PI / 180)) return false;
   }
   return true;
+}
+
+/** Où se trouve, le long d'un côté de rectangle, la poignée pour l'étirer (0.393.0) : aux 3/4, pour laisser le « + » au milieu. */
+export const POSITION_POIGNEE_ETIRER = 0.75;
+
+/**
+ * Poignées pour étirer un rectangle par un côté (0.393.0, demande du 02.12) : une par côté, aux 3/4 du côté
+ * (le milieu garde son « + »). Renvoie [{ index, point }] (index = côté entre le point index et le suivant), [] si ce n'est pas un rectangle.
+ */
+export function poigneesEtirerRectangle(o) {
+  if (!estRectangle(o)) return [];
+  return o.points.map((a, index) => {
+    const b = o.points[(index + 1) % 4];
+    const t = POSITION_POIGNEE_ETIRER;
+    return { index, point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] };
+  });
+}
+
+/** Plus petite largeur laissée à un rectangle quand on rapproche un côté du côté d'en face (m). */
+export const LARGEUR_MIN_RECTANGLE = 0.01;
+
+/**
+ * Étire un rectangle par un côté (0.393.0) : le côté « index » (points index et index + 1) avance ou recule à angle droit,
+ * de la distance dont la souris a bougé perpendiculairement au côté (de « depart » à « point ») ; le côté d'en face ne
+ * bouge pas : le rectangle reste d'équerre. points = les 4 points du départ (non modifiés). Coordonnées en m, arrondies au mm ;
+ * le rectangle garde au moins LARGEUR_MIN_RECTANGLE de large. Renvoie les 4 nouveaux points.
+ */
+export function etirerRectangle(points, index, depart, point) {
+  const a = points[index];
+  const b = points[(index + 1) % 4];
+  const c = points[(index + 2) % 4]; // un point du côté d'en face
+  const u = dirDe(a, b);
+  let n = [-u[1], u[0]]; // perpendiculaire au côté…
+  const largeur = (a[0] - c[0]) * n[0] + (a[1] - c[1]) * n[1];
+  if (largeur < 0) n = [-n[0], -n[1]]; // … tournée vers l'extérieur du rectangle
+  const l = Math.abs(largeur);
+  let d = (point[0] - depart[0]) * n[0] + (point[1] - depart[1]) * n[1];
+  if (l + d < LARGEUR_MIN_RECTANGLE) d = LARGEUR_MIN_RECTANGLE - l;
+  const m = (v) => Math.round(v * 1000) / 1000;
+  const bouge = (q) => [m(q[0] + n[0] * d), m(q[1] + n[1] * d)];
+  const res = points.map((q) => [...q]);
+  res[index] = bouge(a);
+  res[(index + 1) % 4] = bouge(b);
+  return res;
 }
 
 /**

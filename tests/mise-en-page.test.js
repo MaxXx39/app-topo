@@ -7,7 +7,7 @@ describe('mise en page commune des PDF', () => {
     expect(r.nord).toBe(true);
     expect(r.barre).toBe(true);
     expect(r.nordStyle).toBe('boussole');
-    expect(r.logos).toEqual(['perrin']);
+    expect(r.logos).toEqual(['defaut']);
     expect(r.titrePage.actif).toBe(false);
   });
   it('réglages du projet gardés', () => {

@@ -339,9 +339,23 @@ export function dxf3dDesBatiments(maquette) {
 }
 
 /** Nom du plan : « Bâtiment Swisstopo 1 », ou le numéro libre suivant. */
-export function nomDesBatiments(nomsPris) {
-  const pris = new Set(nomsPris.map((n) => String(n).toLowerCase()));
-  let numero = 1;
-  while (pris.has(`bâtiment swisstopo ${numero}`)) numero++;
-  return `Bâtiment Swisstopo ${numero}`;
+export function nomDesBatiments() {
+  // 0.411.0 (demande n° 59) : toujours le même plan « Bâtiments » ; une nouvelle zone s'y ajoute.
+  return NOM_PLAN_BATIMENTS;
+}
+
+/** Nom du plan des bâtiments swisstopo (2D ; la 3D s'appelle « Bâtiments (3D) »). */
+export const NOM_PLAN_BATIMENTS = 'Bâtiments';
+
+/** Clé d'un bâtiment reçu (même bâtiment = même clé, d'un téléchargement à l'autre). */
+export function cleBatiment(b) {
+  return `${b.uuid ?? b.nom}|${b.hauteurService ?? ''}|${b.anneau?.length ?? 0}`;
+}
+
+/**
+ * Bâtiments d'une nouvelle zone à ajouter au plan existant : ceux qui n'y sont pas encore (clé),
+ * renommés à la suite (« Bat-8 » après « Bat-7 »).
+ */
+export function batimentsEnPlus(batiments, cles = new Set(), dernier = 0) {
+  return batiments.filter((b) => !cles.has(cleBatiment(b))).map((b, i) => ({ ...b, nom: `${PREFIXE_BATIMENT}${dernier + i + 1}` }));
 }

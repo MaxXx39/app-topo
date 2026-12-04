@@ -14,7 +14,13 @@ export default defineConfig(({ mode }) => ({
   // Adresse du site sur GitHub Pages : https://maxxx39.github.io/app-topo/
   // (dans l'APK : https://appassets.androidplatform.net/app-topo/, servie par l'appli elle-même)
   base: '/app-topo/',
-  define: { __VERSION_APPLI__: JSON.stringify(version) },
+  // 0.387.0 : TOPO_TEST=1 fabrique une version de test (Topo Android Test, Topo Tablette Windows Test, Topo Bureau Test) ;
+  // GITHUB_RUN_NUMBER = numéro de fabrication (départage deux essais au même numéro de version).
+  define: {
+    __VERSION_APPLI__: JSON.stringify(version),
+    __EDITION_TEST__: JSON.stringify(process.env.TOPO_TEST === '1'),
+    __NUMERO_FABRICATION__: JSON.stringify(Number(process.env.GITHUB_RUN_NUMBER) || 0),
+  },
   // « npm run build:windows » (mode windows, 0.237.0) : même appli, rangée dans Topo.exe (windows/Topo/appli,
   // servie à l'adresse https://topo.appli/app-topo/ par l'appli Windows), sans la partie PWA non plus.
   build: mode === 'android' ? { outDir: 'android/app/src/main/assets/app-topo', emptyOutDir: true }

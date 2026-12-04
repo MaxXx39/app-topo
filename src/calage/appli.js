@@ -12,6 +12,7 @@ import { dansAffaire, affaireChoisie } from '../topo/affaires.js';
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { demanderChoix, demanderChamps } from '../outils/choix.js';
+import { accepterPlanComplique } from '../outils/plan-complique.js';
 import { peutConvertirDwg, choisirDwgBureau } from '../android/pont.js';
 import { indiceSuivant, reperesDuPlan, controlerIndice, partRetrouvee, TOLERANCE_REPERE_M, PART_MEME_ORIGINE, nomPlanCale, baseDuNomCale, typeDuFichier } from '../topo/indice-plan.js';
 import { lirePlanDxf, texteDuDxf, estEnMn95, nomXref } from '../topo/dxf-plan.js';
@@ -24,9 +25,10 @@ import { differencesPlans, sousPlan } from '../topo/differences-plan.js';
 import { archiver, restaurer } from '../projet/archives.js';
 import { calculerAuto } from './calcul-auto.js';
 import { recetteDeDepart, nettoyerPlan, compterParCalque, calqueSousLePoint, TYPES_RETIRABLES, CHOIX_HACHURES, planVisible, planDesEnleves, objetSousLePoint, objetsDansZone, objetsEnleves, libelleObjet, exploserTextes } from '../topo/nettoyage-plan.js';
-import { plansDeReference, plansCales, indicesDuGroupe, etiquettes, planCale, planReference, planDesPoints, planEnMn95, REF_POINTS, resultatDejaCale, estDejaCale, referencesPourVerifier } from './plans.js';
+import { planRecuDuProjet, plansDeReference, plansCales, indicesDuGroupe, etiquettes, planCale, planReference, planDesPoints, planEnMn95, REF_POINTS, resultatDejaCale, estDejaCale, referencesPourVerifier } from './plans.js';
 import { resumeControlePlan } from '../topo/controle-plan.js';
 import { creerVueCalage } from './vue-calage.js';
+import { poigneeDeZone, zoneAvecPoignee } from '../topo/zone-poignees.js';
 import { lirePdfPourCalage, estPdf } from './pdf-calage.js';
 
 const COULEUR_CALAGE = '#2563eb';
@@ -51,7 +53,7 @@ const enCouleur = (plan, couleur) => Object.assign(Object.create(plan), { couleu
  * Ouvre la page. projet : projet ouvert (projet.plansDxf) ; ajouterPlan(plan) : range le plan calé dans le projet
  * (identifiant, dossier, enregistrement, Drive) et renvoie le plan rangé ; quandRetour() ; message().
  */
-export function ouvrirCalage({ projet, simple = false, depart = null, controlerPlan = null, points = () => [], ajouterPlan, modifier = () => false, dossiers = () => [], dossierDepart = () => '', quandRetour = null, message = () => {} }) {
+export function ouvrirCalage({ projet, simple = false, depart = null, controlerPlan = null, points = () => [], prendreGnss = null, ajouterPlan, modifier = () => false, dossiers = () => [], dossierDepart = () => '', quandRetour = null, message = () => {} }) {
   const page = document.createElement('dialog');
   page.className = 'page-calage';
   habillerPage(page, { couleur: '#4338ca', titre: 'Calage de plans' });
@@ -60,7 +62,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
 
   let etape = 'liste';
   const etat = {
-    lu: null, fichier: '', nom: '', referenceId: '', lecture: '', indice: 'A',
+    lu: null, fichier: '', nom: '', referenceId: '', lecture: '', indice: '',
     // Nouvel indice (0.280.0) : { planId, ancien (plan calé), controle } ; null pour un nouveau plan.
     nouvelIndice: null,
     elements: [], enCours: null,
@@ -79,14 +81,18 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     lecturePdf: null,
     // 0.309.0 : plan importé « déjà calé » (MN95, sans référence ni calage) : 1 Le plan → 2 Nettoyer → 3 Terminé.
     dejaCale: false,
+    // 0.385.0 : points pris avec la canne GNSS pendant le calage (référence « Points du projet ») : { nom, est, nord, altitude }.
+    pointsGnss: [],
   };
   let vues = [];
   let reserve = null; // état gardé pendant l'ajout d'une référence
 
   // Référence : un plan du projet (en MN95 ou local), ou « Points du projet » (levés, à implanter, contrôle ; 0.284.0).
+  // 0.385.0 : + les points pris avec la canne GNSS dans ce calage (pas rangés dans les levés du projet).
+  const tousPoints = () => [...points(), ...etat.pointsGnss];
   let memoPoints = { n: -1, plan: null };
   const planPoints = () => {
-    const liste = points();
+    const liste = tousPoints();
     if (memoPoints.n !== liste.length) memoPoints = { n: liste.length, plan: planDesPoints(liste) };
     return memoPoints.plan;
   };
@@ -95,7 +101,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
   const planParId = (id) => tousPlans().find((p) => p.id === id) ?? null;
   const archiveDu = (id) => (projet.archives ?? []).find((a) => a.contenu?.plansDxf?.some((p) => p.id === id)) ?? null;
   const referencePoints = () => etat.referenceId === REF_POINTS;
-  const reference = () => (referencePoints() ? (points().length ? planPoints() : null) : projet.plansDxf.find((p) => p.id === etat.referenceId) ?? null);
+  const reference = () => (referencePoints() ? (tousPoints().length || prendreGnss ? planPoints() : null) : projet.plansDxf.find((p) => p.id === etat.referenceId) ?? null);
   const referenceAffichee = () => (reference() ? planRecale(reference()) : null);
   let grise = { source: null, plan: null };
   const refGrise = () => {
@@ -106,10 +112,10 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
 
   function remettreAZero() {
     Object.assign(etat, {
-      lu: null, fichier: '', nom: '', lecture: '', indice: 'A', nouvelIndice: null, elements: [], enCours: null, resultat: null,
+      lu: null, fichier: '', nom: '', lecture: '', indice: '', nouvelIndice: null, elements: [], enCours: null, resultat: null,
       erreur: '', enregistre: null, recette: null, avant: [], dessinZone: null, selection: [], type: 'point', role: 'calage',
       auto: null, calculAuto: false, voirChangements: false, occupe: '', verif: null, modeReference: false, comparaison: null, baseId: '', refVisible: false,
-      enleverMain: false, voirEnleves: false, choisirCalques: false, curseurZone: null, lecturePdf: null, dejaCale: false, renet: null,
+      enleverMain: false, voirEnleves: false, choisirCalques: false, curseurZone: null, lecturePdf: null, dejaCale: false, renet: null, pointsGnss: [],
     });
   }
 
@@ -191,7 +197,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       const ch = c.indices?.at(-1)?.changements;
       const archive = archiveDu(p.id);
       return `<tr class="ligne-indice">
-        <td colspan="2"><span class="aide-calage">Indice <strong>${echapper(c.indice ?? '?')}</strong> · ${echapper(c.fichier ?? '')} · ${dateCourte(c.le)}${ch ? ` · +${ch.ajoutes} / −${ch.supprimes}` : ''}</span></td>
+        <td colspan="2"><span class="aide-calage">Indice <strong>${echapper(c.indice || '—')}</strong> · ${echapper(c.fichier ?? '')} · ${dateCourte(c.le)}${ch ? ` · +${ch.ajoutes} / −${ch.supprimes}` : ''}</span></td>
         <td colspan="6">${archive ? '<span class="pastille-calage p-sans">Archivé</span> <button type="button" class="bouton-secondaire petit" data-afficher-indice="' + echapper(p.id) + '">Afficher cet indice</button>'
     : p.visible === false ? `<span class="aide-calage">Dans le projet (caché)</span> <button type="button" class="bouton-secondaire petit" data-afficher-indice="${echapper(p.id)}">Afficher</button>`
       : '<span class="pastille-calage p-juste">Affiché dans le projet</span>'}
@@ -272,10 +278,10 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     let resume = '';
     if (lu) {
       const b = lu.bornes;
-      const xrefs = lu.compte.xrefs ?? [];
-      const geles = lu.calques.filter((c) => c.visible === false).length;
+      const xrefs = lu.compte?.xrefs ?? [];
+      const geles = (lu.calques ?? []).filter((c) => c.visible === false).length;
       const ETATS = { present: '✓ dans le plan', lu: '✓ lu depuis son fichier', introuvable: '⚠ INTROUVABLE (fichier pas fourni)' };
-      resume = `<p class="resume-plan-recu"><strong>${echapper(etat.fichier)}</strong> : ${lu.compte.objets} objets, ${lu.calques.length} calques, étendue ${nombre(b.estMax - b.estMin, 1)} × ${nombre(b.nordMax - b.nordMin, 1)} (unités du plan).</p>
+      resume = `<p class="resume-plan-recu"><strong>${echapper(etat.fichier)}</strong> : ${lu.compte?.objets ?? '?'} objets, ${lu.calques?.length ?? 0} calques, étendue ${nombre(b.estMax - b.estMin, 1)} × ${nombre(b.nordMax - b.nordMin, 1)} (unités du plan).</p>
         ${xrefs.length ? `<ul class="xrefs-calage">${xrefs.map((x) => `<li class="${x.etat === 'introuvable' ? 'alerte' : ''}">Xref « ${echapper(x.nom)} » : ${ETATS[x.etat]}${x.etat === 'introuvable' ? ` <span class="aide-calage">${echapper(x.chemin)}</span>` : ''}</li>`).join('')}</ul>` : ''}
         ${xrefs.some((x) => x.etat === 'introuvable') ? '<p class="note-calage alerte">⚠ Un xref manque : rechoisissez le plan avec ses xrefs (Ctrl + clic), sinon son contenu ne sera pas sur le plan calé.</p>' : ''}
         ${(() => { const g = groupePrincipal(lu); return g ? `<p class="note-calage alerte">⚠ ${g.ecartes} objet(s) très éloigné(s) du reste (ex. dessinés près de 0,0) : l'écran cadre sur le plan principal. Pour les enlever : Nettoyer › zone à garder.</p>` : ''; })()}
@@ -286,8 +292,9 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     : estEnMn95(b) && !ni ? '<p class="note-calage ok">✓ Ce plan semble déjà en MN95 : le caler n\'est peut-être pas utile. <button type="button" class="bouton-secondaire petit" data-action="passer-deja-cale">L\'importer déjà calé →</button></p>' : ''}`;
     }
     // Tablette (0.285.0) : le plan reçu est un plan DXF déjà dans le projet, ou un fichier DXF choisi sur la tablette.
-    const plansRecus = simple ? projet.plansDxf.filter((p) => !p.ifc && !p.calage && p.contenu && (p.contenu.traits?.length || p.contenu.cercles?.length || p.contenu.points?.length)) : [];
-    const choixProjet = simple && plansRecus.length ? `<label class="champ-calage"><span>Un plan DXF du projet</span><select data-champ="plan-projet"><option value="">— choisir —</option>${plansRecus.map((p) => `<option value="${echapper(p.id)}" ${p.nom === etat.fichier ? 'selected' : ''}>${echapper(p.nom)}</option>`).join('')}</select></label><span class="aide-calage">ou un fichier DXF de la tablette :</span>` : '';
+    // 0.385.0 : aussi en version complète (recaler un plan déjà importé), et un plan PDF du projet.
+    const plansRecus = !etat.dejaCale && !etat.nouvelIndice ? projet.plansDxf.filter((p) => !p.ifc && !p.calage && p.contenu && (p.contenu.traits?.length || p.contenu.cercles?.length || p.contenu.points?.length || p.contenu.image)) : [];
+    const choixProjet = plansRecus.length ? `<label class="champ-calage"><span>Un plan déjà dans le projet</span><select data-champ="plan-projet"><option value="">— choisir —</option>${plansRecus.map((p) => `<option value="${echapper(p.id)}" ${p.nom === etat.fichier ? 'selected' : ''}>${echapper(p.nom)}</option>`).join('')}</select></label><span class="aide-calage">ou un fichier :</span>` : '';
     // 0.298.0 : un PDF aussi (vectoriel = traits accrochables, scanné = image).
     const boutonPdf = '<label class="bouton-secondaire bouton-fichier">Choisir un PDF…<input type="file" accept=".pdf,application/pdf" data-action="fichier" hidden></label>';
     const choix = `<div class="barre-calage">${peutConvertirDwg()
@@ -304,7 +311,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     return `
       ${etat.dejaCale && !ni ? '<section class="carte-calage"><h3>Importer un plan déjà calé (MN95)</h3><p class="aide-calage">Sans référence ni calage : le plan est lu, nettoyé, puis rangé dans le projet. À contrôler ensuite : « Vérifier » (un autre plan) ou « Contrôler (points) ».</p></section>' : ''}
       ${ni ? `<section class="carte-calage"><h3>Nouvel indice de « ${echapper(ni.ancien.nom)} »</h3>
-        <p class="aide-calage">Indice actuel : ${echapper(ni.ancien.calage.indice ?? '?')} · ${echapper(ni.ancien.calage.fichier ?? '')} · calé le ${dateCourte(ni.ancien.calage.le)}</p></section>` : ''}
+        <p class="aide-calage">Indice actuel : ${echapper(ni.ancien.calage.indice || '—')} · ${echapper(ni.ancien.calage.fichier ?? '')} · calé le ${dateCourte(ni.ancien.calage.le)}</p></section>` : ''}
       <section class="carte-calage">
         <h3>Plan reçu</h3>
         ${choixProjet}
@@ -320,14 +327,14 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       </section>
       ${ni || simple || etat.dejaCale ? '' : `<section class="carte-calage">
         <h3>Référence : un plan du projet (MN95 ou local) ou des points du projet</h3>
-        ${true ? `<select data-champ="reference"><option value="">— choisir —</option><option value="${REF_POINTS}" ${REF_POINTS === etat.referenceId ? 'selected' : ''} ${points().length ? '' : 'disabled'}>Points du projet (${points().length ? `${points().length} points : levés, à implanter, contrôle` : 'aucun point dans le projet'})</option>${refs.map((p) => `<option value="${echapper(p.id)}" ${p.id === etat.referenceId ? 'selected' : ''}>${echapper(p.nom)}${planEnMn95(p) ? '' : ' (local)'}</option>`).join('')}</select>`
+        ${true ? `<select data-champ="reference"><option value="">— choisir —</option><option value="${REF_POINTS}" ${REF_POINTS === etat.referenceId ? 'selected' : ''} ${points().length || prendreGnss ? '' : 'disabled'}>Points du projet${prendreGnss ? ' ou canne GNSS' : ''} (${points().length ? `${points().length} points : levés, à implanter, contrôle` : 'aucun point dans le projet'})</option>${refs.map((p) => `<option value="${echapper(p.id)}" ${p.id === etat.referenceId ? 'selected' : ''}>${echapper(p.nom)}${planEnMn95(p) ? '' : ' (local)'}</option>`).join('')}</select>`
           : '<p class="note-calage alerte">⚠ Aucun plan ni point dans ce projet : ajoutez une référence ci-dessous ou levez des points.</p>'}
         ${referencePoints() ? '<p class="aide-calage">Caler sur des points du projet : cliquez un point du plan reçu puis le point levé ; pour un axe, cliquez l\'axe du plan reçu puis 2 points levés ou plus sur cet axe, et « Terminer l\'axe ».</p>' : ''}
         ${peutConvertirDwg()
     ? '<button type="button" class="bouton-secondaire bouton-fichier" data-action="choisir-dwg-ref">＋ Ajouter une référence (DWG / DXF)…</button>'
     : '<label class="bouton-secondaire bouton-fichier">＋ Ajouter une référence (DXF)…<input type="file" accept=".dxf" multiple data-action="fichier-ref" hidden></label>'}
       </section>`}
-      ${simple ? `<section class="carte-calage"><h3>Caler sur les points du projet (levés, à implanter, contrôle)</h3><p class="aide-calage">${points().length} point(s) dans le projet.${points().length < 2 ? ' ⚠ Il en faut au moins 2 : levez d\'abord des points sur place.' : ''}</p></section>` : ''}
+      ${simple ? `<section class="carte-calage"><h3>Caler sur les points du projet${prendreGnss ? ' ou avec la canne GNSS' : ''}</h3><p class="aide-calage">${points().length} point(s) dans le projet (levés, à implanter, contrôle).${prendreGnss ? ' Canne : à l\'étape Caler, touchez un point du plan reçu, mettez-vous dessus, puis « Prendre au GNSS ».' : points().length < 2 ? ' ⚠ Il en faut au moins 2 : levez d\'abord des points sur place.' : ''}</p></section>` : ''}
       <div class="pied-calage"><button type="button" class="bouton-secondaire" data-aller="liste">← Plans calés</button>${ni || etat.dejaCale ? piedIndice : `<button type="button" class="bouton" data-aller="caler" ${accessible('caler') ? '' : 'aria-disabled="true"'}>Caler →</button>`}</div>`;
   }
 
@@ -343,6 +350,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         ${groupe('Accroche', ACCROCHES.map(([v, i, t]) => outil('accroche', v, i, t)).join(''))}
         ${groupe('Affichage', AFFICHAGES.map(([v, i, t]) => outil('affichage', v, i, t)).join(''))}
         ${groupe('Zoom', '<button type="button" class="outil-ruban" data-zoom="1.5">＋</button><button type="button" class="outil-ruban" data-zoom="0.667">−</button><button type="button" class="outil-ruban" data-zoom="tout">⤢<span>Tout</span></button>')}
+        ${prendreGnss && referencePoints() ? groupe('Canne GNSS', '<button type="button" class="outil-ruban bouton-gnss-calage" data-action="prendre-gnss">📡<span>Prendre au GNSS</span></button>') : ''}
         ${simple ? '' : groupe('Automatique', '<button type="button" class="outil-ruban" data-action="caler-auto">⚡<span>Caler auto</span></button>')}
         ${groupe('Modifier', `${referencePoints() ? '<button type="button" class="outil-ruban" data-action="finir-axe" data-zone="finir-axe">✓<span>Terminer l\'axe</span></button>' : ''}<button type="button" class="outil-ruban" data-action="retirer-dernier">↶<span>Retirer le dernier</span></button><button type="button" class="outil-ruban" data-action="tout-effacer">✕<span>Tout effacer</span></button>`)}
       </div>
@@ -366,7 +374,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     const c = p.calage;
     return `
       <section class="carte-calage">
-        <h3>✓ Plan « ${echapper(p.nom)} » (indice ${echapper(c.indice ?? '')}) ${estDejaCale(p) ? 'importé (déjà calé)' : 'calé'} et rangé dans le projet</h3>
+        <h3>✓ Plan « ${echapper(p.nom)} » (indice ${echapper(c.indice || '—')}) ${estDejaCale(p) ? 'importé (déjà calé)' : 'calé'} et rangé dans le projet</h3>
         ${estDejaCale(p) ? `<p>${echapper(c.message)}</p>
         <div class="barre-calage"><button type="button" class="bouton-secondaire" data-verifier="${echapper(p.id)}">Vérifier (un autre plan)</button>${controlerPlan ? `<button type="button" class="bouton-secondaire" data-controler="${echapper(p.id)}">Contrôler (points levés)</button>` : ''}</div>` : `<p>Échelle ${c.similitude.echelle.toPrecision(6).replace(/\.?0+$/, '')} · rotation ${nombre(c.similitude.rotationDeg, 4)}° · ${echapper(c.message)}</p>`}
         <p class="aide-calage">Il est dans la page Plans du projet : l'afficher, y accrocher, implanter, l'exporter en DXF (Exporter › Plan), comme les autres plans. Copié sur Drive avec le projet.</p>
@@ -388,7 +396,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         ${groupeRuban('Zone à garder', '', 'data-zone="boutons-zone"')}
         ${groupeRuban('À la main', `${bouton('enlever-main', '✂', 'Enlever des objets', 'data-zone="bouton-enlever"')}${bouton('voir-enleves', '◍', 'Voir les enlevés', 'data-zone="bouton-voir-enleves"')}${bouton('restaurer-tout', '↺', 'Tout restaurer', 'data-zone="bouton-restaurer"')}`)}
         ${groupeRuban('Affichage', `${etat.modeReference || etat.dejaCale ? '' : bouton('voir-reference', '▥', 'Référence', `data-zone="bouton-reference" aria-pressed="${etat.refVisible}"`)}${ni ? bouton('voir-changements', '±', 'Ce qui a changé') : ''}`)}
-        ${ni && groupe.length > 1 ? groupeRuban('Comparer avec', `<select class="choix-base" data-champ="base" aria-label="Indice de comparaison">${groupe.map((q) => `<option value="${echapper(q.id)}" ${q.id === (etat.baseId || ni.ancien.id) ? 'selected' : ''}>Indice ${echapper(q.calage.indice ?? '?')}</option>`).join('')}</select>`) : ''}
+        ${ni && groupe.length > 1 ? groupeRuban('Comparer avec', `<select class="choix-base" data-champ="base" aria-label="Indice de comparaison">${groupe.map((q) => `<option value="${echapper(q.id)}" ${q.id === (etat.baseId || ni.ancien.id) ? 'selected' : ''}>Indice ${echapper(q.calage.indice || '—')}</option>`).join('')}</select>`) : ''}
         ${groupeRuban('Zoom', '<button type="button" class="outil-ruban" data-zoom="1.5">＋</button><button type="button" class="outil-ruban" data-zoom="0.667">−</button><button type="button" class="outil-ruban" data-zoom="tout">⤢<span>Tout</span></button>')}
       </div>
       <p class="consigne-calage" data-zone="consigne"></p>
@@ -438,7 +446,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
 
   function htmlComparer() {
     const c = etat.comparaison;
-    const options = (choisi) => c.plans.map((q) => `<option value="${echapper(q.id)}" ${q.id === choisi ? 'selected' : ''}>Indice ${echapper(q.calage.indice ?? '?')} · ${dateCourte(q.calage.le)}</option>`).join('');
+    const options = (choisi) => c.plans.map((q) => `<option value="${echapper(q.id)}" ${q.id === choisi ? 'selected' : ''}>Indice ${echapper(q.calage.indice || '—')} · ${dateCourte(q.calage.le)}</option>`).join('');
     return `
       <div class="ruban-calage" role="toolbar" aria-label="Comparer deux indices">
         <div class="groupe-ruban"><span class="titre-groupe">Ancien indice (rouge = supprimé)</span><div class="boutons-groupe"><select data-champ="cmp-avant">${options(c.avantId)}</select></div></div>
@@ -573,12 +581,35 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
   const versPlanRecu = (xy) => appliquerSimilitude(inverserSimilitude(etat.resultat.similitude), xy);
 
   function marquesNettoyer() {
-    const zone = etat.dessinZone ?? etat.recette.zone;
+    const zone = etat.dessinZone ?? etat.zoneGlissee ?? etat.recette.zone;
     if (!zone?.length) return [];
     // 0.316.0 : pendant le dessin, le trait en cours suit la souris (comme une zone de Plans de chantier).
     const pts = etat.dessinZone && etat.curseurZone ? [...zone, etat.curseurZone] : zone;
-    return [{ type: 'zone', xy: pts.flatMap((p) => versMn95(p)), couleur: '#ea580c', attente: Boolean(etat.dessinZone), sommets: zone.length }];
+    return [{ type: 'zone', xy: pts.flatMap((p) => versMn95(p)), couleur: '#ea580c', attente: Boolean(etat.dessinZone), sommets: zone.length, poignees: zoneModifiable() }];
   }
+
+  /** 0.411.0 (demande n° 61) : la zone finie se modifie en glissant ses poignées (hors dessin, « Enlever » et « Choisir des calques »). */
+  function zoneModifiable() {
+    return Boolean(etat.recette.zone?.length >= 3 && !etat.dessinZone && !etat.enleverMain && !etat.choisirCalques && !etat.voirChangements);
+  }
+
+  const poigneesZone = {
+    prendre: (position, toleranceM) => {
+      if (!zoneModifiable()) return null;
+      const [x, y] = versPlanRecu([position.est, position.nord]);
+      return poigneeDeZone(etat.recette.zone, x, y, (toleranceM * 1.5) / etat.resultat.similitude.echelle);
+    },
+    deplacer: (poignee, position) => {
+      const [x, y] = versPlanRecu([position.est, position.nord]);
+      etat.zoneGlissee = zoneAvecPoignee(etat.recette.zone, poignee, x, y);
+    },
+    lacher: (poignee, position) => {
+      const [x, y] = versPlanRecu([position.est, position.nord]);
+      etat.zoneGlissee = null;
+      const zone = zoneAvecPoignee(etat.recette.zone, poignee, x, y);
+      changerRecette((r) => { r.zone = zone; });
+    },
+  };
 
   // Ce qui a changé depuis un indice du projet (celui d'avant, ou un autre au choix) : refait quand le plan nettoyé ou la base change.
   let changements = { cle: '', d: null, plans: [] };
@@ -621,6 +652,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       },
       clic: clicNettoyer,
       rectangle: { actif: () => etat.enleverMain && !etat.dessinZone, fin: rectangleNettoyer },
+      poignees: poigneesZone,
     })];
     majNettoyer();
   }
@@ -767,7 +799,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       : etat.voirEnleves ? 'En rouge : les objets enlevés à la main ; cliquez-en un pour le remettre.'
       : etat.selection.length ? `${etat.selection.length} calque(s) en rose : cliquez-en d'autres, ou « Écarter la sélection » pour les enlever du plan.`
         : etat.choisirCalques ? 'Cliquez un calque sur le plan ou dans la liste : il passe en rose. Choisissez-en plusieurs, puis « Écarter la sélection ».'
-          : 'Rien n\'est choisi au clic. Touchez « Choisir des calques » pour sélectionner des calques sur le plan.';
+          : `Rien n'est choisi au clic. Touchez « Choisir des calques » pour sélectionner des calques sur le plan.${zoneModifiable() ? ' Zone : glissez un carré (sommet) ou un rond (sommet en plus).' : ''}`;
     page.querySelector('[data-zone="compteur"]').innerHTML = etat.dessinZone
       ? 'Cliquez les sommets de la zone ; double-clic, clic sur le premier sommet ou « Fermer la zone » pour finir.'
       : ch ? `<span style="color:#16a34a;font-weight:700">+${ch.d.compte.ajoutes} ajoutés</span> · <span style="color:#dc2626;font-weight:700">−${ch.d.compte.supprimes} supprimés</span> · ${ch.d.compte.inchanges} inchangés (gris)${ch.d.parCalque.length ? ` · surtout : ${ch.d.parCalque.slice(0, 4).map((c) => `${echapper(c.nom)} (+${c.ajoutes} / −${c.supprimes})`).join(', ')}` : ''}`
@@ -964,6 +996,48 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     majCaler();
   }
 
+  /**
+   * Canne GNSS (0.385.0) : le point du plan reçu est touché ; on est dessus avec la canne ; la position du récepteur
+   * (mêmes règles qu'un point levé : FIXE, précision, inclinaison) devient le point de la référence. Pour un axe : un
+   * point de plus sur l'axe (puis « Terminer l'axe »). Les points GNSS restent dans ce calage (montrés à droite).
+   */
+  function prendreAuGnss() {
+    if (!etat.enCours) {
+      message('Touchez d\'abord le point sur le plan reçu, puis mettez-vous dessus avec la canne et « Prendre au GNSS ».', 4500);
+      return;
+    }
+    if (!etat.enCours.plan) {
+      message('Axe par 2 points : touchez d\'abord le 2e point sur le plan reçu.', 3000);
+      return;
+    }
+    const r = prendreGnss();
+    if (!r?.ok) {
+      message(`Point refusé : ${r?.raison ?? 'pas de position du récepteur'}`, 5000);
+      return;
+    }
+    const q = [r.point.est, r.point.nord];
+    const nom = `GNSS ${etat.pointsGnss.length + 1}`;
+    etat.pointsGnss.push({ nom, est: r.point.est, nord: r.point.nord, altitude: r.point.altitude ?? null });
+    if (etat.enCours.type === 'axe') {
+      etat.enCours.refPoints = [...(etat.enCours.refPoints ?? []), q];
+      message(`${nom} pris sur l'axe (${etat.enCours.refPoints.length}) : encore un, ou « Terminer l'axe ».`, 3500, { ok: true });
+    } else {
+      etat.elements.push({ ...etat.enCours, ref: q, gnss: nom });
+      etat.enCours = null;
+      recalculer();
+      if (etat.affichage === 'ref') changerAffichage('plan');
+      // Dès 2 points de calage, le suivant sert à vérifier (on peut toujours repasser en « Calage » dans le ruban).
+      const calage = etat.elements.filter((e) => e.role === 'calage').length;
+      if (calage >= 2 && etat.role === 'calage' && !etat.elements.some((e) => e.role === 'verification')) {
+        etat.role = 'verification';
+        message(`${nom} pris : plan calé. Le point suivant sert de vérification.`, 4500, { ok: true });
+      } else message(`${nom} pris`, 2500, { ok: true });
+    }
+    // Les premiers points GNSS : la vue de la référence se recadre sur eux.
+    if (etat.pointsGnss.length <= 3 || !points().length) { vues[1]?.cadrer(); vues[2]?.cadrer(); }
+    majCaler();
+  }
+
   /** Axe + points levés : la droite ajustée sur les points devient la ligne de la référence. */
   function finirAxe() {
     const e = etat.enCours;
@@ -1073,7 +1147,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     page.querySelector('[data-zone="elements"]').innerHTML = etat.elements.length ? etat.elements.map((e, i) => {
       const ev = evalues?.[i];
       const ecart = ev ? `<span class="chiffre" style="color:${couleurEcart(ev.ecartM)}">${mm(ev.ecartM)}${ev.ecartAngleDeg !== undefined ? ` · ${nombre(ev.ecartAngleDeg, 3)}°` : ''}</span>` : '<span class="aide-calage">—</span>';
-      return `<li><span class="etiquette-calage" style="background:${e.role === 'verification' ? COULEUR_VERIF : COULEUR_CALAGE}">${noms[i]}</span><span>${e.type === 'axe' ? 'Axe' : 'Point'} · ${e.role === 'verification' ? 'vérification' : 'calage'}</span>${ecart}<button type="button" class="suppr-calage" data-retirer="${i}" aria-label="Retirer ${noms[i]}">✕</button></li>`;
+      return `<li><span class="etiquette-calage" style="background:${e.role === 'verification' ? COULEUR_VERIF : COULEUR_CALAGE}">${noms[i]}</span><span>${e.type === 'axe' ? 'Axe' : 'Point'} · ${e.role === 'verification' ? 'vérification' : 'calage'}${e.gnss ? ` · ${echapper(e.gnss)}` : ''}</span>${ecart}<button type="button" class="suppr-calage" data-retirer="${i}" aria-label="Retirer ${noms[i]}">✕</button></li>`;
     }).join('') : (etat.auto ? '' : '<li class="aide-calage">Aucun élément : 2 points de calage + 1 point de vérification suffisent, ou « Caler auto ».</li>');
     if (etat.auto && !etat.elements.some((e) => e.role === 'calage')) {
       const a = etat.auto;
@@ -1142,6 +1216,14 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         if (lecture.erreur || !lecture.plan.bornes) throw new Error(lecture.erreur ?? 'aucun objet dessiné trouvé');
         plan = lecture.plan;
         etat.lecturePdf = null;
+        // 0.391.0 (demande du 02.12) : plan compliqué (objets non lus, très gros) : prévenir, l'utilisateur choisit.
+        etat.occupe = '';
+        dessiner();
+        if (!(await accepterPlanComplique(plan, principal.nom))) {
+          etat.lecture = `« ${principal.nom} » pas repris : nettoyez-le dans AutoCAD, puis recommencez.`;
+          dessiner();
+          return;
+        }
       }
       if (pourReference) {
         // Référence locale acceptée (travail local) : le plan calé sera dans le même repère.
@@ -1255,7 +1337,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
   async function essayerRecalage(plan) {
     const ni = etat.nouvelIndice;
     const c = ni.ancien.calage;
-    const cibles = [{ nom: `indice ${c.indice ?? '?'}`, plan: planRecale(ni.ancien) }, { nom: `référence « ${reference().nom} »`, plan: referenceAffichee() }];
+    const cibles = [{ nom: `indice ${c.indice || '—'}`, plan: planRecale(ni.ancien) }, { nom: `référence « ${reference().nom} »`, plan: referenceAffichee() }];
     let r = null;
     try {
       r = await calculerAuto(segmentsDuPlan(plan), cibles.flatMap((x) => segmentsDuPlan(x.plan)));
@@ -1281,7 +1363,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
           ...ni.controle,
           recale: true,
           partApres,
-          message: `Le plan a bougé depuis l'indice ${c.indice ?? '?'} : recalé automatiquement (confiance forte). Rotation ${rot >= 0 ? '+' : ''}${nombre(rot, 4)}°, déplacement ≈ ${nombre(depM, 2)} m ; ${Math.round(partApres * 100)} % des repères concordent après correction.${Math.abs(rapport - 1) > 0.01 ? ` L'unité du plan semble avoir changé (×${nombre(rapport, rapport < 1 ? 3 : 0)}) : vérifiez.` : ''} Vérifiez l'aperçu au nettoyage.`,
+          message: `Le plan a bougé depuis l'indice ${c.indice || '—'} : recalé automatiquement (confiance forte). Rotation ${rot >= 0 ? '+' : ''}${nombre(rot, 4)}°, déplacement ≈ ${nombre(depM, 2)} m ; ${Math.round(partApres * 100)} % des repères concordent après correction.${Math.abs(rapport - 1) > 0.01 ? ` L'unité du plan semble avoir changé (×${nombre(rapport, rapport < 1 ? 3 : 0)}) : vérifiez.` : ''} Vérifiez l'aperçu au nettoyage.`,
         };
       } else {
         ni.controle.message += ` Calage automatique : confiance ${r.niveau}, ${Math.round(partApres * 100)} % des repères après correction : pas assez sûr.`;
@@ -1297,7 +1379,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     if (aRemplacer && !window.confirm('Le calage automatique remplace les points et axes de calage cliqués (les vérifications restent). Continuer ?')) return;
     const cibles = [
       { nom: `référence « ${reference().nom} »`, plan: referenceAffichee() },
-      ...plansCales(projet.plansDxf).map((p) => ({ nom: `${p.nom} (${p.calage.indice ?? '?'})`, plan: planRecale(p) })),
+      ...plansCales(projet.plansDxf).map((p) => ({ nom: `${p.nom} (${p.calage.indice || '—'})`, plan: planRecale(p) })),
     ];
     etat.calculAuto = true;
     etat.enCours = null;
@@ -1388,7 +1470,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       ...(controlerPlan ? [{ cle: 'controler', texte: 'Contrôler (points)', detail: 'Un point du plan contre un point levé' }] : []),
       { cle: 'annuler', texte: 'Fermer' },
     ];
-    const choix = await demanderChoix({ titre: plan.nom, texte: `Indice ${plan.calage.indice ?? '?'} · ${plan.calage.fichier ?? ''}`, boutons });
+    const choix = await demanderChoix({ titre: plan.nom, texte: `Indice ${plan.calage.indice || '—'} · ${plan.calage.fichier ?? ''}`, boutons });
     if (choix === 'modifier') modifierPlanListe(planId);
     else if (choix === 'indice') commencerIndice(planId);
     else if (choix === 'nettoyage') renettoyer(planId);
@@ -1427,7 +1509,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     if (etat.dejaCale) etat.resultat = resultatDejaCale();
     else {
       if (!etat.elements.some((e) => e.role === 'calage')) {
-        etat.auto = { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`calage de l'indice ${c.indice ?? '?'}`] };
+        etat.auto = { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`calage de l'indice ${c.indice || '—'}`] };
       }
       recalculer();
     }
@@ -1451,8 +1533,8 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     }
     const ni = etat.nouvelIndice;
     const plan = planCale({
-      lu: propre, nom: nomPlanCale(typeDuFichier(etat.fichier), baseDuNomCale(etat.nom) || etat.fichier.replace(/\.[^.]+$/, ''), etat.indice.trim() || 'A'), fichier: etat.fichier, resultat: etat.resultat, reference: reference(), elements: etat.elements,
-      le: new Date().toISOString(), nettoyage: etat.recette, indice: etat.indice.trim() || 'A',
+      lu: propre, nom: nomPlanCale(typeDuFichier(etat.fichier), baseDuNomCale(etat.nom) || etat.fichier.replace(/\.[^.]+$/, ''), etat.indice.trim()), fichier: etat.fichier, resultat: etat.resultat, reference: reference(), elements: etat.elements,
+      le: new Date().toISOString(), nettoyage: etat.recette, indice: etat.indice.trim(),
       reperes: reperesDuPlan(etat.lu, etat.recette), calquesVus: etat.lu.calques.map((c) => c.nom),
       historique: ni?.ancien.calage.indices ?? [],
       mode: ni?.mode ?? (etat.dejaCale ? 'deja-cale' : 'a-la-main'),
@@ -1509,7 +1591,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     }
     Object.assign(etat, { verif: { planId }, lu: plan, fichier: c.fichier ?? plan.nom, nom: plan.nom, indice: c.indice ?? 'A', elements: c.elements.map((e) => ({ ...e, plan: [...e.plan], ref: [...e.ref] })), role: 'verification', type: 'point', affichage: 'deux' });
     if (!etat.elements.some((e) => e.role === 'calage')) {
-      etat.auto = { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`calage de l'indice ${c.indice ?? '?'}`] };
+      etat.auto = { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`calage de l'indice ${c.indice || '—'}`] };
     }
     recalculer();
     etape = 'caler';
@@ -1566,7 +1648,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         const { sousDossiers, couleur, transparence } = actuel;
         Object.assign(remis, { sousDossiers, visible: true, ...(couleur !== undefined ? { couleur } : {}), ...(transparence !== undefined ? { transparence } : {}) });
         const { archive: rangee } = archiver(projet, 'plan', actuel.id);
-        if (rangee) rangee.nom = `${actuel.nom} (indice ${actuel.calage.indice ?? '?'})`;
+        if (rangee) rangee.nom = `${actuel.nom} (indice ${actuel.calage.indice || '—'})`;
       } else remis.visible = true;
       delete remis.calage.archive;
     });
@@ -1654,6 +1736,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     else if (action === 'choisir-dwg') choisirDwg();
     else if (action === 'choisir-dwg-ref') choisirDwg({ reference: true });
     else if (action === 'finir-axe') finirAxe();
+    else if (action === 'prendre-gnss') prendreAuGnss();
     else if (cible.dataset.menuPlan) menuDuPlan(cible.dataset.menuPlan);
     else if (cible.dataset.modifierPlan) modifierPlanListe(cible.dataset.modifierPlan);
     else if (cible.dataset.indiceDe) commencerIndice(cible.dataset.indiceDe);
@@ -1718,7 +1801,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       etat.auto = null;
       if (!etat.elements.some((e) => e.role === 'calage')) {
         etat.auto = action === 'rejouer-recale' ? ni.recalage.auto
-          : { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`recette de l'indice ${c.indice ?? '?'}`] };
+          : { similitude: { ...c.similitude }, niveau: c.auto?.niveau ?? 'forte', echelleBrute: c.echelleBrute, echelleArrondie: c.echelleArrondie, sources: [`recette de l'indice ${c.indice || '—'}`] };
       }
       ni.rejoue = true;
       ni.mode = action === 'rejouer-recale' ? 'recale' : 'meme-origine';
@@ -1804,15 +1887,18 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       const visibles = { deux: [0, 1], plan: [0], ref: [1], cale: [2] }[etat.affichage];
       visibles.forEach((i) => (zoom === 'tout' ? vues[i].cadrer() : vues[i].zoom(Number(zoom))));
     } else if (retirer !== undefined) {
-      etat.elements.splice(Number(retirer), 1);
+      const [e] = etat.elements.splice(Number(retirer), 1);
+      if (e?.gnss) etat.pointsGnss = etat.pointsGnss.filter((p) => p.nom !== e.gnss);
       recalculer();
       majCaler();
     } else if (action === 'retirer-dernier') {
       if (etat.enCours?.refPoints?.length) etat.enCours.refPoints.pop();
       else if (etat.enCours?.refPts?.length) etat.enCours.refPts.pop();
       else if (etat.enCours) etat.enCours = null;
-      else if (etat.elements.length) etat.elements.pop();
-      else etat.auto = null;
+      else if (etat.elements.length) {
+        const e = etat.elements.pop();
+        if (e.gnss) etat.pointsGnss = etat.pointsGnss.filter((p) => p.nom !== e.gnss);
+      } else etat.auto = null;
       recalculer();
       majCaler();
     } else if (action === 'tout-effacer') {
@@ -1833,8 +1919,13 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     } else if (t.dataset.champ === 'plan-projet') {
       const choisi = projet.plansDxf.find((p) => p.id === t.value);
       if (!choisi) return;
-      Object.assign(etat, { lu: { ...choisi, visible: true, recalage: undefined, couleur: undefined, transparence: 0 }, fichier: choisi.nom, nom: `${choisi.nom} (calé)`, lecture: '', elements: [], enCours: null, resultat: null, erreur: '', recette: null, avant: [], selection: [] });
-      etat.referenceId = REF_POINTS;
+      const recu = planRecuDuProjet(choisi);
+      if (!recu.bornes) {
+        message(`« ${choisi.nom} » n'a rien de dessiné : il ne peut pas être calé.`, 6000);
+        return;
+      }
+      Object.assign(etat, { lu: recu, fichier: choisi.nom, nom: `${choisi.nom} (calé)`, lecture: '', elements: [], enCours: null, resultat: null, erreur: '', recette: null, avant: [], selection: [] });
+      if (simple || !etat.referenceId) etat.referenceId = REF_POINTS;
       dessiner();
     } else if (t.dataset.champ === 'indice') etat.indice = t.value;
     else if (t.dataset.champ === 'dossier') etat.dossier = t.value;

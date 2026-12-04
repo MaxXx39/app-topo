@@ -1,6 +1,6 @@
 // Tests de la photo aérienne de la vue 3D (0.372.0) : niveau des tuiles, emprise, (u, v).
 import { describe, it, expect } from 'vitest';
-import { niveauPourMosaique, empriseDesTuiles, uvDe, zoneDesSommets } from '../src/vue3d/ortho.js';
+import { niveauPourMosaique, empriseDesTuiles, uvDe, zoneDesSommets, imageDeLElement } from '../src/vue3d/ortho.js';
 import { RESOLUTIONS, tuilesPourZone } from '../src/plan/fond.js';
 
 describe('photo aérienne en 3D', () => {
@@ -23,5 +23,15 @@ describe('photo aérienne en 3D', () => {
   });
   it('zone des sommets avec marge', () => {
     expect(zoneDesSommets([{ est: 10, nord: 20 }, { est: 30, nord: 25 }], 1)).toEqual({ estMin: 9, estMax: 31, nordMin: 19, nordMax: 26 });
+  });
+});
+
+describe('imageDeLElement (n° 67)', () => {
+  it('photo aérienne d\'office sur le terrain Swisstopo et les bâtiments, sauf choix contraire', () => {
+    expect(imageDeLElement({ id: 's:1', swisstopo: true }, {})).toBe('ortho');
+    expect(imageDeLElement({ id: 'm:2', batiments: true }, {})).toBe('ortho');
+    expect(imageDeLElement({ id: 's:3' }, {})).toBe('');
+    expect(imageDeLElement({ id: 's:1', swisstopo: true }, { 's:1': '' })).toBe('');
+    expect(imageDeLElement({ id: 's:3' }, { 's:3': 'ortho' })).toBe('ortho');
   });
 });

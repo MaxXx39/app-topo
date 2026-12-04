@@ -5,6 +5,14 @@
 // (le mode Expert voit tout ; seul Drive peut vraiment bloquer un accès).
 // Forme : [{ id, nom, dossiers: null (= tous) ou [id de dossier…] }].
 
+// 0.385.0 (demande du 02.12) : un utilisateur « Invité » toujours là dès qu'il y a une liste : 1er de la liste (sous le
+// dernier choisi), en italique et discret. Ses projets visibles se règlent dans Matériel comme les autres (au départ :
+// tous) ; il ne se renomme pas et ne se retire pas.
+export const ID_INVITE = 'invite';
+export const NOM_INVITE = 'Invité';
+/** Vrai pour l'utilisateur « Invité ». */
+export const estInvite = (u) => u?.id === ID_INVITE;
+
 /** Sans accents ni espaces, en majuscules (pour fabriquer une abréviation). */
 function lettres(texte) {
   return String(texte ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z]/g, '').toUpperCase();
@@ -19,9 +27,35 @@ export function separerNomPrenom(texte) {
   return { nom: mots.slice(0, i).join(' '), prenom: mots.slice(i).join(' ') };
 }
 
-/** Abréviation par défaut (demande du 01.12) : 2 premières lettres du nom + 1re lettre du prénom, en majuscules (GAUSSET Quentin = GAQ). */
+/**
+ * Abréviation par défaut (0.407.0, demandes n° 37 et 43, réponse du 03.12 : « c'est bien MGO ») : 1re lettre du prénom +
+ * 2 premières lettres du nom, en majuscules (GOYARD Maxime = MGO). Sans prénom : les 3 premières lettres du nom.
+ */
 export function abreviationPour(nom, prenom) {
+  const p = lettres(prenom).slice(0, 1);
+  return (p ? p + lettres(nom).slice(0, 2) : lettres(nom).slice(0, 3)).slice(0, 5);
+}
+
+/** Ancienne règle (0.378.0 → 0.406.0) : 2 lettres du nom + 1 du prénom (GOYARD Maxime = GOM). Sert à mettre la liste à jour. */
+export function ancienneAbreviation(nom, prenom) {
   return (lettres(nom).slice(0, 2) + lettres(prenom).slice(0, 1)).slice(0, 5);
+}
+
+/**
+ * Liste mise à la nouvelle règle (0.407.0) : une abréviation vide ou faite avec l'ancienne règle devient MGO ; celles tapées
+ * à la main (autres) ne changent pas, l'Invité garde INV. Renvoie { liste, changes } (nombre d'abréviations changées).
+ */
+export function abreviationsALaNouvelleRegle(liste) {
+  let changes = 0;
+  const res = (liste ?? []).map((u) => {
+    if (!u || estInvite(u)) return u;
+    const nouvelle = abreviationPour(u.nom, u.prenom);
+    const actuelle = lettres(u.abreviation);
+    if (actuelle === nouvelle || (actuelle && actuelle !== ancienneAbreviation(u.nom, u.prenom))) return u;
+    changes++;
+    return { ...u, abreviation: nouvelle };
+  });
+  return { liste: res, changes };
 }
 
 /** « NOM Prénom » d'un utilisateur (l'ancien format n'a que `nom`). */
@@ -47,22 +81,41 @@ export function nettoyerUtilisateurs(liste) {
   const res = [];
   const noms = new Set();
   for (const u of Array.isArray(liste) ? liste : []) {
-    const nom = String(u?.nom ?? '').trim().slice(0, 40);
-    const prenom = String(u?.prenom ?? '').trim().slice(0, 40);
     const id = String(u?.id ?? '').trim();
+    const invite = id === ID_INVITE;
+    const nom = invite ? NOM_INVITE : String(u?.nom ?? '').trim().slice(0, 40);
+    const prenom = invite ? '' : String(u?.prenom ?? '').trim().slice(0, 40);
     const cle = `${nom} ${prenom}`.trim().toLowerCase();
     if (!nom || !id || noms.has(cle)) continue;
     noms.add(cle);
     res.push({
       id, nom, prenom,
-      abreviation: lettres(u?.abreviation).slice(0, 5),
+      abreviation: invite ? 'INV' : lettres(u?.abreviation).slice(0, 5),
       dossiers: Array.isArray(u.dossiers) ? [...new Set(u.dossiers.map(String))] : null,
       projets: Array.isArray(u.projets) ? [...new Set(u.projets.map(String))] : [],
       // 0.384.0 : « Sans dossier » visible ou non (les anciennes listes n'ont pas ce champ : visible, comme avant).
       sansDossier: u?.sansDossier !== false,
     });
   }
+  // L'invité n'existe qu'avec une vraie liste ; il est ajouté (voit tout) s'il manque.
+  if (!res.some((u) => !estInvite(u))) return [];
+  if (!res.some(estInvite)) res.push({ id: ID_INVITE, nom: NOM_INVITE, prenom: '', abreviation: 'INV', dossiers: null, projets: [], sansDossier: true });
   return res;
+}
+
+/**
+ * Ajoute une personne (0.415.0, demande n° 73 : tuile « Nouvel utilisateur » avec nom et prénom, dans Matériel et dans
+ * « Qui utilise Topo ? », Expert). Renvoie { liste, utilisateur } ou { erreur } (nom vide, déjà dans la liste).
+ * L'abréviation suit la règle du 03.12 (GOYARD Maxime = MGO).
+ */
+export function ajouterUtilisateur(liste, nom, prenom, id = `util-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`) {
+  const n = String(nom ?? '').trim().toUpperCase().slice(0, 40);
+  const p = String(prenom ?? '').trim().slice(0, 40);
+  if (!n) return { erreur: 'Tapez au moins le nom.' };
+  const complet = nomComplet({ nom: n, prenom: p });
+  if ((liste ?? []).some((x) => nomComplet(x).toLowerCase() === complet.toLowerCase())) return { erreur: `« ${complet} » existe déjà.` };
+  const utilisateur = { id, nom: n, prenom: p, abreviation: abreviationPour(n, p), dossiers: null, projets: [] };
+  return { liste: [...(liste ?? []), utilisateur], utilisateur };
 }
 
 /** L'utilisateur qui porte ce nom (majuscules ignorées), ou null. */
@@ -92,7 +145,49 @@ export function groupesVisibles(groupes, utilisateur, toutVoir = false) {
 /** Utilisateurs rangés par ordre alphabétique : nom de famille, puis prénom (demande du 01.12). */
 export function utilisateursTries(liste) {
   const cmp = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'fr', { sensitivity: 'base', numeric: true });
-  return [...(liste ?? [])].sort((a, b) => cmp(a.nom, b.nom) || cmp(a.prenom, b.prenom));
+  // 0.385.0 : l'invité toujours en premier, puis l'ordre alphabétique.
+  return [...(liste ?? [])].sort((a, b) => Number(estInvite(b)) - Number(estInvite(a)) || cmp(a.nom, b.nom) || cmp(a.prenom, b.prenom));
+}
+
+// --- Fenêtre de démarrage (0.402.0, demande n° 40 du 02.12) : les 3 derniers utilisateurs de l'appareil en haut (le dernier
+// en jaune), une recherche par 1 à 3 lettres (nom, prénom ou abréviation), puis l'Invité et l'ordre alphabétique.
+
+/** Liste des derniers noms choisis sur l'appareil (le plus récent d'abord, sans doublon, 3 au plus) après le choix de nom. */
+export function ajouterRecent(recents, nom, max = 3) {
+  const n = String(nom ?? '').trim();
+  const autres = (recents ?? []).filter((r) => String(r).trim().toLowerCase() !== n.toLowerCase());
+  return (n ? [n, ...autres] : autres).slice(0, max);
+}
+
+/**
+ * Ordre de la fenêtre : { derniers: [u…] (3 au plus, le 1er = le dernier utilisé), autres: [u…] (Invité puis ordre
+ * alphabétique, sans ceux déjà en haut) }. recents : noms (le plus récent d'abord) ; actuel : l'utilisateur de l'appareil,
+ * toujours en tête s'il est dans la liste. L'Invité n'est jamais dans les « derniers ».
+ */
+export function ordreDemarrage(liste, recents, actuel = null) {
+  const derniers = [];
+  const ajouter = (u) => { if (u && !estInvite(u) && !derniers.includes(u) && derniers.length < 3) derniers.push(u); };
+  ajouter(actuel);
+  for (const nom of recents ?? []) ajouter(utilisateurNomme(liste, nom));
+  return { derniers, autres: utilisateursTries((liste ?? []).filter((u) => !derniers.includes(u))) };
+}
+
+/** Sans accents, en minuscules (pour chercher). */
+const simple = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * Utilisateurs dont le nom, le prénom ou l'abréviation contient les lettres tapées (majuscules et accents ignorés ;
+ * « ga » trouve GAUSSET et GARCIA). Rangés : ceux dont un mot commence par les lettres d'abord, puis l'ordre
+ * alphabétique. Texte vide : toute la liste triée.
+ */
+export function chercherUtilisateurs(liste, texte) {
+  const t = simple(texte).trim();
+  const tries = utilisateursTries(liste);
+  if (!t) return tries;
+  const mots = (u) => simple(`${u.nom} ${u.prenom ?? ''} ${u.abreviation ?? ''}`);
+  const debut = (u) => mots(u).split(/[\s-]+/).some((m) => m.startsWith(t)) || simple(nomComplet(u)).startsWith(t);
+  const trouves = tries.filter((u) => mots(u).includes(t));
+  return [...trouves.filter(debut), ...trouves.filter((u) => !debut(u))];
 }
 
 // --- Fenêtre « Projets visibles » (0.384.0, demande du 01.12) ---

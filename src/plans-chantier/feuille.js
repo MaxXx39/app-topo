@@ -10,16 +10,14 @@ import { dessinerFondSwisstopo, attendreTuiles } from './tuiles.js';
 import { repereDuDetail } from '../topo/details-feuille.js';
 import { preparerDessinCoupe } from '../coupes/dessin.js';
 import { dessinerCoupeCanvas } from '../coupes/canvas.js';
-import { ganttPhases, datesDePhase, metresParMm, styleLigne, couleurObjet, opaciteZone, bordsDesTriangles, contourZoneMm } from '../topo/plan-chantier.js';
+import { ganttPhases, datesDePhase, metresParMm, styleLigne, couleurObjet, opaciteZone, bordsDesTriangles, contourZoneMm, TAILLE_TEXTE_MM } from '../topo/plan-chantier.js';
 import {
   miseEnPageFeuille, optionsMiseEnPage, cadreSituation, etendueDuCadre, echelleDeSituation, pagesDeLaFeuille, objetsDeLaPage, elementsLegende, vueDuCadre, barreDeLaFeuille, textesCartouche,
   reglagesFeuille, FORMATS_FEUILLE, nomChantierCartouche, hauteurTexteCartouche, texteTitrePage, zonesTitrePage, taillePourTitre,
 } from '../topo/feuille-chantier.js';
 import { boiteSymbole, primitivesEtage } from '../topo/symboles.js';
 import { texteWinAnsi } from '../topo/comparaison-pdf.js';
-import logoPerrin from '../assets/logo-perrin.jpg?inline';
-import logoNatalini from '../assets/logo-natalini.jpg?inline';
-import logoRonchi from '../assets/logo-ronchi.jpg?inline';
+import { entreprise, imageLogo } from '../topo/entreprise.js';
 
 const DPI_PDF = { a4: 220, a3: 200, a2: 160, a1: 130 };
 
@@ -37,14 +35,18 @@ export function chargerImage(adresse) {
   }
   return images.get(adresse);
 }
-/** Logos livrés (0.327.0 : + Natalini et Ronchi) ; sinon une image choisie (data:…). */
-export const LOGOS_LIVRES = { perrin: logoPerrin, natalini: logoNatalini, ronchi: logoRonchi };
+/** Logos du fichier entreprise (0.406.0, demande n° 42 : avant, Perrin, Natalini et Ronchi livrés) : { id: nom }. */
+export const logosEntreprise = () => Object.fromEntries(entreprise().logos.map((l) => [l.id, l.nom]));
+/** Vrai si le logo est une image choisie à la main (data:…) et non un logo de l'entreprise. */
+export const estImageChoisie = (l) => /^data:/.test(String(l));
 /** Images de tous les logos du cartouche (0.362.0 : plusieurs logos), dans l'ordre ; une image illisible est ignorée. */
 export async function chargerLogos(r) {
   const images = await Promise.all(r.logos.map((l) => chargerImage(adresseLogo(l))));
   return images.filter(Boolean);
 }
-export const adresseLogo = (logo) => (logo === 'aucun' ? null : !logo ? logoPerrin : LOGOS_LIVRES[logo] ?? logo);
+// Logo d'un réglage : 'aucun' = rien ; vide = le logo par défaut de l'entreprise ; un id = ce logo de l'entreprise (null s'il n'y
+// est pas : appli neutre) ; sinon une image choisie (data:…).
+export const adresseLogo = (logo) => (logo === 'aucun' ? null : !logo || logo === 'defaut' ? imageLogo('defaut') : estImageChoisie(logo) ? logo : imageLogo(logo));
 
 /**
  * Prépare une page : mise en page, vue du cadre, légende. donnees : { plan, plans, points, surfaces, bib, projet, auteur }.
@@ -239,8 +241,8 @@ export function dessinerPage(ctx, donnees, prep, pxParMm, { avecTextes = true, l
   // --- Cartouche : logo à gauche, textes à droite (0.337.0 : facultatif).
   const K = mise.cartouche;
   if (!prep.r.cartoucheActif) { ctx.restore(); return prep; }
-  dessinerCartouche(ctx, s, K, mise.k, prep.r, prep.champs, logos, texte);
-  if (mise.texteCartouche) dessinerTexteCartouche(ctx, s, mise.texteCartouche, mise.k, prep.r.texteCartouche, texte);
+  dessinerCartouche(ctx, s, K, mise.kc ?? mise.k, prep.r, prep.champs, logos, texte);
+  if (mise.texteCartouche) dessinerTexteCartouche(ctx, s, mise.texteCartouche, mise.kc ?? mise.k, prep.r.texteCartouche, texte);
   ctx.restore();
   return prep;
 }
@@ -366,7 +368,9 @@ function dessinerDetail(ctx, donnees, prep, s, det, B, texte, quandTuile) {
   const plansDet = det.plans ? (donnees.plansTous ?? donnees.plans).filter((x) => det.plans.includes(x.id)) : (prep.plans ?? donnees.plans);
   dessinerContenuDuPlan(ctx, vueD, plan, donnees, plansDet, s, fond, quandTuile);
   // Les éléments dessinés, à l'échelle du détail (les épaisseurs et textes en mm de papier restent ceux du papier).
-  dessinerObjets({ ctx, vue: vueD, pc: { ...plan, echelle: det.echelle }, bib, mm: s }, prep.objets);
+  // 0.409.0 (demande n° 58, Essai 10) : multiplicateur des textes propre au détail (textes, cotes, textes des symboles).
+  const f = det.facteurTexte ?? 1;
+  dessinerObjets({ ctx, vue: vueD, pc: { ...plan, echelle: det.echelle, tailleTexteMm: (plan.tailleTexteMm ?? TAILLE_TEXTE_MM) * f }, bib, mm: s, facteurTexte: f }, prep.objets);
   ctx.restore();
   // Bord
   ctx.save();

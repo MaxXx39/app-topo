@@ -2,7 +2,7 @@
 // logos, Nord, barre d'échelle, titre, étiquettes) rangés sous un nom pour les remettre en un clic. Deux endroits :
 // ce projet (`projet.gabaritsMiseEnPage`) ou tous les projets (listes partagées Drive, partie `gabaritsMiseEnPage`).
 // Un gabarit : { id, nom, reglages }. Pour tous les projets, les logos ajoutés à la main (images) ne sont pas gardés
-// (trop lourds pour Drive) ; les logos livrés (Perrin, Natalini, Ronchi) oui.
+// (trop lourds pour Drive) ; les logos du fichier entreprise (ids : perrin, natalini…) oui.
 
 const copie = (x) => JSON.parse(JSON.stringify(x ?? {}));
 

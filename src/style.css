@@ -7568,6 +7568,71 @@ body.lecture-seule .bouton-photo-levee {
   font: inherit;
 }
 
+/* Fenêtre Entreprise (0.406.0, demande n° 42) */
+.fenetre-entreprise label.titre-choix {
+  display: grid;
+  gap: 4px;
+}
+.fenetre-entreprise input[type="text"], .fenetre-entreprise textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+.adresse-entreprise {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 6px 10px;
+}
+.adresse-entreprise label {
+  display: grid;
+  gap: 2px;
+  font-size: 0.85rem;
+}
+.adresse-entreprise input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+.ligne-logo-entreprise {
+  display: grid;
+  grid-template-columns: 96px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.ligne-logo-entreprise img {
+  max-width: 96px;
+  max-height: 40px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--bordure);
+  border-radius: 4px;
+}
+.ligne-logo-entreprise .choix-defaut {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.couleurs-entreprise {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 12px;
+  align-items: center;
+}
+.couleurs-entreprise label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.couleurs-entreprise .bouton-lien {
+  justify-self: start;
+}
+.fenetre-entreprise .ligne-outils {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 .reglage-swipos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -11999,6 +12064,10 @@ body.mode-telephone .tuile-appli .sous-tuile button { min-height: 26px; padding:
 body.mode-telephone .bouton-pied-applis { min-height: 42px; font-size: 13px; }
 /* 0.208.0 : pied de la page Applications : « Fermer l'appli » = 1/3 de la largeur, « Réglages » = 2/3 */
 .pied-applis .bouton-pied-applis.fermer { flex: 1 1 0; }
+.pied-applis .bouton-pied-applis.reduire { flex: 1 1 0; } /* 0.415.0 (n° 74) */
+/* Avec « Réduire » : Réglages moins large, « Fermer l'appli » sur une ligne. */
+.pied-applis:has(.reduire) .bouton-pied-applis[data-pied="reglages"] { flex: 1 1 0; }
+.pied-applis:has(.reduire) .bouton-pied-applis.fermer { flex: 1.3 1 0; white-space: nowrap; }
 .pied-applis .bouton-pied-applis[data-pied="reglages"] { flex: 2 1 0; }
 
 /* Pages du projet : une seule partie de l'onglet Projet à la fois (liste des projets, Import, Exporter, Contenu). */
@@ -13527,6 +13596,8 @@ body.mode-telephone .instruction-regle.proche b { font-size: 0.75rem; }
 .anneau-mesure-duree b { width: 58px; height: 58px; border-radius: 50%; background: #ffffff; display: grid; place-items: center; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 /* Rappel discret sur les boutons « Enreg. » de la bande du bas. */
 [data-nav="action"][data-cle="prendre"]::after, [data-nav="action"][data-cle="mesure-gnss"]::after { content: 'appui long = durée'; display: block; margin-top: 1px; font-size: 0.5rem; font-weight: 600; opacity: 0.8; line-height: 1; }
+/* 0.408.0 (n° 47) : pas de rappel en Base, où la mesure de durée est coupée. */
+body.mode-base [data-nav="action"][data-cle="prendre"]::after, body.mode-base [data-nav="action"][data-cle="mesure-gnss"]::after { content: none; }
 
 /* 0.214.0 (demande du 12.11) : grand bouton « Retour » dans la fiche d'une ligne ou d'un point choisi (Implanter) : on le voit
    et on le touche facilement pour choisir autre chose, sans que les accroches se superposent. */
@@ -14058,6 +14129,14 @@ body.mode-telephone .pastille-hors-ligne { top: 4px; right: 6px; width: 60px; mi
 .points-reseau .bouton-meme-pente { margin-left: 4px; min-width: 32px; min-height: 32px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--fond-carte, #fff); font-weight: 800; }
 .champ-diametre-reseau { display: inline-flex; gap: 6px; align-items: center; }
 .champ-diametre-reseau select { min-height: 36px; }
+/* 0.414.0 (demande n° 66) : Réseaux : « ＋ Type » (nom + couleur), Ø par tronçon, coupe sur un point. */
+.ecran-reseaux .nouveau-type-reseau { border-style: dashed; }
+.formulaire-type-reseau { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.formulaire-type-reseau input[type="text"] { flex: 1 1 140px; min-height: 36px; }
+.formulaire-type-reseau input[type="color"] { width: 44px; height: 36px; padding: 2px; }
+.points-reseau .cellule-diametre input { width: 4.5em; }
+.troncons-reseau { margin-top: 8px; }
+.puces-points-coupe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 /* 0.267.0 (demande du 17.11, photo de la tablette Windows CC180 en paysage) : dans l'appli Windows, le panneau de gauche prend
    la MOITIÉ de l'écran (le plan un peu moins) ; Topo.exe agrandit aussi toute l'appli de 15 % (Fenetre.cs, FACTEUR_AGRANDI). */
 @media (min-width: 900px) {
@@ -15135,6 +15214,11 @@ body.theme-sombre .bandeau-plateforme { background: #241b3a; }
 /* 0.320.0 : le ruban de Caler plan reste sur une ligne (défile si trop étroit) : deux groupes « Axe » en plus */
 .page-calage .ruban-calage { flex-wrap: nowrap; overflow-x: auto; }
 .page-calage .ruban-calage .groupe-ruban { flex-shrink: 0; }
+/* 0.397.0 (demande du 02.12, Topo Bureau) : sur PC (souris), le ruban va à la ligne au lieu de défiler : tout reste visible,
+   même avec les groupes « Axe » en plus. Tablettes tactiles : une ligne qui défile, comme avant. */
+@media (hover: hover) and (pointer: fine) {
+  .page-calage .ruban-calage { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }
+}
 
 /* 0.320.1 : nom de plan coupé au milieu (l'indice « _ind-B » de la fin reste visible) */
 .oeil-plan .nom-plan-coupe { display: flex; min-width: 0; flex: 1 1 auto; overflow: hidden; }
@@ -15581,10 +15665,10 @@ html:has(dialog.page-pc[open]) dialog.popup-feuille.popup-large { width: 400px; 
 
 /* 0.363.0 : dernières couleurs, style de cote, titre de la présentation */
 /* Fenêtre de choix de couleur (0.366.0) : dernières couleurs + palette + autre couleur */
-.popup-couleur { position: fixed; z-index: 60; width: 214px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; background: var(--surface); color: var(--texte); border: 1px solid var(--bordure); border-radius: 8px; box-shadow: 0 6px 22px rgba(16, 24, 20, 0.35); font-size: 0.78rem; }
+.popup-couleur { position: fixed; z-index: 60; width: max-content; max-width: calc(100vw - 8px); box-sizing: border-box; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; background: var(--surface); color: var(--texte); border: 1px solid var(--bordure); border-radius: 8px; box-shadow: 0 6px 22px rgba(16, 24, 20, 0.35); font-size: 0.78rem; }
 .popup-couleur > b { font-size: 0.72rem; color: var(--gris); }
 .rang-couleurs { display: flex; flex-wrap: wrap; gap: 5px; min-height: 24px; align-items: center; }
-.rang-couleurs.grille { display: grid; grid-template-columns: repeat(8, 1fr); }
+.rang-couleurs.grille { display: grid; grid-template-columns: repeat(8, 22px); } /* 0.386.0 : la palette dépassait (coupée à droite) */
 .pastille-choix { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.35); cursor: pointer; }
 .pastille-choix:hover { outline: 2px solid #ea580c; outline-offset: 1px; }
 .aucune-couleur { color: var(--gris); font-style: italic; }
@@ -15880,6 +15964,12 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .fenetre-utilisateur { width: min(420px, 94vw); }
 .fenetre-utilisateur .grand-choix-utilisateur { width: 100%; min-height: 56px; font-size: 1.05rem; margin: 6px 0 10px; }
 .fenetre-utilisateur .liste-utilisateurs { display: flex; flex-wrap: wrap; gap: 6px; }
+/* 0.402.0 (demande n° 40) : le dernier utilisateur en jaune, les 2 d'avant, la recherche */
+.fenetre-utilisateur .dernier-utilisateur { background: #f4b000; border-color: #d99c00; color: #1b1606; }
+.fenetre-utilisateur .derniers-utilisateurs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.fenetre-demarrage .derniers-utilisateurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.fenetre-utilisateur .recherche-utilisateur { width: 100%; margin: 4px 0 6px; font-size: 1rem; padding: 8px 10px; }
+.partie-utilisateurs .recherche-utilisateurs { width: 100%; max-width: 420px; box-sizing: border-box; margin: 6px 0; font-size: 1rem; padding: 8px 10px; }
 .tableau-utilisateurs td .case { display: inline-flex; margin-right: 10px; }
 .tableau-utilisateurs input[type='text'] { min-width: 140px; }
 
@@ -15890,6 +15980,12 @@ dialog.dans-autre-fenetre .corps-coupe { flex: 1 1 auto; min-height: 0; }
 .fenetre-demarrage .liste-utilisateurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 55vh; overflow: auto; margin-top: 10px; }
 .fenetre-demarrage .tuile-utilisateur { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; }
 .fenetre-demarrage .tuile-utilisateur strong { font-size: 1.3rem; }
+/* 0.413.0 : clavier ouvert (celui de Topo ou de la tablette) : la fenêtre monte en haut de l'écran, au-dessus du clavier,
+   « Continuer comme » et les 2 derniers se cachent : les personnes trouvées sont juste sous la recherche. */
+body.clavier-ouvert dialog.fenetre-utilisateur[open] { margin: 8px auto auto; max-height: calc(100dvh - var(--hauteur-clavier-topo, 0px) - 16px); overflow: auto; }
+body.clavier-ouvert .fenetre-utilisateur :is(.dernier-utilisateur, .derniers-utilisateurs, .etape-demarrage) { display: none; }
+body.clavier-ouvert .fenetre-utilisateur h2 { margin: 0 0 4px; font-size: 1.05rem; }
+body.clavier-ouvert .fenetre-demarrage .liste-utilisateurs { max-height: none; margin-top: 4px; }
 .fenetre-demarrage .tuile-utilisateur span { font-size: 0.75rem; text-align: center; }
 .fenetre-demarrage .grand-choix-utilisateur { width: 100%; margin-bottom: 8px; }
 .fenetre-demarrage [data-choix] { width: 100%; margin-top: 8px; }
@@ -15965,3 +16061,98 @@ body.mode-telephone .entete-guidage .bouton-inverser-ligne .icone-drapeau { widt
 .calc-touche.egal { background: #15803d; font-weight: 800; }
 .calc-historique { list-style: none; margin: 0; padding: 0 10px 10px; max-height: 160px; overflow: auto; }
 .calc-historique button { width: 100%; text-align: right; background: transparent; border: 0; border-top: 1px solid #334155; color: #cbd5e1; font: inherit; padding: 5px 4px; cursor: pointer; }
+
+/* 0.385.0 : utilisateur « Invité » : discret (italique, gris, bord pointillé), 1er de la liste sous le dernier choisi. */
+.fenetre-utilisateur .utilisateur-invite { font-style: italic; color: var(--texte-discret, #64748b); border-style: dashed; background: transparent; }
+.fenetre-utilisateur .utilisateur-invite strong { font-weight: 600; }
+.tableau-utilisateurs tr.utilisateur-invite td { font-style: italic; color: var(--texte-discret, #64748b); }
+/* Calage : bouton « Prendre au GNSS » bien visible (canne). */
+.ruban-calage .bouton-gnss-calage { background: #0d9488; color: #fff; border-color: #0d9488; font-weight: 600; }
+/* 0.387.0 : version de test (TOPO_TEST=1) : bandeau rouge en haut de l'écran, ne gêne pas le toucher. */
+.marque-test {
+  position: fixed; top: env(safe-area-inset-top, 0px); left: 50%; transform: translateX(-50%); z-index: 2147483000;
+  background: #b42318; color: #fff; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .12em;
+  padding: 2px 10px 3px; border-radius: 0 0 6px 6px; pointer-events: none;
+}
+body.edition-test { box-shadow: inset 0 3px 0 #b42318; }
+
+/* --- Exporter (0.403.0, demande n° 39) : format, puis « Quoi ? » par catégories (tout dans un seul fichier), puis réglages --- */
+.module-export [data-zone][hidden], .module-export [data-panneau][hidden] { display: none; }
+.tuiles-formats-export { grid-template-columns: repeat(4, 1fr); }
+.rapides-export { gap: 12px; margin: 4px 0 6px; }
+.categories-export { display: flex; flex-direction: column; gap: 6px; }
+.categorie-export { background: var(--surface, #fff); border: 1px solid #e2e8f0; border-radius: 12px; padding: 4px 10px; }
+.categorie-export.grise { opacity: 0.55; background: var(--surface-2, #f1f5f9); }
+.tete-categorie-export { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.categorie-export .tete-categorie-export > button.bouton-lien { font-weight: 700; color: var(--encre); text-decoration: none; padding: 6px 0; }
+.compte-categorie-export { margin-left: auto; color: #64748b; font-size: 0.85rem; }
+.raison-export { color: #b45309; font-size: 0.82rem; font-weight: 600; }
+.element-export { display: flex; align-items: center; gap: 8px; padding: 5px 0 5px 26px; border-top: 1px solid #f1f5f9; }
+.element-export.grise { opacity: 0.55; }
+.element-export.grise .detail-element-export { color: #b45309; }
+.detail-element-export { margin-left: auto; color: #64748b; font-size: 0.8rem; text-align: right; }
+.categories-export input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+.pied-export { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.nom-fichier-export { flex: 1; font-size: 0.85rem; color: #475569; overflow-wrap: anywhere; }
+.choix-format-export .puce-choix small { font-weight: 400; opacity: 0.75; margin-left: 4px; }
+body.mode-telephone .tuiles-formats-export { grid-template-columns: repeat(3, 1fr); }
+.module-export .titre-etape { margin-top: 14px; }
+
+/* 0.404.0 : fenêtre Exporter des applis (la page Projet › Exporter dans une fenêtre, barre de titre sombre). */
+.fenetre-exporter { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 32px); margin: auto; padding: 0; border: 1px solid var(--bordure); border-radius: var(--rayon); background: var(--surface); color: var(--texte); box-shadow: 0 8px 28px rgba(16, 24, 20, 0.28); overflow: hidden; }
+.fenetre-exporter[open] { display: flex; flex-direction: column; }
+.fenetre-exporter::backdrop { background: rgba(16, 24, 20, 0.45); }
+.barre-exporter { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: var(--sombre); color: #ffffff; flex: none; }
+.barre-exporter .espace { flex: 1; }
+.barre-exporter .bouton-barre { min-width: 40px; min-height: 36px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.14); color: #ffffff; font: inherit; font-weight: 800; cursor: pointer; }
+.corps-exporter { overflow: auto; padding: 0 12px 12px; min-height: 0; }
+.corps-exporter .module-export { border: 0; box-shadow: none; padding: 0; margin: 0; }
+@media (max-width: 600px) {
+  .fenetre-exporter { width: 100vw; max-width: none; height: 100%; max-height: none; border-radius: 0; border: 0; }
+}
+
+/* 0.409.0 (demande n° 49) : altitude du point à implanter, seulement visible en Base. */
+input.champ-fige { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; font-weight: 700; color: inherit; }
+/* 0.409.0 (demande n° 58) : multiplicateur des textes d'un détail : ▼ [1,5] ▲ */
+.facteur-texte { display: inline-flex; align-items: center; gap: 4px; }
+.facteur-texte input { width: 4.5em; text-align: center; }
+
+/* 0.415.0 (demande n° 73) : tuile « Nouvel utilisateur » (nom, prénom), dans Matériel et « Qui utilise Topo ? » (Expert). */
+.tuile-nouvel-utilisateur { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border: 1px dashed var(--bord, #9aa3ad); border-radius: 8px; }
+.tuile-nouvel-utilisateur strong { flex: 1 0 100%; font-size: 0.9rem; }
+.tuile-nouvel-utilisateur input { flex: 1 1 120px; min-width: 0; }
+.nouvel-utilisateur-demarrage { margin-top: 10px; }
+.nouvel-utilisateur-demarrage summary { list-style: none; cursor: pointer; display: inline-block; }
+.nouvel-utilisateur-demarrage summary::-webkit-details-marker { display: none; }
+.nouvel-utilisateur-demarrage[open] summary { display: none; }
+.erreur-nouvel-utilisateur { color: var(--erreur, #b3261e); margin: 4px 0 0; }
+
+/* 0.415.0 (demande n° 70) : croix de visée à la souris, point accroché avant le clic, poignées (sommets, « + »). */
+.plan-cadre.plan-visee svg.plan { cursor: crosshair; }
+.poignees-plan .poignee-sommet { fill: #ffffff; stroke: #7c3aed; stroke-width: 2.5; }
+.poignees-plan .poignee-sommet.prise { fill: #ede9fe; }
+.poignees-plan .poignee-milieu circle { fill: #7c3aed; stroke: #ffffff; stroke-width: 1.5; opacity: 0.85; }
+.poignees-plan .poignee-milieu path { stroke: #ffffff; stroke-width: 2; stroke-linecap: round; }
+.poignees-plan .trait-poignee { stroke: #7c3aed; stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
+.poignees-plan .marque-survol circle { fill: none; stroke: #f97316; stroke-width: 2.5; }
+.poignees-plan .marque-survol path { stroke: #f97316; stroke-width: 2; }
+.poignees-plan .marque-survol text { fill: #f97316; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #ffffff; stroke-width: 3px; }
+.poignees-plan { pointer-events: none; }
+
+/* 0.416.0 (demande n° 77) : mesures rapides enregistrées. */
+.bouton-enregistrer-mesure { margin: 8px 0; }
+.mesures-enregistrees { margin-top: 14px; }
+.mesures-enregistrees h3 { font-size: 0.95rem; margin: 0 0 6px; }
+.ligne-mesure-enregistree { border-top: 1px solid var(--bord, #e2e8f0); padding: 4px 0; }
+.titre-mesure-enregistree { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
+.titre-mesure-enregistree small { margin-left: auto; opacity: 0.7; }
+.pastille-mesure { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.ligne-mesure-enregistree.en-cours .titre-mesure-enregistree strong { font-style: italic; }
+.reglages-mesure-enregistree { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0 4px 22px; }
+.reglages-mesure-enregistree input[type="text"] { flex: 1 1 140px; min-width: 0; }
+.reglages-mesure-enregistree input[type="color"] { width: 44px; height: 36px; padding: 2px; }
+.nom-mesure-enregistree { font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #ffffff; stroke-width: 3px; }
+
+/* 0.416.0 (demande n° 78) : bouton « Photo GPS » d'Annotation. */
+.entete-annotation .bouton-photo-gps-annotation { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; flex: none; padding: 6px 10px; min-height: 0; cursor: pointer; }
+.entete-annotation .bouton-photo-gps-annotation svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }

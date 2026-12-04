@@ -54,6 +54,11 @@ describe('nom du plan calé', () => {
     expect(typeDuFichier('plan.dwg')).toBe('DXF');
     expect(typeDuFichier('plan.PDF')).toBe('PDF');
   });
+
+  it('sans indice (défaut depuis la 0.389.0) : pas de « _ind- » dans le nom', () => {
+    expect(nomPlanCale('DXF', 'Villa Dupont', '')).toBe('DXF-Villa Dupont');
+    expect(nomPlanCale('DXF', 'DXF-Villa_ind-A', '  ')).toBe('DXF-Villa');
+  });
 });
 
 describe('exploser les textes multi-lignes', () => {

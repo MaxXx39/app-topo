@@ -9,6 +9,9 @@
 // une page par phase), PDF et DXF.
 // Calculs : topo/plan-chantier.js, topo/symboles.js, topo/feuille-chantier.js, topo/plan-chantier-dxf.js ; vue : vue.js ;
 // dessin : dessin.js ; feuille : feuille.js. Rangé dans le projet : projet.plansChantier, projet.symboles (Drive).
+import { reglages3dDuBloc } from '../topo/poses-3d.js';
+import { lireFacteurTexte, pasFacteurTexte } from '../topo/facteur-texte.js';
+import { messageToutCache } from '../topo/message-tout-cache.js';
 import { libellePhase, nomSansNumero } from '../topo/phases-chantier.js';
 import { groupesDe, groupeDe, membresDe, grouper, degrouper, reglerPhaseGroupe, harmoniserGroupes, regrouperCopies } from '../topo/groupes-chantier.js';
 import { cartoucheActif, dansAffaire, pastillesAffaireCliquables, aPlusieursAffaires, affaireChoisie } from '../topo/affaires.js';
@@ -19,7 +22,7 @@ import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-p
 import { echapper } from '../outils/echapper.js';
 import { pastillesCouleur } from './pastilles-couleur.js';
 import { surveillerCouleurs } from './couleurs-recentes.js';
-import { prolongerPolyligne, ajusterPolyligne, couperPolyligne } from '../topo/modifier-plan.js';
+import { prolongerPolyligne, ajusterAuxLimites, couperPolyligne } from '../topo/modifier-plan.js';
 import { titreProjet } from '../projet/projet.js';
 import { bulle } from '../aide/bulles.js';
 import { demanderChoix, demanderTexte, demanderCases } from '../outils/choix.js';
@@ -29,7 +32,7 @@ import { MAX_DETAILS, FONDS_DETAIL, COULEURS_BORD, ECHELLES_DETAIL, nouveauDetai
 import {
   GENRES, nouveauPlanChantier, ajouterPhase, retirerPhase, ajouterObjet as ajouterObjetBrut, retirerObjet, objetsVisibles, objetSousLePoint, objetsSousLePoint,
   deplacerObjet, lignesPourAccroche, resumeObjet, copiePlan, aire, longueur, sommetSousLePoint, couleurObjet, styleLigne, baseEtiquette, etiquetteSousLePoint, decalEtiquette,
-  LARGEUR_FLECHE, OPACITE_ZONE, ECHELLE_PAPIER, epaisseurLigneMm, contourZoneMm, dimensionsFleche, coteDuPoint,
+  LARGEUR_FLECHE, OPACITE_ZONE, ECHELLE_PAPIER, epaisseurLigneMm, contourZoneMm, dimensionsFleche, POSITIONS_TEXTE_FLECHE, coteDuPoint,
   decalerPolyligne, ligneProcheAvecOrigine,
 } from '../topo/plan-chantier.js';
 import { creerVueChantier } from './vue.js';
@@ -43,8 +46,9 @@ import { CLE_PARKING } from '../topo/parking-dynamique.js';
 import { CLE_PORTAIL, GENRES_PORTAIL, PASSAGE_PORTAIL, reglagesPortail } from '../topo/portail-dynamique.js';
 import { CLE_POMPE, LONGUEUR_POMPE } from '../topo/pompe-dynamique.js';
 import { aCouleurDeBase } from '../topo/couleur-bloc.js';
-import { COULEUR_PERRIN } from '../topo/couleur-perrin.js';
+import { imageLogo, couleursEntreprise } from '../topo/entreprise.js';
 import { CLE_ARBRE, GENRES_ARBRE, TEINTES_ARBRE, DIAMETRE_ARBRE, CLOTURE_ARBRE, reglagesArbre } from '../topo/arbre-dynamique.js';
+import { CLE_MAT, GENRES_MAT, HAUTEUR_MAT, reglagesMat } from '../topo/mat-dynamique.js';
 import { ouvrirGestionPhases } from './gestion-phases.js';
 import { ouvrirFenetrePhases } from './fenetre-phases.js';
 import { plansAvecCalques, gelIsolementChantier, reafficherCalquesChantier } from './gestion-calques.js';
@@ -54,15 +58,16 @@ import { autogrueDe, TONNES_MOBILES, FLECHE_MOBILE_MIN } from '../topo/grue-mobi
 import { reglagesGrue, ficheGrue, hauteursDe as hauteursGrue, hauteurChoisie as hauteurGrue, tourDe as tourGrue, flecheDe as flecheGrue, porteeMax as porteeGrue, RAYON_MIN as RAYON_MIN_GRUE, COULEUR_TEXTE } from '../topo/grue-fiche.js';
 import { tousLesModeles, modeleDe, definirModelesPerso } from '../topo/grue-modele.js';
 import { lignesDeCoupe, coupeChantier } from '../topo/coupe-chantier.js';
+import { modeHauteurBatiment } from '../topo/niveaux-batiment.js';
 import { svgCoupe } from './coupe.js';
 import { ouvrirModelesGrues } from './modeles-grues.js';
 import { lignesChassisGrue } from '../topo/grue-accroches.js';
 import { prisePresDe, pointsDePrise } from '../topo/prise-bloc.js';
 import { surLeSymbole, poigneeRotation, rotationVers, coinsSymbole, POSES_ETAGE, flechesDisponibles, chassisDisponibles, CLE_CONTENEUR, coteChassis, FLECHE_MIN, FLECHE_MAX, CHASSIS_MIN, CHASSIS_MAX, echelleDeLObjet } from '../topo/symboles.js';
-import { inverserSens, pointsDuRond, rectangleTroisPoints, changerRayon, pointDeBase, estRectangle, poigneeDecalageCote, decalageCoteDepuis, poigneesDe, categorieZone, TRAITS_CONTOUR, MOTIFS_HACHURE, HACHURE_ANGLE, HACHURE_PAS_MM, milieuxDesCotes, ajouterPointAuMilieu, arcSurCote, courberCote, poigneesArcs, recourber, arcsDe, pointsDe } from '../topo/plan-chantier.js';
+import { inverserSens, pointsDuRond, rectangleTroisPoints, changerRayon, pointDeBase, estRectangle, poigneeDecalageCote, decalageCoteDepuis, poigneesDe, categorieZone, TRAITS_CONTOUR, MOTIFS_HACHURE, HACHURE_ANGLE, HACHURE_PAS_MM, milieuxDesCotes, ajouterPointAuMilieu, arcSurCote, courberCote, poigneesArcs, recourber, arcsDe, pointsDe, poigneesEtirerRectangle, etirerRectangle } from '../topo/plan-chantier.js';
 import { estPose, changerOrdre, angleDeLaLigne, volumeDuTas, MATERIAUX_TAS, TAS_HAUTEUR, TAS_TALUS, TAILLE_TEXTE_MM, segmentLePlusProche, segmentProcheAvecOrigine, segmentConstruction, pointALaDistance, angleVers } from '../topo/plan-chantier.js';
 import { accrocherBoite, positionDeBoite, rotationDeFeuille, rotationPourAligner, COINS_CARTOUCHE, plansDeLaFeuille, reglagesFeuille, nomChantierCartouche, pagesDeLaFeuille, centreDeDepart, FORMATS_FEUILLE, STYLES_NORD, STYLES_BARRE, COLONNES_LEGENDE, miseEnPageFeuille, COINS_SITUATION, CHAMPS_CARTOUCHE, COULEUR_TEXTE_CARTOUCHE, COULEURS_DEFAUT_CARTOUCHE, texteCartoucheDe, TAILLE_CARTOUCHE_MIN, TAILLE_CARTOUCHE_MAX, cartouchePersoDe, listeLogos, ELEMENTS_TITRE, STYLES_TITRE, ALIGNEMENTS_TITRE, titrePageDe } from '../topo/feuille-chantier.js';
-import { preparerPage, dessinerPage, creerPdfChantier, chargerImage, adresseLogo, chargerLogos, dessinerApercuCartouche } from './feuille.js';
+import { preparerPage, dessinerPage, creerPdfChantier, chargerImage, adresseLogo, chargerLogos, dessinerApercuCartouche, logosEntreprise, estImageChoisie } from './feuille.js';
 import { dxfPlanChantier } from '../topo/plan-chantier-dxf.js';
 import { nomFichierExport } from '../outils/nom-fichier.js';
 import { PALEUR_ORTHO } from './tuiles.js';
@@ -80,6 +85,7 @@ const OUTILS = [
   ['prolonger', '<path d="M3 17H13"/><path d="M13 17H17" stroke-dasharray="1.6 2"/><path d="M20 4V20"/><path d="M15 14L18 17L15 20"/>', 'Prolonger'],
   ['ajuster', '<path d="M3 17H20"/><path d="M13 4V20"/><path d="M16 14L20 20M20 14L16 20" opacity=".75"/>', 'Ajuster'],
   ['couper', '<path d="M3 15H10M14 15H21"/><path d="M12 4V9M12 21V18" opacity=".6"/><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="8" r="2.5"/><path d="M9.8 9.8L14 15M14.2 9.8L10 15"/>', 'Couper'],
+  ['copier', '<rect x="3" y="3" width="11" height="11" rx="1.5"/><rect x="10" y="10" width="11" height="11" rx="1.5" opacity=".6"/><circle cx="10" cy="10" r="1.6"/>', 'Copier'],
   ['cotation', '<path d="M4 18H20M4 14V21M20 14V21"/><path d="M4 18L7 16V20ZM20 18L17 16V20Z"/>', 'Cotation'],
   ['construction', '<path d="M3 20L21 4" stroke-dasharray="3 2.5"/><path d="M12 8V16M8 12H16"/>', 'Construction'],
   ['mesure', '<path d="M3 17L17 3L21 7L7 21Z"/><path d="M7 13L9 15M10 10L12 12M13 7L15 9"/>', 'Mesure'],
@@ -122,6 +128,7 @@ export function ouvrirPlansChantier({
   auteur = () => '', lectureSeule = () => false, quandRetour = null, message = () => {},
   coupesProjet = () => [], // 0.370.0 : coupes tracées de la fenêtre Coupe [{ ...coupe, profils, optionsDessin }] (cadres « coupe du projet »)
   outilsPlan = null, // 0.383.0 : fenêtre 3D commune du plan (main.js), ouverte dans cette page
+  ouvrirExporter = null, // 0.404.0 : la fenêtre Exporter commune (main.js), réglée sur le plan ouvert
 }) {
   // Le projet est relu à chaque fois (projet() ou objet) : l'appli peut le remplacer (Drive, Annuler général).
   const leProjet = typeof projetDonne === 'function' ? projetDonne : () => projetDonne;
@@ -185,7 +192,7 @@ export function ouvrirPlansChantier({
     glisse: null, // glisse : { type: 'sommet', i } ou { type: 'objet' } ou { type: 'rotation' }
     // 0.289.0 : symboles
     pose: null, // élément à poser (outil « symbole ») : { type: 'symbole', cle… } ou { type: 'grue', … }
-    modifEtape: 'objets', rotationPose: 0, biblio: { ouvert: false, categorie: '', recherche: '' }, fondEtat: null,
+    modifEtape: 'objets', limitesPlan: [], copieEtape: 'objets', copieBase: null, rotationPose: 0, biblio: { ouvert: false, categorie: '', recherche: '' }, fondEtat: null,
     orienter: null, // 0.290.0 : { id, mode: 'point' | 'ligne' } : le prochain clic oriente le symbole choisi
     popupFeuille: null, triElements: 'ordre', dansGroupe: null, voletGroupes: false, survol: null, panneauReplie: false, menuPhases: false, presse: null, collage: false, menuPastille: null, planDeplie: null, mesureMode: 'longueur', constructionMode: 'segment', constructionTrait: 'tirets', constructionCouleur: '', // 0.294.1 : segment par défaut ; 0.293.0 : 'droite' (2 points) | 'angle' (1 point + angle tapé) | 'segment' (2 points ou longueur tapée)
     coupe: { ouvert: false, ligne: null, cachees: new Set() }, // 0.311.0 : vue de côté (coupe) ; 0.312.0 : surfaces cachées, ligne de coupe tracée
@@ -447,8 +454,17 @@ export function ouvrirPlansChantier({
   }
 
   function echap() {
-    if (OUTILS_MODIFIER.includes(etat.outil) && (etat.multi.size || etat.modifEtape === 'cible')) { // Prolonger / Ajuster : Échap revient au choix des objets
+    if (etat.outil === 'copier' && (etat.multi.size || etat.copieEtape !== 'objets')) { // 0.402.0 : Échap finit les copies (ou oublie les objets choisis)
+      const fini = etat.copieEtape === 'cible';
       etat.multi.clear();
+      etat.copieEtape = 'objets';
+      etat.copieBase = null;
+      if (fini) message('Copier : terminé.', 2000);
+      return majTout();
+    }
+    if (OUTILS_MODIFIER.includes(etat.outil) && (etat.multi.size || etat.limitesPlan.length || etat.modifEtape === 'cible')) { // Prolonger / Ajuster : Échap revient au choix des objets
+      etat.multi.clear();
+      etat.limitesPlan = [];
       etat.modifEtape = 'objets';
       return majTout();
     }
@@ -558,6 +574,7 @@ export function ouvrirPlansChantier({
       ev.preventDefault();
       ev.target.blur?.();
       if (OUTILS_MODIFIER.includes(etat.outil)) return validerObjetsModifier();
+      if (etat.outil === 'copier') return validerObjetsCopier();
       if (etat.saisie) return finirSaisie();
       if (etat.outil === 'choisir' && etat.dernierOutil) page.querySelector(`[data-outil="${etat.dernierOutil}"]`)?.click();
       return;
@@ -571,6 +588,9 @@ export function ouvrirPlansChantier({
     if (ev.key === 'Enter' && !dansChamp && OUTILS_MODIFIER.includes(etat.outil)) {
       ev.preventDefault();
       validerObjetsModifier();
+    } else if (ev.key === 'Enter' && !dansChamp && etat.outil === 'copier') {
+      ev.preventDefault();
+      validerObjetsCopier();
     } else if (ev.key === 'Enter' && !dansChamp && etat.saisie) {
       ev.preventDefault();
       finirSaisie();
@@ -710,7 +730,7 @@ export function ouvrirPlansChantier({
     return `
       <div class="ruban-calage ruban-chantier ruban-une-ligne" role="toolbar" aria-label="Outils de dessin">
         ${groupe('Tracer', OUTILS.filter(([c]) => ['zone', 'rectangle', 'rond', 'ligne', 'fleche'].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-trace')}
-        ${groupe('Modifier', OUTILS.filter(([c]) => ['decaler', ...(aAcces('intermediaire') ? ['prolonger', 'ajuster', 'couper'] : [])].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-modifier')}
+        ${groupe('Modifier', OUTILS.filter(([c]) => ['decaler', ...(aAcces('intermediaire') ? ['prolonger', 'ajuster', 'couper', 'copier'] : [])].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-modifier')}
         ${groupe('Annoter', OUTILS.filter(([c]) => ['texte', 'cotation', 'mesure'].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-annoter')}
         ${groupe('Symboles', bt(`data-action="biblio" aria-pressed="${etat.biblio.ouvert}"`, '<rect x="3" y="7" width="12" height="9" rx="1"/><path d="M15 10H19L21 13V16H15"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>', 'Bibliothèque de symboles') + bt('data-action="modeles-grues"', '<path d="M3 21V4M3 4H12M3 4L1.5 7M7 4V7"/><circle cx="16.5" cy="15.5" r="2.6"/><path d="M16.5 10V11.6M16.5 19.4V21M11 15.5H12.6M20.4 15.5H22M12.6 11.6L13.7 12.7M19.3 18.3L20.4 19.4M12.6 19.4L13.7 18.3M19.3 12.7L20.4 11.6"/>', 'Grue : réglage des modèles de grues') + (aAcces('expert') ? bt(`data-action="volet-groupes" aria-pressed="${etat.voletGroupes}"`, '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M2 2H22V22H2Z" stroke-dasharray="3 2"/>', 'Groupes d\'éléments (liste, Ctrl+G = grouper)') : ''), 'type-symboles')}
         ${groupe('Construction', `${outil('construction', OUTILS.find(([c]) => c === 'construction')[1], 'Construction')}${bt('data-action="construction-visible"', '<path d="M2 12S6 5 12 5S22 12 22 12S18 19 12 19S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', 'Montrer / cacher les lignes de construction (jamais imprimées)')}`, 'type-construction')}
@@ -774,11 +794,13 @@ export function ouvrirPlansChantier({
       groupe: vueGroupe,
       survol: () => etat.survolModif ?? (etat.survol ? etat.survol.liste[etat.survol.i] : null),
       surbrillance: () => (surbrillanceActive() ? etat.ligneSurvolee ?? null : null),
+      limitesChoisies: () => (etat.outil === 'ajuster' ? etat.limitesPlan : []),
       saisie: saisieVue,
       selection: () => etat.selCalques?.elements.map((e) => e.forme) ?? [],
       bibliotheque: bib,
       surfaces,
       apercu: () => (etat.outil === 'symbole' && etat.pose ? { ...etat.pose, rotation: etat.rotationPose } : null),
+      fantomes: (p) => (etat.outil === 'copier' ? copiesA(p) : []),
       etatFond: (r) => {
         etat.fondEtat = r;
       },
@@ -870,6 +892,15 @@ export function ouvrirPlansChantier({
             etat.glisse = { type: 'coin', ref: [...poigneesDe(o)[i]] };
             return true;
           }
+          // 0.393.0 : poignée aux 3/4 d'un côté de RECTANGLE : glisser = étirer le rectangle par ce côté (il reste d'équerre).
+          if (i < 0) {
+            const et = poigneesEtirerRectangle(o).find((x) => coteAssezLong(o, x.index, tol) && Math.hypot(p[0] - x.point[0], p[1] - x.point[1]) <= tol * 1.3);
+            if (et) {
+              if (!avantChangement()) return false;
+              etat.glisse = { type: 'etirer', index: et.index, base: o.points.map((q) => [...q]), depart: [...p] };
+              return true;
+            }
+          }
           // 0.299.0 : le petit « + » au milieu d'un côté : glisser = un nouveau point qui suit la souris.
           const m = i < 0 ? milieuSousLePoint(o, p, tol) : -1;
           if (m >= 0) {
@@ -903,6 +934,10 @@ export function ouvrirPlansChantier({
           }
           if (etat.glisse?.type === 'decalage-cote') {
             o.decalage = decalageCoteDepuis(o, point);
+            return;
+          }
+          if (etat.glisse?.type === 'etirer') {
+            o.points = etirerRectangle(etat.glisse.base, etat.glisse.index, etat.glisse.depart, point);
             return;
           }
           if (etat.glisse?.type === 'coin') {
@@ -1009,7 +1044,9 @@ export function ouvrirPlansChantier({
     if (etat.orienter?.mode === 'ligne') return null; // on touche la ligne elle-même
     if (etat.outil === 'choisir' && !etat.orienter && etat.glisse?.type !== 'sommet' && !(etat.glisse?.type === 'objet' && etat.glisse.decal)) return null;
     if (etat.outil === 'decaler') return null; // on touche la ligne elle-même, puis le côté : pas d'accroche
-    if (['prolonger', 'ajuster'].includes(etat.outil) && etat.modifEtape !== 'cible') return null; // on touche la ligne elle-même : pas d'accroche
+    if (etat.outil === 'prolonger' && etat.modifEtape !== 'cible') return null; // on touche la ligne elle-même : pas d'accroche
+    if (etat.outil === 'copier' && etat.copieEtape === 'objets') return null; // 0.402.0 : on touche les objets eux-mêmes
+    if (etat.outil === 'ajuster') return null; // 0.399.0 : on touche la limite, puis le morceau à enlever : pas d'accroche
     const a = etat.accroches;
     if (a.has('point')) {
       const t = accrocher('point', position, tolerance, { points: pointsMontres() });
@@ -1071,7 +1108,7 @@ export function ouvrirPlansChantier({
   /** 0.360.0 : pendant « Aligner » (bloc), la ligne qui sera prise est tracée en orange avant le clic. */
   // 0.361.0 : choix d'une ligne à modifier (Prolonger, Ajuster, Décaler) : curseur flèche + l'élément visé est mis en surbrillance avant le clic
   const choixLigneEnCours = () => (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape !== 'cible') || (etat.outil === 'couper' && etat.saisie?.outil !== 'couper') || (etat.outil === 'decaler' && !etat.saisie?.source);
-  const surbrillanceActive = () => etat.orienter?.mode === 'ligne' || (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape === 'cible') || (etat.outil === 'decaler' && !etat.saisie?.source);
+  const surbrillanceActive = () => etat.orienter?.mode === 'ligne' || (etat.outil === 'ajuster' && etat.modifEtape !== 'cible') || (etat.outil === 'prolonger' && etat.modifEtape === 'cible') || (etat.outil === 'decaler' && !etat.saisie?.source);
   function majLigneSurvolee(p) {
     if (etat.outil === 'couper') { // 0.378.0 (demande du 01.12) : la ligne qu'on va couper est en contour bleu, puis le point de coupe est montré avant le clic
       const echelle = vue?.vue?.().echelle;
@@ -1090,6 +1127,17 @@ export function ouvrirPlansChantier({
       return;
     }
     if (etat.marqueCoupe) etat.marqueCoupe = null;
+    if (etat.outil === 'ajuster') { // 0.399.0 : 1) la limite visée (élément en bleu, ou trait d'un plan en orange) ; 2) la ligne à couper en bleu
+      const echelle = vue?.vue?.().echelle;
+      const tol = echelle ? 10 / echelle : 0;
+      const sous = p && echelle ? objetSous(p, tol) : null;
+      const vise = etat.modifEtape === 'cible' ? (sous && modifiable(sous) && !sous.verrou ? sous : null) : (sous && lignesDeLimite([sous]).length ? sous : null);
+      const seg = etat.modifEtape !== 'cible' && !vise && p && echelle ? traitDePlanSous(p, tol * 1.5) : null;
+      const cle = seg ? seg.flat().map((v) => v.toFixed(3)).join(',') : '';
+      const avant = etat.ligneSurvolee ? etat.ligneSurvolee.flat().map((v) => v.toFixed(3)).join(',') : '';
+      if ((vise?.id ?? null) !== (etat.survolModif?.id ?? null) || cle !== avant) { etat.survolModif = vise; etat.ligneSurvolee = seg; vue?.redessinerDessus(); }
+      return;
+    }
     if (OUTILS_MODIFIER.includes(etat.outil) && etat.modifEtape !== 'cible') { // l'objet visé (à cliquer) en contour bleu
       const echelle = vue?.vue?.().echelle;
       const sous = p && echelle ? objetSous(p, 10 / echelle) : null;
@@ -1141,7 +1189,8 @@ export function ouvrirPlansChantier({
 
   function validerObjetsModifier() {
     if (etat.modifEtape === 'cible') return;
-    if (!etat.multi.size) return message('Cliquez d\'abord la ou les lignes à modifier.', 3000);
+    if (etat.outil === 'ajuster' && !etat.multi.size && !etat.limitesPlan.length) return message('Cliquez d\'abord la ou les limites (lignes jusqu\'où couper).', 3000);
+    if (etat.outil !== 'ajuster' && !etat.multi.size) return message('Cliquez d\'abord la ou les lignes à modifier.', 3000);
     etat.modifEtape = 'cible';
     majTout();
   }
@@ -1153,11 +1202,54 @@ export function ouvrirPlansChantier({
     return segmentProcheAvecOrigine(lignes, p, tolerance)?.seg ?? null;
   }
 
-  function toucherModifier(p, tolerance) {
-    const ajuster = etat.outil === 'ajuster';
+  /** Traits d'éléments dessinés qui peuvent servir de limite (lignes, bords de zones, blocs). */
+  const lignesDeLimite = (objets) => [...lignesPourAccroche(objetsVisibles({ ...plan(), objets })), ...lignesSymboles(objets)]
+    .map((l) => { const pts = l.points.map((q) => [q.est, q.nord]); return l.ferme && pts.length > 2 ? [...pts, pts[0]] : pts; })
+    .filter((pts) => pts.length >= 2);
+  /** Trait d'un plan du projet (DXF…) sous le point p : [[e, n], [e, n]] ou null. */
+  const traitDePlanSous = (p, tolerance) => segmentProcheAvecOrigine(sourcesDesPlans(plansFond(), { est: p[0], nord: p[1] }, tolerance).lignes, p, tolerance)?.seg ?? null;
+
+  /**
+   * Ajuster (0.399.0, demande du 02.12 : dans l'ordre d'AutoCAD) : 1) on clique la ou les limites (élément dessiné, ou trait
+   * d'un plan), Espace / Entrée ; 2) on clique chaque ligne à couper SUR LE MORCEAU À ENLEVER (autant de lignes qu'on veut ;
+   * Échap pour finir). Calcul : ajusterAuxLimites (topo/modifier-plan.js).
+   */
+  function toucherAjuster(p, tolerance) {
     if (etat.modifEtape !== 'cible') {
       const sous = objetSous(p, tolerance);
-      if (!sous) return message(`${ajuster ? 'Ajuster' : 'Prolonger'} : cliquez une ligne dessinée.`, 3000);
+      if (sous && lignesDeLimite([sous]).length) {
+        if (etat.multi.has(sous.id)) etat.multi.delete(sous.id); else etat.multi.add(sous.id);
+      } else {
+        const seg = traitDePlanSous(p, tolerance * 1.5);
+        if (!seg) return message('Ajuster : cliquez d\'abord la limite (une ligne dessinée ou un trait du plan).', 3000);
+        const cle = (s) => s.flat().map((v) => v.toFixed(3)).join(',');
+        const i = etat.limitesPlan.findIndex((s) => cle(s) === cle(seg));
+        if (i >= 0) etat.limitesPlan.splice(i, 1); else etat.limitesPlan.push(seg);
+      }
+      majConsigne();
+      return vue?.redessinerDessus();
+    }
+    const sous = objetSous(p, tolerance);
+    if (!sous || !modifiable(sous)) return message('Cliquez la ligne à couper, sur le morceau à enlever.', 3000);
+    if (sous.verrou) return message('Cet élément est verrouillé.', 3000);
+    const limitesObjets = plan().objets.filter((x) => etat.multi.has(x.id) && x.id !== sous.id);
+    const limites = [...lignesDeLimite(limitesObjets), ...etat.limitesPlan];
+    const morceaux = ajusterAuxLimites(sous.points, p, limites);
+    if (!morceaux) return message('Rien à couper : aucune limite ne traverse cette ligne.', 4000);
+    if (!avantChangement()) return;
+    sous.points = morceaux[0];
+    if (morceaux[1]) plan().objets.splice(plan().objets.indexOf(sous) + 1, 0, { ...structuredClone(sous), id: nouvelId('o'), points: morceaux[1] });
+    enregistrer();
+    message(morceaux[1] ? 'Morceau enlevé : la ligne est en 2.' : 'Ligne ajustée.', 2500, { ok: true });
+    majTout();
+  }
+
+  function toucherModifier(p, tolerance) {
+    if (etat.outil === 'ajuster') return toucherAjuster(p, tolerance);
+    // Prolonger : 1) la ou les lignes, Espace / Entrée ; 2) jusqu'où (une ligne du plan, ou un point libre).
+    if (etat.modifEtape !== 'cible') {
+      const sous = objetSous(p, tolerance);
+      if (!sous) return message('Prolonger : cliquez une ligne dessinée.', 3000);
       if (!modifiable(sous)) return message('Seules les lignes, flèches, pistes et lignes de construction (segments) se prolongent ou s\'ajustent.', 4000);
       if (etat.multi.has(sous.id)) etat.multi.delete(sous.id); else etat.multi.add(sous.id);
       majConsigne();
@@ -1168,17 +1260,16 @@ export function ouvrirPlansChantier({
     for (const id of etat.multi) {
       const o = plan().objets.find((x) => x.id === id);
       if (!o || o.verrou) continue;
-      if (ajuster && !limite && !objetSousLePoint([o], p, tolerance * 1.5)) continue; // sans ligne limite : le clic doit toucher la ligne elle-même
-      const points = (ajuster ? ajusterPolyligne : prolongerPolyligne)(o.points, p, limite);
+      const points = prolongerPolyligne(o.points, p, limite);
       if (points) calculs.push([o, points]);
     }
-    if (!calculs.length) return message(ajuster ? 'Rien à couper ici : cliquez une ligne qui traverse, ou un point sur la ligne.' : 'Rien à prolonger jusque-là : la ligne visée est parallèle ou déjà dépassée.', 4000);
+    if (!calculs.length) return message('Rien à prolonger jusque-là : la ligne visée est parallèle ou déjà dépassée.', 4000);
     if (!avantChangement()) return;
     for (const [o, points] of calculs) o.points = points;
     etat.multi.clear();
     etat.modifEtape = 'objets';
     enregistrer();
-    message(`${calculs.length} ligne${calculs.length > 1 ? 's' : ''} ${ajuster ? 'ajustée' : 'prolongée'}${calculs.length > 1 ? 's' : ''}.`, 3000, { ok: true });
+    message(`${calculs.length} ligne${calculs.length > 1 ? 's' : ''} prolongée${calculs.length > 1 ? 's' : ''}.`, 3000, { ok: true });
     majTout();
   }
 
@@ -1294,6 +1385,13 @@ export function ouvrirPlansChantier({
   }
 
   /** Côté de l'élément choisi dont le petit « + » (milieu) est sous le point : index du côté, ou -1. */
+  /** Vrai si le côté « index » est assez long pour montrer sa poignée d'étirement (sinon elle se confondrait avec les angles). */
+  function coteAssezLong(o, index, tol) {
+    const a = o.points[index];
+    const b = o.points[(index + 1) % o.points.length];
+    return Math.hypot(b[0] - a[0], b[1] - a[1]) >= tol * 7;
+  }
+
   function milieuSousLePoint(o, p, tol) {
     for (const { index, milieu } of milieuxDesCotes(o)) if (Math.hypot(p[0] - milieu[0], p[1] - milieu[1]) <= tol) return index;
     return -1;
@@ -1350,6 +1448,55 @@ export function ouvrirPlansChantier({
     majTout();
   }
 
+  /**
+   * Copier avec point de base (0.402.0, demande n° 38, comme AutoCAD) : 1) on clique les objets (un groupe = tout le groupe),
+   * Espace / Entrée ; 2) le point de base (accroches actives) ; 3) chaque endroit où poser une copie (accroches actives) :
+   * autant de copies qu'on veut, Échap pour finir. Chaque copie = les objets décalés de (point cliqué − point de base).
+   */
+  const objetsACopier = () => plan().objets.filter((x) => etat.multi.has(x.id) && x.type !== 'cotation');
+  function validerObjetsCopier() {
+    if (etat.copieEtape !== 'objets') return;
+    if (!objetsACopier().length) return message('Copier : cliquez d\'abord le ou les éléments à copier.', 3000);
+    etat.copieEtape = 'base';
+    majTout();
+  }
+  /** Les copies telles qu'elles seraient posées au point p (pour l'aperçu et pour la pose). */
+  function copiesA(p) {
+    if (etat.copieEtape !== 'cible' || !etat.copieBase || !p) return [];
+    const dx = p[0] - etat.copieBase[0], dy = p[1] - etat.copieBase[1];
+    return objetsACopier().map((o) => deplacerCopie(structuredClone(o), dx, dy));
+  }
+  function toucherCopier(p, tolerance) {
+    if (etat.copieEtape === 'objets') {
+      const sous = etat.survol?.liste[etat.survol.i] ?? objetSous(p, tolerance);
+      cacherSurvol();
+      if (!sous) return message('Copier : cliquez un élément dessiné (puis Espace ou Entrée).', 3000);
+      if (sous.type === 'cotation') return message('Les cotes ne se copient pas.', 3000);
+      const ids = sous.groupe ? membresDe(plan(), sous.groupe).map((x) => x.id) : [sous.id];
+      const retirer = ids.every((id) => etat.multi.has(id));
+      for (const id of ids) { if (retirer) etat.multi.delete(id); else etat.multi.add(id); }
+      majConsigne();
+      return vue?.redessinerDessus();
+    }
+    if (etat.copieEtape === 'base') {
+      etat.copieBase = [p[0], p[1]];
+      etat.copieEtape = 'cible';
+      majConsigne();
+      return vue?.redessinerDessus();
+    }
+    const copies = copiesA(p);
+    if (!copies.length || !avantChangement()) return;
+    const crees = copies.map((copie) => {
+      delete copie.id;
+      copie.phase = plan().phaseActive;
+      return ajouterObjet(plan(), copie);
+    });
+    regrouperCopies(plan(), crees); // une copie de groupe devient un nouveau groupe
+    enregistrer();
+    message(`Copie posée (${crees.length} élément${crees.length > 1 ? 's' : ''}) : cliquez l'endroit suivant, ou Échap pour finir.`, 2500, { ok: true });
+    majTout();
+  }
+
   async function toucher(p, tolerance, ev) {
     etat.glisse = null;
     if (etat.collage) return collerA(p);
@@ -1381,6 +1528,7 @@ export function ouvrirPlansChantier({
     if (etat.outil === 'decaler') return toucherDecalage(p, tolerance);
     if (OUTILS_MODIFIER.includes(etat.outil)) return toucherModifier(p, tolerance);
     if (etat.outil === 'couper') return toucherCouper(p, tolerance);
+    if (etat.outil === 'copier') return toucherCopier(p, tolerance);
     if (etat.outil === 'choisir') {
       const sous = etat.survol?.liste[etat.survol.i] ?? objetSous(p, tolerance); // 0.357.0 : l'objet montré par la bulle (Tab)
       cacherSurvol();
@@ -2161,6 +2309,7 @@ export function ouvrirPlansChantier({
       <label class="champ-calage"><span>Titre</span><input type="text" maxlength="60" value="${echapper(d.titre)}" data-detail="titre"></label>
       <label class="champ-calage"><span>Échelle 1 :</span><input type="text" inputmode="numeric" list="echelles-detail" value="${d.echelle}" data-detail="echelle" size="6" autocomplete="off"></label>
       <datalist id="echelles-detail">${ECHELLES_DETAIL.map((x) => `<option value="${x}"></option>`).join('')}</datalist>
+      <div class="champ-calage champ-facteur-texte"><span>Textes ×</span><span class="facteur-texte"><button type="button" class="bouton-secondaire petit" data-detail-facteur="-1" aria-label="Textes plus petits" title="Textes plus petits">▼</button><input type="text" inputmode="decimal" value="${String(d.facteurTexte).replace('.', ',')}" data-detail="facteurTexte" size="4" autocomplete="off" aria-label="Multiplicateur des textes du détail"><button type="button" class="bouton-secondaire petit" data-detail-facteur="1" aria-label="Textes plus grands" title="Textes plus grands">▲</button></span></div>
       <label class="champ-calage"><span>Forme</span><select data-detail="forme">${options([['rectangle', 'Rectangle'], ['rond', 'Rond (loupe)']], d.forme)}</select></label>
       <label class="champ-calage"><span>Fond</span><select data-detail="fond">${options(FONDS_DETAIL, d.fond)}</select></label>
       <label class="champ-calage"><span>Bord : épaisseur (mm)</span><input type="number" min="0.1" max="3" step="0.1" value="${d.bord.epaisseur}" data-detail="epaisseur"></label>
@@ -2209,6 +2358,7 @@ export function ouvrirPlansChantier({
       return `
       <canvas class="apercu-cartouche" data-apercu-cartouche aria-label="Aperçu du cartouche"></canvas>
       <label class="champ-calage" title="Coin du cartouche (la légende le suit ; nord, barre d'échelle et situation se replacent pour ne pas le recouvrir)"><span>Position</span><select data-feuille="cartouche">${options(COINS_CARTOUCHE, r.cartouche)}</select></label>
+      <label class="case-chantier" title="Sur A2, A1 et A0, le cartouche garde la taille qu'il a sur un A4 (sinon il grandit avec la feuille)"><input type="checkbox" data-feuille-case="cartoucheA4" ${r.cartoucheA4 ? 'checked' : ''}> Taille A4 sur les grandes feuilles</label>
       <label class="champ-calage"><span>Nom du chantier (vide = affaire - désignation)</span><input type="text" maxlength="120" value="${echapper(r.chantier)}" placeholder="${echapper(nomChantierCartouche(cartoucheActif(leProjet()), leProjet().nom))}" data-feuille="chantier"></label>
       <label class="champ-calage"><span>Titre du plan</span><input type="text" maxlength="80" value="${echapper(r.titre || p.nom)}" data-feuille="titre"></label>
       <label class="champ-calage"><span>Indice</span><input type="text" maxlength="6" value="${echapper(r.indice)}" data-feuille="indice"></label>
@@ -2236,12 +2386,12 @@ export function ouvrirPlansChantier({
 
   /** 0.362.0 : logos du cartouche : plusieurs possibles (4 au plus), ajouter un logo livré ou importer une image. */
   function htmlLogos(r) {
-    const noms = { perrin: 'Perrin', natalini: 'Natalini', ronchi: 'Ronchi' };
+    const noms = logosEntreprise(); // 0.406.0 : logos du fichier entreprise
     let images = 0;
-    const lignes = r.logos.map((l, i) => `<div class="ligne-logo"><span>${echapper(noms[l] ?? `Image importée ${++images}`)}</span>
+    const lignes = r.logos.map((l, i) => `<div class="ligne-logo"><span>${echapper(noms[l] ?? (l === 'defaut' ? 'Logo de l\'entreprise' : estImageChoisie(l) ? `Image importée ${++images}` : `${l} (pas dans le fichier entreprise)`))}</span>
       <button type="button" class="bouton-secondaire petit" data-logo-retirer="${i}" aria-label="Retirer ce logo" title="Retirer ce logo">✕</button></div>`).join('');
     return `<div class="cartouche-perso"><b>Logos (${r.logos.length}/4)</b>${lignes || '<p class="aide-calage">Aucun logo.</p>'}
-      ${r.logos.length < 4 ? `<label class="champ-calage"><span>Ajouter un logo</span><select data-logo-ajout><option value="">— choisir —</option><option value="perrin">Perrin</option><option value="natalini">Natalini</option><option value="ronchi">Ronchi</option><option value="image">Importer une image…</option></select></label>` : ''}</div>`;
+      ${r.logos.length < 4 ? `<label class="champ-calage"><span>Ajouter un logo</span><select data-logo-ajout><option value="">— choisir —</option>${Object.keys(noms).length ? '<option value="defaut">Logo de l\'entreprise (par défaut)</option>' : ''}${Object.entries(noms).map(([id, nom]) => `<option value="${echapper(id)}">${echapper(nom)}</option>`).join('')}<option value="image">Importer une image…</option></select></label>` : ''}</div>`;
   }
 
   /** 0.362.0 : texte au-dessus du cartouche (texte, taille, couleur, fond blanc plus ou moins transparent). */
@@ -2261,7 +2411,7 @@ export function ouvrirPlansChantier({
     const p = plan();
     if (!c || !p || !feuille?.champs || !feuille.mise) return;
     const K = feuille.mise.cartouche;
-    dessinerApercuCartouche(c, { r: reglagesFeuille(p), champs: feuille.champs, logos: feuille.logosImages ?? [], dim: { l: K.l, h: K.h, k: feuille.mise.k } });
+    dessinerApercuCartouche(c, { r: reglagesFeuille(p), champs: feuille.champs, logos: feuille.logosImages ?? [], dim: { l: K.l, h: K.h, k: feuille.mise.kc ?? feuille.mise.k } });
   }
 
   function changerLogos(modif) {
@@ -2493,6 +2643,16 @@ export function ouvrirPlansChantier({
       enregistrer();
       return majFeuille();
     }
+    // 0.409.0 (n° 58) : flèches du multiplicateur des textes du détail.
+    if (b.dataset.detailFacteur) {
+      if (!detailChoisi() || !avantChangement()) return;
+      modifierDetails((liste) => {
+        const d = liste.find((x) => x.id === etat.detailChoisi);
+        if (d) d.facteurTexte = pasFacteurTexte(d.facteurTexte ?? 1, Number(b.dataset.detailFacteur));
+      });
+      enregistrer();
+      return majFeuille();
+    }
     if (b.dataset.detailChoisir) {
       etat.detailChoisi = b.dataset.detailChoisir === etat.detailChoisi ? null : b.dataset.detailChoisir;
       return majFeuille();
@@ -2540,6 +2700,10 @@ export function ouvrirPlansChantier({
       return majPanneauFeuille();
     }
     if (b.dataset.logoRetirer !== undefined) return changerLogos((l) => { l.splice(Number(b.dataset.logoRetirer), 1); });
+    // 0.404.0 (demande n° 39, étape 2) : PDF et DXF dans la fenêtre Exporter commune, réglée sur ce plan (sa Présentation).
+    if ((b.dataset.action === 'feuille-pdf' || b.dataset.action === 'feuille-dxf') && ouvrirExporter) {
+      return ouvrirExporter({ format: b.dataset.action === 'feuille-pdf' ? 'pdf' : 'dxf', ids: [p.id], extras: { chantier: [elementExport(p)] } });
+    }
     if (b.dataset.action === 'feuille-pdf') {
       b.disabled = true;
       try {
@@ -2562,6 +2726,29 @@ export function ouvrirPlansChantier({
       return;
     }
     return false;
+  }
+
+  /**
+   * Le plan ouvert pour la fenêtre Exporter (0.404.0) : il sort avec sa Présentation (PDF : ses pages, une par phase si
+   * choisi ; DXF : un calque par phase et par genre, symboles en blocs).
+   */
+  function elementExport(p) {
+    return {
+      id: p.id,
+      nom: p.nom || 'Plan de chantier',
+      detail: 'avec sa Présentation',
+      defaut: true,
+      fabriquer: {
+        pdf: async ({ dire }) => {
+          const { blob, remarques } = await creerPdfChantier(donneesFeuille(), dire);
+          return { contenu: blob, avertissement: remarques.length ? `${p.nom} : ${remarques.join(' ; ')}.` : null };
+        },
+        dxf: () => {
+          const objets = pagesDeLaFeuille(p).length > 1 ? p.objets : null; // une page par phase : toutes les phases
+          return dxfPlanChantier(p, bib(), objets);
+        },
+      },
+    };
   }
 
   /** Image du logo choisie (réduite à 600 px, gardée dans le plan, part sur Drive avec le projet). */
@@ -2656,6 +2843,7 @@ export function ouvrirPlansChantier({
         if (champ === 'echelle') { const n = Number(String(v).replace(/^\s*1\s*:\s*/, '').replace(',', '.')); if (Number.isFinite(n) && n >= 1 && n <= 10000) d.echelle = n; }
         else if (champ === 'epaisseur') { const n = Number(String(v).replace(',', '.')); if (Number.isFinite(n)) d.bord.epaisseur = Math.min(3, Math.max(0.1, n)); }
         else if (champ === 'couleur' || champ === 'trait') d.bord[champ] = v;
+        else if (champ === 'facteurTexte') { const n = lireFacteurTexte(v); if (n != null) d.facteurTexte = n; } // 0.409.0 (n° 58)
         else if (champ === 'coupeId') {
           d.coupeId = v || null;
           const c = coupesProjet().find((x) => x.id === v);
@@ -2984,6 +3172,9 @@ export function ouvrirPlansChantier({
     }
     enregistrer();
     rafraichirVue();
+    // 0.408.0 (n° 53) : dire ce qui vient de se passer.
+    const montre = cle === 'fond' ? Boolean(p.fond.ortho) : cle === 'plan' ? plansMontres().length > 0 : p.fond.points !== false;
+    message(messageToutCache(cle, montre), 3500);
   }
 
   function majTout() {
@@ -3014,7 +3205,7 @@ export function ouvrirPlansChantier({
     const s = etat.saisie;
     const n = s?.points.length ?? 0;
     const textes = {
-      choisir: etat.choisi ? (estPose(plan().objets.find((x) => x.id === etat.choisi) ?? {}) ? 'Glisser le symbole = le déplacer (le point saisi s\'accroche) ; poignée ronde = le tourner ; Suppr = l\'effacer ; Échap = ne plus le choisir.' : 'Glisser une poignée (carré) = déplacer ce sommet ; Maj + clic ou double-clic sur un carré = supprimer ce point ; glisser l\'élément = le déplacer ; Suppr = l\'effacer ; Échap = ne plus le choisir.') : 'Cliquez un élément pour le choisir (ou dans la liste à droite). Molette = zoom, glisser dans le vide = déplacer le plan.',
+      choisir: etat.choisi ? (estPose(plan().objets.find((x) => x.id === etat.choisi) ?? {}) ? 'Glisser le symbole = le déplacer (le point saisi s\'accroche) ; poignée ronde = le tourner ; Suppr = l\'effacer ; Échap = ne plus le choisir.' : 'Glisser une poignée (carré) = déplacer ce sommet ; rectangle : petite barre sur un côté = l\'étirer ; Maj + clic ou double-clic sur un carré = supprimer ce point ; glisser l\'élément = le déplacer ; Suppr = l\'effacer ; Échap = ne plus le choisir.') : 'Cliquez un élément pour le choisir (ou dans la liste à droite). Molette = zoom, glisser dans le vide = déplacer le plan.',
       symbole: etat.pose ? 'Cliquez où poser le symbole (son centre). La rotation de pose se règle à droite.' : 'Choisissez un symbole dans la bibliothèque (à gauche).',
       rectangle: n === 0 ? 'Rectangle : cliquez le 1er coin.' : n === 1 ? 'Cliquez le 2e coin (le 1er côté), ou dirigez la souris et tapez la 1re longueur puis Entrée.' : 'Cliquez de quel côté et à quelle distance, ou placez la souris du bon côté et tapez la 2e longueur (largeur) puis Entrée.',
       rond: n === 0 ? 'Rond : cliquez le centre.' : 'Cliquez un point du bord, ou tapez le rayon (m) puis Entrée.',
@@ -3024,7 +3215,8 @@ export function ouvrirPlansChantier({
       fleche: n >= 2 ? 'Point suivant ; Entrée ou double-clic = finir (la pointe est au dernier point).' : 'Cliquez le départ de la flèche, puis les points jusqu\'à la pointe.',
       texte: etat.attenteRepere ? 'Cliquez le point visé par la ligne de repère.' : `Cliquez où écrire le texte${etat.texteRepere ? ' (puis le point visé par la ligne de repère)' : ''}.`,
       prolonger: etat.modifEtape === 'cible' ? 'Prolonger : cliquez jusqu\'où prolonger (une ligne du plan : le bout le plus proche du clic va jusqu\'à elle ; ou un point libre).' : `Prolonger : cliquez la ou les lignes à prolonger${etat.multi.size ? ` (${etat.multi.size} choisie${etat.multi.size > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
-      ajuster: etat.modifEtape === 'cible' ? 'Ajuster : cliquez jusqu\'où couper (une ligne du plan qui traverse, ou un point sur la ligne) : le bout du côté du clic est enlevé.' : `Ajuster : cliquez la ou les lignes à couper${etat.multi.size ? ` (${etat.multi.size} choisie${etat.multi.size > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
+      ajuster: etat.modifEtape === 'cible' ? 'Ajuster : cliquez chaque ligne à couper, sur le morceau à enlever (Échap pour finir).' : `Ajuster : cliquez la ou les limites${etat.multi.size + etat.limitesPlan.length ? ` (${etat.multi.size + etat.limitesPlan.length} choisie${etat.multi.size + etat.limitesPlan.length > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
+      copier: etat.copieEtape === 'cible' ? 'Copier : cliquez chaque endroit où poser une copie (accroches actives).' : etat.copieEtape === 'base' ? 'Copier : cliquez le point de base (accroches actives), par ex. un coin.' : `Copier : cliquez le ou les éléments à copier${etat.multi.size ? ` (${etat.multi.size} choisi${etat.multi.size > 1 ? 's' : ''})` : ''}, puis Espace ou Entrée.`,
       couper: etat.saisie?.outil === 'couper' ? 'Couper : cliquez où couper la ligne (les accroches marchent) ; les 2 morceaux sont gardés.' : 'Couper : cliquez la ligne à couper.',
       decaler: etat.saisie?.source ? `Cliquez du côté où mettre la copie, à ${etat.distanceDecalage} m.` : (etat.decalerConstruction ? 'Cliquez le segment dont on veut une parallèle en ligne de construction (plan DXF, dessin ou autre construction).' : 'Cliquez la ligne à décaler (une ligne du plan DXF ou un élément dessiné).'),
       mesure: etat.mesureMode === 'angle' ? (n === 0 ? 'Mesure d\'angle : cliquez le point 1 (sur le 1er côté).' : n === 1 ? 'Cliquez le point 2 : le sommet de l\'angle.' : n === 2 ? 'Cliquez le point 3 (sur le 2e côté).' : 'Angle lu ; un clic recommence une mesure. Entrée = effacer.')
@@ -3201,32 +3393,40 @@ export function ouvrirPlansChantier({
           ${champCase('Droite infinie', 'prop-case', 'infinie', Boolean(o.infinie))}`,
         zone: `<div class="groupe-grue"><b>Genre et texte</b>${selectGenres('zone', o.categorie)}
           ${o.categorie === 'survol' ? champNombre('Marge de sécurité (m)', 'prop', 'marge', Number(o.marge) || 0, 0, 100, 0.1, 'm') : ''}
-          ${o.categorie === 'batiment' ? `<label class="champ-calage" title="Z du bas et du haut du bâtiment, visibles sur la vue de côté"><span>Z bas</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zBas ?? ''}" data-prop="zBas"></label>
-          <label class="champ-calage"><span>Z haut</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zHaut ?? ''}" data-prop="zHaut"></label>` : ''}
+          ${o.categorie === 'batiment' ? `<label class="champ-calage"><span>Hauteur du bâtiment</span><select data-prop="hauteurMode"><option value="z" ${modeHauteurBatiment(o) === 'z' ? 'selected' : ''}>Z bas et Z haut</option><option value="surface" ${modeHauteurBatiment(o) === 'surface' ? 'selected' : ''}>Posé sur la surface + hauteur</option></select></label>
+          ${modeHauteurBatiment(o) === 'surface' ? `<label class="champ-calage" title="Hauteur depuis la surface de référence (point le plus bas sous la zone)"><span>Hauteur (m)</span><input type="number" min="0" max="500" step="0.1" value="${o.hauteurBat ?? ''}" data-prop="hauteurBat"></label>`
+    : `<label class="champ-calage" title="Z du bas et du haut du bâtiment, visibles sur la vue de côté"><span>Z bas</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zBas ?? ''}" data-prop="zBas"></label>
+          <label class="champ-calage"><span>Z haut</span><input type="number" min="-500" max="5000" step="0.01" value="${o.zHaut ?? ''}" data-prop="zHaut"></label>`}` : ''}
           <label class="champ-calage"><span>Texte de la zone (au centre)</span><input type="text" maxlength="60" value="${echapper(o.etiquette ?? '')}" placeholder="${o.categorie === 'survol' ? 'Zone de non survol grue' : 'ex. Stock de sable'}" data-prop="etiquette"></label>
           ${champCase('Afficher la surface (m²)', 'prop-case', 'afficherSurface', o.afficherSurface)}</div>
           <div class="groupe-grue"><b>Aspect</b>${champCurseur('Transparence du fond (opacité)', 'prop', 'opacite', o.opacite ?? OPACITE_ZONE)}
           ${champNombre('Épaisseur du contour', 'prop', 'contourMm', contourZoneMm(o), 0.05, 5, 0.05, 'mm')}
           ${o.cercle ? champNombre('Rayon du rond', 'prop', 'rayonRond', o.cercle.rayon, 0.01, 10000, 0.1, 'm') : ''}
-          ${champsStyleZone('hachure', o.traitContour, o.hachure, couleurObjet(p, o))}</div>
-          <div class="groupe-grue"><b>Stock</b><label class="champ-calage"><span>Matériau du stock</span><select data-prop="materiau"><option value="">— (couleur du genre)</option>
+          <label class="champ-calage"><span>Matériau (texture)</span><select data-prop="materiau"><option value="">— (couleur du genre)</option>
             ${MATERIAUX_TAS.map((m) => `<option value="${m.cle}" ${o.materiau === m.cle ? 'selected' : ''}>${m.nom}</option>`).join('')}</select></label>
+          ${champsStyleZone('hachure', o.traitContour, o.hachure, couleurObjet(p, o))}</div>
+          <div class="groupe-grue"><b>Stock</b>
           ${champCase('Effet de tas', 'prop-case', 'tasOui', o.tasH > 0)}
           ${o.tasH > 0 ? `${champNombre('Hauteur du tas', 'prop', 'tasH', o.tasH, 0.2, 30, 0.1, 'm')}
             ${champNombre('Talus (m horizontal pour 1 m de haut)', 'prop', 'tasTalus', o.tasTalus ?? TAS_TALUS, 0.1, 10, 0.1, '/ 1')}
             ${champCase('Écrire la hauteur', 'prop-case', 'afficherHauteur', o.afficherHauteur)}
             ${aAcces('expert') ? champCase('Écrire le volume', 'prop-case', 'afficherVolume', o.afficherVolume) + texteVolumeTas(o) : ''}` : ''}</div>`,
-        ligne: `${selectGenres('ligne', styleLigne(o.style).cle)}
-          ${styleLigne(o.style).cle === 'echafaudage' ? champNombre('Nombre d\'étages (3 m par étage, 3D)', 'prop', 'etages', o.etages ?? 3, 1, 20, 1, '') : ''}
+        // 0.417.0 : les réglages qui ne changent que la 3D sont dans un onglet « 3D » à part
+        ligne: ((troisD, reste) => (troisD.trim() ? `<div class="groupe-grue"><b>Ligne</b>${selectGenres('ligne', styleLigne(o.style).cle)}${reste}</div><div class="groupe-grue"><b>3D</b>${troisD}</div>` : `${selectGenres('ligne', styleLigne(o.style).cle)}${reste}`))(`
+          ${styleLigne(o.style).cle === 'echafaudage' ? champNombre('Nombre d\'étages', 'prop', 'etages', o.etages ?? 3, 1, 20, 1, '') : ''}
           ${['palplanches', 'berlinoise', 'pieux'].includes(styleLigne(o.style).cle) ? champNombre('Hauteur de la paroi (3D)', 'prop', 'hauteurParoi', o.hauteurParoi ?? 3, 0.5, 40, 0.5, 'm') : ''}
           ${['cloture', 'heras'].includes(styleLigne(o.style).cle) ? `<label class="champ-calage"><span>Clôture en 3D</span><select data-prop="cloture3d">${[['ajouree', 'Heras ajourée'], ['bachee', 'Heras bâchée (opaque)'], ['palissade', 'Palissade pleine (opaque)']].map(([v, t]) => `<option value="${v}" ${(o.cloture3d ?? 'ajouree') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-            ${o.cloture3d === 'bachee' || o.cloture3d === 'palissade' ? `<label class="champ-calage"><span>Couleur ${o.cloture3d === 'bachee' ? 'de la bâche' : 'de la palissade'} (3D)</span><input type="color" value="${echapper(o.couleurOpaque || (o.cloture3d === 'bachee' ? '#2f6b3a' : '#8a6a45'))}" data-prop="couleurOpaque"></label>` : ''}` : ''}
+            ${o.cloture3d === 'bachee' || o.cloture3d === 'palissade' ? `<label class="champ-calage"><span>Couleur ${o.cloture3d === 'bachee' ? 'de la bâche' : 'de la palissade'} (3D)</span><input type="color" value="${echapper(o.couleurOpaque || '#f4f4f2' /* 0.415.0 (n° 69) : blanc au départ, comme COULEUR_OPAQUE */)}" data-prop="couleurOpaque"></label>` : ''}
+            ${o.cloture3d === 'bachee' && imageLogo('defaut') ? `${champCase('Logo de l\'entreprise sur la bâche (3D)', 'prop-case', 'logoBache', Boolean(o.logoBache))}
+              ${o.logoBache ? `${champNombre('Largeur du logo', 'prop', 'logoLargeur', o.logoLargeur ?? 1.5, 0.3, 3.3, 0.1, 'm')}
+              ${champNombre('Un logo tous les … panneaux', 'prop', 'logoFrequence', o.logoFrequence ?? 1, 1, 20, 1, '')}` : ''}` : ''}` : ''}
+          `, `
           ${styleLigne(o.style).motif?.largeurM ? champNombre('Largeur de la bande', 'prop', 'largeurM', o.largeurM ?? styleLigne(o.style).motif.largeurM, 0.1, 20, 0.1, 'm') : champNombre('Épaisseur', 'prop', 'epaisseurMm', epaisseurLigneMm(o), 0.05, 5, 0.05, 'mm')}
           ${champNombre('Échelle du motif', 'prop', 'echelleMotif', o.echelleMotif ?? 1, 0.3, 5, 0.1, '×')}
           <label class="champ-calage"><span>Texte le long de la ligne</span><input type="text" data-prop="texteLigne" maxlength="40" value="${echapper(o.texteLigne ?? styleLigne(o.style).texteDefaut ?? '')}" placeholder="aucun"></label>
           ${champNombre('Un texte tous les', 'prop', 'texteTousM', o.texteTousM ?? styleLigne(o.style).texteTousM ?? 15, 1, 500, 1, 'm')}
           ${champNombre('Hauteur du texte', 'prop', 'texteLigneMm', o.texteLigneMm ?? 2.5, 1, 10, 0.5, 'mm')}
-          `,
+          `),
         piste: champNombre('Largeur', 'prop', 'largeur', o.largeur ?? 4, 1, 30, 0.5, 'm'),
         cotation: (o.genre === 'angle' ? '' : listeChoix('Valeur', 'prop', 'cotePos', COTE_POS, o.cotePos ?? 'dessus') + '<details class="style-cote"><summary>⚙ Style de cote</summary>' + listeChoix('Style de la valeur', 'prop', 'styleCote', STYLES_COTE, o.styleCote ?? 'dessus') + listeChoix('Bouts', 'prop', 'fleche', FLECHES_COTE, o.fleche ?? 'fleche') + champNombre('Taille des bouts', 'prop', 'tailleFlecheMm', o.tailleFlecheMm ?? 2.6, 0.8, 8, 0.2, 'mm') + listeChoix('Cote courte : valeur au', 'prop', 'coteTexte', [['fin', 'bout B'], ['debut', 'bout A']], o.coteTexte ?? 'fin')) + listeChoix('Coins du cadre', 'prop', 'arrondi', ARRONDIS, o.arrondi ?? 'peu') + champCase('Valeur sans cadre ni fond', 'prop-case', 'nu', Boolean(o.nu)) + (o.genre === 'angle' ? '' : '</details>') + (o.genre === 'angle' ? champNombre('Rayon de l\'arc', 'prop', 'rayon', o.rayon ?? Math.round((geometrieCotation(o)?.arc?.[0] ? Math.hypot(geometrieCotation(o).arc[0][0] - geometrieCotation(o).sommet[0], geometrieCotation(o).arc[0][1] - geometrieCotation(o).sommet[1]) : 1) * 100) / 100, 0.1, 500, 0.1, 'm') : champNombre('Distance de la ligne de cote (+ gauche, − droite)', 'prop', 'decalage', o.decalage ?? 1, -500, 500, 0.1, 'm')),
         texte: `<label class="champ-calage"><span>Texte (Entrée = nouvelle ligne)</span><textarea data-prop="texte" maxlength="400" rows="2">${echapper(o.texte)}</textarea></label>
@@ -3245,7 +3445,10 @@ export function ouvrirPlansChantier({
             ${[['fleche', 'Flèche'], ['point', 'Point'], ['aucun', 'Rien']].map(([v, t]) => `<option value="${v}" ${(o.repereBout ?? 'fleche') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${champNombre('Échelle du bout du repère', 'prop', 'echelleBout', o.echelleBout ?? 1, 0.3, 5, 0.1, '×')}` : ''}
           ${etat.attenteRepere === o.id ? '<p class="aide-calage">Cliquez le point visé sur le plan (Échap = sans repère).</p>' : ''}`,
         fleche: `${champNombre('Largeur de la ligne', 'prop', 'largeur', dimensionsFleche(o).largeur, 0.05, 5, 0.05, 'm')}
-          ${champNombre('Échelle de la pointe', 'prop', 'echelle', Math.round(dimensionsFleche(o).echelle * 100) / 100, 0.3, 10, 0.1, '×')}`,
+          ${champNombre('Échelle de la pointe', 'prop', 'echelle', Math.round(dimensionsFleche(o).echelle * 100) / 100, 0.3, 10, 0.1, '×')}
+          <label class="champ-calage"><span>Texte</span><input type="text" data-prop="texteFleche" maxlength="40" value="${echapper(o.texteFleche ?? '')}" placeholder="aucun"></label>
+          ${o.texteFleche ? `${listeChoix('Place du texte', 'prop', 'texteFlechePos', POSITIONS_TEXTE_FLECHE, o.texteFlechePos ?? 'dessus')}
+          ${champNombre('Hauteur du texte', 'prop', 'texteFlecheMm', o.texteFlecheMm ?? 2.5, 1, 10, 0.5, 'mm')}` : ''}`,
         symbole: panneauSymbole(o),
         grue: panneauSymbole(o),
       }[o.type];
@@ -3462,6 +3665,14 @@ export function ouvrirPlansChantier({
           <label class="champ-calage"><span>Clôture : couleur</span><input type="color" value="${r.couleurCloture}" data-prop="couleurCloture"></label>` : ''}
         <label class="champ-calage"><span>Texte sur l'arbre</span><input type="text" maxlength="40" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Chêne n°3" data-prop="etiquette"></label>`;
     }
+    if (o.cle === CLE_MAT) { // 0.411.0 (n° 60) : pylône, mât d'éclairage, mât CFF : genre et hauteur
+      const r = reglagesMat(o);
+      const lim = HAUTEUR_MAT[r.genre];
+      return `<label class="champ-calage"><span>Genre</span><select data-prop="genre">${GENRES_MAT.map(([v, t]) => `<option value="${v}" ${r.genre === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        ${champNombre('Hauteur', 'prop', 'hauteur', r.hauteur, lim.min, lim.max, 0.5, 'm')}
+        ${r.genre === 'eclairage' ? `<label class="champ-calage"><span>Crosses</span><select data-prop="bras"><option value="1" ${r.bras === 1 ? 'selected' : ''}>1</option><option value="2" ${r.bras === 2 ? 'selected' : ''}>2 (double)</option></select></label>` : ''}
+        <label class="champ-calage"><span>Texte sur le bloc</span><input type="text" maxlength="40" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Pylône 12" data-prop="etiquette"></label>${rotation}`;
+    }
     if (o.cle === CLE_DEVIATION) {
       return `<label class="champ-calage"><span>Texte du panneau</span><input type="text" maxlength="30" value="${echapper(o.texte ?? 'Lugano')}" data-prop="texte"></label>
         <label class="champ-calage"><span>Sens</span><select data-prop="sens">${SENS_DEVIATION.map(([v, t]) => `<option value="${v}" ${(o.sens ?? 'droite') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
@@ -3469,8 +3680,11 @@ export function ouvrirPlansChantier({
     const tourelle = sy?.pivote ? champNombre(sy.pivote.libelle ?? 'Rotation de la tourelle (par rapport au châssis)', 'prop', 'tourelle', o.tourelle ?? 0, -360, 360, 1, '°') : '';
     const etiq = `<label class="champ-calage"><span>Texte sur le bloc</span><input type="text" maxlength="40" value="${echapper(o.etiquette ?? '')}" placeholder="ex. Bureaux" data-prop="etiquette"></label>`;
     // 0.380.0 : couleur de base (le jaune des engins) : change le bloc en 2D et en 3D
-    const couleurBase = sy && aCouleurDeBase(sy.primitives) ? `<label class="champ-calage"><span>Couleur de base</span><span class="ligne-couleur-outil"><input type="color" value="${echapper(o.couleurBase ?? COULEUR_PERRIN)}" data-prop="couleurBase"><button type="button" class="bouton-secondaire petit" data-action="couleur-base-origine" title="Couleur d'origine du bloc">↺</button></span></label>` : '';
-    return `<p class="resume-chantier">${echapper(sy?.nom ?? 'Symbole introuvable')}</p>${dims}${tourelle}${couleurBase}${etiq}${rotation}${orienter}`;
+    const couleurBase = sy && aCouleurDeBase(sy.primitives) ? `<label class="champ-calage"><span>Couleur de base</span><span class="ligne-couleur-outil"><input type="color" value="${echapper(o.couleurBase ?? couleursEntreprise().engins)}" data-prop="couleurBase"><button type="button" class="bouton-secondaire petit" data-action="couleur-base-origine" title="Couleur d'origine du bloc">↺</button></span></label>` : '';
+    // 0.417.0 : onglet « 3D » des blocs qui ont une pose en 3D (benne levée, bras déplié) ; le plan 2D ne change pas
+    const cases3d = reglages3dDuBloc(o.cle).map((r) => champCase(r.nom, 'prop-case', r.cle, o[r.cle] === true)).join('');
+    const bloc = `<p class="resume-chantier">${echapper(sy?.nom ?? 'Symbole introuvable')}</p>${dims}${tourelle}${couleurBase}${etiq}${rotation}${orienter}`;
+    return cases3d ? `<div class="groupe-grue"><b>Bloc</b>${bloc}</div><div class="groupe-grue"><b>3D</b>${cases3d}</div>` : bloc;
   }
 
   /** Vignette d'une pose de la base-vie à étage. */
@@ -3824,10 +4038,18 @@ export function ouvrirPlansChantier({
     }
     if (b.dataset.outil) {
       etat.coupeProchaine = false;
+      const dejaChoisis = etat.multi.size ? [...etat.multi] : etat.choisi ? [etat.choisi] : [];
       etat.outil = b.dataset.outil;
       if (etat.outil !== 'choisir') etat.dernierOutil = etat.outil; // touche Espace : relancer le dernier outil
       etat.multi.clear();
+      etat.copieEtape = 'objets';
+      etat.copieBase = null;
+      if (etat.outil === 'copier' && dejaChoisis.length) { // 0.402.0 : ce qui était choisi est pris : on passe au point de base (comme AutoCAD)
+        dejaChoisis.forEach((id) => etat.multi.add(id));
+        etat.copieEtape = 'base';
+      }
       etat.modifEtape = 'objets';
+      etat.limitesPlan = [];
       etat.survolModif = null;
       etat.saisie = null;
       etat.attenteRepere = null;
@@ -4276,7 +4498,7 @@ export function ouvrirPlansChantier({
         majPanneau();
         return vue?.redessinerDessus();
       }
-      if (cle === 'stabilisateurs' || cle === 'repliee' || cle === 'deploye' || cle === 'afficherCharge' || cle === 'afficherHsc' || cle === 'afficherModele' || cle === 'afficherZPied' || cle === 'afficherZHsc' || cle === 'afficherZHaut' || cle === 'afficherCrochet' || cle === 'sansTexte' || cle === 'anglesSurvol') {
+      if (cle === 'stabilisateurs' || cle === 'repliee' || cle === 'deploye' || cle === 'afficherCharge' || cle === 'afficherHsc' || cle === 'afficherModele' || cle === 'afficherZPied' || cle === 'afficherZHsc' || cle === 'afficherZHaut' || cle === 'afficherCrochet' || cle === 'sansTexte' || cle === 'anglesSurvol' || cle === 'logoBache') {
         if (!avantChangement()) return;
         o[cle] = c.checked;
         enregistrer();
@@ -4338,7 +4560,7 @@ export function ouvrirPlansChantier({
       const o = p.objets.find((x) => x.id === etat.choisi);
       if (!o) return;
       const cle = c.dataset.prop;
-      if ((cle === 'zBas' || cle === 'zHaut') && !c.value.trim()) {
+      if ((cle === 'zBas' || cle === 'zHaut' || cle === 'hauteurBat') && !c.value.trim()) {
         if (o[cle] === undefined || !avantChangement()) return;
         delete o[cle];
         enregistrer();
@@ -4388,6 +4610,7 @@ export function ouvrirPlansChantier({
         }
       }
       if (cle === 'genre' && o.cle === CLE_ARBRE) { o.diametre = DIAMETRE_ARBRE[valeur]?.depart ?? 8; o.teinte = TEINTES_ARBRE[valeur]?.[0]?.[0]; } // un autre genre repart de sa taille et de sa teinte
+      if (cle === 'genre' && o.cle === CLE_MAT) o.hauteur = HAUTEUR_MAT[valeur]?.depart ?? 10; // un autre genre repart de sa hauteur habituelle
       if (cle === 'genre' && o.cle === CLE_PORTAIL) o.passage = PASSAGE_PORTAIL[valeur]?.depart ?? 5; // un autre genre repart de sa largeur habituelle
       if (cle === 'fondation') { // 0.358.0 : massifs OU radier sous la grue
         if (valeur === 'massifs') o.massifs = true; else delete o.massifs;
@@ -4405,6 +4628,7 @@ export function ouvrirPlansChantier({
       if (cle === 'texteSous' && !valeur) delete o.texteSous; // 0.320.6 : texte aligné sous le portail
       if (cle === 'abaqueTexte' && !valeur) delete o.abaqueTexte;
       if (cle === 'materiau' && !valeur) delete o.materiau;
+      if (cle === 'hauteurMode' && valeur !== 'surface') delete o.hauteurMode; // 0.386.0 : 'z' = comme avant
       if (cle === 'cloture3d') { if (valeur === 'ajouree') delete o.cloture3d; delete o.couleurOpaque; } // 0.384.0 : clôture opaque en 3D (lignes-modeles.js)
       if (cle === 'tonnes') o.tonnes = Number(valeur);
       if (cle === 'chassis') o.chassis = Number(valeur).toFixed(2); // côté libre (m), gardé en texte comme « 4.50 »

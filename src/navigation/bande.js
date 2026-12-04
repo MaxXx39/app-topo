@@ -10,7 +10,7 @@
 // - page Applications = menu de départ ; appui long sur une tuile = la déplacer (ordre gardé par tablette).
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
-import { appliDeCle, lireFavoris, ecrireFavoris, basculerFavori, MAX_FAVORIS, lireOrdre, ecrireOrdre, ordonner, lireMasquees, ecrireMasquees, changerMasquee, sansMasquees } from './applis.js';
+import { appliDeCle, favorisVisibles, lireFavoris, ecrireFavoris, basculerFavori, MAX_FAVORIS, lireOrdre, ecrireOrdre, ordonner, lireMasquees, ecrireMasquees, changerMasquee, sansMasquees } from './applis.js';
 import { demanderChoix } from '../outils/choix.js';
 
 const DUREE_APPUI_LONG = 500; // ms avant que la roue des favoris s'ouvre
@@ -33,7 +33,7 @@ const svg = (trace) => `<svg viewBox="0 0 24 24" aria-hidden="true">${trace}</sv
  * - comptes() : ligne en petit sous Import / Exporter / Contenu (ex. « 3 levés · 2 DXF ») ; detailTuile(cle) :
  *   ligne en petit sous le nom d'une tuile (ex. date du dernier contrôle) ;
  * - sousApplisDe(cle) : plus affichées sur les tuiles depuis la 0.273.0 (la fonction reste fournie par main.js, sans effet) ;
- * - reglages(), fermerAppli (ou null : pas de bouton) : pied de la page Applications ; avantPage() : juste
+ * - reglages(), fermerAppli, reduireAppli (0.415.0) (ou null : pas de bouton) : pied de la page Applications ; avantPage() : juste
  *   avant d'ouvrir la page (fermer la page des réglages) ;
  * - partieProjet('import' | 'export' | 'points' | 'plans' | 'surfaces' | 'archives') : page Projet ouverte sur cette partie ; importPermis() ;
  * - choisir(champ, valeur) : liste ou champ de la zone du milieu changé (data-nav-champ) ;
@@ -288,7 +288,8 @@ export function creerNavigation(nav, actions) {
     const favori = evenement.target.closest('[data-favori]');
     if (favori) {
       evenement.stopPropagation();
-      const { liste, refuse } = basculerFavori(lireFavoris(), favori.dataset.favori);
+      const montrees = sansMasquees(actions.applis(), lireMasquees()).map((a) => a.cle);
+      const { liste, refuse } = basculerFavori(favorisVisibles(lireFavoris(), montrees), favori.dataset.favori);
       if (refuse) actions.message(`${MAX_FAVORIS} favoris au plus : décoche d'abord une autre application.`);
       else ecrireFavoris(liste);
       dessinerPage();
@@ -313,6 +314,7 @@ export function creerNavigation(nav, actions) {
         fermerPage();
         actions.reglages?.();
       }
+      else if (pied.dataset.pied === 'reduire') actions.reduireAppli?.();
       else actions.fermerAppli?.();
       return;
     }
@@ -456,8 +458,10 @@ export function creerNavigation(nav, actions) {
       ${lireMasquees().length > 0 ? `<button type="button" class="bouton-masquees" data-pied="masquees">Applications masquées (${lireMasquees().length})</button>` : ''}
       </div>
       <div class="pied-applis">
-        ${actions.fermerAppli ? `<button type="button" class="bouton-pied-applis fermer" data-pied="fermer">${svg('<path d="M12 3v9" /><path d="M6.3 7.3a8 8 0 1 0 11.4 0" />')}Fermer l'appli</button>` : ''}
+        <!-- 0.408.0 (n° 55) : « Fermer l'appli » à droite, jamais sous le ☰ (en bas à gauche) -->
         <button type="button" class="bouton-pied-applis" data-pied="reglages">${svg(ICONE_REGLAGES)}Réglages</button>
+        ${actions.reduireAppli ? `<button type="button" class="bouton-pied-applis reduire" data-pied="reduire">${svg('<path d="M5 19h14" /><path d="M12 4v10M7 9l5 5 5-5" />')}Réduire</button>` : ''}
+        ${actions.fermerAppli ? `<button type="button" class="bouton-pied-applis fermer" data-pied="fermer">${svg('<path d="M12 3v9" /><path d="M6.3 7.3a8 8 0 1 0 11.4 0" />')}Fermer l'appli</button>` : ''}
       </div>`;
     suivreLigneDossiers(defilementDossiers);
     const zoneTuiles = page.querySelector('.zone-tuiles-applis');

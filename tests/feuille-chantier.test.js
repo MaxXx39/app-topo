@@ -25,7 +25,7 @@ describe('Cartouche sur mesure (0.361.0)', () => {
 
 describe('Logos, texte du dessus et couleurs (0.362.0)', () => {
   it('liste des logos : ancien réglage, aucun, plusieurs (4 au plus)', () => {
-    expect(listeLogos({})).toEqual(['perrin']);
+    expect(listeLogos({})).toEqual(['defaut']);
     expect(listeLogos({ logo: 'aucun' })).toEqual([]);
     expect(listeLogos({ logo: 'ronchi' })).toEqual(['ronchi']);
     expect(listeLogos({ logos: ['perrin', 'natalini', 'a', 'b', 'c'] })).toHaveLength(4);

@@ -8,6 +8,8 @@
 // « App Topo » de Drive (voir partage/synchro.js) : la version la plus récente (modifieLe) gagne.
 
 import { nettoyerGabaritsMiseEnPage } from '../topo/gabarits-mise-en-page.js';
+import { nettoyerEntreprise, definirEntreprise } from '../topo/entreprise.js';
+import { abreviationsALaNouvelleRegle } from '../topo/utilisateurs.js';
 
 const CLE = 'topo-listes-partagees';
 const VIDE = { adresses: [], swipos: [], modifieLe: null };
@@ -54,14 +56,16 @@ export function nettoyerListes(listes) {
   const utilisateurs = Array.isArray(listes?.utilisateurs) ? listes.utilisateurs.filter((u) => u && typeof u === 'object' && u.id && u.nom) : undefined;
   // Gabarits de mise en page des PDF pour tous les projets (0.378.0, voir topo/gabarits-mise-en-page.js).
   const gabaritsMiseEnPage = Array.isArray(listes?.gabaritsMiseEnPage) ? nettoyerGabaritsMiseEnPage(listes.gabaritsMiseEnPage) : undefined;
+  // Fichier entreprise (0.406.0, demande n° 42, voir topo/entreprise.js) : identité, logos, couleurs ; absent = appli neutre.
+  const entreprise = listes?.entreprise && typeof listes.entreprise === 'object' ? nettoyerEntreprise(listes.entreprise) : undefined;
   // Date de dernière modification de chaque partie (0.136.0) : sert à fusionner partie par partie.
   const dates = {};
   for (const [partie, date] of Object.entries(listes?.dates ?? {})) if (PARTIES.includes(partie) && date) dates[partie] = String(date);
-  return { adresses, swipos, ...(libelles ? { libelles } : {}), ...(chantier ? { chantier } : {}), ...(typesDxf ? { typesDxf } : {}), ...(dossiers ? { dossiers } : {}), ...(sousDossiers ? { sousDossiers } : {}), ...(categoriesAffaires ? { categoriesAffaires } : {}), ...(gabarits ? { gabarits } : {}), ...(structures ? { structures } : {}), ...(utilisateurs ? { utilisateurs } : {}), ...(gabaritsMiseEnPage ? { gabaritsMiseEnPage } : {}), dates, modifieLe: listes?.modifieLe ?? null };
+  return { adresses, swipos, ...(libelles ? { libelles } : {}), ...(chantier ? { chantier } : {}), ...(typesDxf ? { typesDxf } : {}), ...(dossiers ? { dossiers } : {}), ...(sousDossiers ? { sousDossiers } : {}), ...(categoriesAffaires ? { categoriesAffaires } : {}), ...(gabarits ? { gabarits } : {}), ...(structures ? { structures } : {}), ...(utilisateurs ? { utilisateurs } : {}), ...(gabaritsMiseEnPage ? { gabaritsMiseEnPage } : {}), ...(entreprise ? { entreprise } : {}), dates, modifieLe: listes?.modifieLe ?? null };
 }
 
 /** Les parties des listes, chacune avec sa propre date de modification (0.136.0). */
-export const PARTIES = ['adresses', 'swipos', 'libelles', 'chantier', 'dossiers', 'typesDxf', 'sousDossiers', 'categoriesAffaires', 'gabarits', 'structures', 'utilisateurs', 'gabaritsMiseEnPage'];
+export const PARTIES = ['adresses', 'swipos', 'libelles', 'chantier', 'dossiers', 'typesDxf', 'sousDossiers', 'categoriesAffaires', 'gabarits', 'structures', 'utilisateurs', 'gabaritsMiseEnPage', 'entreprise'];
 
 const existe = (listes, partie) => (Array.isArray(listes?.[partie]) ? listes[partie].length > 0 : listes?.[partie] !== undefined);
 
@@ -124,9 +128,27 @@ export function ecrireListesPartagees(listes, { modifieLe = new Date().toISOStri
   } catch {
     // Mémoire indisponible : les listes valent jusqu'à la fermeture de l'appli.
   }
+  definirEntreprise(propres.entreprise);
   for (const ecouteur of ecouteurs) ecouteur(propres, { depuisDrive });
   return propres;
 }
+
+// L'entreprise de cet appareil est prise dès le chargement (couleurs et logos de l'appli).
+definirEntreprise(lireListesPartagees().entreprise);
+
+/**
+ * 0.407.0 (demande n° 37) : abréviations des utilisateurs à la règle MGO (1re lettre du prénom + 2 du nom). Les anciennes
+ * (règle GOM) sont changées ; celles tapées à la main restent. Faite dès le chargement (avant que les écrans ne lisent
+ * l'abréviation) et quand une liste arrive de Drive (main.js). Vrai si la liste a changé.
+ */
+export function abreviationsAJour() {
+  const listes = lireListesPartagees();
+  if (!Array.isArray(listes.utilisateurs)) return false;
+  const { liste, changes } = abreviationsALaNouvelleRegle(listes.utilisateurs);
+  if (changes > 0) ecrireListesPartagees({ ...listes, utilisateurs: liste });
+  return changes > 0;
+}
+abreviationsAJour();
 
 /** Appelle fonction(listes, { depuisDrive }) à chaque changement des listes. */
 export function surChangementListes(fonction) {

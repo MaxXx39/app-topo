@@ -1,7 +1,7 @@
 // Réseaux (canalisations) sur le plan (0.235.0, Expert, test) : le trait de chaque réseau à la couleur de son type, la tranchée
 // (bande du fond, et ses bords gauche / droit à la manière de L1 / L2 du Guidage), le nom, le fil d'eau des sommets et la pente de
 // chaque segment du réseau choisi, la ligne de la coupe en travers, et le brouillon en cours de création.
-import { couleurDuType, bordsFondTranchee, pentesDesSegments } from '../topo/reseau.js';
+import { couleurDuReseau, bordsFondTranchee, pentesDesSegments, diametreDuSegment, diametresVariables } from '../topo/reseau.js';
 
 const COULEUR_BORD_G = '#7c3aed'; // comme L1 du Guidage
 const COULEUR_BORD_D = '#ea580c'; // comme L2 du Guidage
@@ -26,13 +26,15 @@ export function dessinerReseaux(groupe, donnees, versEcran, creer) {
       groupe.append(creer('path', { d: chemin(bords.droit), class: 'bord-tranchee-plan', style: `stroke:${COULEUR_BORD_D}` }));
     }
     const trait = creer('path', { d: chemin(r.sommets), class: `reseau-plan ${choisi ? 'choisi' : ''}` });
-    trait.style.stroke = couleurDuType(r.type);
+    trait.style.stroke = couleurDuReseau(r);
     groupe.append(trait);
     // Nom et diamètre au milieu du premier segment.
     const [a, b] = [versEcran(r.sommets[0].est, r.sommets[0].nord), versEcran(r.sommets[1].est, r.sommets[1].nord)];
     const nom = creer('text', { x: ((a.x + b.x) / 2).toFixed(1), y: ((a.y + b.y) / 2 - 8).toFixed(1), class: 'nom-reseau-plan' });
-    nom.style.fill = couleurDuType(r.type);
-    nom.textContent = `${r.nom} · Ø${Math.round(r.diametre * 1000)}`;
+    nom.style.fill = couleurDuReseau(r);
+    // 0.414.0 (n° 66) : diamètres différents selon les tronçons : « Ø 160–315 ».
+    const ds = r.sommets.slice(1).map((_, i) => Math.round(diametreDuSegment(r, i) * 1000));
+    nom.textContent = `${r.nom} · Ø${diametresVariables(r) ? `${Math.min(...ds)}–${Math.max(...ds)}` : Math.round(r.diametre * 1000)}`;
     groupe.append(nom);
     if (choisi) {
       r.sommets.forEach((s) => {
@@ -46,7 +48,7 @@ export function dessinerReseaux(groupe, donnees, versEcran, creer) {
         if (pente == null) return;
         const [p, q] = [versEcran(r.sommets[i].est, r.sommets[i].nord), versEcran(r.sommets[i + 1].est, r.sommets[i + 1].nord)];
         const texte = creer('text', { x: ((p.x + q.x) / 2).toFixed(1), y: ((p.y + q.y) / 2 + 18).toFixed(1), class: 'pente-reseau-plan' });
-        texte.textContent = `${pente >= 0 ? '↗ +' : '↘ −'}${Math.abs(pente).toFixed(2)} %`;
+        texte.textContent = `${pente >= 0 ? '↗ +' : '↘ −'}${Math.abs(pente).toFixed(2)} % · Ø${Math.round(diametreDuSegment(r, i) * 1000)}`; // 0.414.0 (n° 66) : Ø à côté de la pente
         groupe.append(texte);
       });
     }

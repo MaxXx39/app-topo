@@ -109,7 +109,7 @@ export const APPLIS = [
     couleur: '#4338ca',
     texte: '#ffffff',
     site: true,
-    niveau: 'expert',
+    niveau: 'intermediaire', // 0.385.0 : Intermédiaire = version simple (points / canne) ; Expert = tout le module
     icone: '<rect x="3" y="3" width="10" height="10" /><path d="M11 21l10-4-4-10" /><path d="M13 13l4 4" stroke-dasharray="2 2" />',
   },
   {
@@ -268,6 +268,15 @@ export function basculerFavori(liste, cle) {
   if (liste.includes(cle)) return { liste: liste.filter((c) => c !== cle), refuse: false };
   if (liste.length >= MAX_FAVORIS) return { liste, refuse: true };
   return { liste: [...liste, cle], refuse: false };
+}
+
+/**
+ * 0.414.0 (demande n° 71) : favoris comptés = ceux dont la tuile est montrée (appli masquée, ou absente de ce mode /
+ * cet appareil : son étoile ne se voit pas, elle ne doit pas prendre une des 4 places). cles = tuiles montrées.
+ */
+export function favorisVisibles(liste, cles) {
+  const montrees = new Set(cles);
+  return liste.filter((c) => montrees.has(c));
 }
 
 // --- Ordre des tuiles (0.157.0 : appui long sur une tuile pour la déplacer), gardé par tablette ---

@@ -193,6 +193,13 @@ namespace Topo
             };
             coeur.NewWindowRequested += (expediteur, e) =>
             {
+                // 0.412.0 (demande n° 68) : une fenêtre vide ouverte par l'appli (la 3D à part, à glisser sur un
+                // 2e écran) s'ouvre dans Topo ; un lien vers un autre site s'ouvre toujours dans le navigateur.
+                if (string.IsNullOrEmpty(e.Uri) || e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase))
+                {
+                    OuvrirFenetreAnnexe(e);
+                    return;
+                }
                 e.Handled = true;
                 OuvrirDehors(e.Uri);
             };
@@ -364,6 +371,7 @@ namespace Topo
                         break;
                     case "demanderJetonDrive": DemanderJetonDrive(args.Count > 0 && args[0] is bool && (bool)args[0]); break;
                     case "fermerAppli": Close(); break;
+                    case "reduireAppli": WindowState = FormWindowState.Minimized; break; // 0.415.0 (n° 74) : réduire sans fermer
                     case "ouvrirAnydesk": OuvrirAnydesk(); break;
                     case "lireAdresse": LireAdresse(Nombre(args, 0), Texte(args, 1)); break;
                     case "choisirDwg": ChoisirDwg(Nombre(args, 0)); break;
@@ -792,6 +800,56 @@ namespace Topo
         // Divers
         // =====================================================================
 
+        // 0.412.0 (demande n° 68) : fenêtre à part demandée par l'appli (window.open vide, ex. la 3D sur un 2e écran).
+        // C'est une vraie fenêtre Windows avec son propre navigateur intégré, qui lit les mêmes fichiers de l'appli ;
+        // la page qui l'a ouverte la remplit elle-même. Elle se ferme avec Topo.
+        readonly List<Form> fenetresAnnexes = new List<Form>();
+
+        async void OuvrirFenetreAnnexe(CoreWebView2NewWindowRequestedEventArgs e)
+        {
+            CoreWebView2Deferral attente = e.GetDeferral();
+            try
+            {
+                Form annexe = new Form();
+                annexe.Text = Edition.Nom;
+                annexe.Icon = Icon;
+                annexe.BackColor = Color.White;
+                annexe.StartPosition = FormStartPosition.WindowsDefaultLocation;
+                CoreWebView2WindowFeatures taille = e.WindowFeatures;
+                annexe.ClientSize = taille != null && taille.HasSize && taille.Width > 200 && taille.Height > 150
+                    ? new Size((int)taille.Width, (int)taille.Height) : new Size(1200, 800);
+                WebView2 vue2 = new WebView2();
+                vue2.Dock = DockStyle.Fill;
+                vue2.DefaultBackgroundColor = Color.White;
+                annexe.Controls.Add(vue2);
+                annexe.FormClosed += delegate { fenetresAnnexes.Remove(annexe); };
+                fenetresAnnexes.Add(annexe);
+                annexe.Show();
+                await vue2.EnsureCoreWebView2Async(environnement);
+                CoreWebView2 c = vue2.CoreWebView2;
+                c.Settings.AreDefaultContextMenusEnabled = false;
+                c.Settings.IsStatusBarEnabled = false;
+                c.Settings.IsPinchZoomEnabled = false;
+                c.Settings.IsSwipeNavigationEnabled = false;
+                c.AddWebResourceRequestedFilter("https://" + ServeurAppli.HOTE + "/*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
+                c.WebResourceRequested += ServirFichier;
+                c.NewWindowRequested += (x, e2) => { e2.Handled = true; OuvrirDehors(e2.Uri); };
+                c.WindowCloseRequested += delegate { annexe.Close(); };
+                c.DocumentTitleChanged += delegate { if (!string.IsNullOrEmpty(c.DocumentTitle)) annexe.Text = c.DocumentTitle; };
+                e.NewWindow = c;
+                e.Handled = true;
+            }
+            catch (Exception erreur)
+            {
+                e.Handled = true;
+                Message("Impossible d'ouvrir la nouvelle fenêtre : " + erreur.Message);
+            }
+            finally
+            {
+                attente.Complete();
+            }
+        }
+
         // Ouvre une adresse dans le navigateur (ou le logiciel de mail) de la tablette.
         void OuvrirDehors(string adresse)
         {
@@ -830,6 +888,7 @@ namespace Topo
 
         void Arreter()
         {
+            foreach (Form annexe in fenetresAnnexes.ToArray()) annexe.Close();
             minuterie.Stop();
             recepteur.Corrections.Arreter();
             recepteur2.Corrections.Arreter();

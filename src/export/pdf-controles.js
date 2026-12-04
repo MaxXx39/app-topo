@@ -1,6 +1,7 @@
 // PDF des autocontrôles (Terrain › Contrôle) : une feuille A4 paysage, le tableau des contrôles à
 // gauche (dans le cadre du plan), à droite les tolérances, un résumé et le cartouche. Autant de
 // feuilles que nécessaire si les contrôles ne tiennent pas sur une seule.
+import { dessineParRetenu } from './cartouche.js';
 import { cartoucheActif } from '../topo/affaires.js';
 import { jsPDF } from 'jspdf';
 import { formaterNombre } from '../topo/format.js';
@@ -32,7 +33,7 @@ export function pdfControles(projet) {
     affaire: cartoucheActif(projet).affaire,
     lieu: projet.cartouche?.lieu,
     date: dateHeure(new Date().toISOString()).slice(0, 10),
-    dessinePar: '',
+    dessinePar: dessineParRetenu(), // 0.407.0 : abréviation de l'utilisateur
     texteEchelle: '-',
     fichierPoints: `${projet.pointsControle.length} point(s) de contrôle`,
   };

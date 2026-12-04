@@ -67,3 +67,15 @@ describe('recap : écarts hors tolérance colorés (0.127.0)', () => {
     expect(xml).toContain('<c r="A1" s="5"><v>0.06</v></c>');
   });
 });
+
+describe('recap : article du parc ou nom de l\'appareil (0.415.0, demande n° 72)', () => {
+  it('une tablette avec article montre l\'article, un PC sans article son nom', () => {
+    const projet = { id: 'p1', nom: '10203' };
+    const tablette = journalVide({ id: 'a1', nom: 'Tablette Max', article: '953' });
+    const pc = journalVide({ id: 'a2', nom: 'PC bureau' });
+    noter(tablette, projet, { type: 'point', controleRecent: true }, new Date(2026, 10, 3, 8, 0));
+    noter(pc, projet, { type: 'point', controleRecent: true }, new Date(2026, 10, 3, 9, 0));
+    const appareils = ongletsDuRecap([tablette, pc], new Date(2026, 10, 4, 6, 0))[0].lignes.slice(4).map((l) => l[3]);
+    expect(appareils).toEqual(['Article 953', 'PC bureau']);
+  });
+});

@@ -6,10 +6,10 @@
 import * as THREE from 'three';
 import { peinture, M, ajouter, boite, cylindre, barre, profil, vitre, roue, chenille, verin, gyrophare, retroviseur, plaqueTexte, godet } from './outils3d.js';
 
-/** Jaune Perrin (jaune à peine orangé) : couleur de base des engins au départ ; un bloc peut en avoir une autre (couleurBase). */
-export { COULEUR_PERRIN } from '../../topo/couleur-perrin.js';
-import { COULEUR_PERRIN } from '../../topo/couleur-perrin.js';
-let BASE = COULEUR_PERRIN; // couleur de base du modèle en cours de fabrication (voir avecCouleur)
+/** Couleur de base des engins au départ : celle du fichier entreprise ; un bloc peut en avoir une autre (couleurBase). */
+import { couleursEntreprise } from '../../topo/entreprise.js';
+// 0.406.0 (demande n° 42) : couleur de base = celle du fichier entreprise (jaune Perrin avec le fichier Perrin, gris sans fichier).
+let BASE = couleursEntreprise().engins; // couleur de base du modèle en cours de fabrication (voir avecCouleur)
 const assombrir = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
 const JAUNE = () => peinture(BASE, { rugosite: 0.42, vernis: 0.2 });
 const JAUNE_SOMBRE = () => peinture(assombrir(BASE, 0.85), { rugosite: 0.45, vernis: 0.3 });
@@ -317,15 +317,16 @@ function camionBenne({ plein = true, contenu = '#8d8173' } = {}) {
 function camionToupie() {
   const g = new THREE.Group(), L = 8.49;
   const avant = chassisCamion(g, L);
-  cabineCamion(g, '#f1f2f0', avant); // toupies Perrin : blanc et bleu (demande du 01.12)
-  const BL = peinture('#f3f4f2', { rugosite: 0.25, vernis: 0.7, metal: 0.2 }), BLEU = peinture('#2a55a8', { rugosite: 0.3, vernis: 0.6 });
+  cabineCamion(g, '#f1f2f0', avant); // toupies blanches, bande de la couleur de l'entreprise (Perrin : bleu, demande du 01.12)
+  const TOUPIE = couleursEntreprise().toupie;
+  const BL = peinture('#f3f4f2', { rugosite: 0.25, vernis: 0.7, metal: 0.2 }), BLEU = peinture(TOUPIE, { rugosite: 0.3, vernis: 0.6 });
   // tambour : profil tourné (lathe) incliné vers l'arrière, bandes et galets
   const pts = [[0.25, -2.4], [0.72, -2.25], [1.12, -1.4], [1.18, -0.6], [1.15, 0.3], [0.9, 1.4], [0.55, 2.1], [0.4, 2.25]].map(([r, y]) => new THREE.Vector2(r, y));
   const tb = new THREE.Group(); tb.position.set(0, 2.3, avant - 4.95); tb.rotation.x = -Math.PI / 2 + 0.24; g.add(tb);
   ajouter(tb, new THREE.LatheGeometry(pts, 48), BL);
   const bande = ajouter(tb, new THREE.CylinderGeometry(1.19, 1.19, 0.55, 48, 1, true), BLEU, 0, -0.3, 0); bande.material.side = THREE.DoubleSide;
   for (const y of [-1.6, 1.2]) ajouter(tb, new THREE.TorusGeometry(y > 0 ? 0.98 : 1.0, 0.04, 8, 48), M.acierSombre, 0, y, 0).rotation.x = Math.PI / 2;
-  plaqueTexte(g, 'BÉTON', 1.2, 0.3, 1.2, 2.45, avant - 5.0, Math.PI / 2, { fond: '#2a55a8', encre: '#ffffff' });
+  plaqueTexte(g, 'BÉTON', 1.2, 0.3, 1.2, 2.45, avant - 5.0, Math.PI / 2, { fond: TOUPIE, encre: '#ffffff' });
   // trémie, goulotte, plate-forme, échelle, réservoir d'eau, boîte de transmission
   const zr = -L / 2 + 0.35;
   ajouter(g, new THREE.CylinderGeometry(0.5, 0.25, 0.6, 16, 1, true), M.acier, 0, 3.0, zr + 0.05).material.side = THREE.DoubleSide;
@@ -638,7 +639,8 @@ function benneBeton() { // benne à béton pour grue : cône, cadre, levier de v
   return g;
 }
 // ------------------------------------------------------------------ Grues : à tour (flat-top, d'après la 172 EC-B), automontante, mobile
-function grueTour({ fleche = 40, hauteur = 30, contreFleche = 13.4, mat = 1.68, automontante = false } = {}) {
+// 0.386.0 : crochet = { visible, rayon } (case « Crochet » du bandeau) : décoché = ni chariot, ni câbles, ni moufle.
+function grueTour({ fleche = 40, hauteur = 30, contreFleche = 13.4, mat = 1.68, automontante = false, crochet = null } = {}) {
   const g = new THREE.Group(), JA = peinture(BASE, { rugosite: 0.45, metal: 0.35 }), BETON = peinture('#9c9d98', { rugosite: 0.95, vernis: 0 });
   const W = mat, Hm = hauteur + 2.5;
   if (automontante) { boite(g, 4.5, 0.6, 4.5, JA, 0, 0.3, 0, 0.05); for (const [x, z] of [[1.6, 1.6], [-1.6, 1.6], [1.6, -1.6], [-1.6, -1.6]]) boite(g, 1.2, 1.1, 1.2, BETON, x, 1.15, z, 0.04); }
@@ -654,9 +656,11 @@ function grueTour({ fleche = 40, hauteur = 30, contreFleche = 13.4, mat = 1.68, 
   treillis(1.06, 1.06 + fleche, 2.3, 1.3, 1.2); treillis(-0.6, -contreFleche, 1.6, 1.0, 2.3);
   boite(t, contreFleche - 1.2, 0.05, 2.0, peinture('#7b8085', { metal: 0.6 }), -(contreFleche + 1.2) / 2, 0.95, 0, 0.01);
   [3.15, 3.15, 3.15, 3.15, 2.0].forEach((h, i) => boite(t, 0.28, h, 2.1, BETON, -contreFleche + 0.4 + i * 0.3, 1.0 - h / 2, 0, 0.01));
-  const xc = 1.06 + fleche * 0.55; boite(t, 1.6, 0.35, 1.3, M.acierSombre, xc, 0.55, 0, 0.02);
-  for (const sz of [-0.25, 0.25]) barre(t, [xc, 0.55, sz], [xc, -Hm + 9, sz], 0.025, M.noir, true);
-  boite(t, 0.7, 0.9, 0.45, peinture('#c72b2b'), xc, -Hm + 8.6, 0, 0.03);
+  if (crochet?.visible !== false) {
+    const xc = Math.min(fleche, Math.max(3, crochet?.rayon ?? fleche * 0.55)); boite(t, 1.6, 0.35, 1.3, M.acierSombre, xc, 0.55, 0, 0.02);
+    for (const sz of [-0.25, 0.25]) barre(t, [xc, 0.55, sz], [xc, -Hm + 9, sz], 0.025, M.noir, true);
+    boite(t, 0.7, 0.9, 0.45, peinture('#c72b2b'), xc, -Hm + 8.6, 0, 0.03);
+  }
   return g;
 }
 function grueMobile(o = {}) { // grue mobile tout-terrain : porteur 4 essieux, stabilisateurs, tourelle, flèche télescopique vers +x
@@ -676,6 +680,7 @@ function grueMobile(o = {}) { // grue mobile tout-terrain : porteur 4 essieux, s
   // 0.382.0 : le crochet pend à la verticale sous le bout de la flèche (il était dans le repère penché de la flèche)
   g.updateMatrixWorld(true);
   const bout = g.worldToLocal(fl.localToWorld(new THREE.Vector3(0, -0.4, L * 0.98)));
+  if (o.crochet?.visible === false) return g; // 0.386.0 : crochet décoché
   const yC = Math.max(1.5, bout.y - 9);
   barre(g, [bout.x - 0.08, bout.y, bout.z], [bout.x - 0.08, yC + 0.5, bout.z], 0.03, M.noir, true); barre(g, [bout.x + 0.08, bout.y, bout.z], [bout.x + 0.08, yC + 0.5, bout.z], 0.03, M.noir, true);
   boite(g, 0.6, 0.8, 0.5, peinture('#c72b2b'), bout.x, yC, bout.z, 0.03);
@@ -891,27 +896,187 @@ function ivecoPlateau() {
   for (const sx of [-1, 1]) boite(p, 0.16, 0.1, 0.04, M.feuRouge, sx * 0.85, -0.12, -0.03, 0.01);
   return g;
 }
-// ------------------------------------------------------------------ Voiture type Clio / Mégane (avant +z) : caisse arrondie, vitrage continu, feux étirés
+// ------------------------------------------------------------------ Voiture compacte type Clio (0.401.0, refaite : essai du 02.12
+// « elles sont moches tes voitures, rapproche-toi d'une vraie voiture 3D »), avant +z.
+// Cotes (comme la 0.386.0) : longueur 4,05 m, largeur 1,80 m, hauteur 1,44 m, empattement 2,58 m, porte-à-faux avant 0,80 /
+// arrière 0,67 m, roues Ø 0,62 m. La caisse est faite de tranches le long de la voiture (comme un vrai modèle 3D) : flancs
+// bombés, coins arrondis vus de dessus, passages de roues, vitrage qui rentre vers le toit. Vitres, phares, feux, joints et
+// plastiques noirs sont peints sur la surface (une image calculée une fois par couleur de voiture).
+const L_VOIT = 4.05, AV_VOIT = L_VOIT / 2 - 0.8, AR_VOIT = -L_VOIT / 2 + 0.67, R_ROUE_VOIT = 0.31;
+/** Courbe douce sans vagues (Hermite monotone) passant par les points [[z, v]…] (z décroissant). */
+function courbeDouce(tab) {
+  const p = [...tab].reverse(), n = p.length, d = [];
+  for (let i = 0; i + 1 < n; i++) d.push((p[i + 1][1] - p[i][1]) / (p[i + 1][0] - p[i][0]));
+  const m = p.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])));
+  return (z) => {
+    if (z <= p[0][0]) return p[0][1];
+    if (z >= p[n - 1][0]) return p[n - 1][1];
+    let i = 0; while (z > p[i + 1][0]) i++;
+    const h = p[i + 1][0] - p[i][0], t = (z - p[i][0]) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * p[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * p[i + 1][1] + (t3 - t2) * h * m[i + 1];
+  };
+}
+const ceintureVoit = courbeDouce([[2.03, 0.56], [1.97, 0.66], [1.8, 0.725], [1.4, 0.785], [0.95, 0.885], [0.0, 0.93], [-1.6, 0.985], [-1.9, 0.975], [-2.03, 0.88]]);
+const toitVoit = courbeDouce([[0.97, 0.87], [0.55, 1.1], [0.1, 1.345], [-0.3, 1.435], [-1.05, 1.425], [-1.38, 1.385], [-1.6, 1.24], [-1.9, 0.97]]);
+/** Rétrécissement vu de dessus (coins avant et arrière arrondis), selon z (m). */
+const planVoit = (z) => 1 - 0.2 * Math.max(0, (z - 1.2) / 0.83) ** 2.2 - 0.12 * Math.max(0, (-1.4 - z) / 0.63) ** 2.2;
+/** Bas de caisse en z : 0,27 m (0,24 au bouclier avant), relevé au-dessus des roues (passages de roues, 7,5 cm de jeu). */
+const basVoit = (z) => { let y = z > 1.75 ? 0.24 : 0.27; for (const zc of [AV_VOIT, AR_VOIT]) { const d = Math.abs(z - zc), r = R_ROUE_VOIT + 0.075; if (d < r) y = Math.max(y, R_ROUE_VOIT + Math.sqrt(r * r - d * d)); } return y; };
+/** Arrondi des deux bouts (nez, hayon) : 1 au milieu, vers 0 tout au bout. */
+const boutVoit = (z) => { const r = z > 0 ? 0.2 : 0.14, d = Math.max(0, z - (L_VOIT / 2 - r), (-L_VOIT / 2 + r) - z) / r; return Math.sqrt(Math.max(0, 1 - Math.min(1, d) ** 2)); };
+/** Point d'une tranche « super-ellipse » (angle a) : bords plus carrés (n grand) en bas, plus ronds en haut. */
+const superVoit = (a, nHaut, nBas) => { const c = Math.cos(a), s = Math.sin(a), n = s > 0 ? nHaut : nBas; return [Math.sign(c) * Math.abs(c) ** (2 / n), Math.sign(s) * Math.abs(s) ** (2 / n)]; };
+function mesuresBasse(z) {
+  const e = boutVoit(z), yb = basVoit(z), yh = ceintureVoit(z);
+  return { yc: (yb + yh) / 2 + (1 - e) * 0.02, hh: ((yh - yb) / 2) * (0.35 + 0.65 * e), demi: 0.9 * planVoit(z) * e };
+}
+/** Tranche de la caisse basse en z, angle a → [x, y] (flanc bombé : plus large vers le milieu de la hauteur). */
+function trancheBasse(z, a) { const { yc, hh, demi } = mesuresBasse(z), [u, v] = superVoit(a, 2.6, 5); return [u * demi * (1 - 0.05 * v * v), yc + v * hh]; }
+const demiVitrage = (y, z) => (0.84 - 0.2 * Math.min(1, Math.max(0, (y - 0.9) / 0.54))) * planVoit(z);
+function trancheVitrage(z, a) {
+  const yb = ceintureVoit(z) - 0.05, yh = Math.max(yb + 0.005, toitVoit(z)), [u, v] = superVoit(a, 3.2, 8), y = (yb + yh) / 2 + (v * (yh - yb)) / 2;
+  return [u * demiVitrage(y, z), y];
+}
+/** Demi-largeur de la caisse basse à la hauteur y, en z (pour poser les détails sur le flanc). */
+function flancVoit(y, z) {
+  const { yc, hh, demi } = mesuresBasse(z), v = (y - yc) / hh;
+  if (!(Math.abs(v) < 1)) return 0;
+  const n = v > 0 ? 2.6 : 5, s = Math.abs(v) ** (n / 2), u = Math.sqrt(1 - s * s) ** (2 / n);
+  return u * demi * (1 - 0.05 * v * v);
+}
+/** Place en z de la surface au nez (sens +1) ou au hayon (sens −1), à x, y : là où la caisse atteint la largeur |x|. */
+function boutSurface(x, y, sens) { for (let z = (sens * L_VOIT) / 2; Math.abs(z) > 1; z -= sens * 0.003) if (flancVoit(y, z) >= Math.abs(x)) return z; return sens; }
+/** Places en z, resserrées aux deux bouts (arrondis plus fins). */
+const placesVoit = (z0, z1, n) => Array.from({ length: n + 1 }, (_, i) => z0 + ((z1 - z0) * (1 - Math.cos((Math.PI * i) / n))) / 2);
+
+/**
+ * Coque faite de tranches : zs (de l'avant à l'arrière), tranche(z, a) → [x, y], nA angles autour. Coordonnées de texture :
+ * u = place le long de la voiture, v = angle autour. Les deux bouts sont fermés. Rend la géométrie.
+ */
+function coqueVoit(zs, tranche, nA) {
+  const pos = [], uv = [], idx = [], nz = zs.length;
+  zs.forEach((z, i) => { for (let k = 0; k <= nA; k++) { const [x, y] = tranche(z, -Math.PI / 2 + (k / nA) * Math.PI * 2); pos.push(x, y, z); uv.push(i / (nz - 1), k / nA); } });
+  const centre = (i) => { let s = 0; for (let k = 0; k < nA; k++) s += tranche(zs[i], -Math.PI / 2 + (k / nA) * Math.PI * 2)[1]; pos.push(0, s / nA, zs[i]); uv.push(i / (nz - 1), 0.25); return pos.length / 3 - 1; };
+  const c0 = centre(0), c1 = centre(nz - 1), r = nA + 1;
+  for (let i = 0; i + 1 < nz; i++) for (let k = 0; k < nA; k++) { const a = i * r + k, b = a + 1, c = a + r, d = c + 1; idx.push(a, c, b, b, c, d); }
+  for (let k = 0; k < nA; k++) { idx.push(c0, k + 1, k); idx.push(c1, (nz - 1) * r + k, (nz - 1) * r + k + 1); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  return geo;
+}
+/**
+ * Peinture d'une coque : pour chaque point de l'image (u, v → z, angle), peindre(z, a, x, y) rend le nom de la finition
+ * (FINITIONS_VOIT). Rend { couleur, lumiere, surface } (images : couleur, phares allumés, vernis / rugosité / métal).
+ */
+const FINITIONS_VOIT = {
+  caisse: { rvb: null, vernis: 1, rugo: 0.16, metal: 0.35 }, vitre: { rvb: [18, 22, 26], vernis: 0.15, rugo: 0.14, metal: 0.05 },
+  noir: { rvb: [28, 30, 33], vernis: 0, rugo: 0.75, metal: 0 }, noirBrillant: { rvb: [16, 17, 19], vernis: 1, rugo: 0.12, metal: 0.2 },
+  joint: { rvb: [14, 15, 16], vernis: 0, rugo: 0.8, metal: 0 }, phare: { rvb: [214, 222, 230], vernis: 1, rugo: 0.05, metal: 0.6, allume: [120, 125, 130] },
+  led: { rvb: [244, 248, 252], vernis: 1, rugo: 0.1, metal: 0, allume: [230, 240, 255] }, feu: { rvb: [170, 14, 22], vernis: 1, rugo: 0.12, metal: 0, allume: [110, 4, 8] },
+  plaque: { rvb: [242, 242, 238], vernis: 0.3, rugo: 0.4, metal: 0 }, chrome: { rvb: [225, 228, 232], vernis: 0, rugo: 0.1, metal: 1 },
+};
+function peintureCoque(zs, tranche, peindre, base, W, H) {
+  const coul = new Uint8Array(W * H * 4), lum = new Uint8Array(W * H * 4), surf = new Uint8Array(W * H * 4), rvbBase = (new THREE.Color(base).getHexString().match(/../g) ?? []).map((h) => parseInt(h, 16)); // en sRGB, comme la peinture des autres pièces
+  const nz = zs.length;
+  for (let j = 0; j < H; j++) {
+    const a = -Math.PI / 2 + ((j + 0.5) / H) * Math.PI * 2;
+    for (let i = 0; i < W; i++) {
+      const f = ((i + 0.5) / W) * (nz - 1), i0 = Math.min(nz - 2, Math.floor(f)), z = zs[i0] + (zs[i0 + 1] - zs[i0]) * (f - i0), [x, y] = tranche(z, a);
+      // sens de la surface (vers l'extérieur) : nv[2] > 0 = tournée vers l'avant
+      const [xz, yz] = tranche(z + 0.002, a), [xa, ya] = tranche(z, a + 0.002), pz = [xz - x, yz - y, 0.002], pa = [xa - x, ya - y, 0];
+      const nv = [pa[1] * pz[2] - pa[2] * pz[1], pa[2] * pz[0] - pa[0] * pz[2], pa[0] * pz[1] - pa[1] * pz[0]], ln = Math.hypot(...nv) || 1;
+      const F = FINITIONS_VOIT[peindre(z, a, x, y, nv.map((c) => c / ln))] ?? FINITIONS_VOIT.caisse, k = (j * W + i) * 4, c = F.rvb ?? rvbBase, l = F.allume ?? [0, 0, 0];
+      coul.set([c[0], c[1], c[2], 255], k); lum.set([l[0], l[1], l[2], 255], k); surf.set([Math.round(F.vernis * 255), Math.round(F.rugo * 255), Math.round(F.metal * 255), 255], k);
+    }
+  }
+  const tex = (donnees, srgb) => { const t = new THREE.DataTexture(donnees, W, H); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
+  const s = tex(surf); // rouge = vernis, vert = rugosité, bleu = métal (comme three.js les lit)
+  return new THREE.MeshPhysicalMaterial({ map: tex(coul, true), emissiveMap: tex(lum, true), emissive: '#ffffff', emissiveIntensity: 0.9, clearcoatMap: s, roughnessMap: s, metalnessMap: s, clearcoat: 1, clearcoatRoughness: 0.25, roughness: 1, metalness: 1 });
+}
+/** Ce qui est peint sur la caisse basse (avant +z) : phares, feux de jour, calandres, feux arrière, plaque, plastiques, jours des portes. */
+function peindreBasse(z, a, x, y, n) {
+  const ax = Math.abs(x), dessous = Math.sin(a) < -0.2;
+  if (z > 1.55 && n[2] > 0.3) { // avant (faces tournées vers l'avant)
+    const t = Math.max(0, (ax - 0.34) / 0.44), yP = 0.645 - 0.06 * t ** 1.4, hP = 0.026 * (1 - 0.5 * t);
+    if (ax > 0.32 && ax < 0.8 && Math.abs(y - yP) < hP) return 'phare'; // phare fin en amande, qui file vers le côté
+    if (ax > 0.67 && ax < 0.705 && y > 0.48 && y < 0.6) return 'led'; // feu de jour : jambe du « C »
+    if (ax > 0.55 && ax < 0.705 && y > 0.47 && y < 0.488) return 'led';
+    if (ax < 0.32 && y > 0.645 && y < 0.7 && z > 1.9) return 'noirBrillant'; // calandre haute fine
+    if (ax < 0.58 && y > 0.31 && y < 0.52 && z > 1.88) return (y - 0.31) % 0.05 < 0.012 ? 'noir' : 'noirBrillant'; // grande calandre basse
+    if (ax > 0.55 && ax < 0.7 && y > 0.34 && y < 0.43 && z > 1.82) return 'noir'; // prises d'air
+  }
+  if (z < -1.75 && n[2] < -0.3) { // arrière (faces tournées vers l'arrière)
+    const yF = 0.86 + 0.015 * Math.max(0, (ax - 0.45) / 0.35);
+    if (ax > 0.45 && ax < 0.84 && Math.abs(y - yF) < 0.028) return 'feu'; // feux en « C » : barre haute
+    if (ax > 0.7 && ax < 0.8 && y > 0.74 && y < 0.88) return 'feu'; // jambe du « C »
+    if (ax < 0.27 && y > 0.57 && y < 0.68 && z < -1.97) return 'plaque';
+    if (y < 0.42) return 'noir'; // bouclier bas, diffuseur
+  }
+  if (dessous && y < 0.34 && Math.abs(z) < 1.65) return 'noir'; // bas de caisse
+  if (ax > 0.6 && !dessous) { // jours des portes (traits fins) sur le flanc
+    for (const [z0, z1] of [[0.94, 1.03], [0.0, -0.02], [-1.0, -0.9]]) { const t = (0.92 - y) / 0.5; if (t >= 0 && t <= 1.15 && Math.abs(z - (z0 + (z1 - z0) * t)) < 0.005) return 'joint'; }
+  }
+  return 'caisse';
+}
+/** Ce qui est peint sur le vitrage : pare-brise, vitres de côté, lunette, montant milieu noir ; toit et montants couleur caisse. */
+function peindreVitrage(z, a, x, y) {
+  const haut = Math.sin(a) > 0.8, toit = toitVoit(z), ceint = ceintureVoit(z);
+  if (haut) return z > 0.13 || z < -1.36 ? 'vitre' : 'caisse'; // pare-brise / lunette, sinon pavillon
+  if (y < ceint + 0.012) return 'joint';
+  if (y > toit - 0.07) return 'caisse';
+  if (y < ceint + 0.03 || y > toit - 0.085) return 'joint'; // joints autour des vitres
+  if (z < 0.06 && z > -0.07) return 'noirBrillant'; // montant milieu
+  if (z > 0.9 - (y - 0.9) * 1.75) return 'caisse'; // montant avant (fin, juste derrière le pare-brise)
+  const arriere = -1.42 + ((y - 0.95) / 0.38) * 0.3; // bord arrière (penché) de la vitre arrière de côté
+  if (z < arriere - 0.015) return 'caisse';
+  if (z < arriere) return 'joint';
+  return 'vitre';
+}
+const CACHE_VOIT = { geo: null, mats: new Map() };
+/** Les deux coques (caisse basse, vitrage) : géométries communes à toutes les voitures, matériaux par couleur. */
+function coquesVoit(base) {
+  const zB = placesVoit(L_VOIT / 2, -L_VOIT / 2, 150), zV = placesVoit(0.97, -1.9, 110);
+  CACHE_VOIT.geo ??= { basse: coqueVoit(zB, trancheBasse, 72), vitrage: coqueVoit(zV, trancheVitrage, 72) };
+  if (!CACHE_VOIT.mats.has(base)) CACHE_VOIT.mats.set(base, { basse: peintureCoque(zB, trancheBasse, peindreBasse, base, 1024, 512), vitrage: peintureCoque(zV, trancheVitrage, peindreVitrage, base, 1024, 512) });
+  return { geo: CACHE_VOIT.geo, mat: CACHE_VOIT.mats.get(base) };
+}
+/** Roue de voiture : pneu bas arrondi, jante alu à 5 branches, axe x, centre (x, r, z). cote : +1 côté droit (x+). */
+function roueVoiture(g, x, z, cote, jante) {
+  const r = R_ROUE_VOIT, w = 0.2, ri = r * 0.68, rg = new THREE.Group(); rg.position.set(x, r, z); g.add(rg);
+  const prof = [[ri, -w / 2], [r - 0.03, -w / 2], [r, -w / 2 + 0.03], [r, w / 2 - 0.03], [r - 0.03, w / 2], [ri, w / 2]].map(([a, b]) => new THREE.Vector2(a, b));
+  ajouter(rg, new THREE.LatheGeometry(prof, 40), M.caoutchouc).rotation.z = Math.PI / 2;
+  const e = cote * (w / 2 - 0.02);
+  cylindre(rg, ri, 0.03, peinture('#2a2d31', { rugosite: 0.6 }), 'x', e - cote * 0.06, 0, 0, 32); // fond de jante sombre
+  ajouter(rg, new THREE.TorusGeometry(ri - 0.012, 0.014, 6, 36), jante, e, 0, 0).rotation.y = Math.PI / 2; // bord de jante
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; barre(rg, [e, Math.sin(a) * 0.05, Math.cos(a) * 0.05], [e - cote * 0.015, Math.sin(a) * (ri - 0.02), Math.cos(a) * (ri - 0.02)], 0.045, jante); }
+  cylindre(rg, 0.055, 0.03, jante, 'x', e + cote * 0.005, 0, 0, 16);
+  cylindre(rg, 0.13, 0.02, peinture('#9aa0a6', { metal: 0.8, rugosite: 0.4 }), 'x', e - cote * 0.07, 0, 0, 20); // disque de frein
+}
 function voitureCompacte() {
-  const g = new THREE.Group(), C = peinture(BASE, { rugosite: 0.15, vernis: 1, metal: 0.45 }), NOIRB = peinture('#1d2023', { rugosite: 0.5 }), L = 4.15, l = 1.78;
-  const cote = (larg, pts, mat, y0 = 0, bev = 0.12) => { const s = new THREE.Shape(); s.moveTo(...pts[0]); for (let i = 1; i < pts.length; i++) { const p = pts[i]; if (p.length === 4) s.quadraticCurveTo(p[0], p[1], p[2], p[3]); else s.lineTo(p[0], p[1]); } s.closePath(); const geo = new THREE.ExtrudeGeometry(s, { depth: larg - 2 * bev, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 5, curveSegments: 16 }); geo.translate(0, 0, -(larg - 2 * bev) / 2); geo.rotateY(-Math.PI / 2); return ajouter(g, geo, mat, 0, y0, 0); };
-  // caisse : capot plongeant, pare-chocs arrondis, hayon incliné (z vers l'avant)
-  cote(l, [[-L / 2 + 0.05, 0.34], [L / 2 - 0.1, 0.34], [L / 2 + 0.02, 0.42, L / 2 - 0.02, 0.62], [L / 2 - 0.35, 0.78, L / 2 - 1.15, 0.9], [-L / 2 + 0.35, 0.95], [-L / 2 - 0.02, 0.9, -L / 2 + 0.02, 0.5]], C, 0, 0.16);
-  // pavillon + vitrage (verre foncé continu, montants couleur caisse)
-  cote(l - 0.22, [[L / 2 - 1.15, 0.88], [L / 2 - 1.95, 1.4, L / 2 - 2.3, 1.43], [-L / 2 + 0.75, 1.42], [-L / 2 + 0.35, 1.35, -L / 2 + 0.22, 0.92]], peinture('#2a3238', { rugosite: 0.08, metal: 0.5, vernis: 1 }), 0, 0.1);
-  cote(l - 0.32, [[L / 2 - 2.2, 1.43], [-L / 2 + 0.8, 1.43], [-L / 2 + 0.7, 1.49], [L / 2 - 2.15, 1.49]], C, 0, 0.04); // toit
-  for (const sx of [-1, 1]) { boite(g, 0.03, 0.55, 0.06, C, sx * (l / 2 - 0.1), 1.15, -0.25, 0.01).rotation.x = 0.1; boite(g, 0.012, 0.42, 0.012, NOIRB, sx * (l / 2 + 0.005), 0.62, 0.45, 0.003); boite(g, 0.012, 0.42, 0.012, NOIRB, sx * (l / 2 + 0.005), 0.62, -0.62, 0.003); boite(g, 0.03, 0.03, 0.16, M.chrome, sx * (l / 2 + 0.015), 0.85, 0.15, 0.008); boite(g, 0.03, 0.03, 0.16, M.chrome, sx * (l / 2 + 0.015), 0.85, -0.9, 0.008); boite(g, 0.12, 0.09, 0.16, C, sx * (l / 2 + 0.04), 1.0, L / 2 - 1.25, 0.04); boite(g, 0.05, 0.1, 2.6, NOIRB, sx * (l / 2 + 0.01), 0.38, -0.05, 0.02); }
-  // passages de roues noirs + roues à jantes alu
-  for (const z of [L / 2 - 0.82, -L / 2 + 0.72]) for (const sx of [-1, 1]) { const a = ajouter(g, new THREE.TorusGeometry(0.36, 0.05, 6, 20, Math.PI), NOIRB, sx * (l / 2 + 0.01), 0.34, z); a.rotation.y = Math.PI / 2; roue(g, 0.32, 0.21, sx * 0.76, z, { cote: sx, crampons: 'route', jante: peinture('#c9ccd0', { metal: 0.85, rugosite: 0.25 }) }); }
-  // face avant : calandre, phares en virgule, sigle ; arrière : feux, plaque
-  for (const sx of [-1, 1]) { const p = boite(g, 0.42, 0.11, 0.06, M.phare, sx * 0.58, 0.7, L / 2 - 0.08, 0.04); p.rotation.y = sx * 0.35; p.rotation.z = sx * -0.12; const f = boite(g, 0.36, 0.12, 0.06, M.feuRouge, sx * 0.62, 0.88, -L / 2 + 0.08, 0.04); f.rotation.y = sx * -0.35; }
-  boite(g, 0.85, 0.18, 0.05, NOIRB, 0, 0.5, L / 2 + 0.01, 0.05); boite(g, 0.14, 0.14, 0.03, M.chrome, 0, 0.72, L / 2 + 0.01, 0.01).rotation.z = Math.PI / 4;
-  boite(g, 0.52, 0.12, 0.02, peinture('#f4f4f0'), 0, 0.55, -L / 2 - 0.01, 0.005); boite(g, 1.6, 0.14, 0.05, NOIRB, 0, 0.36, -L / 2 + 0.02, 0.04);
+  const g = new THREE.Group(), C = peinture(BASE, { rugosite: 0.16, vernis: 1, metal: 0.35 }), NOIRB = peinture('#1d2023', { rugosite: 0.55 }), NOIRL = peinture('#141618', { rugosite: 0.15, vernis: 1 });
+  const { geo, mat } = coquesVoit(BASE);
+  for (const k of ['basse', 'vitrage']) { const m = new THREE.Mesh(geo[k], mat[k]); m.castShadow = true; m.receiveShadow = true; g.add(m); }
+  const requin = new THREE.ConeGeometry(0.05, 0.1, 4); requin.scale(0.5, 1, 2.4); ajouter(g, requin, NOIRL, 0, toitVoit(-1.0) + 0.045, -1.0); // antenne
+  // poignées, rétroviseurs
+  for (const sx of [-1, 1]) {
+    boite(g, 0.02, 0.03, 0.14, NOIRB, sx * (flancVoit(0.84, 0.18) + 0.01), 0.84, 0.18, 0.01); // poignée avant
+    boite(g, 0.015, 0.06, 0.025, NOIRB, sx * (demiVitrage(1.08, -1.28) + 0.006), 1.08, -1.28, 0.004); // poignée arrière cachée dans le montant
+    const ret = new THREE.Group(); ret.position.set(sx * (demiVitrage(0.95, 0.8) + 0.02), 0.97, 0.8); g.add(ret);
+    boite(ret, 0.06, 0.05, 0.12, NOIRB, 0, -0.02, 0.02, 0.01); boite(ret, 0.2, 0.11, 0.12, C, sx * 0.12, 0.03, 0, 0.045).rotation.y = sx * 0.15;
+  }
+  // losanges (avant, hayon)
+  for (const [y, sens] of [[0.672, 1], [0.8, -1]]) { const m = boite(g, 0.1, 0.1, 0.03, M.chrome, 0, y, boutSurface(0, y, sens), 0.006); m.rotation.z = Math.PI / 4; m.scale.set(0.85, 1.2, 1); }
+  // roues, intérieur des passages de roues (noir mat : on ne voit pas dans la caisse), dessous sombre
+  const J = peinture('#b9bec4', { metal: 0.85, rugosite: 0.28 });
+  for (const z of [AV_VOIT, AR_VOIT]) for (const sx of [-1, 1]) roueVoiture(g, sx * 0.745, z, sx, J);
+  for (const zc of [AV_VOIT, AR_VOIT]) { const p = ajouter(g, new THREE.CylinderGeometry(R_ROUE_VOIT + 0.07, R_ROUE_VOIT + 0.07, 1.78, 24, 1, true, 0, Math.PI), peinture('#0e0f10', { rugosite: 1, vernis: 0 }), 0, R_ROUE_VOIT, zc); p.rotation.z = Math.PI / 2; p.material.side = THREE.DoubleSide; }
+  boite(g, 1.3, 0.1, L_VOIT - 0.8, NOIRB, 0, 0.28, 0, 0.02);
   return g;
 }
 
 /** Fabrique un modèle avec la couleur de base voulue (couleur du bloc, sinon jaune Perrin). */
-const avecCouleur = (fabrique) => ({ couleur, pose } = {}) => { BASE = couleur || COULEUR_PERRIN; try { return fabrique(pose ?? {}); } finally { BASE = COULEUR_PERRIN; } };
+const avecCouleur = (fabrique) => ({ couleur, pose } = {}) => { BASE = couleur || couleursEntreprise().engins; try { return fabrique(pose ?? {}); } finally { BASE = couleursEntreprise().engins; } };
 
 export const MODELES_3D = {
   'base:Pelle Chenille 20T': { creer: avecCouleur(() => pelle()) },
@@ -955,9 +1120,9 @@ export const MODELES_3D = {
   'base:Voiture Rouge': { creer: avecCouleur(voitureCompacte), couleurDefaut: '#c23a48' },
   'base:Voiture Verte': { creer: avecCouleur(voitureCompacte), couleurDefaut: '#3f7f6e' }, // les vitres bleues couvrent plus que la carrosserie dans le 2D
   'base:Benne à béton (grue)': { creer: avecCouleur(benneBeton) },
-  'grue:tour': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: 30 })) },
-  'grue:auto': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 28, hauteur: 20, contreFleche: 6, mat: 1.2, automontante: true })) },
+  'grue:tour': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: 30, crochet: p.crochet })) },
+  'grue:auto': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 28, hauteur: 20, contreFleche: 6, mat: 1.2, automontante: true, crochet: p.crochet })) },
   'grue:mobile': { creer: avecCouleur(grueMobile) },
 };
 // Grues d'après fiche (Liebherr, Condecta…) : même grue à tour, avec la flèche et la hauteur de la pose
-for (const id of ['liebherr-172-ecb', 'condecta-euro-4513', 'liebherr-81k1']) MODELES_3D[`grue:fiche:${id}`] = { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: Number(p.hauteur) || 30, contreFleche: id === 'liebherr-81k1' ? 6 : 13.4, automontante: id === 'liebherr-81k1' })) };
+for (const id of ['liebherr-172-ecb', 'condecta-euro-4513', 'liebherr-81k1']) MODELES_3D[`grue:fiche:${id}`] = { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: Number(p.hauteur) || 30, contreFleche: id === 'liebherr-81k1' ? 6 : 13.4, automontante: id === 'liebherr-81k1', crochet: p.crochet })) };

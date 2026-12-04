@@ -30,8 +30,8 @@
     </queries>
 
     <application
-        android:icon="@mipmap/ic_lanceur"
-        android:label="@string/nom_appli"
+        android:icon="${iconeAppli}"
+        android:label="${nomAppli}"
         android:theme="@style/Theme.Topo">
 
         <!-- configChanges : la page n'est pas rechargée quand on tourne le téléphone. -->
@@ -49,7 +49,7 @@
         <!-- « Envoyer » un fichier exporté : lecture seule, donnée à l'appli choisie (voir FichiersPartages). -->
         <provider
             android:name=".FichiersPartages"
-            android:authorities="ch.apptopo.partage"
+            android:authorities="${applicationId}.partage"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

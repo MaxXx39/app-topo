@@ -5,6 +5,8 @@
 // Tout en m. Résultat : { longueur, zMin, zMax, batiments, grues, niveaux }.
 import { reglagesGrue, niveauxGrue, boutDeFleche, porteeMax } from './grue-fiche.js';
 import { profilSurface } from './coupe.js';
+import { altitudeSurSurface } from './implantation.js';
+import { niveauxBatiment } from './niveaux-batiment.js';
 import { modeleDe } from './grue-modele.js';
 
 const RAD = Math.PI / 180;
@@ -168,11 +170,15 @@ export function coupeChantier(plan, ligne, surfaces = []) {
   const batiments = [];
   const grues = [];
   const zs = [];
+  // Surface de référence des bâtiments « posés sur la surface » : le 1er terrain montré, sinon la 1re surface.
+  const terrains = [...surfaces.filter((s) => s.type !== 'plateforme'), ...surfaces.filter((s) => s.type === 'plateforme')];
+  const sol = (e, n) => { for (const s of terrains) { const z = altitudeSurSurface(s.triangles ?? [], e, n); if (Number.isFinite(z)) return z; } return null; };
   for (const o of plan?.objets ?? []) {
-    if (o.type === 'zone' && o.categorie === 'batiment' && Number.isFinite(Number(o.zBas)) && Number.isFinite(Number(o.zHaut)) && o.zBas !== '' && o.zHaut !== '' && o.points?.length >= 3) {
+    const nv = o.type === 'zone' && o.categorie === 'batiment' ? niveauxBatiment(o, sol) : null; // 0.386.0 : Z tapés ou posé sur la surface + hauteur
+    if (nv) {
       for (const [s0, s1] of traverseePolygone(a, b, o.points)) {
-        batiments.push({ id: o.id, s0, s1, zBas: Number(o.zBas), zHaut: Number(o.zHaut), nom: o.etiquette || 'Bâtiment' });
-        zs.push(Number(o.zBas), Number(o.zHaut));
+        batiments.push({ id: o.id, s0, s1, zBas: nv.zBas, zHaut: nv.zHaut, nom: o.etiquette || 'Bâtiment' });
+        zs.push(nv.zBas, nv.zHaut);
       }
     } else if (o.type === 'grue' && o.modele === 'fiche') {
       const gr = formesGrue(o, a, u);

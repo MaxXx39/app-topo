@@ -2,6 +2,7 @@
 // Feuille A4 / A3 / A1 paysage ou portrait, plan à l'échelle du plan de chantier (plan.echelle), cartouche avec logo,
 // légende automatique (genres et symboles utilisés), nord, barre d'échelle ; une page par phase ou toutes sur une page.
 // Unités : mm de papier (origine en haut à gauche de la feuille, y vers le bas).
+import { couleursEntreprise } from './entreprise.js';
 import { libellePhase } from './phases-chantier.js';
 import { modeleDe } from './grue-modele.js';
 import { detailsDe } from './details-feuille.js';
@@ -20,6 +21,7 @@ const couleurDe = (v, defaut) => (/^#[0-9a-f]{6}$/i.test(String(v ?? '')) ? v : 
 export function reglagesElements(f = {}) {
   return {
     cartoucheActif: f.cartoucheActif !== false,
+    cartoucheA4: Boolean(f.cartoucheA4), // 0.409.0 (demande n° 44) : sur A2 / A1 / A0, cartouche gardé à la taille d'un A4
     nordStyle: STYLES_NORD.some(([c]) => c === f.nordStyle) ? f.nordStyle : 'boussole', nordTaille: borne(f.nordTaille, 50, 250, 100), nordCouleur: couleurDe(f.nordCouleur, '#1b2b36'),
     barreStyle: STYLES_BARRE.some(([c]) => c === f.barreStyle) ? f.barreStyle : 'alternee', barreTaille: borne(f.barreTaille, 50, 250, 100), barreLongueur: borne(f.barreLongueur, 0, 5000, 0), barreCouleur: couleurDe(f.barreCouleur, '#1b2b36'),
     barreFond: f.barreFond !== false, legendeTaille: borne(f.legendeTaille, 60, 200, 100), legendeColonnes: COLONNES_LEGENDE.some(([c]) => c === f.legendeColonnes) ? f.legendeColonnes : 'auto',
@@ -33,7 +35,7 @@ export function reglagesFeuille(plan) {
     ...reglagesElements(f),
     format: f.format ?? 'a3', orientation: f.orientation ?? 'paysage', pages: f.pages ?? 'une', phase: f.phase ?? '',
     centre: f.centre ?? null, legende: f.legende !== false, nord: f.nord !== false, barre: f.barre !== false,
-    cartouchePerso: cartouchePersoDe(f.cartouchePerso), texteCartouche: texteCartoucheDe(f.texteCartouche), titrePage: titrePageDe(f.titrePage), logos: listeLogos(f), plans: f.plans ?? null, situation: situationDe(f.situation), planning: Boolean(f.planning), coupe: Boolean(f.coupe), indice: f.indice ?? 'A', auteur: f.auteur ?? '', date: f.date ?? '', titre: f.titre ?? '', chantier: f.chantier ?? '', cartouche: ['bd', 'bg', 'hd', 'hg'].includes(f.cartouche) ? f.cartouche : 'bd', positions: f.positions ?? {}, rotation: rotationDeFeuille(f.rotation), details: detailsDe(f), logo: f.logo ?? 'perrin',
+    cartouchePerso: cartouchePersoDe(f.cartouchePerso), texteCartouche: texteCartoucheDe(f.texteCartouche), titrePage: titrePageDe(f.titrePage), logos: listeLogos(f), plans: f.plans ?? null, situation: situationDe(f.situation), planning: Boolean(f.planning), coupe: Boolean(f.coupe), indice: f.indice ?? 'A', auteur: f.auteur ?? '', date: f.date ?? '', titre: f.titre ?? '', chantier: f.chantier ?? '', cartouche: ['bd', 'bg', 'hd', 'hg'].includes(f.cartouche) ? f.cartouche : 'bd', positions: f.positions ?? {}, rotation: rotationDeFeuille(f.rotation), details: detailsDe(f), logo: f.logo ?? 'defaut',
   };
 }
 
@@ -79,6 +81,15 @@ export function texteCartoucheDe(f) {
   };
 }
 
+/** Taille A4 des éléments (A3 = 1) : 297 / 420. */
+export const K_A4 = 297 / 420;
+
+/**
+ * Taille du cartouche (0.409.0, demande n° 44) : k = taille des éléments de la feuille (A3 = 1). Avec « taille A4 » coché,
+ * le cartouche (et son texte au-dessus) ne grandit pas sur les grandes feuilles : il garde la taille qu'il a sur un A4.
+ */
+export const tailleCartouche = (k, a4 = false) => (a4 ? Math.min(k, K_A4) : k);
+
 /** Hauteur (mm) du cadre du texte posé au-dessus du cartouche ; 0 s'il n'y a pas de texte. k : taille des éléments (A3 = 1). */
 export function hauteurTexteCartouche(tc, k) {
   if (!tc || !String(tc.texte ?? '').trim()) return 0;
@@ -89,7 +100,7 @@ export function hauteurTexteCartouche(tc, k) {
 /** Logos du cartouche, dans l'ordre : le réglage « logos » s'il existe, sinon l'ancien réglage « logo » (aucun = liste vide). 4 au plus. */
 export function listeLogos(f) {
   if (Array.isArray(f?.logos)) return f.logos.filter((x) => typeof x === 'string' && x).slice(0, 4);
-  const l = f?.logo ?? 'perrin';
+  const l = f?.logo ?? 'defaut'; // 0.406.0 : le logo par défaut du fichier entreprise (avant : Perrin)
   return l === 'aucun' ? [] : [l];
 }
 
@@ -108,7 +119,7 @@ export function titrePageDe(f) {
     style: STYLES_TITRE.some(([c]) => c === t.style) ? t.style : 'bandeau',
     taille: Number.isFinite(taille) && taille > 0 ? Math.min(40, Math.max(8, taille)) : 16,
     couleur: couleur(t.couleur, '#1b2b36'),
-    couleurFond: couleur(t.couleurFond, '#f5c518'),
+    couleurFond: couleur(t.couleurFond, couleursEntreprise().pdf), // 0.406.0 : couleur du fichier entreprise (avant : jaune Perrin)
     alignement: ALIGNEMENTS_TITRE.some(([c]) => c === t.alignement) ? t.alignement : 'c',
     elements: Array.isArray(t.elements) ? ELEMENTS_TITRE.map(([c]) => c).filter((c) => t.elements.includes(c)) : ['nom', 'phase'],
     texteLibre: String(t.texteLibre ?? '').slice(0, 120),
@@ -217,19 +228,21 @@ export function miseEnPageFeuille(format = 'a3', orientation = 'paysage', lignes
   const ht = hauteurTitrePage(opts.titrePage, k); // 0.363.0 : le titre prend une bande en haut ; le cadre du plan commence dessous
   const cadre = { x: marge, y: marge + ht, l: page.largeur - 2 * marge, h: page.hauteur - 2 * marge - ht };
   const titrePage = ht ? { x: marge, y: marge, l: cadre.l, h: ht } : null;
-  const lc = Math.min(cadre.l * 0.45, 135 * k);
-  const hc = cartoucheActif ? 36 * k : 0; // sans cartouche : la légende prend sa place
+  const kc = tailleCartouche(k, opts.cartoucheA4);
+  const lc = Math.min(cadre.l * 0.45, 135 * kc);
+  const hc = cartoucheActif ? 36 * kc : 0; // sans cartouche : la légende prend sa place
   const enBas = coin.startsWith('b');
   const aDroite = coin.endsWith('d');
   const cartouche = { x: aDroite ? cadre.x + cadre.l - lc : cadre.x, y: enBas ? cadre.y + cadre.h - hc : cadre.y, l: lc, h: hc };
   const ligne = 6 * k * (legendeTaille / 100); // hauteur d'une ligne de la légende
   const colonnes = legendeColonnes === '1' ? 1 : legendeColonnes === '2' ? 2 : lignesLegende > 8 ? 2 : 1;
   const nLignes = Math.ceil(lignesLegende / colonnes);
-  const hl = lignesLegende ? Math.min(cadre.h - hc - hauteurTexteCartouche(opts.texteCartouche, k) - 10 * k, 9 * k + nLignes * ligne) : 0;
+  const hl = lignesLegende ? Math.min(cadre.h - hc - hauteurTexteCartouche(opts.texteCartouche, kc) - 10 * k, 9 * k + nLignes * ligne) : 0;
   // 0.362.0 : texte posé contre le cartouche, du côté du plan (au-dessus si le cartouche est en bas) ; la légende se place derrière lui
-  const ex = cartoucheActif ? hauteurTexteCartouche(opts.texteCartouche, k) : 0;
+  const ex = cartoucheActif ? hauteurTexteCartouche(opts.texteCartouche, kc) : 0;
   const texteCartouche = ex ? { x: cartouche.x, y: enBas ? cartouche.y - ex : cartouche.y + hc, l: lc, h: ex } : null;
-  const legende = { x: cartouche.x, y: enBas ? cartouche.y - ex - hl : cartouche.y + hc + ex, l: lc, h: hl, ligne, colonnes };
+  const ll = Math.min(cadre.l * 0.45, 135 * k); // la légende garde la taille de la feuille (même avec un cartouche A4)
+  const legende = { x: aDroite ? cadre.x + cadre.l - ll : cadre.x, y: enBas ? cartouche.y - ex - hl : cartouche.y + hc + ex, l: ll, h: hl, ligne, colonnes };
   const maxBarre = Math.min(70 * k, cadre.l * 0.25);
   // Planning des phases (0.294.1) : dans la rangée du cartouche, à côté de lui (après la barre d'échelle si elle est en bas).
   const reserve = enBas ? maxBarre + 21 * k : 6 * k; // la barre d'échelle (bas gauche) reste devant lui
@@ -295,7 +308,7 @@ export function miseEnPageFeuille(format = 'a3', orientation = 'paysage', lignes
   const nord = boites.nord ? { x: boites.nord.x + 0.85 * tNord, y: boites.nord.y + 1.25 * tNord, t: tNord } : { x: cadre.x + 11 * k, y: cadre.y + 17 * k, t: tNord };
   const barre = boites.barre ? { x: boites.barre.x + 2 * k, y: boites.barre.y + 6 * k * (barreTaille / 100), max: maxBarre } : { x: cadre.x + 6 * k, y: cadre.y + cadre.h - 8 * k, max: maxBarre };
   return {
-    page, k, cadre, titrePage, cartouche, texteCartouche, legende, nord, barre, planning, situation: boites.situation ?? null,
+    page, k, kc, cadre, titrePage, cartouche, texteCartouche, legende, nord, barre, planning, situation: boites.situation ?? null,
     // Boîtes (mm) de ce qu'on peut glisser sur la feuille, pour le toucher et les accroches.
     boites: { nord: boites.nord ?? null, barre: boites.barre ?? null, situation: boites.situation ?? null, ...Object.fromEntries(nomsDetails.map((n) => [n, boites[n]])) }, fixes: occupes,
   };
@@ -368,7 +381,7 @@ export function elementsLegende(objets, nomSymbole = (c) => String(c).replace(/^
     if (!vus.has(cle)) vus.set(cle, { cle, nom, type, exemple, rang });
   };
   for (const o of objets) {
-    if (o.type === 'zone') ajouter(`zone:${o.categorie}:${o.materiau ?? ''}:${o.couleur ?? ''}`, o.materiau ? `Stock : ${materiauTas(o.materiau)?.nom ?? o.materiau}` : categorieZone(o.categorie).nom, 'zone', o, 0);
+    if (o.type === 'zone') ajouter(`zone:${o.categorie}:${o.materiau ?? ''}:${o.couleur ?? ''}`, o.materiau ? `${o.tasH ? 'Stock : ' : ''}${materiauTas(o.materiau)?.nom ?? o.materiau}` : categorieZone(o.categorie).nom, 'zone', o, 0);
     else if (o.type === 'ligne') ajouter(`ligne:${styleLigne(o.style).cle}:${o.couleur ?? ''}`, styleLigne(o.style).nom.replace(/\s+[<>].*$/, ''), 'ligne', o, 1);
     else if (o.type === 'piste') ajouter('piste', 'Piste de chantier', 'piste', o, 2);
     else if (o.type === 'fleche') ajouter(`fleche:${o.couleur ?? ''}`, 'Sens de circulation', 'fleche', o, 2);
@@ -423,7 +436,7 @@ export function barreDeLaFeuille(echelle, maxMm, longueurM = 0) {
 }
 
 /** Options de mise en page tirées des réglages de la feuille (une seule source pour l'écran et le PDF). */
-export const optionsMiseEnPage = (r) => ({ coin: r.cartouche, positions: r.positions, situation: r.situation, details: r.details, cartoucheActif: r.cartoucheActif, texteCartouche: r.texteCartouche, titrePage: r.titrePage, nordTaille: r.nordTaille, barreTaille: r.barreTaille, legendeTaille: r.legendeTaille, legendeColonnes: r.legendeColonnes });
+export const optionsMiseEnPage = (r) => ({ coin: r.cartouche, positions: r.positions, situation: r.situation, details: r.details, cartoucheActif: r.cartoucheActif, cartoucheA4: r.cartoucheA4, texteCartouche: r.texteCartouche, titrePage: r.titrePage, nordTaille: r.nordTaille, barreTaille: r.barreTaille, legendeTaille: r.legendeTaille, legendeColonnes: r.legendeColonnes });
 
 /**
  * Textes du cartouche (mm de papier, y vers le bas ; taille en points) : affaire, titre du plan, phase, échelle, format,

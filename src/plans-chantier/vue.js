@@ -5,7 +5,7 @@
 // glisser l'objet choisi = le déplacer (si glisserObjet le permet).
 import { dessinerPlansDxf, surImageChargee } from '../plan/dxf-canvas.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
-import { objetsVisibles, couleurObjet, bornesObjets, metresParMm, pointsDe, estPose, bordsDesTriangles, milieuxDesCotes, poigneesDe, poigneeDecalageCote, poigneesArcs, pointsDansArcs, etiquettePresente, ancreEtiquette } from '../topo/plan-chantier.js';
+import { objetsVisibles, couleurObjet, bornesObjets, metresParMm, pointsDe, estPose, bordsDesTriangles, milieuxDesCotes, poigneesDe, poigneeDecalageCote, poigneesArcs, poigneesEtirerRectangle, pointsDansArcs, etiquettePresente, ancreEtiquette } from '../topo/plan-chantier.js';
 import { dessinerObjet, dessinerObjets, symboleDeLObjet } from './dessin.js';
 import { coinsSymbole, poigneeRotation } from '../topo/symboles.js';
 import { pointsDePrise } from '../topo/prise-bloc.js';
@@ -28,8 +28,8 @@ const ORANGE = '#ea580c';
  */
 export function creerVueChantier(conteneur, options) {
   const {
-    plans, points, planChantier, choisi, multi = () => [], groupe = () => null, survol = () => null, surbrillance = () => null, saisie, selection = () => [], accrocher = () => null, clic = () => {}, double = () => {}, bouge = () => {}, glisserObjet = null,
-    bibliotheque = () => [], surfaces = () => [], apercu = () => null, etatFond = () => {},
+    plans, points, planChantier, choisi, multi = () => [], groupe = () => null, survol = () => null, surbrillance = () => null, limitesChoisies = () => [], saisie, selection = () => [], accrocher = () => null, clic = () => {}, double = () => {}, bouge = () => {}, glisserObjet = null,
+    bibliotheque = () => [], surfaces = () => [], apercu = () => null, fantomes = () => [], etatFond = () => {},
   } = options;
   conteneur.classList.add('toile-chantier');
   const photo = document.createElement('canvas'); // 0.289.0 : fond swisstopo (photo pâlie, cadastre)
@@ -203,6 +203,19 @@ export function creerVueChantier(conteneur, options) {
         ctx.stroke();
         ctx.restore();
       }
+      // 0.399.0 : Ajuster : traits des plans (DXF, blocs) choisis comme limites, en orange
+      const limites = limitesChoisies();
+      if (limites.length) {
+        ctx.save();
+        ctx.strokeStyle = ORANGE;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        for (const l of limites) l.forEach(([e, n], i) => { const q = versEcran(e, n, vue); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
+        ctx.stroke();
+        ctx.restore();
+      }
       for (const id of multi()) { // plusieurs éléments choisis (Ctrl + clic)
         const autre = visibles.find((o) => o.id === id);
         if (autre) dessinerChoix(ctx, autre);
@@ -212,6 +225,13 @@ export function creerVueChantier(conteneur, options) {
       if (fantome) {
         ctx.globalAlpha = 0.6;
         dessinerObjet(d, { ...fantome, point: curseur, phase: pc.phaseActive });
+        ctx.globalAlpha = 1;
+      }
+      // 0.402.0 (demande n° 38) : « Copier » : les copies suivent la souris, transparentes, avant le clic
+      const copies = curseur ? fantomes(curseur) : [];
+      if (copies.length) {
+        ctx.globalAlpha = 0.55;
+        for (const o of copies) dessinerObjet(d, o);
         ctx.globalAlpha = 1;
       }
     }
@@ -427,6 +447,24 @@ export function creerVueChantier(conteneur, options) {
       ctx.lineTo(q.x, q.y + 3);
       ctx.strokeStyle = ORANGE;
       ctx.stroke();
+    }
+    // 0.393.0 : poignée aux 3/4 de chaque côté d'un rectangle (petite barre en travers du côté) : la glisser = étirer par ce côté.
+    for (const { index, point } of poigneesEtirerRectangle(o)) {
+      const a = ecran(o.points[index]);
+      const b = ecran(o.points[(index + 1) % 4]);
+      const l = Math.hypot(b.x - a.x, b.y - a.y);
+      if (l < 70) continue; // côté trop court à l'écran (même seuil que le clic : 7 × 10 px)
+      const q = ecran(point);
+      const ux = (b.x - a.x) / l;
+      const uy = (b.y - a.y) / l;
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      ctx.rotate(Math.atan2(uy, ux));
+      ctx.beginPath();
+      ctx.roundRect(-3.5, -8, 7, 16, 3.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
     poigneeEtiquette(ctx, o); // 0.320.5 : poignée du texte de la zone (surface, tas, texte)
     // 0.299.0 : petit « + » au milieu de chaque côté (ligne, zone, flèche, piste) : clic ou glisser = ajouter un point.

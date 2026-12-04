@@ -103,3 +103,76 @@ export function couperPolyligne(points, t) {
   const fin = [c, ...points.slice(coupe.i + 1)].filter((p, k, l) => k === 0 || distance(p, l[k - 1]) > 1e-6).map((p) => [...p]);
   return debut.length >= 2 && fin.length >= 2 ? [debut, fin] : null;
 }
+
+/** Paramètre k du point de la droite AB sur AB (0 = A, 1 = B), pour savoir si une coupe tombe sur la limite elle-même. */
+function surLeSegment(point, a, b) {
+  const u = [b[0] - a[0], b[1] - a[1]];
+  const l2 = u[0] * u[0] + u[1] * u[1];
+  if (l2 < EPS) return false;
+  const k = ((point[0] - a[0]) * u[0] + (point[1] - a[1]) * u[1]) / l2;
+  return k >= -1e-9 && k <= 1 + 1e-9;
+}
+
+/** Morceau de la ligne entre les abscisses s0 et s1 (m, le long de la ligne depuis le 1er point). */
+function morceauEntre(points, s0, s1) {
+  const res = [];
+  let cumul = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    const l = distance(a, b);
+    const debut = cumul;
+    const finSeg = cumul + l;
+    const point = (s) => pt([a[0] + ((b[0] - a[0]) * (s - debut)) / (l || 1), a[1] + ((b[1] - a[1]) * (s - debut)) / (l || 1)]);
+    if (finSeg >= s0 - 1e-9 && debut <= s1 + 1e-9) {
+      if (!res.length) res.push(point(Math.max(s0, debut)));
+      if (finSeg < s1 - 1e-9) res.push([...b]);
+      else { res.push(point(s1)); break; }
+    }
+    cumul = finSeg;
+  }
+  const propres = res.filter((p, k) => k === 0 || distance(p, res[k - 1]) > 1e-6);
+  return propres.length >= 2 ? propres : null;
+}
+
+/**
+ * Ajuster comme AutoCAD (0.399.0, demande du 02.12 : « d'abord la limite, puis la ligne à couper ») : limites = lignes
+ * choisies d'abord ([[e, n], …] chacune) ; t = le clic sur la ligne à couper, SUR LE MORCEAU À ENLEVER. La ligne est coupée
+ * aux limites qui l'entourent le plus près du clic : le morceau entre elles part (une limite de chaque côté = la ligne devient
+ * 2 morceaux ; d'un seul côté = le bout part). Une limite qui ne touche pas la ligne compte par son prolongement (droite),
+ * seulement si aucune limite ne la touche vraiment. Renvoie [morceau] ou [morceau, morceau], ou null (rien à couper).
+ */
+export function ajusterAuxLimites(points, t, limites) {
+  if (!Array.isArray(points) || points.length < 2) return null;
+  const coupes = { vraies: [], droites: [] }; // abscisses le long de la ligne
+  let cumul = 0;
+  let clic = { s: 0, d: Infinity };
+  for (let i = 0; i < points.length - 1; i++) {
+    const p = points[i];
+    const q = points[i + 1];
+    const l = distance(p, q);
+    const pd = pied(p, q, t);
+    if (pd.d < clic.d) clic = { s: cumul + pd.u * l, d: pd.d };
+    for (const lim of limites ?? []) {
+      for (let k = 0; k + 1 < (lim?.length ?? 0); k++) {
+        const c = coupeSegment(p, q, lim[k], lim[k + 1]);
+        if (c) (surLeSegment(c.point, lim[k], lim[k + 1]) ? coupes.vraies : coupes.droites).push(cumul + c.u * l);
+      }
+    }
+    cumul += l;
+  }
+  const total = cumul;
+  const essayer = (liste) => {
+    // Les coupes aux 2 bouts de la ligne ne coupent rien.
+    const s = liste.filter((x) => x > 1e-6 && x < total - 1e-6);
+    const avant = Math.max(-Infinity, ...s.filter((x) => x < clic.s - 1e-9));
+    const apres = Math.min(Infinity, ...s.filter((x) => x > clic.s + 1e-9));
+    if (!Number.isFinite(avant) && !Number.isFinite(apres)) return null;
+    const morceaux = [];
+    if (Number.isFinite(avant)) morceaux.push(morceauEntre(points, 0, avant));
+    if (Number.isFinite(apres)) morceaux.push(morceauEntre(points, apres, total));
+    const gardes = morceaux.filter(Boolean);
+    return gardes.length ? gardes : null;
+  };
+  return essayer(coupes.vraies) ?? essayer(coupes.droites);
+}

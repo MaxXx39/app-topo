@@ -28,7 +28,7 @@ import { creerXlsx } from '../recap/xlsx.js';
 import { reunirJournaux } from './comparaison.js';
 import { lireJournal } from '../recap/journal.js';
 import { appareil as appareilDuJournal } from '../partage/memoire.js';
-import { htmlUtilisateurs, gesteUtilisateurs, nomsUtilisateurs } from './utilisateurs.js';
+import { htmlUtilisateurs, gesteUtilisateurs, nomsUtilisateurs, definirProjetsDrive } from './utilisateurs.js';
 
 const PAGES = [['planning', 'Planning'], ['parc', 'Parc'], ['chantiers', 'Chantiers'], ['categories', 'Catégories'], ['utilisateurs', 'Utilisateurs'], ['sauvegarde', 'Sauvegarde']];
 const TAILLE_MAX_FICHIER = 5 * 1024 * 1024; // limite d'un envoi sur Drive
@@ -70,7 +70,8 @@ function listeDeroulante(nom, titre, valeurs, courante, article) {
  * nomsProjets() : noms des projets connus (appareil et Drive), pour relier chantiers et projets ;
  * quandRetour() : après « ← » ; message(texte, durée, options) : message en haut de l'écran.
  */
-export async function ouvrirMateriel({ materiel = null, nomsProjets = async () => [], quandRetour = null, message = () => {}, enregistrer = null }) {
+export async function ouvrirMateriel({ materiel = null, nomsProjets = async () => [], projetsDrive = null, quandRetour = null, message = () => {}, enregistrer = null }) {
+  definirProjetsDrive(projetsDrive); // 0.398.0 : projets du Drive dans « Projets visibles » des utilisateurs
   const page = document.createElement('dialog');
   page.className = 'page-materiel';
   habillerPage(page, { couleur: '#15803d', titre: 'Matériel' });

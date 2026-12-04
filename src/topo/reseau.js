@@ -19,6 +19,64 @@ export function couleurDuType(type) {
   return TYPES_RESEAU.find((t) => t.cle === type)?.couleur ?? '#64748b';
 }
 
+/**
+ * Couleur d'un réseau (0.414.0, demande n° 66) : celle gardée avec lui (type créé par l'utilisateur), sinon celle de son type.
+ */
+export function couleurDuReseau(reseau) {
+  return reseau?.couleur || couleurDuType(reseau?.type);
+}
+
+/** Types proposés : ceux de départ, puis ceux créés dans le projet ([{ cle, couleur }], noms en double ignorés). */
+export function typesDuProjet(autres = []) {
+  const vus = new Set(TYPES_RESEAU.map((t) => t.cle.toLowerCase()));
+  const res = [...TYPES_RESEAU];
+  for (const t of autres ?? []) {
+    const cle = String(t?.cle ?? '').trim();
+    if (!cle || vus.has(cle.toLowerCase())) continue;
+    vus.add(cle.toLowerCase());
+    res.push({ cle, couleur: t.couleur || '#64748b', ajoute: true });
+  }
+  return res;
+}
+
+/**
+ * Diamètre extérieur (m) du segment n° i (du sommet i au sommet i + 1) (0.414.0, demande n° 66) : celui tapé pour ce
+ * tronçon (gardé sur le sommet d'arrivée, comme la pente), sinon celui du réseau.
+ */
+export function diametreDuSegment(reseau, i) {
+  const d = reseau.sommets[i + 1]?.diametre;
+  return typeof d === 'number' && d > 0 ? d : reseau.diametre;
+}
+
+/** Diamètre (m) au sommet k : celui du segment qui y arrive (le 1er sommet : celui du 1er segment). */
+export function diametreAuSommet(reseau, k) {
+  return diametreDuSegment(reseau, Math.max(0, k - 1));
+}
+
+/** Diamètre (m) à "abscisse" m du début (le segment où l'on est). */
+export function diametreALAbscisse(reseau, abscisse) {
+  let cumul = 0;
+  for (let i = 0; i + 1 < reseau.sommets.length; i++) {
+    const [a, b] = [reseau.sommets[i], reseau.sommets[i + 1]];
+    cumul += Math.hypot(b.est - a.est, b.nord - a.nord);
+    if (abscisse <= cumul + 1e-9) return diametreDuSegment(reseau, i);
+  }
+  return diametreDuSegment(reseau, Math.max(0, reseau.sommets.length - 2));
+}
+
+/** Vrai si tous les tronçons n'ont pas le même diamètre. */
+export function diametresVariables(reseau) {
+  const liste = reseau.sommets.slice(1).map((_, i) => diametreDuSegment(reseau, i));
+  return liste.some((d) => Math.abs(d - liste[0]) > 1e-9);
+}
+
+/** Abscisse (m depuis le début) de chaque sommet du réseau. */
+export function abscissesDesSommets(reseau) {
+  const res = [0];
+  for (let k = 1; k < reseau.sommets.length; k++) res.push(res[k - 1] + Math.hypot(reseau.sommets[k].est - reseau.sommets[k - 1].est, reseau.sommets[k].nord - reseau.sommets[k - 1].nord));
+  return res;
+}
+
 const nombreOk = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /**
@@ -47,6 +105,8 @@ export function erreurReseau(reseau) {
   const sansFe = reseau.sommets.findIndex((s) => !nombreOk(s.fe));
   if (sansFe >= 0) return `Le fil d'eau du point ${sansFe + 1} manque.`;
   if (longueurPolyligne(reseau.sommets) === 0) return 'Les points sont tous au même endroit.';
+  const mauvaisDiametre = reseau.sommets.findIndex((s) => s.diametre != null && !(nombreOk(s.diametre) && s.diametre > 0));
+  if (mauvaisDiametre >= 0) return `Le diamètre du tronçon ${mauvaisDiametre} → ${mauvaisDiametre + 1} doit être plus grand que 0.`;
   const t = reseau.tranchee;
   if (t) {
     if (!nombreOk(t.hauteur) || t.hauteur < 0) return 'Tranchée : la hauteur sous le fil d\'eau doit être 0 ou plus.';
@@ -107,14 +167,14 @@ export function coupeEnTravers(reseaux, reseauId, abscisse, demiLargeur = 4) {
   const tuyaux = [];
   for (const r of reseaux) {
     if (r.id === choisi.id) {
-      tuyaux.push({ reseau: r, x: demiLargeur, fe: feALAbscisse(r, abscisse) ?? r.sommets[0].fe });
+      tuyaux.push({ reseau: r, x: demiLargeur, fe: feALAbscisse(r, abscisse) ?? r.sommets[0].fe, diametre: diametreALAbscisse(r, abscisse) });
       continue;
     }
     for (let i = 0; i + 1 < r.sommets.length; i++) {
       const croise = croisementSegments(debut, fin, r.sommets[i], r.sommets[i + 1]);
       if (!croise) continue;
       const fe = r.sommets[i].fe + (r.sommets[i + 1].fe - r.sommets[i].fe) * croise.u;
-      tuyaux.push({ reseau: r, x: croise.t * 2 * demiLargeur, fe });
+      tuyaux.push({ reseau: r, x: croise.t * 2 * demiLargeur, fe, diametre: diametreDuSegment(r, i) });
     }
   }
   return { debut, fin, centre: pied, demiLargeur, tuyaux };
@@ -184,7 +244,7 @@ export function croisementsSurAxe(reseaux, reseauId) {
       for (let j = 0; j + 1 < autre.sommets.length; j++) {
         const croise = croisementSegments(a, b, autre.sommets[j], autre.sommets[j + 1]);
         if (!croise) continue;
-        liste.push({ reseau: autre, d: cumul + croise.t * l, fe: autre.sommets[j].fe + (autre.sommets[j + 1].fe - autre.sommets[j].fe) * croise.u });
+        liste.push({ reseau: autre, d: cumul + croise.t * l, fe: autre.sommets[j].fe + (autre.sommets[j + 1].fe - autre.sommets[j].fe) * croise.u, diametre: diametreDuSegment(autre, j) });
       }
       cumul += l;
     }
@@ -214,7 +274,7 @@ export function tuyauxSurCoupe(reseaux, debut, fin, terrainEn = null) {
       const forme = r.tranchee
         ? formeTranchee(x, fe, r.tranchee, terrainEn).map((p) => ({ x: x + (p.x - x) * etirement, z: p.z }))
         : null;
-      liste.push({ reseau: r, x, fe, etirement, forme });
+      liste.push({ reseau: r, x, fe, etirement, forme, diametre: diametreDuSegment(r, i) });
     }
   }
   return liste.sort((p, q) => p.x - q.x);
@@ -232,14 +292,14 @@ export const ALTITUDES_RESEAU = [['fe', 'Fil d\'eau'], ['dessus', 'Dessus du tuy
 export function ligneAImplanterDuReseau(reseau, cible = 'axe', altitude = 'fe') {
   const t = reseau.tranchee;
   if ((cible !== 'axe' || altitude === 'fond') && !t) return null;
-  const z = { fe: (s) => s.fe, dessus: (s) => s.fe + reseau.diametre, fond: (s) => s.fe - t.hauteur }[altitude];
+  const z = { fe: (s) => s.fe, dessus: (s, k) => s.fe + diametreAuSommet(reseau, k), fond: (s) => s.fe - t.hauteur }[altitude];
   if (!z) return null;
   const decalage = cible === 'bordG' ? -t.largeur / 2 : cible === 'bordD' ? t.largeur / 2 : 0;
   const quoi = { axe: 'axe', bordG: 'bord G du fond', bordD: 'bord D du fond' }[cible];
   const lib = { fe: 'FE', dessus: 'dessus', fond: 'fond' }[altitude];
   return {
     nom: `${reseau.nom} · ${quoi} · ${lib}`,
-    sommets: reseau.sommets.map((s) => ({ est: s.est, nord: s.nord, altitude: z(s) })),
+    sommets: reseau.sommets.map((s, k) => ({ est: s.est, nord: s.nord, altitude: z(s, k) })),
     decalage,
   };
 }
@@ -373,4 +433,28 @@ export function nomProposeReseau(type, nomsPris, deja = 0) {
     }
     n++;
   }
+}
+
+/**
+ * Coupe en travers à l'endroit touché sur le plan (0.414.0, demande n° 66 : « voir la coupe n'importe où ») :
+ * le réseau le plus proche du doigt (à moins de "tolerance" m), sinon le réseau choisi ; l'abscisse est le pied de la
+ * perpendiculaire, ramené entre le début et la fin. Renvoie { reseauId, abscisse } ou null s'il n'y a pas de réseau.
+ */
+export function coupeAuToucher(reseaux, selectionId, position, tolerance) {
+  let meilleur = null;
+  for (const r of reseaux) {
+    if (!(r.sommets?.length >= 2)) continue;
+    const sur = positionSurLigne(position, r.sommets);
+    if (!sur) continue;
+    const L = longueurPolyligne(r.sommets);
+    const abscisse = Math.min(Math.max(sur.abscisse, 0), L);
+    const pied = pointALAbscisse(r.sommets, abscisse);
+    const distance = pied ? Math.hypot(position.est - pied.est, position.nord - pied.nord) : Infinity;
+    if (!meilleur || distance < meilleur.distance) meilleur = { reseauId: r.id, abscisse, distance };
+  }
+  if (meilleur && meilleur.distance <= tolerance) return { reseauId: meilleur.reseauId, abscisse: meilleur.abscisse };
+  const choisi = reseaux.find((r) => r.id === selectionId) ?? reseaux[0];
+  if (!choisi || !(choisi.sommets?.length >= 2)) return null;
+  const sur = positionSurLigne(position, choisi.sommets);
+  return sur ? { reseauId: choisi.id, abscisse: Math.min(Math.max(sur.abscisse, 0), longueurPolyligne(choisi.sommets)) } : null;
 }

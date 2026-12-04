@@ -194,8 +194,7 @@ describe('batiments : liste, maquette, DXF', () => {
     expect(dxf).toContain('400.000');
   });
 
-  it('nomDesBatiments : « Bâtiment Swisstopo 1 », puis le numéro libre suivant', () => {
-    expect(nomDesBatiments([])).toBe('Bâtiment Swisstopo 1');
-    expect(nomDesBatiments(['Bâtiment Swisstopo 1', 'Cadastre 1'])).toBe('Bâtiment Swisstopo 2');
+  it('nomDesBatiments : toujours « Bâtiments » (n° 59)', () => {
+    expect(nomDesBatiments()).toBe('Bâtiments');
   });
 });
