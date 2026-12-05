@@ -190,7 +190,7 @@ import { peutConvertirDwg } from './android/pont.js';
 import { recepteur2Disponible, ecouterRecepteur2, choisirRecepteur2, deconnecterRecepteur2, choisirModeCorrections2, lireReglagesCorrections2, demarrerCorrections2, arreterCorrections2 } from './android/pont.js';
 import { creerNavigation } from './navigation/bande.js';
 import { mesureRapide } from './topo/mesure-rapide.js';
-import { enregistrerMesure } from './topo/mesures-enregistrees.js';
+import { enregistrerMesure, prochainNomMesure, couleurProchaineMesure, COULEURS_MESURES } from './topo/mesures-enregistrees.js';
 import { gpsDeLaPhoto } from './import/exif-gps.js';
 import { positionPhotoMn95 } from './topo/position-photo.js';
 import { rangerMesureRapide } from './topo/mesure-rapide-levee.js';
@@ -797,7 +797,7 @@ function raisonBoutonGrise(cle) {
 const ACCROCHES_MESURE_EN_PLUS = {
   libre: ['Libre', 'Libre : l\'endroit touché, sans altitude', '<path d="M12 3v6M12 15v6M3 12h6M15 12h6" /><circle class="repere" cx="12" cy="12" r="2.5" />'],
   perpendiculaire: ['Perp.', 'Perpendiculaire (Expert) : touche une ligne, le point est le pied de la perpendiculaire depuis le dernier point', '<path d="M3 19h18M8 19V6" /><path d="M8 14h5v5" /><circle class="repere" cx="8" cy="5" r="2" />'],
-  gnss: ['GNSS', 'Lever au récepteur : « + Point GNSS » en bas', '<path d="M8.5 3.2a5 5 0 0 1 7 0" /><ellipse class="repere" cx="12" cy="9" rx="6" ry="2.6" /><path d="M6 9v1.4a6 2.6 0 0 0 12 0V9M12 13v9" />'],
+  gnss: ['GNSS', 'Lever au récepteur : « ＋ Point » en bas', '<path d="M8.5 3.2a5 5 0 0 1 7 0" /><ellipse class="repere" cx="12" cy="9" rx="6" ry="2.6" /><path d="M6 9v1.4a6 2.6 0 0 0 12 0V9M12 13v9" />'],
 };
 const accrochesMesure = () => [
   ...MODES_ACCROCHE.map((cle) => [cle, ...ACCROCHES[cle]]),
@@ -893,7 +893,7 @@ function ajouterPointMesure(point) {
 function toucherPourMesureRapide(position, tolerance) {
   const accroche = mesureRapideEtat.accroche;
   if (accroche === 'gnss') {
-    afficherMessage('Accroche GNSS : touche « + Point GNSS » en bas', 3000);
+    afficherMessage('Accroche GNSS : touche « ＋ Point » en bas', 3000);
     return;
   }
   // 0.214.0 : centre de 2 ou 3 points ; « ✓ Ajouter le centre » l'ajoute à la mesure.
@@ -999,7 +999,7 @@ function poigneesMesureRapide() {
 }
 
 /**
- * Bande du bas de la Mesure rapide (appli Android, accroche GNSS) : « + Point GNSS », prêt en RTK fixe
+ * Bande du bas de la Mesure rapide (appli Android, accroche GNSS) : « ＋ Point », prêt en RTK fixe
  * avec l'inclinaison prête (validé le 08.11 : seulement le fixe).
  */
 function mesureRapideBande() {
@@ -1008,14 +1008,17 @@ function mesureRapideBande() {
   const gnss = recepteurDisponible() && mesureRapideEtat.accroche === 'gnss';
   const pret = Boolean(etatRecepteur?.connecte && etatRecepteur.recu && etatRecepteur.position && etatRecepteur.qualite === 4 && etatRecepteur.inclinaisonPrete);
   // 0.171.0 : Retirer (nom du dernier point ; « Annuler » avant la 0.408.0), Tout effacer (« RAZ » avant la 0.408.0), Export (qui propose aussi d'enregistrer dans le levé), puis tout à droite
-  // « Enreg. (Vol −) » = le point GNSS.
+  // « ＋ Point (Vol −) » = le point GNSS. 0.435.0 (n° 103) : « Enreg. » (enregistrer la mesure, dès 2 points) est
+  // dans la bande ; son petit texte = le nom de la mesure enregistrée qu'on modifie.
+  const enCours = mesureRapideEtat.enCoursId ? (projet.mesuresRapides ?? []).find((m) => m.id === mesureRapideEtat.enCoursId) : null;
   const bouton = (cle, classe, titre, detail = '', desactive = false, court = null) => `<button type="button" class="bouton-bande-mesure ${classe}" data-nav="action" data-cle="${cle}" ${desactive ? 'disabled' : ''}>
       <span>${court ? `<span class="t-long">${echapper(titre)}</span><span class="t-court">${echapper(court)}</span>` : echapper(titre)}</span>${detail ? `<small>${echapper(detail)}</small>` : ''}</button>`;
   return `<div class="boutons-bande-mesure">
     ${bouton('mesure-annuler', 'annuler', '↶ Retirer', dernier ? (dernier.nom || `point ${n}`) : '', n === 0)}
     ${bouton('mesure-raz', 'raz', 'Tout effacer', '', n === 0)}
     ${bouton('mesure-export', 'export', 'Export', '', n === 0)}
-    ${gnss ? bouton('mesure-gnss', 'relais-mesure-gnss', (estDansAppliWindows() ? 'Enreg.' : 'Enreg. (Vol −)'), pret ? '' : causeCourteRefusGnss(etatRecepteur), !pret, 'Enreg.') : ''}
+    ${bouton('mesure-enreg', 'enreg-mesure', 'Enreg.', enCours ? enCours.nom : '', n < 2)}
+    ${gnss ? bouton('mesure-gnss', 'relais-mesure-gnss', (estDansAppliWindows() ? '＋ Point' : '＋ Point (Vol −)'), pret ? '' : causeCourteRefusGnss(etatRecepteur), !pret, '＋ Point') : ''}
   </div>`;
 }
 
@@ -1048,6 +1051,7 @@ function agirMesureRapide(cle) {
   if (cle === 'mesure-annuler') return annulerDernierPointMesure();
   if (cle === 'mesure-raz') return remettreMesureAZero();
   if (cle === 'mesure-export') return exporterMesureRapide();
+  if (cle === 'mesure-enreg') return enregistrerMesureDansProjet();
   if (cle !== 'mesure-gnss') return undefined;
   // 0.214.0 : point moyen d'une mesure de durée (déjà vérifié à chaque lecture), sinon la position en direct.
   const moyen = consommerPointMoyen();
@@ -1802,7 +1806,7 @@ document.querySelector('#mesure-rapide').addEventListener('click', (evenement) =
   } else if (action === 'page-mesure') {
     mesureRapideEtat.pages[bouton.dataset.tableau] += Number(bouton.dataset.sens);
     afficherMesureRapide();
-  } else if (action === 'enregistrer-mesure') enregistrerMesureDansProjet();
+  } else if (action === 'enregistrer-mesure') enregistrerMesureDansProjet(); // (ancien bouton du panneau, 0.435.0 : dans la bande)
   else if (action === 'ouvrir-mesure-enregistree') {
     mesureRapideEtat.ouverteId = mesureRapideEtat.ouverteId === bouton.dataset.id ? null : bouton.dataset.id;
     afficherMesureRapide();
@@ -1828,9 +1832,19 @@ document.querySelector('#mesure-rapide').addEventListener('change', (evenement) 
  * 0.416.0 (demande n° 77) : « Enreg. » : la mesure en cours va dans le projet (« Mesure N », ou remplace celle qu'on
  * modifie) ; elle se voit ensuite dans Mesure rapide (plan + liste) et dans Exporter. La mesure en cours est vidée.
  */
-function enregistrerMesureDansProjet() {
+async function enregistrerMesureDansProjet() {
   if (refuserEnLectureSeule()) return;
-  const r = enregistrerMesure(projet.mesuresRapides ?? [], { id: mesureRapideEtat.enCoursId, points: mesureRapideEtat.points, fermee: mesureRapideEtat.fermee });
+  if (mesureRapideEtat.points.length < 2) { afficherMessage('Mesure non enregistrée : il faut au moins 2 points', 3500); return; }
+  // 0.435.0 (n° 103) : une nouvelle mesure demande son nom et sa couleur (proposés : « Mesure N » et la couleur suivante) ;
+  // une mesure enregistrée qu'on a reprise (« ✎ Modifier ») garde les siens.
+  const liste = projet.mesuresRapides ?? [];
+  let choix = {};
+  if (!liste.some((m) => m.id === mesureRapideEtat.enCoursId)) {
+    const reponse = await demanderDossier({ titre: 'Enregistrer la mesure', nom: prochainNomMesure(liste), couleur: couleurProchaineMesure(liste), couleurs: COULEURS_MESURES, quoi: 'de la mesure' });
+    if (!reponse) return;
+    choix = { nom: reponse.nom, couleur: reponse.couleur };
+  }
+  const r = enregistrerMesure(projet.mesuresRapides ?? [], { id: mesureRapideEtat.enCoursId, points: mesureRapideEtat.points, fermee: mesureRapideEtat.fermee, ...choix });
   if (r.erreur) { afficherMessage(`Mesure non enregistrée : ${r.erreur}`, 3500); return; }
   projet.mesuresRapides = r.liste;
   modifie();
@@ -8051,7 +8065,7 @@ function mettreAJourToucheVolume() {
   const dansTerrain = document.body.dataset.onglet === 'terrain';
   const lever = dansTerrain && terrain.mode === 'lever' && Boolean(stockEnCours());
   const implanterAvecTouche = dansTerrain && ((enImplantationDePoint() && Boolean(implanter.cible)) || (enImplantationDeLigne() && Boolean(implanter.ligne)) || (enAutocontrole() && Boolean(autocontrole.cible)));
-  // 0.171.0 : Mesure rapide avec l'accroche GNSS : la touche prend le point (bouton « Enreg. (Vol −) » de la bande).
+  // 0.171.0 : Mesure rapide avec l'accroche GNSS : la touche prend le point (bouton « ＋ Point (Vol −) » de la bande).
   const mesureGnss = () => ongletContexte === 'mesure-rapide' && recepteurDisponible() && mesureRapideEtat.accroche === 'gnss';
   const actif = lever || implanterAvecTouche || mesureGnss();
   if (actif === toucheVolumeActive) return;
@@ -8788,7 +8802,7 @@ if (recepteurDisponible()) {
       vibrer(fixMaintenant ? 60 : [200, 100, 200]);
     }
     etatRecepteur = etat;
-    // Mesure rapide : « + Point GNSS » de la bande suit l'état du récepteur (prêt ou non).
+    // Mesure rapide : « ＋ Point » de la bande suit l'état du récepteur (prêt ou non).
     if (ongletContexte === 'mesure-rapide' || ongletContexte === 'annotation') navigation?.mettreAJour();
     if (vientDeSeConnecter) proposerControleApresDelai();
     mettreAJourBandeaux(etat, etat.connecte ? null : positionTablette, terrain.hauteurCanne ?? null);

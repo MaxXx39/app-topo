@@ -78,7 +78,7 @@ export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = 
       <svg viewBox="0 0 24 24" aria-hidden="true">${dessin}</svg><span class="mot-accroche">${mot}</span></button>`).join('');
   const resume = n > 0
     ? `<div class="resume-mesure-rapide">${lignesResume(mesure).map(([libelle, valeur]) => `<div><span>${echapper(libelle)}</span><strong>${echapper(valeur)}</strong></div>`).join('')}</div>`
-    : `<p class="invite-mesure-rapide"><strong>${accroche === 'gnss' ? 'Touche « + Point GNSS » en bas' : 'Touche un point sur le plan'}</strong></p>`;
+    : `<p class="invite-mesure-rapide"><strong>${accroche === 'gnss' ? 'Touche « ＋ Point » en bas' : 'Touche un point sur le plan'}</strong></p>`;
   // 0.214.0 : dès 3 points, une colonne « Angle » (degrés décimaux) dans le tableau des points.
   const avecAngles = n >= 3;
   const points = tableauPagine('points', `Points (${n})`, avecAngles ? ['N°', 'Nom', 'Est', 'Nord', 'H', 'Angle'] : ['N°', 'Nom', 'Est', 'Nord', 'H'],
@@ -111,7 +111,6 @@ export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = 
       ${n >= 3 ? `<button type="button" class="bouton-secondaire bascule-ferme-mesure" data-action="basculer-ferme-mesure" role="switch" aria-checked="${fermee}">${fermee ? ICONES_LIGNE.caseCochee : ICONES_LIGNE.caseVide} Figure fermée (1-2-3-1)</button>
         <button type="button" class="bouton-secondaire bascule-angles-mesure" data-action="basculer-angles-mesure" role="switch" aria-checked="${afficherAngles}">${afficherAngles ? ICONES_LIGNE.caseCochee : ICONES_LIGNE.caseVide} Afficher les angles sur le plan</button>` : ''}
       ${resume}
-      ${n >= 2 ? `<button type="button" class="bouton bouton-enregistrer-mesure" data-action="enregistrer-mesure">Enreg.${enCoursId ? ` (${echapper(enregistrees.find((m) => m.id === enCoursId)?.nom ?? '')})` : ''}</button>` : ''}
       ${cotes}
       ${points}
       ${blocEnregistrees(enregistrees, ouverteId, enCoursId)}

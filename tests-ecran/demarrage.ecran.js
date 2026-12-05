@@ -21,8 +21,9 @@ test('Topo Android montre les applis de terrain (Implanter, Guidage en Expert)',
   const erreurs = await ouvrirTopo(page, { appli: 'android', mode: 'expert' });
   await expect(page.locator('.tuile-appli[data-appli="implanter"]')).toBeVisible();
   await expect(page.locator('.tuile-appli[data-appli="guidage"]')).toBeVisible();
-  // Les applis du PC (Matériel, Plans de chantier…) n'y sont pas.
-  await expect(page.locator('.tuile-appli[data-appli="materiel"]')).toHaveCount(0);
+  // Les applis du PC (Plans de chantier…) n'y sont pas ; Matériel oui depuis la 0.435.0 (n° 106).
+  await expect(page.locator('.tuile-appli[data-appli="plans-chantier"]')).toHaveCount(0);
+  await expect(page.locator('.tuile-appli[data-appli="materiel"]')).toBeVisible();
   expect(erreurs).toEqual([]);
 });
 

@@ -86,6 +86,10 @@ test('Mesure rapide : « Tout effacer » demande avant de vider, « ↶ Retirer 
   await recepteur(page, { qualite: 4, inclinaisonPrete: true, autorise: true, ageCorrections: 1, position: { ...POSITION, est: POSITION.est + 5 } });
   await gnss.click();
   await expect(page.locator('[data-cle="mesure-annuler"]').first()).toContainText('↶ Retirer');
+  // 0.435.0 (n° 103) : « ＋ Point (Vol −) » prend le point, « Enreg. » de la bande enregistre la mesure.
+  await expect(gnss).toContainText('＋ Point');
+  await expect(page.locator('[data-cle="mesure-enreg"]').first()).toBeEnabled();
+  await page.screenshot({ path: 'test-results/mesure-bande-enreg.png' });
   const effacer = page.locator('[data-cle="mesure-raz"]').first();
   await expect(effacer).toContainText('Tout effacer');
   await effacer.click();

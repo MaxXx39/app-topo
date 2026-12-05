@@ -15,15 +15,16 @@ describe('applications proposées', () => {
     expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('base') }))).toEqual(['lever', 'implanter', 'controle', 'calculatrice', 'plan']);
   });
   it('APK en Expert : toutes', () => {
-    expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('expert') }))).toEqual(['lever', 'implanter', 'mesure', 'annotation', 'controle', 'guidage', 'reseaux', 'laser', 'calage', 'metre', 'calculs', 'calculatrice', 'plan']);
+    expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('expert') }))).toEqual(['lever', 'implanter', 'mesure', 'annotation', 'controle', 'guidage', 'reseaux', 'laser', 'materiel', 'calage', 'metre', 'calculs', 'calculatrice', 'plan']);
   });
   it('site : pas d\'Implanter, de Guidage ni de Récepteur ; Contrôle dès Intermédiaire', () => {
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('base') }))).toEqual(['lever', 'calculatrice', 'plan']);
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('intermediaire') }))).toEqual(['lever', 'mesure', 'annotation', 'controle', 'calage', 'metre', 'calculs', 'calculatrice', 'plan']);
   });
-  it('Matériel (0.274.0) : site en Expert seulement, jamais dans l\'APK ni dans Topo.exe', () => {
+  it('Matériel (0.274.0) : Expert ; aussi dans Topo Android depuis la 0.435.0 (n° 106)', () => {
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert') }))).toEqual(['lever', 'mesure', 'annotation', 'controle', 'reseaux', 'materiel', 'calage', 'comparer', 'plans-chantier', 'plateformes', 'metre', 'calculs', 'calculatrice', 'plan']);
-    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert'), dansAppli: true }))).not.toContain('materiel');
+    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert'), dansAppli: true }))).toContain('materiel');
+    expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('intermediaire') }))).not.toContain('materiel');
   });
   it('Calage de plans : dès Intermédiaire (0.385.0 : version points / canne), tout le module en Expert', () => {
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('base') }))).not.toContain('calage');

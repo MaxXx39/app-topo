@@ -89,13 +89,13 @@ export const APPLIS = [
     icone: '<path d="M4 20V8" /><circle cx="4" cy="6" r="2" /><path d="M7 9l13-4" stroke-dasharray="2 2" /><circle cx="20" cy="5" r="1.5" />',
   },
   {
-    // Matériel (0.274.0, Expert, site seulement) : parc de l'entreprise, chantiers, planning (page à part, sans plan).
+    // Matériel (0.274.0, Expert) : parc de l'entreprise, chantiers, planning (page à part, sans plan).
+    // 0.435.0 (n° 106) : aussi dans Topo Android et sur téléphone (plus « site seulement »).
     cle: 'materiel',
     titre: 'Matériel',
     couleur: '#15803d',
     texte: '#ffffff',
     site: true,
-    siteSeulement: true,
     niveau: 'expert',
     icone: '<rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18" />',
   },

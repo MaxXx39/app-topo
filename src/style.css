@@ -12179,6 +12179,7 @@ body.levee-en-bande .levee-en-cours { justify-content: flex-end; }
 .bande-appli .bouton-bande-mesure.raz { background: #dc2626; }
 .bande-appli .bouton-bande-mesure.enreg { background: var(--ambre); color: #1b2b36; }
 .bande-appli .bouton-bande-mesure.export { background: #7c3aed; }
+.bande-appli .bouton-bande-mesure.enreg-mesure { background: var(--ambre); color: #1b2b36; } /* 0.435.0 (n° 103) */
 .bande-appli .bouton-bande-mesure.relais-mesure-gnss { background: #0d9488; flex-grow: 1.4; }
 .bande-appli .bouton-bande-mesure:disabled { background: #475569; color: rgba(255, 255, 255, 0.5); }
 body.mode-telephone .bande-appli .bouton-bande-mesure { font-size: 12px; }
@@ -14499,6 +14500,10 @@ dialog.page-materiel[open] {
   touch-action: pan-y;
 }
 .ligne-pl > * { grid-row: 1; }
+/* 0.435.0 (n° 106, Topo Android et téléphone) : glisser le doigt sur la ligne des jours fait défiler le mois de côté ;
+   sur un écran étroit, la colonne des articles est plus étroite. */
+.ligne-pl.entete-pl { touch-action: auto; }
+@media (max-width: 600px) { .grille-planning { --l-nom: 130px; } }
 .ligne-pl.pale .nom-pl, .ligne-pl.pale .barre-pl, .barre-pl.pale { opacity: 0.25; }
 .ligne-pl.inactif .nom-pl { opacity: 0.6; font-style: italic; }
 .entete-pl { position: sticky; top: 0; z-index: 3; background: var(--surface); grid-template-rows: 38px; border-bottom: 2px solid var(--encre); }
@@ -16154,7 +16159,6 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 .poignees-plan { pointer-events: none; }
 
 /* 0.416.0 (demande n° 77) : mesures rapides enregistrées. */
-.bouton-enregistrer-mesure { margin: 8px 0; }
 .mesures-enregistrees { margin-top: 14px; }
 .mesures-enregistrees h3 { font-size: 0.95rem; margin: 0 0 6px; }
 .ligne-mesure-enregistree { border-top: 1px solid var(--bord, #e2e8f0); padding: 4px 0; }

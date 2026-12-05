@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.435.0 — Mesure rapide : « Enreg. » dans la bande du bas (n° 103) ; Matériel dans Topo Android et sur téléphone (n° 106)
+
+- Mesure rapide (Intermédiaire) : « Enreg. » est maintenant dans la bande du bas (dès 2 points), entre « Export » et le bouton GNSS ; le bouton du panneau est retiré. Le bouton GNSS s'appelle « ＋ Point (Vol −) » (« ＋ Point » sur Topo Tablette Windows) pour ne plus le confondre avec « Enreg. ».
+- Une NOUVELLE mesure demande à l'enregistrement son nom (« Mesure N » proposé) et sa couleur (palette des mesures, la suivante proposée) ; « Annuler » ne l'enregistre pas. Une mesure reprise par « ✎ Modifier » garde son nom et sa couleur, sans fenêtre (son nom est écrit en petit sous « Enreg. »).
+- Matériel (Expert) : plus « site seulement » : la tuile est aussi dans Topo Android (tablette en portrait) et sur téléphone. Planning : sur un écran étroit (< 600 px), la colonne des articles fait 130 px au lieu de 300 ; glisser le doigt sur la ligne des jours fait défiler le mois de côté.
+- Code : `enregistrerMesure(…, { nom, couleur })`, `couleurProchaineMesure` (`topo/mesures-enregistrees.js`) ; `demanderDossier({ quoi })` (`outils/choix.js`) ; `mesureRapideBande`, `enregistrerMesureDansProjet` (`main.js`) ; `siteSeulement` retiré de Matériel (`navigation/applis.js`).
+- Tests `mesures-enregistrees.test.js`, `navigation-applis.test.js` ; essais d'écran `mesure-rapide-poignees.ecran.js` (fenêtre nom + couleur, mesure reprise sans fenêtre), `chef-equipe.ecran.js` (« ＋ Point », « Enreg. » dans la bande), `materiel-android.ecran.js` (nouveau : tablette 800 × 1280 et téléphone 390 px, rien ne dépasse), `demarrage.ecran.js`.
+
 ## 0.434.0 — Réseaux : implanter les bords de la tranchée commune (demande n° 76)
 
 - Réseaux › Implanter (Expert) : pour un réseau qui fait partie d'une tranchée commune, un 2e groupe « Tranchée commune « TC-n » » : Bord G du fond, Bord D du fond, Haut du talus G, Haut du talus D (gauche / droite dans le sens du 1er réseau de la tranchée). L'altitude visée est celle du bord, point par point : le fond de la marche du bord (FE − lit du tuyau du bord), ou le terrain en haut du talus (surface de référence du 1er réseau). « Implanter » ouvre Implanter › Ligne, comme pour un réseau.
