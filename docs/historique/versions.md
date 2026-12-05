@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.430.0 — Exporter › Transférer vers un autre projet (demande n° 98)
+
+- Exporter (Expert) : nouvelle tuile « Transférer » (vers un autre projet). La liste « Quoi ? » est la même ; « Vers quel projet ? » : « ＋ Nouveau projet » (nom demandé) ou un projet de l'appareil. Le bouton « Transférer » COPIE les éléments cochés (levés, plans, surfaces, volumes, mesures, dessins, coupes, réseaux, mesures rapides, plans de chantier, points de contrôle, contrôles, implantations) : le projet ouvert ne change pas.
+- Ce dont un élément a besoin vient avec : surface de points → son levé ; volume → ses surfaces ; mesure → son levé ; réseau → sa surface de référence ; levé → ses levés « Autres » et sa couleur ; plan de chantier → les symboles importés. Les éléments gardent leur identifiant : un 2e transfert ne copie rien deux fois (« déjà là »). Fonds swisstopo (photo, cadastre, numéros) grisés : « pas une donnée du projet ». Le choix « Transférer » n'est pas retenu par Exporter.
+- Code : `topo/transfert.js` (`contenuDuTransfert`, `transfererVersProjet`, `phraseDuTransfert`), `export/module.js` (zone « transfert »), actions `peutTransferer`, `projetsPourTransfert`, `transferer` (`main.js`).
+- Tests `transfert.test.js`, essai d'écran `transfert.ecran.js`.
+
 ## 0.429.0 — Mesure rapide : côtés en arc (demande n° 99)
 
 - Mesure rapide (Intermédiaire, comme l'appli) : garder le « + » du milieu d'un côté au moins 0,35 s (message « Arc : glisse pour courber le côté »), puis glisser : le côté devient un arc de cercle qui passe par le point lâché (accroche comme les autres points). Poignée ronde en pointillé sur l'arc : la glisser change l'arc ; ramenée sur la droite (moins de 1 % de la longueur), le côté redevient droit. Toucher ou glisser vite le « + » ajoute toujours un point.

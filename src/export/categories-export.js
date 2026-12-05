@@ -12,9 +12,10 @@ export const FORMATS_EXPORT = [
   ['landxml', 'LandXML', 'surfaces', 'expert'],
   ['paquet', 'Paquet', 'cadastre · swisstopo', 'expert'],
   ['projet', 'Projet', '.topo.json', 'expert'],
+  ['transfert', 'Transférer', 'vers un autre projet', 'expert'], // 0.430.0 (demande n° 98)
 ];
 /** Formats qui ont une liste « Quoi ? » (Paquet et Projet ont leur propre panneau). */
-export const FORMATS_AVEC_LISTE = ['pdf', 'dxf', 'csv', 'txt', 'png', 'landxml'];
+export const FORMATS_AVEC_LISTE = ['pdf', 'dxf', 'csv', 'txt', 'png', 'landxml', 'transfert'];
 
 /** Titre d'un format (TXT : « TXT », sinon le titre de sa tuile). */
 export const titreFormat = (format) => (format === 'txt' ? 'TXT' : format === 'csv' ? 'CSV' : format === 'png' ? 'image' : FORMATS_EXPORT.find(([c]) => c === format)?.[1] ?? format);
@@ -54,6 +55,12 @@ const NOMS_MODES = { intermediaire: 'Intermédiaire', expert: 'Expert' };
 export function etatExport(categorie, element, format, aAcces) {
   const ok = (niveau) => !niveau || aAcces(niveau);
   if (!ok(categorie.niveau) || (element && !ok(element.niveau))) return { visible: false, possible: false, raison: '' };
+  // 0.430.0 (demande n° 98) : Transférer copie les données dans un autre projet : tout part, sauf les fonds swisstopo
+  // (photo, cadastre, numéros : pas des données du projet).
+  if (format === 'transfert') {
+    if (element?.transfert === false || /^fond:/.test(element?.id ?? '')) return { visible: true, possible: false, raison: 'pas une donnée du projet' };
+    return { visible: true, possible: true, raison: '' };
+  }
   const titre = titreFormat(format);
   if (!(format in categorie.formats)) return { visible: true, possible: false, raison: `pas en ${titre}` };
   if (!ok(categorie.formats[format])) return { visible: true, possible: false, raison: `${titre} : mode ${NOMS_MODES[categorie.formats[format]]}` };

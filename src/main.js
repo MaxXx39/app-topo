@@ -79,6 +79,7 @@ import {
   nomDeFichierProjet,
 } from './projet/projet.js';
 import * as stockage from './projet/stockage.js';
+import { contenuDuTransfert, transfererVersProjet, phraseDuTransfert } from './topo/transfert.js';
 import { creerPartage } from './partage/partage.js';
 import * as historique from './projet/historique.js';
 import { archiver, restaurer, supprimerArchive } from './projet/archives.js';
@@ -2711,6 +2712,35 @@ const actionsExport = {
   exporterProjet: () => {
     const complet = completerProjet(projet);
     telecharger(new Blob([ecrireFichierProjet(complet)], { type: 'application/json' }), `${nomDeFichierProjet(complet)}.topo.json`);
+  },
+  // 0.430.0 (demande n° 98, Expert) : Transférer = copier les éléments cochés dans un autre projet de l'appareil (existant ou
+  // nouveau). Le projet ouvert ne change pas (voir topo/transfert.js).
+  peutTransferer: (id) => contenuDuTransfert(projet, [id]).elements.length > 0 || ['controle:points', 'controles', 'implantations'].includes(id),
+  projetsPourTransfert: async () => (await stockage.listerProjets())
+    .filter((p) => p.id !== projet.id)
+    .map((p) => ({ id: p.id, titre: titreProjet(p) }))
+    .sort((a, b) => a.titre.localeCompare(b.titre, 'fr')),
+  transferer: async (selection, idCible) => {
+    let cible;
+    if (idCible === 'nouveau') {
+      const nouveau = nouveauProjetSansNom();
+      const nom = await demanderTexte({ titre: 'Nom du nouveau projet', valeur: nouveau.nomAuto });
+      if (nom == null) return 'Transfert abandonné.';
+      nouveau.nom = nom.trim();
+      if (nouveau.nom) delete nouveau.nomAuto;
+      cible = nouveau;
+    } else {
+      const lu = await stockage.lireProjet(idCible);
+      if (!lu) throw new Error('Ce projet n\'est plus sur l\'appareil.');
+      cible = completerProjet(lu);
+    }
+    const bilan = transfererVersProjet(projet, cible, selection);
+    if (bilan.copies) {
+      prefixerNoms(cible);
+      await stockage.enregistrerProjet(cible);
+      await rafraichirListe();
+    }
+    return phraseDuTransfert(bilan, titreProjet(cible));
   },
 };
 const moduleExport = creerModuleExport(document.querySelector('#exporter-projet'), actionsExport);
