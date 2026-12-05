@@ -8,6 +8,7 @@ import { bulle } from '../aide/bulles.js';
 import { aAcces, rayonFormes, echelleTexte, epaisseurDxf } from '../reglages/reglages.js';
 import { dessinerDessins } from './dessins.js';
 import { dessinerMesureRapide, dessinerMesuresEnregistrees } from './mesure-rapide.js';
+import { pointsDuCote } from '../topo/mesure-rapide.js';
 import { dessinerReseaux } from './reseaux.js';
 import { placerEtiquettes, pointInterieur } from './etiquettes.js';
 import { texteDuPoint } from '../topo/chantier.js';
@@ -744,16 +745,20 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
 
   // 0.415.0 (demande n° 70) : poignées des sommets (glisser) et « + » au milieu des côtés (ajouter), voir lirePoignees ;
   // marque du point visé à la souris (quandSurvol). glissePoignee : { type: 'sommet' | 'milieu', i, pos (écran), bouge }.
+  // 0.429.0 (n° 99) : « + » maintenu DELAI_ARC ms puis glissé = le côté devient un arc (glissePoignee.courbe) ; un côté en arc a
+  // une poignée ronde sur son point de passage (type 'arc') : glisser = courber de nouveau.
+  const DELAI_ARC = 350;
   let glissePoignee = null;
   let survol = null; // { est, nord, texte } : le point qui serait pris au clic
-  /** Milieux des côtés : [{ i (côté de i à i + 1), est, nord }]. */
+  /** Milieux des côtés : [{ i (côté de i à i + 1), est, nord, arc (vrai : point de passage de l'arc) }]. */
   function milieuxPoignees(p) {
     const res = [];
     const n = p.points.length;
     const cotes = p.ferme && n >= 3 ? n : n - 1;
     for (let i = 0; i < cotes; i++) {
       const a = p.points[i], b = p.points[(i + 1) % n];
-      res.push({ i, est: (a.est + b.est) / 2, nord: (a.nord + b.nord) / 2 });
+      if (a.arc && p.arcs) res.push({ i, est: a.arc.est, nord: a.arc.nord, arc: true });
+      else res.push({ i, est: (a.est + b.est) / 2, nord: (a.nord + b.nord) / 2 });
     }
     return res;
   }
@@ -764,8 +769,12 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     const p = lirePoignees?.();
     if (p?.points?.length) {
       for (const m of milieuxPoignees(p)) {
-        if (glissePoignee?.bouge && glissePoignee.type === 'milieu' && glissePoignee.i === m.i) continue;
+        if (glissePoignee?.bouge && ['milieu', 'arc'].includes(glissePoignee.type) && glissePoignee.i === m.i) continue;
         const e = versEcran(m.est, m.nord, vue);
+        if (m.arc) {
+          groupe.append(creerElement('circle', { cx: e.x, cy: e.y, r: 7, class: 'poignee-arc' }));
+          continue;
+        }
         const plus = creerElement('g', { class: 'poignee-milieu' });
         plus.append(creerElement('circle', { cx: e.x, cy: e.y, r: 8 }), creerElement('path', { d: `M${e.x - 4} ${e.y}H${e.x + 4}M${e.x} ${e.y - 4}V${e.y + 4}` }));
         groupe.append(plus);
@@ -779,6 +788,17 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         // Le côté (ou les 2 côtés) suit la souris / le doigt, en pointillé.
         const { type, i, pos } = glissePoignee;
         const n = p.points.length;
+        if (type === 'arc' || glissePoignee.courbe) {
+          // Arc qui suit le doigt : cercle par le début du côté, le doigt et la fin (en pixels).
+          const [a, b] = [p.points[i], p.points[(i + 1) % n]].map((q) => versEcran(q.est, q.nord, vue));
+          const passage = { est: pos.x, nord: pos.y };
+          const milieu = pointsDuCote({ est: a.x, nord: a.y, arc: passage }, { est: b.x, nord: b.y }, 32);
+          const trace = [{ est: a.x, nord: a.y }, ...milieu, { est: b.x, nord: b.y }];
+          groupe.append(creerElement('path', { d: trace.map((q, k) => `${k ? 'L' : 'M'}${q.est.toFixed(1)} ${q.nord.toFixed(1)}`).join(''), class: 'trait-poignee' }));
+          groupe.append(creerElement('circle', { cx: pos.x, cy: pos.y, r: 9, class: 'poignee-arc prise' }));
+          if (groupe.childNodes.length) svg.append(groupe);
+          return;
+        }
         const voisins = type === 'milieu' ? [i, (i + 1) % n] : [i - 1, i + 1].map((j) => (p.ferme && n >= 3 ? (j + n) % n : j)).filter((j) => j >= 0 && j < n);
         for (const j of voisins) {
           const v = versEcran(p.points[j].est, p.points[j].nord, vue);
@@ -813,7 +833,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     meilleur = RAYON_TOUCHER * 0.6;
     for (const m of milieuxPoignees(p)) {
       const d = distance(position, versEcran(m.est, m.nord, vue));
-      if (d <= meilleur) { meilleur = d; trouve = { type: 'milieu', i: m.i, milieu: { est: m.est, nord: m.nord } }; }
+      if (d <= meilleur) { meilleur = d; trouve = { type: m.arc ? 'arc' : 'milieu', i: m.i, milieu: { est: m.est, nord: m.nord } }; }
     }
     return trouve;
   }
@@ -2769,7 +2789,12 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     glissePoignee = null;
     if (!zone && vue && pointeurs.size === 1) {
       const p = poigneeSous(position);
-      if (p) glissePoignee = { ...p, pos: position, bouge: false };
+      if (p) {
+        const g = { ...p, pos: position, bouge: false, t0: performance.now() };
+        glissePoignee = g;
+        // 0.429.0 (n° 99) : « + » maintenu : on prévient que glisser fera un arc.
+        if (p.type === 'milieu' && lirePoignees?.()?.arcs) setTimeout(() => { if (glissePoignee === g && !g.bouge) quandMessage?.('Arc : glisse pour courber le côté (lâche pour le garder)'); }, DELAI_ARC);
+      }
     }
     // Coupe (0.122.0) : un doigt posé sur le A, A', B ou B' d'une coupe le prend (il suit le doigt).
     glisseCoupe = null;
@@ -2864,6 +2889,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       pointeurs.set(evenement.pointerId, position);
       if (toucher && distance(toucher, position) > 6) toucher = null;
       if (!toucher) {
+        // 0.429.0 : le « + » tenu assez longtemps avant de glisser courbe le côté au lieu d'ajouter un point.
+        if (!glissePoignee.bouge && glissePoignee.type === 'milieu' && lirePoignees?.()?.arcs && performance.now() - glissePoignee.t0 >= DELAI_ARC) glissePoignee.courbe = true;
         glissePoignee.pos = position;
         glissePoignee.bouge = true;
         // Le point accroché là où on lâcherait (même règle que le clic).
@@ -2935,6 +2962,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       if (p && fini.bouge) {
         const ici = versTerrain(fini.pos.x, fini.pos.y, vue);
         if (fini.type === 'sommet') p.quandDeplacer?.(fini.i, ici, tolerance);
+        else if (fini.type === 'arc' || fini.courbe) p.quandCourber?.(fini.i, ici, tolerance);
         else p.quandInserer?.(fini.i + 1, ici, tolerance);
       } else if (p) p.quandInserer?.(fini.i + 1, fini.milieu, null);
       dessinerPoignees();

@@ -21,7 +21,8 @@ export function prochainNomMesure(liste) {
  */
 export function enregistrerMesure(liste, { id = null, points, fermee = true }, nouvelId = () => `mr-${Date.now().toString(36)}`) {
   if (!Array.isArray(points) || points.length < 2) return { erreur: 'il faut au moins 2 points' };
-  const copie = points.map((p) => ({ nom: p.nom ?? '', est: p.est, nord: p.nord, altitude: p.altitude ?? null }));
+  // 0.429.0 (n° 99) : l'arc d'un côté (point de passage) est gardé.
+  const copie = points.map((p) => ({ nom: p.nom ?? '', est: p.est, nord: p.nord, altitude: p.altitude ?? null, ...(p.arc ? { arc: { est: p.arc.est, nord: p.arc.nord } } : {}) }));
   const avant = (liste ?? []).find((m) => m.id === id);
   if (avant) {
     const mesure = { ...avant, points: copie, fermee: Boolean(fermee) };

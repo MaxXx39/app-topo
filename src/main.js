@@ -953,12 +953,32 @@ function poigneesMesureRapide() {
   return {
     points: mesureRapideEtat.points,
     ferme: mesureRapideEtat.fermee,
+    arcs: true, // 0.429.0 (n° 99) : « + » maintenu = arc
     quandDeplacer: (i, ici, tolerance) => {
       const p = placer(ici, tolerance, mesureRapideEtat.points[i - 1]);
-      mesureRapideEtat.points[i] = { nom: p.nom ?? '', est: mm(p.est), nord: mm(p.nord), altitude: p.altitude != null ? mm(p.altitude) : null };
+      const arc = mesureRapideEtat.points[i]?.arc; // 0.429.0 : l'arc qui part de ce point reste
+      mesureRapideEtat.points[i] = { nom: p.nom ?? '', est: mm(p.est), nord: mm(p.nord), altitude: p.altitude != null ? mm(p.altitude) : null, ...(arc ? { arc } : {}) };
+      fini();
+    },
+    // 0.429.0 (n° 99) : « + » maintenu puis glissé (ou poignée ronde d'un arc) : le côté i → i + 1 devient un arc qui passe par
+    // le point lâché ; lâché presque sur la droite (à moins de 1 % de la longueur du côté) : le côté redevient droit.
+    quandCourber: (i, ici, tolerance) => {
+      const pts = mesureRapideEtat.points;
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      if (!a || !b) return;
+      const p = placer(ici, tolerance, a);
+      const corde = Math.hypot(b.est - a.est, b.nord - a.nord);
+      const ecartDroite = corde > 0 ? Math.abs((b.est - a.est) * (p.nord - a.nord) - (b.nord - a.nord) * (p.est - a.est)) / corde : 0;
+      const droit = corde === 0 || ecartDroite < corde * 0.01;
+      pts[i] = { ...a, arc: droit ? undefined : { est: mm(p.est), nord: mm(p.nord) } };
+      if (droit) afficherMessage('Côté redevenu droit', 2000);
+      vibrer(30);
       fini();
     },
     quandInserer: (i, ici, tolerance) => {
+      // 0.429.0 : un point ajouté sur un arc le coupe en deux côtés droits.
+      if (mesureRapideEtat.points[i - 1]?.arc) mesureRapideEtat.points[i - 1] = { ...mesureRapideEtat.points[i - 1], arc: undefined };
       const p = placer(ici, tolerance, mesureRapideEtat.points[i - 1]);
       mesureRapideEtat.points.splice(i, 0, { nom: p.nom ?? '', est: mm(p.est), nord: mm(p.nord), altitude: p.altitude != null ? mm(p.altitude) : null });
       vibrer(30);
@@ -991,6 +1011,9 @@ function mesureRapideBande() {
 /** Retire le dernier point de la mesure. */
 function annulerDernierPointMesure() {
   mesureRapideEtat.points.pop();
+  // 0.429.0 (n° 99) : l'arc du côté vers le point retiré n'a plus de sens.
+  const dernier = mesureRapideEtat.points.at(-1);
+  if (dernier?.arc) mesureRapideEtat.points[mesureRapideEtat.points.length - 1] = { ...dernier, arc: undefined };
   afficherMesureRapide();
 }
 

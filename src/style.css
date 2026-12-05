@@ -16142,6 +16142,8 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 .poignees-plan .poignee-sommet.prise { fill: #ede9fe; }
 .poignees-plan .poignee-milieu circle { fill: #7c3aed; stroke: #ffffff; stroke-width: 1.5; opacity: 0.85; }
 .poignees-plan .poignee-milieu path { stroke: #ffffff; stroke-width: 2; stroke-linecap: round; }
+.poignees-plan .poignee-arc { fill: #ffffff; stroke: #7c3aed; stroke-width: 2.5; stroke-dasharray: 3 2; }
+.poignees-plan .poignee-arc.prise { fill: #ede9fe; stroke-dasharray: none; }
 .poignees-plan .trait-poignee { stroke: #7c3aed; stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
 .poignees-plan .marque-survol circle { fill: none; stroke: #f97316; stroke-width: 2.5; }
 .poignees-plan .marque-survol path { stroke: #f97316; stroke-width: 2; }

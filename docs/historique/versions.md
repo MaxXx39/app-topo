@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.429.0 — Mesure rapide : côtés en arc (demande n° 99)
+
+- Mesure rapide (Intermédiaire, comme l'appli) : garder le « + » du milieu d'un côté au moins 0,35 s (message « Arc : glisse pour courber le côté »), puis glisser : le côté devient un arc de cercle qui passe par le point lâché (accroche comme les autres points). Poignée ronde en pointillé sur l'arc : la glisser change l'arc ; ramenée sur la droite (moins de 1 % de la longueur), le côté redevient droit. Toucher ou glisser vite le « + » ajoute toujours un point.
+- Longueurs 2D / 3D = longueur de l'arc (altitude répartie le long de l'arc), angles aux sommets par les tangentes, surface exacte (segments de cercle), surface 3D sur l'arc découpé. Tableau des côtés : « 1 → 2 (arc) ». Plan, mesures enregistrées, PDF (croquis) et DXF (polyligne découpée) suivent l'arc. Un point ajouté sur un arc le coupe en deux côtés droits.
+- Code : `arcParTroisPoints`, `pointsDuCote`, `figureDecoupee`, `longueurCote2d` (`topo/mesure-rapide.js`) ; point du début du côté : `arc: { est, nord }` ; `quandCourber` des poignées (`plan/plan.js`, `main.js`).
+- Tests `mesure-rapide-arcs.test.js`, essai d'écran `mesure-rapide-arc.ecran.js`.
+
 ## 0.428.0 — Réseaux : profondeur seule (demande n° 102)
 
 - Réseaux › Créer (Expert) : avec une surface de référence choisie, le tableau des points a une colonne « Prof. » : la profondeur tapée va du terrain jusqu'au FE (bas extérieur du tuyau, réponse du 04.12) : FE = Z du terrain − profondeur, au mm, écrit en gris avec « profondeur ». Par point : FE, pente ou profondeur (taper l'un vide les autres) ; un FE calculé par la profondeur sert aux pentes et aux interpolations comme un FE tapé. Point hors de la surface : « hors surface ». Le réseau enregistré garde le FE (la profondeur n'est pas gardée).
