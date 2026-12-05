@@ -13729,6 +13729,9 @@ body.mode-telephone .barre-accroche:not(.ouverte) .separateur-accroche { display
 .reseau-plan.choisi { stroke-width: 6; }
 .tranchee-plan { fill: rgba(245, 158, 11, 0.28); stroke: none; }
 .bord-tranchee-plan { fill: none; stroke-width: 2.5; stroke-dasharray: 7 4; }
+/* 0.433.0 (n° 76) : tranchée commune : crêtes (haut des talus) en pointillés bruns, nom TC-n. */
+.crete-tranchee-commune { fill: rgba(146, 64, 14, 0.08); stroke: #92400e; stroke-width: 2; stroke-dasharray: 6 4; }
+.nom-tranchee-commune { fill: #92400e; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .nom-reseau-plan { font: 700 13px system-ui, sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 3px; text-anchor: middle; }
 .sommet-reseau-plan { fill: #fff; stroke: #1b2b38; stroke-width: 2.5; }
 .fe-reseau-plan { font: 700 12px system-ui, sans-serif; fill: #92400e; paint-order: stroke; stroke: #fff; stroke-width: 3px; }

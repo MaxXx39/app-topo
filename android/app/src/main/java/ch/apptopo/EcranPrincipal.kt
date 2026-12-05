@@ -725,7 +725,7 @@ class EcranPrincipal : Activity() {
      * « Envoyer » : le fichier est écrit dans le cache (dossier « partage », vidé avant), puis le
      * partage d'Android s'ouvre ; l'appli choisie a le droit de le lire (voir FichiersPartages).
      */
-    fun partagerFichier(nom: String, type: String, contenu: ByteArray, adresse: String? = null) {
+    fun partagerFichier(nom: String, type: String, contenu: ByteArray, adresse: String? = null, objet: String? = null, message: String? = null) {
         // Nom sans dossier ni caractère gênant (il sert d'adresse au fichier).
         val nomPropre = nom.replace(Regex("[^\\w.\\- ]"), "_").ifBlank { "export" }
         val dossier = FichiersPartages.dossier(this)
@@ -735,7 +735,9 @@ class EcranPrincipal : Activity() {
         val envoi = Intent(Intent.ACTION_SEND).apply {
             this.type = type.substringBefore(';').trim().ifEmpty { "application/octet-stream" }
             putExtra(Intent.EXTRA_STREAM, FichiersPartages.adresse(this@EcranPrincipal, nomPropre))
-            putExtra(Intent.EXTRA_SUBJECT, nomPropre)
+            // 0.433.0 : objet et message préparés par Topo (sinon le nom du fichier).
+            putExtra(Intent.EXTRA_SUBJECT, objet?.takeIf { it.isNotBlank() } ?: nomPropre)
+            if (!message.isNullOrBlank()) putExtra(Intent.EXTRA_TEXT, message)
             // Envoi par mail (0.79.0) : l'adresse choisie dans la liste partagée, déjà remplie.
             if (!adresse.isNullOrBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(adresse))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

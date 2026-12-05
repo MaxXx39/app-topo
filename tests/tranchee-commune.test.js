@@ -4,7 +4,7 @@
 // B : marche 13.55 → 14.45 à 398.9 ; A : 14.60 → 15.40 à 399.9 ; entre les deux (14.45 → 14.60) : la plus haute, 399.9.
 // Aire = 0.90 × 3.1 + 0.95 × 2.1 = 4.785 m² ; sur 20 m : 95.700 m³.
 import { describe, it, expect } from 'vitest';
-import { marchesTrancheeCommune, formeTrancheeCommune, aireTrancheeCommune, volumeTrancheeCommune, erreurTrancheeCommune, trancheeCommuneDe, nouveauReseau } from '../src/topo/reseau.js';
+import { marchesTrancheeCommune, formeTrancheeCommune, aireTrancheeCommune, volumeTrancheeCommune, erreurTrancheeCommune, trancheeCommuneDe, nouveauReseau, contourTrancheeCommune } from '../src/topo/reseau.js';
 
 const commune = { id: 'c1', nom: 'TC-1', reseaux: ['a', 'b'], marge: 0.3, lit: 0.1, talus: 0 };
 const A = { ...nouveauReseau({ type: 'EU', nom: 'A', diametre: 0.2, sommets: [{ est: 0, nord: 0, fe: 400 }, { est: 20, nord: 0, fe: 400 }] }), id: 'a' };
@@ -47,5 +47,15 @@ describe('tranchée commune en escalier', () => {
     expect(volumeTrancheeCommune([A, B], commune, null).erreur).toMatch(/surface/);
     expect(trancheeCommuneDe([commune], 'b')).toBe(commune);
     expect(trancheeCommuneDe([commune], 'z')).toBeNull();
+  });
+  // 0.433.0 : contour sur le plan. Axe A vers l'est : la gauche de la coupe = le nord.
+  it('contour sur le plan : bords du fond et crêtes (talus 1/1)', () => {
+    const c = contourTrancheeCommune([A, B], { ...commune, talus: 1 }, () => 402);
+    expect(c.fondG[0].est).toBeCloseTo(0, 6); expect(c.fondG.at(-1).est).toBeCloseTo(20, 6);
+    expect(c.fondG[0].nord).toBeCloseTo(1.45, 6); // marche de B : 15 − 13.55
+    expect(c.fondD[0].nord).toBeCloseTo(-0.4, 6); // marche de A
+    expect(c.hautG[0].nord).toBeCloseTo(1.45 + 3.1, 6); // fond B à 398.9, terrain 402
+    expect(c.hautD[0].nord).toBeCloseTo(-0.4 - 2.1, 6); // fond A à 399.9
+    expect(contourTrancheeCommune([A], commune, null)).toBeNull();
   });
 });

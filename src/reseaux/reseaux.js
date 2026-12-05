@@ -5,7 +5,7 @@ import { svgCoupeEnTravers, svgCoupeAxe } from './coupe-svg.js';
 import { nouveauReseau, erreurReseau, coupeEnTravers, croisementsSurAxe, longueurReseau, ligneAImplanterDuReseau, TYPES_RESEAU, fesDuTrace, entreesAvecProfondeur, nomProposeReseau, lireNomCalque, tronconsDeLignes, typesDuProjet, coupeAuToucher, abscissesDesSommets } from '../topo/reseau.js';
 import { tableauPoints } from './ecran.js';
 import { profilSurface } from '../topo/coupe.js';
-import { champsDuReseau, nettoyerTypesReseau, trancheeCommuneDe, formeTrancheeCommune, volumeTrancheeCommune, erreurTrancheeCommune } from '../topo/reseau.js';
+import { champsDuReseau, nettoyerTypesReseau, trancheeCommuneDe, formeTrancheeCommune, volumeTrancheeCommune, erreurTrancheeCommune, contourTrancheeCommune } from '../topo/reseau.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 import { demanderCode } from '../outils/code.js';
 
@@ -144,10 +144,25 @@ export function creerReseaux(deps) {
   }
 
   /** Ce que le plan dessine : voir plan/reseaux.js. */
+  // 0.433.0 (n° 76) : contour de chaque tranchée commune sur le plan, recalculé seulement si elle ou ses réseaux changent.
+  const contours = new Map();
+  function contoursCommunes() {
+    return communes().map((c) => {
+      const groupe = c.reseaux.map((id) => liste().find((x) => x.id === id));
+      const cle = JSON.stringify([c, groupe.map((r) => r && [r.sommets, r.diametre, r.surfaceId])]);
+      if (contours.get(c.id)?.cle !== cle) {
+        const axe = groupe[0];
+        contours.set(c.id, { cle, contour: contourTrancheeCommune(liste(), c, axe?.surfaceId ? deps.altitudeDe(axe.surfaceId) : null) });
+      }
+      return { nom: c.nom, ids: c.reseaux, contour: contours.get(c.id).contour };
+    });
+  }
+
   function donneesPlan() {
     const voir = etat.vue === 'voir';
     return {
       reseaux: liste(),
+      communes: contoursCommunes(),
       selectionId: etat.vue !== 'creer' ? choisi()?.id ?? null : null,
       afficher: etat.afficher,
       coupe: voir && etat.coupe === 'perp' ? construireCoupe().ligne : null,

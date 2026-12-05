@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.433.0 — Réseaux : tranchée commune sur le plan (n° 76) ; objet et message des mails (n° 86)
+
+- Tranchée commune (Expert) : sur le plan, le fond (bande, de la marche la plus à gauche à la plus à droite) et le haut des talus (crêtes, pointillés bruns), avec le nom « TC-n », calculés par des coupes en travers tous les 50 cm le long du 1er réseau (comme le volume). Les réseaux de la tranchée commune ne montrent plus leur tranchée seule (comme dans la coupe). Code : `coupesTrancheeCommune`, `contourTrancheeCommune` (`topo/reseau.js`), `dessinerReseaux` (`communes`). « Tout voir » du plan cadre aussi les réseaux.
+- Mail (réponses du 05.12) : objet « affaire · projet · contenu du JJ.MM.AAAA » ; message : Affaire, Projet, Fichier joint, puis « NOM Prénom (abréviation) » et « Envoyé depuis <tablette> le JJ.MM.AAAA à HH:MM ». Ce qui manque est laissé de côté (pas d'affaire, pas d'utilisateur ; sans nom de tablette : son article, sinon « Topo »). Topo Web (mailto), Topo Android (nouvelle fonction `partagerFichierMailTexte` : EXTRA_SUBJECT + EXTRA_TEXT ; une APK plus ancienne garde l'ancien envoi), Topo Tablette Windows / Bureau (Thunderbird : `body` en HTML simple, `format=1` ; sinon mailto avec le message). Code : `topo/mail.js` (`contenuDuMail`), `reglerContexteMail` / `texteDuMail` (`export/partager.js`), `utilisateurActuel` (`navigation/choix-utilisateur.js`).
+- Tests `mail.test.js`, `tranchee-commune.test.js` (contour), test C# du message Thunderbird ; essais d'écran `mail-texte.ecran.js`, `tranchee-commune.ecran.js` (plan).
+
 ## 0.432.0 — Tablettes Windows : envoi par mail avec Thunderbird, fichier joint (demande n° 86)
 
 - Choix du 05.12 : Thunderbird. Sur Topo Tablette Windows et Topo Bureau, « Mail » (fenêtre Exporter, contrôles…) cherche Thunderbird (registre App Paths, puis Program Files / Program Files (x86) / AppData\Local). S'il est là, il s'ouvre en « nouveau message » avec l'adresse choisie, l'objet = nom du fichier et le fichier déjà joint : il reste à toucher « Envoyer ». Sans Thunderbird : comme avant (fichier montré dans Documents › Topo › Envois + appli de mail).

@@ -37,13 +37,14 @@ import { creerEcranVolumes, texteBase } from './volumes/ecran.js';
 import { preparerPhoto } from './photos/photo.js';
 import { telecharger, enregistrer as enregistrerFichier } from './export/ecran.js';
 import { definirMiseEnPage } from './export/feuille-commune.js';
-import { demanderUtilisateur, demanderDemarrage, majTuileUtilisateur, abreviationActuelle } from './navigation/choix-utilisateur.js';
+import { demanderUtilisateur, demanderDemarrage, majTuileUtilisateur, abreviationActuelle, utilisateurActuel } from './navigation/choix-utilisateur.js';
 import { dessineParRetenu } from './export/cartouche.js';
 import { creerOutilsConstruction } from './plan/outils-construction.js';
 import { versEcran as versEcranVue } from './plan/vue.js';
 import { ouvrirMiseEnPage } from './export/fenetre-mise-en-page.js';
 import { reglagesMiseEnPage } from './topo/mise-en-page.js';
 import { ouvrirFenetreExport } from './export/fenetre-export.js';
+import { reglerContexteMail } from './export/partager.js';
 import { ouvrirFenetreExporter } from './export/fenetre-exporter.js';
 import { FORMATS_POINTS, fichierPoints } from './export/points.js';
 import { creerEcranProjet, blocPartage, projetsReunis, projetsPermis } from './projet/ecran.js';
@@ -85,7 +86,7 @@ import * as historique from './projet/historique.js';
 import { archiver, restaurer, supprimerArchive } from './projet/archives.js';
 import { lireJournal, ecrireJournal, noter, aUnControleRecent } from './recap/journal.js';
 import { appareil as appareilDuJournal } from './partage/memoire.js';
-import { memeUtilisateur } from './topo/utilisateurs.js';
+import { memeUtilisateur, nomComplet } from './topo/utilisateurs.js';
 import { lireNomsMateriel } from './materiel/noms-tablette.js';
 import { ouvrirMateriel as ouvrirPageMateriel } from './materiel/appli.js';
 import { ouvrirCalage as ouvrirPageCalage } from './calage/appli.js';
@@ -235,6 +236,15 @@ const estAffiche = (element) => !element || element.getClientRects().length > 0;
 
 // --- État de l'application ---
 let projet = creerProjet(); // projet ouvert
+// 0.433.0 (n° 86) : objet et message des mails (affaire, projet, utilisateur, appareil).
+reglerContexteMail(() => {
+  const u = utilisateurActuel();
+  const affaire = String(cartoucheActif(projet)?.affaire ?? '').trim();
+  const app = appareilDuJournal();
+  // Nom du projet sans le n° d'affaire (titreProjet = « affaire - lieu ») : le lieu, sinon le nom donné.
+  const nom = String(projet.cartouche?.lieu || projet.nom || projet.nomAuto || '').trim();
+  return { affaire, projet: nom, prefixe: affaire || nomDeFichierProjet(projet), utilisateur: u ? nomComplet(u) : '', abreviation: u?.abreviation ?? '', appareil: app?.nom ?? '', article: app?.article ?? '' };
+});
 let resumes = []; // liste des projets enregistrés (pour l'onglet Projet)
 let partage = null; // partage des projets par Google Drive (voir partage/partage.js), créé plus bas
 let dernierImport = null; // résultat du dernier import de points

@@ -102,6 +102,11 @@ export function demanderUtilisateur(quandChoisi = () => {}, { forcer = false } =
 }
 
 /** Abréviation de l'utilisateur de cette tablette (liste partagée), '' si pas de liste ou pas d'abréviation. */
+/** Utilisateur de cet appareil ({ nom, prenom, abreviation }) ou null (0.433.0 : signature des mails). */
+export function utilisateurActuel() {
+  return utilisateurNomme(nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []), appareil().utilisateur) ?? null;
+}
+
 export function abreviationActuelle() {
   const u = utilisateurNomme(nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []), appareil().utilisateur);
   return u?.abreviation || '';

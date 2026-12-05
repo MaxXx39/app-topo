@@ -44,7 +44,13 @@ test('Réseaux : tranchée commune en escalier, volume de fouille', async ({ pag
   // EC-1 montre aussi la même tranchée commune.
   await ecran.locator('[data-action="choisir-reseau"][data-id="b"]').click();
   await expect(ecran.locator('.cadre-commune')).toContainText('95.700 m³');
+  // 0.433.0 : sur le plan, le fond et les crêtes de la tranchée commune, avec son nom.
+  await expect(page.locator('.tranchee-commune-plan')).toHaveCount(1);
+  await expect(page.locator('.crete-tranchee-commune')).toHaveCount(1);
+  await expect(page.locator('.nom-tranchee-commune')).toHaveText('TC-1');
   if (process.env.IMAGES) {
+    await page.locator('[data-action="tout-voir"]').first().click();
+    await page.screenshot({ path: 'tests-ecran/tmp/tranchee-commune-plan.png' });
     await page.screenshot({ path: 'tests-ecran/tmp/tranchee-commune.png', fullPage: true });
     await ecran.locator('.svg-coupe-reseau').screenshot({ path: 'tests-ecran/tmp/tranchee-commune-coupe.png' });
   }
@@ -53,5 +59,6 @@ test('Réseaux : tranchée commune en escalier, volume de fouille', async ({ pag
   await ecran.locator('[data-action="supprimer-commune"]').click();
   await expect(ecran.locator('[data-action="nouvelle-commune"]')).toBeVisible();
   await expect(ecran.locator('.ligne-reseau')).toHaveCount(2);
+  await expect(page.locator('.tranchee-commune-plan')).toHaveCount(0);
   expect(erreurs).toEqual([]);
 });

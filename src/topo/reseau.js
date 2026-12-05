@@ -613,9 +613,23 @@ export function aireTrancheeCommune(forme, terrain = null) {
  * Renvoie { volume, longueur, coupes } ou { erreur }.
  */
 export function volumeTrancheeCommune(reseaux, commune, altitudeEn, pas = 0.5) {
+  if (!altitudeEn) return { erreur: 'Pas de surface de référence : volume impossible.' };
+  const r = coupesTrancheeCommune(reseaux, commune, altitudeEn, pas);
+  if (r.erreur) return r;
+  const coupes = r.coupes.map((c) => ({ abscisse: c.abscisse, aire: c.forme ? aireTrancheeCommune(c.forme, c.terrain) : 0 }));
+  let volume = 0;
+  for (let i = 0; i + 1 < coupes.length; i++) volume += ((coupes[i].aire + coupes[i + 1].aire) / 2) * (coupes[i + 1].abscisse - coupes[i].abscisse);
+  return { volume, longueur: r.longueur, coupes };
+}
+
+/**
+ * Coupes en travers de la tranchée commune le long du 1er réseau (axe), tous les "pas" m et à chaque sommet :
+ * { longueur, coupes: [{ abscisse, coupe (voir coupeEnTravers, ou null), terrain (x → z, ou null), forme (ou null) }] } ou { erreur }.
+ * altitudeEn(est, nord) : terrain, ou null (la fouille s'arrête alors à FE + HAUTEUR_SANS_SURFACE).
+ */
+export function coupesTrancheeCommune(reseaux, commune, altitudeEn = null, pas = 0.5) {
   const groupe = commune.reseaux.map((id) => reseaux.find((r) => r.id === id)).filter(Boolean);
   if (groupe.length < 2) return { erreur: 'Il manque un réseau de la tranchée commune.' };
-  if (!altitudeEn) return { erreur: 'Pas de surface de référence : volume impossible.' };
   const axe = groupe[0];
   const L = longueurPolyligne(axe.sommets);
   const abscisses = new Set(abscissesDesSommets(axe));
@@ -624,17 +638,38 @@ export function volumeTrancheeCommune(reseaux, commune, altitudeEn, pas = 0.5) {
   const liste = [...abscisses].filter((a) => a >= 0 && a <= L).sort((a, b) => a - b);
   const coupes = liste.map((a) => {
     const coupe = coupeEnTravers(groupe, axe.id, a, 15);
-    if (!coupe) return { abscisse: a, aire: 0 };
-    const terrain = (x) => {
+    if (!coupe) return { abscisse: a, coupe: null, terrain: null, forme: null };
+    const terrain = altitudeEn ? (x) => {
       const t = x / (2 * coupe.demiLargeur);
       return altitudeEn(coupe.debut.est + (coupe.fin.est - coupe.debut.est) * t, coupe.debut.nord + (coupe.fin.nord - coupe.debut.nord) * t);
-    };
+    } : null;
     const forme = formeTrancheeCommune(coupe.tuyaux.map((t) => ({ x: t.x, fe: t.fe, diametre: t.diametre ?? t.reseau.diametre })), commune, terrain);
-    return { abscisse: a, aire: aireTrancheeCommune(forme, terrain) };
+    return { abscisse: a, coupe, terrain, forme };
   });
-  let volume = 0;
-  for (let i = 0; i + 1 < coupes.length; i++) volume += ((coupes[i].aire + coupes[i + 1].aire) / 2) * (coupes[i + 1].abscisse - coupes[i].abscisse);
-  return { volume, longueur: L, coupes };
+  return { longueur: L, coupes };
+}
+
+/**
+ * Contour de la tranchée commune sur le plan (0.433.0, n° 76) : en suivant l'axe (1er réseau), les bords du fond (marche la
+ * plus à gauche, la plus à droite) et les bords en haut (crêtes : là où le talus touche le terrain ; = bords du fond si
+ * bords droits). { fondG, fondD, hautG, hautD } : [{ est, nord }] chacun, ou null s'il manque un réseau.
+ */
+export function contourTrancheeCommune(reseaux, commune, altitudeEn = null, pas = 0.5) {
+  const r = coupesTrancheeCommune(reseaux, commune, altitudeEn, pas);
+  if (r.erreur) return null;
+  const c = { fondG: [], fondD: [], hautG: [], hautD: [] };
+  for (const { coupe, forme } of r.coupes) {
+    if (!forme) continue;
+    const enPlan = (x) => {
+      const t = x / (2 * coupe.demiLargeur);
+      return { est: coupe.debut.est + (coupe.fin.est - coupe.debut.est) * t, nord: coupe.debut.nord + (coupe.fin.nord - coupe.debut.nord) * t };
+    };
+    c.hautG.push(enPlan(forme[0].x));
+    c.fondG.push(enPlan(forme[1].x));
+    c.fondD.push(enPlan(forme.at(-2).x));
+    c.hautD.push(enPlan(forme.at(-1).x));
+  }
+  return c.fondG.length >= 2 ? c : null;
 }
 
 /**

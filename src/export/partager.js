@@ -3,6 +3,24 @@
 // de la liste partagée. Dans l'APK : l'appli Android (AppliAndroid.partagerFichier,
 // partagerFichierMail) ; sur le site : le partage du navigateur (navigator.share), ou le mail.
 import { enBase64 } from '../android/pont.js';
+import { contenuDuMail } from '../topo/mail.js';
+
+// 0.433.0 (n° 86) : ce que main.js donne pour l'objet et le message des mails (affaire, projet, utilisateur, appareil).
+let contexteMail = () => ({});
+export function reglerContexteMail(fonction) {
+  contexteMail = fonction;
+}
+
+/** { objet, message } du mail pour ce fichier (voir topo/mail.js). */
+export function texteDuMail(nom) {
+  let contexte = {};
+  try {
+    contexte = contexteMail() ?? {};
+  } catch {
+    contexte = {};
+  }
+  return contenuDuMail({ ...contexte, nomFichier: nom });
+}
 
 
 /** Vrai si cet appareil sait partager ce fichier. */
@@ -35,8 +53,16 @@ export async function partagerFichier(blob, nom) {
  * enregistrer(blob, nom) : téléchargement (voir export/ecran.js). Renvoie null, ou un message.
  */
 export async function envoyerParMail(blob, nom, adresse, enregistrer) {
+  const { objet, message } = texteDuMail(nom);
+  const base64 = async () => enBase64(new Uint8Array(await blob.arrayBuffer()));
+  const type = blob.type || 'application/octet-stream';
+  // 0.433.0 : objet et message (Topo Android à jour, Topo Tablette Windows, Topo Bureau).
+  if (typeof window.AppliAndroid?.partagerFichierMailTexte === 'function') {
+    window.AppliAndroid.partagerFichierMailTexte(nom, type, await base64(), adresse, objet, message);
+    return null;
+  }
   if (typeof window.AppliAndroid?.partagerFichierMail === 'function') {
-    window.AppliAndroid.partagerFichierMail(nom, blob.type || 'application/octet-stream', enBase64(new Uint8Array(await blob.arrayBuffer())), adresse);
+    window.AppliAndroid.partagerFichierMail(nom, type, await base64(), adresse);
     return null;
   }
   if (typeof window.AppliAndroid?.partagerFichier === 'function') {
@@ -44,6 +70,6 @@ export async function envoyerParMail(blob, nom, adresse, enregistrer) {
     return partagerFichier(blob, nom);
   }
   enregistrer(blob, nom);
-  window.location.href = `mailto:${encodeURIComponent(adresse)}?subject=${encodeURIComponent(nom)}`;
+  window.location.href = `mailto:${encodeURIComponent(adresse)}?subject=${encodeURIComponent(objet)}&body=${encodeURIComponent(message)}`;
   return `Joins « ${nom} » (dans les téléchargements) au mail qui s'ouvre.`;
 }

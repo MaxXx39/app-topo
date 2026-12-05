@@ -35,21 +35,37 @@ namespace Topo
             return null;
         }
 
-        /** Valeur sans apostrophe ni virgule (elles séparent les champs de « -compose »). */
+        /**
+         * Valeur d'un champ de « -compose » : entre apostrophes, donc sans apostrophe ni guillemet (remplacés par ’ et ”) ;
+         * les virgules sont permises entre apostrophes.
+         */
         static string Propre(string v)
         {
-            return (v ?? "").Replace("'", " ").Replace(",", " ").Replace("\"", " ").Trim();
+            return (v ?? "").Replace("'", "’").Replace("\"", "”").Trim();
+        }
+
+        /** Message du mail en HTML simple (0.433.0) : &, <, > échappés, retours à la ligne en <br>. */
+        static string CorpsHtml(string message)
+        {
+            string t = Propre(message).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+            return t.Replace("\r\n", "\n").Replace("\n", "<br>");
         }
 
         /**
-         * Arguments de thunderbird.exe pour un nouveau mail : -compose "to='…',subject='…',attachment='file:///…'".
-         * adresse peut être vide (le destinataire est choisi dans Thunderbird).
+         * Arguments de thunderbird.exe pour un nouveau mail : -compose "to='…',subject='…',body='…',format=1,attachment='file:///…'".
+         * adresse peut être vide (le destinataire est choisi dans Thunderbird) ; message vide = pas de texte (0.433.0 : objet et
+         * message préparés par Topo : affaire, projet, utilisateur, appareil).
          */
-        public static string ArgumentsCompose(string adresse, string objet, string fichier)
+        public static string ArgumentsCompose(string adresse, string objet, string fichier, string message = null)
         {
             var champs = new List<string>();
             if (!string.IsNullOrWhiteSpace(adresse)) champs.Add("to='" + Propre(adresse) + "'");
             champs.Add("subject='" + Propre(objet) + "'");
+            if (!string.IsNullOrWhiteSpace(message))
+            {
+                champs.Add("body='" + CorpsHtml(message) + "'");
+                champs.Add("format=1");
+            }
             champs.Add("attachment='" + new Uri(fichier).AbsoluteUri.Replace("'", "%27") + "'");
             return "-compose \"" + string.Join(",", champs) + "\"";
         }

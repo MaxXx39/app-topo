@@ -370,7 +370,7 @@ namespace Topo
                 switch (Json.Texte(message, "fonction"))
                 {
                     case "enregistrerFichier": EnregistrerFichier(Texte(args, 0), Texte(args, 2)); break;
-                    case "partagerFichier": PartagerFichier(Texte(args, 0), Texte(args, 2), Texte(args, 3)); break;
+                    case "partagerFichier": PartagerFichier(Texte(args, 0), Texte(args, 2), Texte(args, 3), Texte(args, 4), Texte(args, 5)); break;
                     case "choisirRecepteur": ChoisirRecepteur(1); break;
                     case "reconnecterRecepteur": ReconnecterRecepteur(); break;
                     case "deconnecterRecepteur": Deconnecter(1); break;
@@ -603,7 +603,8 @@ namespace Topo
 
         // « Envoyer » : Windows n'a pas le partage d'Android. Le fichier est rangé dans Documents\Topo\Envois et
         // montré dans l'Explorateur ; avec une adresse, un nouveau mail s'ouvre (il reste à y glisser le fichier).
-        void PartagerFichier(string nom, string contenuBase64, string adresse)
+        // 0.433.0 : objet et message préparés par Topo (affaire, projet, utilisateur, appareil) ; vides = nom du fichier, pas de texte.
+        void PartagerFichier(string nom, string contenuBase64, string adresse, string objet = "", string texte = "")
         {
             byte[] contenu = Octets(contenuBase64);
             if (contenu == null) { Message("Envoi impossible : fichier mal transmis."); return; }
@@ -614,17 +615,18 @@ namespace Topo
                 string chemin = Path.Combine(dossier, NomPropre(nom));
                 File.WriteAllBytes(chemin, contenu);
                 // 0.432.0 (n° 86) : Thunderbird installé : nouveau mail avec le fichier déjà joint.
+                if (string.IsNullOrWhiteSpace(objet)) objet = Path.GetFileName(chemin);
                 string thunderbird = Thunderbird.Trouver();
                 if (thunderbird != null)
                 {
-                    Process.Start(new ProcessStartInfo(thunderbird, Thunderbird.ArgumentsCompose(adresse, Path.GetFileName(chemin), chemin)) { UseShellExecute = false });
+                    Process.Start(new ProcessStartInfo(thunderbird, Thunderbird.ArgumentsCompose(adresse, objet, chemin, texte)) { UseShellExecute = false });
                     Message("Mail prêt dans Thunderbird, fichier joint : touchez « Envoyer ».");
                     return;
                 }
                 Process.Start("explorer.exe", "/select,\"" + chemin + "\"");
                 if (!string.IsNullOrWhiteSpace(adresse))
                 {
-                    OuvrirDehors("mailto:" + Uri.EscapeDataString(adresse.Trim()).Replace("%40", "@") + "?subject=" + Uri.EscapeDataString(Path.GetFileName(chemin)));
+                    OuvrirDehors("mailto:" + Uri.EscapeDataString(adresse.Trim()).Replace("%40", "@") + "?subject=" + Uri.EscapeDataString(objet) + (string.IsNullOrWhiteSpace(texte) ? "" : "&body=" + Uri.EscapeDataString(texte.Replace("\r\n", "\n").Replace("\n", "\r\n"))));
                     Message("Fichier prêt dans Documents › Topo › Envois : glissez-le dans le mail (installez Thunderbird pour qu'il soit joint tout seul).");
                 }
                 else Message("Fichier prêt dans Documents › Topo › Envois.");
