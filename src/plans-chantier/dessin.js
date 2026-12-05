@@ -12,7 +12,8 @@ import {
 } from '../topo/plan-chantier.js';
 import { textureMateriau } from './textures.js';
 import { grueDeLObjet, symboleDeLObjetPose } from '../topo/grue-mobile.js';
-import { nuance, primitivesEtage, chassisLibre, boiteSymbole, echelleDeLObjet, coteChassis } from '../topo/symboles.js';
+import { nuance, primitivesEtage, boiteSymbole, echelleDeLObjet, coteChassis } from '../topo/symboles.js';
+import { chassisDeLaGrue } from '../topo/pied-grue-2d.js';
 import { fondationGenerique } from '../topo/grue-fiche.js';
 import { secteursInterdits, azimutDe, centreDansDisque } from '../topo/survol-grue.js';
 import { primitivesRecolorees } from '../topo/couleur-bloc.js';
@@ -1363,7 +1364,7 @@ export function dessinerSymbolePose(d, o) {
     const g = grueDeLObjet(bib, o);
     if (!g) return manquant(d, o, q);
     debut();
-    const ch = chassisLibre(bib, o.chassis); // 0.290.0 : côté libre, coté
+    const ch = chassisDeLaGrue(bib, o); // 0.290.0 : côté libre, coté — 0.431.0 : ou le pied tiré de la 3D (nouveau2D)
     // 0.374.0 : massifs ou radier sous une grue générique (comme les grues d'après fiche)
     if (o.modele === 'tour' || o.modele === 'auto' || !o.modele) {
       const fond = fondationGenerique(o, coteChassis(o.chassis) ?? (o.modele === 'auto' ? 4.2 : 4.5));

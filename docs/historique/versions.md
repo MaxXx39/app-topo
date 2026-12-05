@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.431.0 — Plans de chantier : grues, 2e bloc avec le nouveau dessin (demande n° 101)
+
+- Choix « les deux » du 03.12 : chaque grue de la bibliothèque (à tour et automontante génériques, Liebherr 172 EC-B, Condecta EURO 4513, Liebherr 81 K.1, et les grues créées par l'utilisateur) existe aussi en « · nouveau dessin » : le bas de la grue (pied d'ancrage, croix lestée, châssis roulant ou stabilisateurs, mât et couronne pour une grue à tour) est le dessin vu de dessus du modèle 3D réaliste. La flèche, la contre-flèche, les cercles, les charges, les massifs / radier et les cotes restent ceux d'avant (réglables). Grues génériques : le châssis choisi (côté libre) devient le pied tiré de la 3D, mis à l'échelle, avec sa cote.
+- Les pieds sont calculés une fois par `outils-dev/pieds-grues-2d.mjs` → `src/plans-chantier/pieds-grues-2d.json` (14 pieds, 128 Ko) ; une autre taille prend le plus proche, mis à l'échelle. Aussi dans le DXF.
+- Code : `topo/pied-grue-2d.js` (`piedGrue2D`, `chassisDeLaGrue`), `grueFiche` (option `nouveau2D`), `entreesBibliotheque` (entrées `…:nouveau`).
+- Tests `pied-grue-2d.test.js`, essai d'écran `grue-nouveau-2d.ecran.js`.
+
 ## 0.430.0 — Exporter › Transférer vers un autre projet (demande n° 98)
 
 - Exporter (Expert) : nouvelle tuile « Transférer » (vers un autre projet). La liste « Quoi ? » est la même ; « Vers quel projet ? » : « ＋ Nouveau projet » (nom demandé) ou un projet de l'appareil. Le bouton « Transférer » COPIE les éléments cochés (levés, plans, surfaces, volumes, mesures, dessins, coupes, réseaux, mesures rapides, plans de chantier, points de contrôle, contrôles, implantations) : le projet ouvert ne change pas.

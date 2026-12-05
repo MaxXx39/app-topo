@@ -3754,7 +3754,7 @@ export function ouvrirPlansChantier({
     });
   }
 
-  const cleDeLaPose = (pose) => (!pose ? null : pose.type === 'grue' ? (pose.modele === 'fiche' ? `grue:fiche:${pose.modeleGrue}` : `grue:${pose.modele}`) : pose.etage ? 'etage' : pose.cle);
+  const cleDeLaPose = (pose) => (!pose ? null : pose.type === 'grue' ? (pose.modele === 'fiche' ? `grue:fiche:${pose.modeleGrue}` : `grue:${pose.modele}`) + (pose.nouveau2D ? ':nouveau' : '') : pose.etage ? 'etage' : pose.cle);
 
   async function importerBlocs() {
     if (lectureSeule()) return message('Projet ouvert en lecture seule ici : rien n\'est modifié.', 5000);
