@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.434.0 — Réseaux : implanter les bords de la tranchée commune (demande n° 76)
+
+- Réseaux › Implanter (Expert) : pour un réseau qui fait partie d'une tranchée commune, un 2e groupe « Tranchée commune « TC-n » » : Bord G du fond, Bord D du fond, Haut du talus G, Haut du talus D (gauche / droite dans le sens du 1er réseau de la tranchée). L'altitude visée est celle du bord, point par point : le fond de la marche du bord (FE − lit du tuyau du bord), ou le terrain en haut du talus (surface de référence du 1er réseau). « Implanter » ouvre Implanter › Ligne, comme pour un réseau.
+- La ligne vient du contour (coupes tous les 50 cm), puis les points alignés (en plan et en altitude, à 1 mm près) sont retirés : une fouille droite = 2 sommets.
+- Code : `CIBLES_COMMUNE`, `ligneAImplanterCommune`, `simplifierLigne3D`, contour avec altitudes (`topo/reseau.js`) ; `communeAImplanter` (`reseaux/reseaux.js`), `htmlImplanter` (`reseaux/ecran.js`).
+- Tests `tranchee-commune.test.js` (bords et altitudes), essai d'écran « implanter le bord G du fond » (`tranchee-commune.ecran.js`, Topo Android simulé).
+
 ## 0.433.0 — Réseaux : tranchée commune sur le plan (n° 76) ; objet et message des mails (n° 86)
 
 - Tranchée commune (Expert) : sur le plan, le fond (bande, de la marche la plus à gauche à la plus à droite) et le haut des talus (crêtes, pointillés bruns), avec le nom « TC-n », calculés par des coupes en travers tous les 50 cm le long du 1er réseau (comme le volume). Les réseaux de la tranchée commune ne montrent plus leur tranchée seule (comme dans la coupe). Code : `coupesTrancheeCommune`, `contourTrancheeCommune` (`topo/reseau.js`), `dessinerReseaux` (`communes`). « Tout voir » du plan cadre aussi les réseaux.

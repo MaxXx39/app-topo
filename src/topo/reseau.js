@@ -652,7 +652,7 @@ export function coupesTrancheeCommune(reseaux, commune, altitudeEn = null, pas =
 /**
  * Contour de la tranchée commune sur le plan (0.433.0, n° 76) : en suivant l'axe (1er réseau), les bords du fond (marche la
  * plus à gauche, la plus à droite) et les bords en haut (crêtes : là où le talus touche le terrain ; = bords du fond si
- * bords droits). { fondG, fondD, hautG, hautD } : [{ est, nord }] chacun, ou null s'il manque un réseau.
+ * bords droits). { fondG, fondD, hautG, hautD } : [{ est, nord, altitude }] chacun, ou null s'il manque un réseau.
  */
 export function contourTrancheeCommune(reseaux, commune, altitudeEn = null, pas = 0.5) {
   const r = coupesTrancheeCommune(reseaux, commune, altitudeEn, pas);
@@ -664,12 +664,50 @@ export function contourTrancheeCommune(reseaux, commune, altitudeEn = null, pas 
       const t = x / (2 * coupe.demiLargeur);
       return { est: coupe.debut.est + (coupe.fin.est - coupe.debut.est) * t, nord: coupe.debut.nord + (coupe.fin.nord - coupe.debut.nord) * t };
     };
-    c.hautG.push(enPlan(forme[0].x));
-    c.fondG.push(enPlan(forme[1].x));
-    c.fondD.push(enPlan(forme.at(-2).x));
-    c.hautD.push(enPlan(forme.at(-1).x));
+    // 0.434.0 : avec l'altitude de chaque bord (fond de la marche du bord ; terrain en haut du talus).
+    c.hautG.push({ ...enPlan(forme[0].x), altitude: forme[0].z });
+    c.fondG.push({ ...enPlan(forme[1].x), altitude: forme[1].z });
+    c.fondD.push({ ...enPlan(forme.at(-2).x), altitude: forme.at(-2).z });
+    c.hautD.push({ ...enPlan(forme.at(-1).x), altitude: forme.at(-1).z });
   }
   return c.fondG.length >= 2 ? c : null;
+}
+
+/** 0.434.0 (n° 76) : lignes de la tranchée commune qu'on peut implanter (gauche / droite dans le sens du 1er réseau). */
+export const CIBLES_COMMUNE = [['communeFondG', 'Bord G du fond'], ['communeFondD', 'Bord D du fond'], ['communeHautG', 'Haut du talus G'], ['communeHautD', 'Haut du talus D']];
+
+/**
+ * Retire les points d'une ligne 3D qui sont sur le segment entre leurs voisins (écart ≤ tolerance m en plan et en altitude) :
+ * la ligne garde sa forme avec moins de sommets. [{ est, nord, altitude }].
+ */
+export function simplifierLigne3D(points, tolerance = 0.001) {
+  if (points.length <= 2) return points.slice();
+  const garde = [points[0]];
+  for (let i = 1; i + 1 < points.length; i++) {
+    const [a, p, b] = [garde.at(-1), points[i], points[i + 1]];
+    const [dx, dy] = [b.est - a.est, b.nord - a.nord];
+    const l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? ((p.est - a.est) * dx + (p.nord - a.nord) * dy) / l2 : 0;
+    const ecartPlan = Math.hypot(a.est + dx * t - p.est, a.nord + dy * t - p.nord);
+    const ecartZ = Math.abs(a.altitude + (b.altitude - a.altitude) * t - p.altitude);
+    if (t <= 0 || t >= 1 || ecartPlan > tolerance || ecartZ > tolerance) garde.push(p);
+  }
+  garde.push(points.at(-1));
+  return garde;
+}
+
+/**
+ * Ligne à implanter d'un bord de la tranchée commune (0.434.0, n° 76) : { nom, sommets [{ est, nord, altitude }], decalage: 0 }.
+ * cible : voir CIBLES_COMMUNE ; altitude de chaque point = fond de la marche du bord, ou terrain en haut du talus.
+ * null s'il manque un réseau.
+ */
+export function ligneAImplanterCommune(reseaux, commune, cible, altitudeEn = null) {
+  const contour = contourTrancheeCommune(reseaux, commune, altitudeEn);
+  const cle = { communeFondG: 'fondG', communeFondD: 'fondD', communeHautG: 'hautG', communeHautD: 'hautD' }[cible];
+  if (!contour || !cle) return null;
+  const titre = CIBLES_COMMUNE.find(([c]) => c === cible)[1];
+  const sommets = simplifierLigne3D(contour[cle].map((p) => ({ est: p.est, nord: p.nord, altitude: Math.round(p.altitude * 1000) / 1000 })));
+  return { nom: `${commune.nom} · ${titre.replace('Bord', 'bord').replace('Haut', 'haut')}`, sommets, decalage: 0 };
 }
 
 /**

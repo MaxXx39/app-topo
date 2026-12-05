@@ -5,7 +5,7 @@ import { svgCoupeEnTravers, svgCoupeAxe } from './coupe-svg.js';
 import { nouveauReseau, erreurReseau, coupeEnTravers, croisementsSurAxe, longueurReseau, ligneAImplanterDuReseau, TYPES_RESEAU, fesDuTrace, entreesAvecProfondeur, nomProposeReseau, lireNomCalque, tronconsDeLignes, typesDuProjet, coupeAuToucher, abscissesDesSommets } from '../topo/reseau.js';
 import { tableauPoints } from './ecran.js';
 import { profilSurface } from '../topo/coupe.js';
-import { champsDuReseau, nettoyerTypesReseau, trancheeCommuneDe, formeTrancheeCommune, volumeTrancheeCommune, erreurTrancheeCommune, contourTrancheeCommune } from '../topo/reseau.js';
+import { champsDuReseau, nettoyerTypesReseau, trancheeCommuneDe, formeTrancheeCommune, volumeTrancheeCommune, erreurTrancheeCommune, contourTrancheeCommune, ligneAImplanterCommune } from '../topo/reseau.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 import { demanderCode } from '../outils/code.js';
 
@@ -59,6 +59,14 @@ export function creerReseaux(deps) {
     const axe = liste().find((x) => x.id === c.reseaux[0]);
     const v = volumeTrancheeCommune(liste(), c, axe?.surfaceId ? deps.altitudeDe(axe.surfaceId) : null);
     return { commune: c, noms: c.reseaux.map((id) => liste().find((x) => x.id === id)?.nom ?? '?'), ...v };
+  }
+
+  /** 0.434.0 : tranchée commune du réseau choisi (page « Implanter ») : { nom, axe (nom du 1er réseau), commune } ou null. */
+  function communeAImplanter() {
+    const r = choisi();
+    const c = r ? trancheeCommuneDe(communes(), r.id) : null;
+    if (!c) return null;
+    return { nom: c.nom, axe: liste().find((x) => x.id === c.reseaux[0])?.nom ?? '?', commune: c };
   }
 
   /** « Enreg. » du formulaire de tranchée commune. */
@@ -129,6 +137,8 @@ export function creerReseaux(deps) {
 
   /** Redessine l'écran et le plan. */
   function afficher() {
+    // 0.434.0 : un bord de tranchée commune choisi, mais plus de tranchée commune pour ce réseau : retour à l'axe.
+    if (String(etat.cible).startsWith('commune') && !communeAImplanter()) etat.cible = 'axe';
     proposerNom();
     proposerSurface();
     const { coupeSvg, exageration } = etat.vue === 'voir' ? construireCoupe() : { coupeSvg: '', exageration: 1 };
@@ -136,6 +146,7 @@ export function creerReseaux(deps) {
       vue: etat.vue, brouillon: etat.brouillon, surfaces: deps.surfaces(), types: types(), nouveauType: etat.nouveauType, reseaux: liste(), selectionId: choisi()?.id ?? null,
       abscisse: etat.abscisse, coupe: etat.coupe, cible: etat.cible, altitude: etat.altitude, afficher: etat.afficher, coupeSvg, exageration,
       commune: etat.vue === 'voir' ? infoCommune(choisi()) : null, formCommune: etat.commune,
+      communeImplanter: etat.vue === 'implanter' ? communeAImplanter() : null,
       terrainEn: etat.vue === 'creer' ? terrainDuBrouillon() : null,
       libres: liste().filter((x) => x.id !== choisi()?.id && !trancheeCommuneDe(communes(), x.id)),
     });
@@ -475,11 +486,23 @@ export function creerReseaux(deps) {
       case 'afficher-reseau': etat.afficher[valeur] = !etat.afficher[valeur]; break;
       case 'cible-reseau':
         etat.cible = valeur;
-        if (valeur !== 'axe' && etat.altitude === 'fe') etat.altitude = 'fond'; // un bord de fond de tranchée : par défaut l'altitude du fond
+        if (valeur !== 'axe' && !valeur.startsWith('commune') && etat.altitude === 'fe') etat.altitude = 'fond'; // un bord de fond de tranchée : par défaut l'altitude du fond
         break;
       case 'altitude-reseau': etat.altitude = valeur; break;
       case 'implanter-reseau': {
         const r = choisi();
+        // 0.434.0 (n° 76) : bord du fond ou haut du talus de la tranchée commune.
+        const tc = String(etat.cible).startsWith('commune') ? communeAImplanter() : null;
+        if (tc) {
+          const axe = liste().find((x) => x.id === tc.commune.reseaux[0]);
+          const ligne = ligneAImplanterCommune(liste(), tc.commune, etat.cible, axe?.surfaceId ? deps.altitudeDe(axe.surfaceId) : null);
+          if (!ligne) {
+            deps.message('Il manque un réseau de la tranchée commune', 3500);
+            return;
+          }
+          deps.implanter({ ...ligne, reseauId: axe.id });
+          return;
+        }
         const ligne = r ? ligneAImplanterDuReseau(r, etat.cible, etat.altitude) : null;
         if (!ligne) {
           deps.message('Ce choix demande une tranchée', 3500);
@@ -622,7 +645,8 @@ export function creerReseaux(deps) {
     }
     else if (champ === 'reseau-implanter') {
       etat.selectionId = evenement.target.value;
-      if (!choisi()?.tranchee) { etat.cible = 'axe'; if (etat.altitude === 'fond') etat.altitude = 'fe'; }
+      if (!choisi()?.tranchee && !etat.cible.startsWith('commune')) { etat.cible = 'axe'; if (etat.altitude === 'fond') etat.altitude = 'fe'; }
+      if (etat.cible.startsWith('commune') && !trancheeCommuneDe(communes(), choisi()?.id)) etat.cible = 'axe';
       afficher();
     }
     else if (champ === 'abscisse-reseau') afficher(); // le curseur est lâché : le texte à côté se met à jour

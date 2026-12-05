@@ -62,3 +62,27 @@ test('Réseaux : tranchée commune en escalier, volume de fouille', async ({ pag
   await expect(page.locator('.tranchee-commune-plan')).toHaveCount(0);
   expect(erreurs).toEqual([]);
 });
+
+// 0.434.0 : Réseaux › Implanter : les bords de la tranchée commune (fond et haut du talus), dans Topo Android.
+test('Réseaux : implanter le bord G du fond de la tranchée commune', async ({ page }) => {
+  const erreurs = await ouvrirTopo(page, { appli: 'android', mode: 'expert' });
+  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'fouille.topo.json', mimeType: 'application/json', buffer: fichierProjet() });
+  await page.locator('.tuile-appli[data-appli="reseaux"]').click();
+  const ecran = page.locator('#reseaux-ecran');
+  await ecran.locator('[data-action="vue-reseaux"][data-valeur="voir"]').click();
+  await ecran.locator('[data-action="nouvelle-commune"]').click();
+  await ecran.locator('[data-action="commune-reseau"][data-id="b"]').click();
+  await ecran.locator('[data-champ="marge-commune"]').fill('0.3');
+  await ecran.locator('[data-champ="lit-commune"]').fill('0.1');
+  await ecran.locator('[data-champ="talus-commune"]').fill('1');
+  await ecran.locator('[data-action="enregistrer-commune"]').click();
+  await ecran.locator('[data-action="vue-reseaux"][data-valeur="implanter"]').click();
+  await expect(ecran.locator('.titre-commune-implanter')).toContainText('Tranchée commune « TC-1 »');
+  await ecran.locator('[data-action="cible-reseau"][data-valeur="communeHautG"]').click();
+  await expect(ecran).toContainText('Altitude : celle du bord');
+  await ecran.locator('[data-action="cible-reseau"][data-valeur="communeFondG"]').click();
+  await ecran.locator('[data-action="implanter-reseau"]').click();
+  await expect(page.getByText('TC-1 · bord G du fond').first()).toBeVisible();
+  expect(erreurs).toEqual([]);
+});

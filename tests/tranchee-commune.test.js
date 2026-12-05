@@ -59,3 +59,28 @@ describe('tranchée commune en escalier', () => {
     expect(contourTrancheeCommune([A], commune, null)).toBeNull();
   });
 });
+
+// 0.434.0 : implanter les bords de la tranchée commune.
+import { ligneAImplanterCommune, simplifierLigne3D } from '../src/topo/reseau.js';
+describe('implanter la tranchée commune', () => {
+  it('bord G du fond : 2 sommets (ligne droite), à l\'altitude de la marche de B', () => {
+    const l = ligneAImplanterCommune([A, B], commune, 'communeFondG', () => 402);
+    expect(l.nom).toBe('TC-1 · bord G du fond');
+    expect(l.decalage).toBe(0);
+    expect(l.sommets).toHaveLength(2);
+    expect(l.sommets[0]).toEqual({ est: expect.closeTo(0, 6), nord: expect.closeTo(1.45, 6), altitude: 398.9 });
+    expect(l.sommets[1].est).toBeCloseTo(20, 6);
+  });
+  it('haut du talus D : au terrain ; bord D du fond : marche de A', () => {
+    const t = { ...commune, talus: 1 };
+    const h = ligneAImplanterCommune([A, B], t, 'communeHautD', () => 402);
+    expect(h.sommets[0].nord).toBeCloseTo(-2.5, 6);
+    expect(h.sommets[0].altitude).toBe(402);
+    expect(ligneAImplanterCommune([A, B], t, 'communeFondD', () => 402).sommets[0].altitude).toBe(399.9);
+    expect(ligneAImplanterCommune([A], t, 'communeFondD', null)).toBeNull();
+  });
+  it('simplifier : garde les coudes (en plan et en altitude)', () => {
+    const p = [[0, 0, 0], [1, 0, 0], [2, 0, 0], [2, 1, 0], [2, 2, 1]].map(([est, nord, altitude]) => ({ est, nord, altitude }));
+    expect(simplifierLigne3D(p).map((q) => [q.est, q.nord])).toEqual([[0, 0], [2, 0], [2, 1], [2, 2]]); // (2, 1) : la pente change là
+  });
+});

@@ -5,7 +5,7 @@
 // les actions passent par data-action (voir main.js « Réseaux »).
 import { echapper } from '../outils/echapper.js';
 import { formaterNombre } from '../topo/format.js';
-import { entreesAvecProfondeur, couleurDuReseau, pentesDesSegments, longueurReseau, CIBLES_RESEAU, ALTITUDES_RESEAU, fesDuTrace, diametreDuSegment, diametresVariables } from '../topo/reseau.js';
+import { entreesAvecProfondeur, couleurDuReseau, pentesDesSegments, longueurReseau, CIBLES_RESEAU, ALTITUDES_RESEAU, CIBLES_COMMUNE, fesDuTrace, diametreDuSegment, diametresVariables } from '../topo/reseau.js';
 import { DIAMETRES_LISTE } from '../topo/chantier.js';
 import { ACCROCHES } from '../leve/ecran.js';
 import { bulle } from '../aide/bulles.js';
@@ -213,13 +213,16 @@ function htmlImplanter(e) {
   if (reseaux.length === 0) return '<div class="cadre-reseau"><p class="invite-reseau">Aucun réseau : crée-en un dans « Créer »</p></div>';
   const choisi = reseaux.find((r) => r.id === e.selectionId) ?? reseaux[0];
   const avecTranchee = Boolean(choisi.tranchee);
+  // 0.434.0 (n° 76) : un bord de la tranchée commune est choisi.
+  const enCommune = Boolean(e.communeImplanter) && String(e.cible).startsWith('commune');
   const liste = reseaux.map((r) => `<option value="${echapper(r.id)}" ${r.id === choisi.id ? 'selected' : ''}>${echapper(r.nom)} · ${echapper(r.type)} · Ø${Math.round(r.diametre * 1000)}</option>`).join('');
   const choix = (action, options, actif, permis) => `<div class="puces-choix-reseau">${options.map(([cle, titre]) => `<button type="button" class="puce-choix ${cle === actif ? 'actif' : ''}" data-action="${action}" data-valeur="${cle}" ${permis(cle) ? '' : 'disabled'} aria-pressed="${cle === actif}">${titre}</button>`).join('')}</div>`;
   return `<div class="cadre-reseau"><h3>Réseau à implanter</h3>
       <label class="ligne-champ-reseau">Réseau<select data-champ="reseau-implanter">${liste}</select></label>
       <h3 style="margin-top:10px">Ligne à suivre</h3>${choix('cible-reseau', CIBLES_RESEAU, e.cible, (c) => c === 'axe' || avecTranchee)}
-      <h3 style="margin-top:10px">Altitude visée</h3>${choix('altitude-reseau', ALTITUDES_RESEAU, e.altitude, (a) => a !== 'fond' || avecTranchee)}
-      ${avecTranchee ? '' : '<p class="note-reseau">Ce réseau n\'a pas de tranchée : pas de bords ni de fond.</p>'}
+      ${e.communeImplanter ? `<h3 style="margin-top:10px" class="titre-commune-implanter">Tranchée commune « ${echapper(e.communeImplanter.nom)} » <span class="note-reseau">(G / D dans le sens de ${echapper(e.communeImplanter.axe)})</span></h3>${choix('cible-reseau', CIBLES_COMMUNE, e.cible, () => true)}` : ''}
+      ${enCommune ? '<p class="note-reseau">Altitude : celle du bord (fond de sa marche, ou terrain en haut du talus).</p>' : `<h3 style="margin-top:10px">Altitude visée</h3>${choix('altitude-reseau', ALTITUDES_RESEAU, e.altitude, (a) => a !== 'fond' || avecTranchee)}
+      ${avecTranchee ? '' : '<p class="note-reseau">Ce réseau n\'a pas de tranchée : pas de bords ni de fond.</p>'}`}
       <button type="button" class="bouton" data-action="implanter-reseau" style="margin-top:10px">Implanter</button>
       <p class="note-reseau">Ouvre Implanter › Ligne sur ce réseau : « Monter / Descendre » suit la pente, et un profil en long apparaît à moins de 1 m de la ligne.</p></div>`;
 }
