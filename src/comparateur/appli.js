@@ -5,6 +5,7 @@
 // Calculs : topo/comparaison-pdf.js ; lecture des PDF : lecture.js ; détection en arrière-plan : calculs.js ;
 // calage automatique : celui du calage de plans (calage/calcul-auto.js) ; rapport : rapport.js.
 import { cartoucheActif } from '../topo/affaires.js';
+import { dessineParRetenu } from '../export/cartouche.js';
 import { habillerPage } from '../navigation/cadre-page.js';
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
@@ -1323,7 +1324,7 @@ export function ouvrirComparateur({ projet, modifie, qui = () => '', enregistrer
       const octets = await creerRapport({
         comparaison: c, planches,
         options: { avecPlanches: etat.rapport.planches, avecIgnorees: etat.rapport.ignorees, avecCommentaires: etat.rapport.commentaires },
-        cartouche: { affaire: cartoucheActif(projet).affaire ?? '', projet: projet.cartouche?.designation ?? projet.nom ?? '', date: new Date().toLocaleDateString('fr-CH') },
+        cartouche: { affaire: cartoucheActif(projet).affaire ?? '', projet: projet.cartouche?.designation ?? projet.nom ?? '', date: new Date().toLocaleDateString('fr-CH'), dessinePar: dessineParRetenu() },
       });
       enregistrer(new Blob([octets], { type: 'application/pdf' }), nomRapport('pdf'));
       message('Rapport PDF prêt.', 3000, { ok: true });

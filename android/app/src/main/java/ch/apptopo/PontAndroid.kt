@@ -58,6 +58,18 @@ class PontAndroid(private val ecran: EcranPrincipal) {
         ecran.runOnUiThread { ecran.partagerFichier(nom, type, contenu, adresse) }
     }
 
+    /** 0.433.0 : envoi par mail avec l'objet et le message préparés par Topo (affaire, projet, utilisateur, appareil). */
+    @JavascriptInterface
+    fun partagerFichierMailTexte(nom: String, type: String, contenuBase64: String, adresse: String, objet: String, message: String) {
+        val contenu = try {
+            Base64.getDecoder().decode(contenuBase64)
+        } catch (erreur: IllegalArgumentException) {
+            ecran.runOnUiThread { ecran.message("Envoi impossible : fichier mal transmis.") }
+            return
+        }
+        ecran.runOnUiThread { ecran.partagerFichier(nom, type, contenu, adresse, objet, message) }
+    }
+
     // --- Récepteur Emlid (Bluetooth) ---
 
     /** Montre la liste des appareils Bluetooth appairés, puis se connecte à celui choisi. */

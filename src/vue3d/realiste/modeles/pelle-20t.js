@@ -65,6 +65,7 @@ function creer({ couleur = couleurEngins(), pneus = false, tourelle = 0, brasDep
   }
   // ---------------------------------------------------------------- tourelle
   const haut = groupe(g, 0, YH, ZP);
+  haut.userData.tourelle = true; // le nouveau 2D garde la tourelle à part (elle tourne sur le plan)
   haut.rotation.y = (Number(tourelle) || 0) * Math.PI / 180; // tourelle tournée comme sur le plan (degrés, sens inverse des aiguilles vu de dessus)
   // plateau (tôle de fond) et jupes jaunes
   dessus(haut, [[-1.22, 1.3], [-0.45, 1.3], [-0.45, 0.95], [0.25, 0.95], [0.25, 1.32], [1.22, 1.32], [1.22, -1.5], [-1.22, -1.5]], 0.14, N, { y: 0, arrondi: 0.02 });

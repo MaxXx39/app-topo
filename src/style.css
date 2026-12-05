@@ -13729,6 +13729,9 @@ body.mode-telephone .barre-accroche:not(.ouverte) .separateur-accroche { display
 .reseau-plan.choisi { stroke-width: 6; }
 .tranchee-plan { fill: rgba(245, 158, 11, 0.28); stroke: none; }
 .bord-tranchee-plan { fill: none; stroke-width: 2.5; stroke-dasharray: 7 4; }
+/* 0.433.0 (n° 76) : tranchée commune : crêtes (haut des talus) en pointillés bruns, nom TC-n. */
+.crete-tranchee-commune { fill: rgba(146, 64, 14, 0.08); stroke: #92400e; stroke-width: 2; stroke-dasharray: 6 4; }
+.nom-tranchee-commune { fill: #92400e; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .nom-reseau-plan { font: 700 13px system-ui, sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 3px; text-anchor: middle; }
 .sommet-reseau-plan { fill: #fff; stroke: #1b2b38; stroke-width: 2.5; }
 .fe-reseau-plan { font: 700 12px system-ui, sans-serif; fill: #92400e; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
@@ -14126,6 +14129,7 @@ body.mode-telephone .pastille-hors-ligne { top: 4px; right: 6px; width: 60px; mi
 .points-reseau .cellule-pente { white-space: nowrap; }
 .points-reseau input[data-champ="pente-point-reseau"] { width: 4.5em; }
 .points-reseau input[data-champ="fe-point-reseau"] { width: 6.5em; }
+.points-reseau input[data-champ="prof-point-reseau"] { width: 4.5em; } /* 0.428.0 (n° 102) : profondeur seule */
 .points-reseau .bouton-meme-pente { margin-left: 4px; min-width: 32px; min-height: 32px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--fond-carte, #fff); font-weight: 800; }
 .champ-diametre-reseau { display: inline-flex; gap: 6px; align-items: center; }
 .champ-diametre-reseau select { min-height: 36px; }
@@ -14134,6 +14138,14 @@ body.mode-telephone .pastille-hors-ligne { top: 4px; right: 6px; width: 60px; mi
 .formulaire-type-reseau { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .formulaire-type-reseau input[type="text"] { flex: 1 1 140px; min-height: 36px; }
 .formulaire-type-reseau input[type="color"] { width: 44px; height: 36px; padding: 2px; }
+/* 0.423.0 (n° 13) : types partagés par Drive, liste des types ajoutés, modifier un réseau. */
+.formulaire-type-reseau .case-tous-projets { flex: 1 1 100%; text-align: left; display: flex; align-items: center; gap: 6px; }
+.types-ajoutes-reseau { list-style: none; margin: 4px 0 0; padding: 0; flex: 1 1 100%; }
+.types-ajoutes-reseau li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid #e2e8f0; }
+.types-ajoutes-reseau li small { color: #64748b; flex: 1; }
+.types-ajoutes-reseau .pastille-reseau { width: 14px; height: 14px; border-radius: 50%; background: var(--couleur); flex: none; }
+.ecran-reseaux .bandeau-modif-reseau { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fef3c7; border: 2px solid #d97706; }
+.ecran-reseaux .actions-reseau { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .points-reseau .cellule-diametre input { width: 4.5em; }
 .troncons-reseau { margin-top: 8px; }
 .puces-points-coupe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -16133,6 +16145,8 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 .poignees-plan .poignee-sommet.prise { fill: #ede9fe; }
 .poignees-plan .poignee-milieu circle { fill: #7c3aed; stroke: #ffffff; stroke-width: 1.5; opacity: 0.85; }
 .poignees-plan .poignee-milieu path { stroke: #ffffff; stroke-width: 2; stroke-linecap: round; }
+.poignees-plan .poignee-arc { fill: #ffffff; stroke: #7c3aed; stroke-width: 2.5; stroke-dasharray: 3 2; }
+.poignees-plan .poignee-arc.prise { fill: #ede9fe; stroke-dasharray: none; }
 .poignees-plan .trait-poignee { stroke: #7c3aed; stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
 .poignees-plan .marque-survol circle { fill: none; stroke: #f97316; stroke-width: 2.5; }
 .poignees-plan .marque-survol path { stroke: #f97316; stroke-width: 2; }
@@ -16156,3 +16170,107 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 /* 0.416.0 (demande n° 78) : bouton « Photo GPS » d'Annotation. */
 .entete-annotation .bouton-photo-gps-annotation { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; flex: none; padding: 6px 10px; min-height: 0; cursor: pointer; }
 .entete-annotation .bouton-photo-gps-annotation svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+
+/* 0.419.0 (n° 87) : « Continuer « levé » » sous « Que lèves-tu ? » (1re ouverture de Lever dans le projet). */
+.bouton-continuer-leve {
+  display: block; width: 100%; margin-top: 10px; min-height: 44px; padding: 6px 12px;
+  border: 2px solid var(--bordure, #94a3b8); border-radius: 12px; background: var(--surface); color: var(--texte, #0f172a);
+  font-size: 1rem; font-weight: 700; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* 0.421.0 (demande n° 85) : « 3D du stock » : bandeau en haut de la 3D, avec « Tout afficher » */
+.bandeau-seulement-3d { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100% - 120px); padding: 4px 6px 4px 12px; border-radius: 10px; background: rgba(17, 24, 39, 0.82); color: #ffffff; font-weight: 700; font-size: 0.9rem; z-index: 2; }
+.bandeau-seulement-3d span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bandeau-seulement-3d .bouton-secondaire { min-height: 32px; padding: 2px 10px; }
+
+/* 0.423.0 (demande n° 13) : Réseaux sur un téléphone (moins de 500 px) : rien ne dépasse en largeur. */
+@media (max-width: 499px) {
+  .ecran-reseaux { padding: 6px 6px 16px; }
+  .ecran-reseaux .cadre-reseau { padding: 10px 8px; }
+  .ecran-reseaux .ligne-champ-reseau { flex-wrap: wrap; }
+  .ecran-reseaux .ligne-champ-reseau > input, .ecran-reseaux .ligne-champ-reseau > select { min-width: 0; max-width: none; flex: 1 1 9rem; }
+  .ecran-reseaux .champ-diametre-reseau { display: flex; flex: 1 1 100%; min-width: 0; }
+  .ecran-reseaux .champ-diametre-reseau input { flex: 1 1 auto; min-width: 0; max-width: none; width: 0; }
+  .ecran-reseaux .champ-diametre-reseau select { flex: none; min-width: 0; max-width: 6.5rem; }
+  .ecran-reseaux table.points-reseau:not(.troncons-reseau) { table-layout: fixed; }
+  .ecran-reseaux table.points-reseau td, .ecran-reseaux table.points-reseau th { padding: 4px 2px; font-size: 0.8rem; }
+  .ecran-reseaux table.points-reseau input { width: 100%; min-width: 0; padding: 4px 3px; font-size: 0.85rem; box-sizing: border-box; }
+  .ecran-reseaux table.points-reseau:not(.troncons-reseau) th:first-child { width: 1.4rem; }
+  .ecran-reseaux table.troncons-reseau input { width: 5rem; }
+  .ecran-reseaux .coord-reseau { font-size: 0.7rem; word-break: break-all; }
+  .ecran-reseaux .cellule-pente { white-space: nowrap; }
+  .ecran-reseaux table.points-reseau .cellule-pente input { width: calc(100% - 22px); }
+  .ecran-reseaux .bouton-meme-pente { width: 20px; padding: 0; }
+  .ecran-reseaux .points-reseau.avec-profondeur .note-interpole:not([hidden]) { display: block; margin-left: 0; font-size: 0.65rem; }
+  .ecran-reseaux .choix-segment-reseau button { font-size: 0.9rem; padding: 10px 4px; }
+  .ecran-reseaux .svg-coupe-reseau { max-width: 100%; height: auto; }
+  .ecran-reseaux .liste-reseaux .ligne-reseau { flex-wrap: wrap; }
+}
+
+/* 0.425.0 (demande n° 90, variante A de la planche n° 90) : Topo Tablette Windows (paysage), Implanter : pendant qu'on touche
+   un point ou une ligne sur le plan, le plan prend presque tout l'écran ; les accroches passent dans une bande verte à gauche ;
+   le bandeau « Touche … » et « ✕ Fini » flottent en haut du plan. Revient tout seul dès que le point ou la ligne est choisi. */
+.bouton-fini-selection { display: none; }
+@media (min-width: 900px) {
+  body.appli-windows:has(.colonne-gauche .invite-selection-plan) { --largeur-panneau: 108px; }
+  body.appli-windows:has(.colonne-gauche .invite-selection-plan) .onglets { display: none; }
+  body.appli-windows:has(.colonne-gauche .invite-selection-plan) .colonne-gauche { visibility: hidden; overflow: hidden; }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche {
+    visibility: visible;
+    position: fixed;
+    z-index: 20;
+    left: 8px;
+    top: calc(var(--hauteur-entete) + 16px);
+    bottom: calc(var(--hauteur-bande, 0px) + 16px);
+    width: 96px;
+    padding: 8px;
+    border-radius: 12px;
+    background: #0f766e;
+    overflow-y: auto;
+  }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .accroches { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; background: transparent; padding: 0; }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .bouton-accroche { width: 100%; min-width: 0; height: 60px; flex: none; }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .mot-accroche { display: block; }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche :is(.bouton-deplier-accroches, .separateur-accroche) { display: none; }
+  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .bouton-outil-accroche { width: 100%; min-width: 0; }
+  body.appli-windows .colonne-gauche .invite-selection-plan {
+    visibility: visible;
+    position: fixed;
+    z-index: 20;
+    top: calc(var(--hauteur-entete) + 88px);
+    left: calc(50% + 62px);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 60vw;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  }
+  body.appli-windows .colonne-gauche .invite-selection-plan .bouton-fini-selection {
+    display: inline-flex;
+    margin-left: 12px;
+    padding: 4px 12px;
+    border: 1px solid #0f766e;
+    border-radius: 8px;
+    background: #fff;
+    color: #134e4a;
+    font-weight: 800;
+    font-size: 1rem;
+  }
+}
+
+/* 0.426.0 (demande n° 88) : Implanter › Surface : ligne suivie (orange) et sa distance sous le Δ hauteur. */
+.ligne-suivie-surface { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.ligne-suivie-surface.choisie { justify-content: space-between; padding: 6px 10px; border: 2px solid #ea580c; border-radius: 10px; background: #fff7ed; color: #9a3412; }
+.nom-ligne-suivie { min-width: 0; overflow-wrap: anywhere; }
+.distance-ligne-suivie { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 4px 0 6px; padding: 6px 12px; border-radius: 10px; background: #ea580c; color: #fff; }
+.distance-ligne-suivie.attente { background: #fed7aa; color: #9a3412; }
+.titre-distance-ligne { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.valeur-distance-ligne { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+body.theme-sombre .ligne-suivie-surface.choisie { background: #431407; color: #fed7aa; }
+
+/* 0.427.0 (demande n° 76) : Réseaux › Voir : tranchée commune en escalier. */
+.cadre-commune { border-left: 4px solid #b45309; }
+.volume-commune { margin: 6px 0; font-size: 1.05rem; }
+.volume-commune strong { color: #b45309; font-size: 1.25rem; }
+.actions-commune { margin: 4px 0 8px; }
+.svg-coupe-reseau .tranchee-commune-coupe { fill: rgba(180, 83, 9, 0.22); stroke-dasharray: none; }
+.svg-coupe-reseau .fond-commune-coupe { stroke-dasharray: none; stroke-width: 2.5; }

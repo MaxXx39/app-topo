@@ -51,7 +51,7 @@ export function pdfPoints({ titre, points, roles = new Map(), cartouche = {}, ph
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(...COULEURS.gris);
-    const entete = [cartouche.affaire ? `Affaire ${cartouche.affaire}` : null, `${points.length} point(s)`, cartouche.date || null].filter(Boolean).join(' · ');
+    const entete = [cartouche.affaire ? `Affaire ${cartouche.affaire}` : null, `${points.length} point(s)`, cartouche.date || null, cartouche.dessinePar ? `Dessiné par ${cartouche.dessinePar}` : null].filter(Boolean).join(' · ');
     doc.text(entete, 297 - MARGE, 14, { align: 'right' });
     return enteteTableau(doc, 24, titres, colonnes);
   };

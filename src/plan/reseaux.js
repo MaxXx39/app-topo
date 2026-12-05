@@ -12,12 +12,28 @@ const COULEUR_BORD_D = '#ea580c'; // comme L2 du Guidage
  */
 export function dessinerReseaux(groupe, donnees, versEcran, creer) {
   if (!donnees) return;
-  const { reseaux = [], selectionId = null, afficher = {}, coupe = null, brouillon = null } = donnees;
+  const { reseaux = [], selectionId = null, afficher = {}, coupe = null, brouillon = null, communes = [] } = donnees;
   const chemin = (liste) => `M${liste.map((p) => { const e = versEcran(p.est, p.nord); return `${e.x.toFixed(1)} ${e.y.toFixed(1)}`; }).join('L')}`;
+  // 0.433.0 (n° 76) : tranchée commune : le fond (bande, marches de gauche à droite) et les crêtes (haut des talus) en
+  // pointillés ; les réseaux qui en font partie ne montrent plus leur tranchée seule (comme dans la coupe en travers).
+  const dansUneCommune = new Set();
+  for (const tc of communes) {
+    if (!tc.contour) continue;
+    tc.ids.forEach((id) => dansUneCommune.add(id));
+    if (afficher.tranchees === false) continue;
+    const { fondG, fondD, hautG, hautD } = tc.contour;
+    groupe.append(creer('path', { d: `${chemin(hautG)}L${chemin([...hautD].reverse()).slice(1)}Z`, class: 'crete-tranchee-commune' }));
+    groupe.append(creer('path', { d: `${chemin(fondG)}L${chemin([...fondD].reverse()).slice(1)}Z`, class: 'tranchee-plan tranchee-commune-plan' }));
+    const milieu = hautG[Math.floor(hautG.length / 2)];
+    const e = versEcran(milieu.est, milieu.nord);
+    const nom = creer('text', { x: (e.x + 6).toFixed(1), y: (e.y - 6).toFixed(1), class: 'nom-tranchee-commune' });
+    nom.textContent = tc.nom;
+    groupe.append(nom);
+  }
   for (const r of reseaux) {
     const choisi = r.id === selectionId;
     // Tranchée : la bande entre les deux bords du fond, et ses bords en pointillés colorés (G violet, D orange).
-    const bords = r.tranchee ? bordsFondTranchee(r) : null;
+    const bords = r.tranchee && !dansUneCommune.has(r.id) ? bordsFondTranchee(r) : null;
     if (bords && afficher.tranchees !== false) {
       groupe.append(creer('path', { d: `${chemin(bords.gauche)}L${[...bords.droit].reverse().map((p) => { const e = versEcran(p.est, p.nord); return `${e.x.toFixed(1)} ${e.y.toFixed(1)}`; }).join('L')}Z`, class: 'tranchee-plan' }));
     }

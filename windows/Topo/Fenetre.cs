@@ -87,10 +87,26 @@ namespace Topo
 
             Load += async delegate { await Demarrer(); };
             Resize += delegate { ReglerZoom(); PlacerBulle(); };
-            FormClosing += delegate { Arreter(); };
+            // 0.419.0 (demande n° 84) : la croix de la fenêtre passe d'abord par la page : projet envoyé sur Drive et main rendue
+            // (6 s au plus), puis la page demande « fermerAppli ». Sans page (ou au 2e passage), on ferme tout de suite.
+            FormClosing += (expediteur, e) =>
+            {
+                if (!fermetureAutorisee && e.CloseReason != CloseReason.WindowsShutDown && vue != null && vue.CoreWebView2 != null)
+                {
+                    e.Cancel = true;
+                    fermetureAutorisee = true;
+                    Executer("window.__topoAvantFermeture ? window.__topoAvantFermeture() : window.AppliAndroid.fermerAppli()");
+                    var secours = new System.Windows.Forms.Timer { Interval = 6000 };
+                    secours.Tick += delegate { secours.Stop(); if (!IsDisposed) Close(); };
+                    secours.Start();
+                    return;
+                }
+                Arreter();
+            };
         }
 
         bool pleinEcran;
+        bool fermetureAutorisee; // 0.419.0 : la page a eu sa chance de rendre la main avant la fermeture
 
         void AppliquerPleinEcran()
         {
@@ -354,7 +370,7 @@ namespace Topo
                 switch (Json.Texte(message, "fonction"))
                 {
                     case "enregistrerFichier": EnregistrerFichier(Texte(args, 0), Texte(args, 2)); break;
-                    case "partagerFichier": PartagerFichier(Texte(args, 0), Texte(args, 2), Texte(args, 3)); break;
+                    case "partagerFichier": PartagerFichier(Texte(args, 0), Texte(args, 2), Texte(args, 3), Texte(args, 4), Texte(args, 5)); break;
                     case "choisirRecepteur": ChoisirRecepteur(1); break;
                     case "reconnecterRecepteur": ReconnecterRecepteur(); break;
                     case "deconnecterRecepteur": Deconnecter(1); break;
@@ -370,7 +386,7 @@ namespace Topo
                         AppliquerModeCorrections2();
                         break;
                     case "demanderJetonDrive": DemanderJetonDrive(args.Count > 0 && args[0] is bool && (bool)args[0]); break;
-                    case "fermerAppli": Close(); break;
+                    case "fermerAppli": fermetureAutorisee = true; Close(); break;
                     case "reduireAppli": WindowState = FormWindowState.Minimized; break; // 0.415.0 (n° 74) : réduire sans fermer
                     case "ouvrirAnydesk": OuvrirAnydesk(); break;
                     case "lireAdresse": LireAdresse(Nombre(args, 0), Texte(args, 1)); break;
@@ -587,7 +603,8 @@ namespace Topo
 
         // « Envoyer » : Windows n'a pas le partage d'Android. Le fichier est rangé dans Documents\Topo\Envois et
         // montré dans l'Explorateur ; avec une adresse, un nouveau mail s'ouvre (il reste à y glisser le fichier).
-        void PartagerFichier(string nom, string contenuBase64, string adresse)
+        // 0.433.0 : objet et message préparés par Topo (affaire, projet, utilisateur, appareil) ; vides = nom du fichier, pas de texte.
+        void PartagerFichier(string nom, string contenuBase64, string adresse, string objet = "", string texte = "")
         {
             byte[] contenu = Octets(contenuBase64);
             if (contenu == null) { Message("Envoi impossible : fichier mal transmis."); return; }
@@ -597,11 +614,20 @@ namespace Topo
                 Directory.CreateDirectory(dossier);
                 string chemin = Path.Combine(dossier, NomPropre(nom));
                 File.WriteAllBytes(chemin, contenu);
+                // 0.432.0 (n° 86) : Thunderbird installé : nouveau mail avec le fichier déjà joint.
+                if (string.IsNullOrWhiteSpace(objet)) objet = Path.GetFileName(chemin);
+                string thunderbird = Thunderbird.Trouver();
+                if (thunderbird != null)
+                {
+                    Process.Start(new ProcessStartInfo(thunderbird, Thunderbird.ArgumentsCompose(adresse, objet, chemin, texte)) { UseShellExecute = false });
+                    Message("Mail prêt dans Thunderbird, fichier joint : touchez « Envoyer ».");
+                    return;
+                }
                 Process.Start("explorer.exe", "/select,\"" + chemin + "\"");
                 if (!string.IsNullOrWhiteSpace(adresse))
                 {
-                    OuvrirDehors("mailto:" + Uri.EscapeDataString(adresse.Trim()).Replace("%40", "@") + "?subject=" + Uri.EscapeDataString(Path.GetFileName(chemin)));
-                    Message("Fichier prêt dans Documents › Topo › Envois : glissez-le dans le mail.");
+                    OuvrirDehors("mailto:" + Uri.EscapeDataString(adresse.Trim()).Replace("%40", "@") + "?subject=" + Uri.EscapeDataString(objet) + (string.IsNullOrWhiteSpace(texte) ? "" : "&body=" + Uri.EscapeDataString(texte.Replace("\r\n", "\n").Replace("\n", "\r\n"))));
+                    Message("Fichier prêt dans Documents › Topo › Envois : glissez-le dans le mail (installez Thunderbird pour qu'il soit joint tout seul).");
                 }
                 else Message("Fichier prêt dans Documents › Topo › Envois.");
             }

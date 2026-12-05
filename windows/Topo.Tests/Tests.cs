@@ -153,6 +153,16 @@ static class Tests
         Verifier(ConversionDwg.Arguments("a", "b") == "\"a\" \"b\" \"ACAD2018\" \"DXF\" \"0\" \"1\" \"*.DWG\"", "arguments d'ODA");
         Verifier(ConversionDwg.TrouverOda(null, new[] { System.IO.Path.GetTempPath() + "pas-de-dossier-oda" }) == null, "ODA absent : null");
 
+        Console.WriteLine("Mail par Thunderbird (n° 86)");
+        string tb = Thunderbird.ArgumentsCompose("chef@exemple.ch", "10203_points_2026-12-05.pdf", @"C:\Users\topo\Documents\Topo\Envois\10203_points_2026-12-05.pdf");
+        Verifier(tb == "-compose \"to='chef@exemple.ch',subject='10203_points_2026-12-05.pdf',attachment='file:///C:/Users/topo/Documents/Topo/Envois/10203_points_2026-12-05.pdf'\"", "mail avec adresse : " + tb);
+        string sansAdresse = Thunderbird.ArgumentsCompose("", "Plan d'Annecy, v2.pdf", @"C:\Envois\Plan d'Annecy v2.pdf");
+        Verifier(!sansAdresse.Contains("to=") && sansAdresse.Contains("subject='Plan d’Annecy, v2.pdf'") && sansAdresse.Contains("Plan%20d%27Annecy"), "mail sans adresse : " + sansAdresse);
+
+        // 0.433.0 : objet et message préparés par Topo.
+        string avecTexte = Thunderbird.ArgumentsCompose("chef@exemple.ch", "10203 · Gravière · Points du 05.12.2026", @"C:\Envois\a.pdf", "Affaire : 10203\nFichier joint : a.pdf\n\nGOYARD Maxime (MGO)\nEnvoyé depuis l'article 12 <test> & co");
+        Verifier(avecTexte.Contains("subject='10203 · Gravière · Points du 05.12.2026'") && avecTexte.Contains("body='Affaire : 10203<br>Fichier joint : a.pdf<br><br>GOYARD Maxime (MGO)<br>Envoyé depuis l’article 12 &lt;test&gt; &amp; co',format=1,attachment="), "mail avec message : " + avecTexte);
+
         Console.WriteLine(echecs == 0 ? "\nTous les tests passent." : "\n" + echecs + " test(s) en échec.");
         return echecs == 0 ? 0 : 1;
     }

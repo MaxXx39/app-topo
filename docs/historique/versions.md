@@ -2,6 +2,111 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.434.0 — Réseaux : implanter les bords de la tranchée commune (demande n° 76)
+
+- Réseaux › Implanter (Expert) : pour un réseau qui fait partie d'une tranchée commune, un 2e groupe « Tranchée commune « TC-n » » : Bord G du fond, Bord D du fond, Haut du talus G, Haut du talus D (gauche / droite dans le sens du 1er réseau de la tranchée). L'altitude visée est celle du bord, point par point : le fond de la marche du bord (FE − lit du tuyau du bord), ou le terrain en haut du talus (surface de référence du 1er réseau). « Implanter » ouvre Implanter › Ligne, comme pour un réseau.
+- La ligne vient du contour (coupes tous les 50 cm), puis les points alignés (en plan et en altitude, à 1 mm près) sont retirés : une fouille droite = 2 sommets.
+- Code : `CIBLES_COMMUNE`, `ligneAImplanterCommune`, `simplifierLigne3D`, contour avec altitudes (`topo/reseau.js`) ; `communeAImplanter` (`reseaux/reseaux.js`), `htmlImplanter` (`reseaux/ecran.js`).
+- Tests `tranchee-commune.test.js` (bords et altitudes), essai d'écran « implanter le bord G du fond » (`tranchee-commune.ecran.js`, Topo Android simulé).
+
+## 0.433.0 — Réseaux : tranchée commune sur le plan (n° 76) ; objet et message des mails (n° 86)
+
+- Tranchée commune (Expert) : sur le plan, le fond (bande, de la marche la plus à gauche à la plus à droite) et le haut des talus (crêtes, pointillés bruns), avec le nom « TC-n », calculés par des coupes en travers tous les 50 cm le long du 1er réseau (comme le volume). Les réseaux de la tranchée commune ne montrent plus leur tranchée seule (comme dans la coupe). Code : `coupesTrancheeCommune`, `contourTrancheeCommune` (`topo/reseau.js`), `dessinerReseaux` (`communes`). « Tout voir » du plan cadre aussi les réseaux.
+- Mail (réponses du 05.12) : objet « affaire · projet · contenu du JJ.MM.AAAA » ; message : Affaire, Projet, Fichier joint, puis « NOM Prénom (abréviation) » et « Envoyé depuis <tablette> le JJ.MM.AAAA à HH:MM ». Ce qui manque est laissé de côté (pas d'affaire, pas d'utilisateur ; sans nom de tablette : son article, sinon « Topo »). Topo Web (mailto), Topo Android (nouvelle fonction `partagerFichierMailTexte` : EXTRA_SUBJECT + EXTRA_TEXT ; une APK plus ancienne garde l'ancien envoi), Topo Tablette Windows / Bureau (Thunderbird : `body` en HTML simple, `format=1` ; sinon mailto avec le message). Code : `topo/mail.js` (`contenuDuMail`), `reglerContexteMail` / `texteDuMail` (`export/partager.js`), `utilisateurActuel` (`navigation/choix-utilisateur.js`).
+- Tests `mail.test.js`, `tranchee-commune.test.js` (contour), test C# du message Thunderbird ; essais d'écran `mail-texte.ecran.js`, `tranchee-commune.ecran.js` (plan).
+
+## 0.432.0 — Tablettes Windows : envoi par mail avec Thunderbird, fichier joint (demande n° 86)
+
+- Choix du 05.12 : Thunderbird. Sur Topo Tablette Windows et Topo Bureau, « Mail » (fenêtre Exporter, contrôles…) cherche Thunderbird (registre App Paths, puis Program Files / Program Files (x86) / AppData\Local). S'il est là, il s'ouvre en « nouveau message » avec l'adresse choisie, l'objet = nom du fichier et le fichier déjà joint : il reste à toucher « Envoyer ». Sans Thunderbird : comme avant (fichier montré dans Documents › Topo › Envois + appli de mail).
+- À faire une fois par tablette : installer Thunderbird et y ajouter le compte Gmail.
+- Code : `windows/Topo/Thunderbird.cs` (`Trouver`, `ArgumentsCompose`), `Fenetre.PartagerFichier` ; test C# dans `Topo.Tests`.
+
+## 0.431.0 — Plans de chantier : grues, 2e bloc avec le nouveau dessin (demande n° 101)
+
+- Choix « les deux » du 03.12 : chaque grue de la bibliothèque (à tour et automontante génériques, Liebherr 172 EC-B, Condecta EURO 4513, Liebherr 81 K.1, et les grues créées par l'utilisateur) existe aussi en « · nouveau dessin » : le bas de la grue (pied d'ancrage, croix lestée, châssis roulant ou stabilisateurs, mât et couronne pour une grue à tour) est le dessin vu de dessus du modèle 3D réaliste. La flèche, la contre-flèche, les cercles, les charges, les massifs / radier et les cotes restent ceux d'avant (réglables). Grues génériques : le châssis choisi (côté libre) devient le pied tiré de la 3D, mis à l'échelle, avec sa cote.
+- Les pieds sont calculés une fois par `outils-dev/pieds-grues-2d.mjs` → `src/plans-chantier/pieds-grues-2d.json` (14 pieds, 128 Ko) ; une autre taille prend le plus proche, mis à l'échelle. Aussi dans le DXF.
+- Code : `topo/pied-grue-2d.js` (`piedGrue2D`, `chassisDeLaGrue`), `grueFiche` (option `nouveau2D`), `entreesBibliotheque` (entrées `…:nouveau`).
+- Tests `pied-grue-2d.test.js`, essai d'écran `grue-nouveau-2d.ecran.js`.
+
+## 0.430.0 — Exporter › Transférer vers un autre projet (demande n° 98)
+
+- Exporter (Expert) : nouvelle tuile « Transférer » (vers un autre projet). La liste « Quoi ? » est la même ; « Vers quel projet ? » : « ＋ Nouveau projet » (nom demandé) ou un projet de l'appareil. Le bouton « Transférer » COPIE les éléments cochés (levés, plans, surfaces, volumes, mesures, dessins, coupes, réseaux, mesures rapides, plans de chantier, points de contrôle, contrôles, implantations) : le projet ouvert ne change pas.
+- Ce dont un élément a besoin vient avec : surface de points → son levé ; volume → ses surfaces ; mesure → son levé ; réseau → sa surface de référence ; levé → ses levés « Autres » et sa couleur ; plan de chantier → les symboles importés. Les éléments gardent leur identifiant : un 2e transfert ne copie rien deux fois (« déjà là »). Fonds swisstopo (photo, cadastre, numéros) grisés : « pas une donnée du projet ». Le choix « Transférer » n'est pas retenu par Exporter.
+- Code : `topo/transfert.js` (`contenuDuTransfert`, `transfererVersProjet`, `phraseDuTransfert`), `export/module.js` (zone « transfert »), actions `peutTransferer`, `projetsPourTransfert`, `transferer` (`main.js`).
+- Tests `transfert.test.js`, essai d'écran `transfert.ecran.js`.
+
+## 0.429.0 — Mesure rapide : côtés en arc (demande n° 99)
+
+- Mesure rapide (Intermédiaire, comme l'appli) : garder le « + » du milieu d'un côté au moins 0,35 s (message « Arc : glisse pour courber le côté »), puis glisser : le côté devient un arc de cercle qui passe par le point lâché (accroche comme les autres points). Poignée ronde en pointillé sur l'arc : la glisser change l'arc ; ramenée sur la droite (moins de 1 % de la longueur), le côté redevient droit. Toucher ou glisser vite le « + » ajoute toujours un point.
+- Longueurs 2D / 3D = longueur de l'arc (altitude répartie le long de l'arc), angles aux sommets par les tangentes, surface exacte (segments de cercle), surface 3D sur l'arc découpé. Tableau des côtés : « 1 → 2 (arc) ». Plan, mesures enregistrées, PDF (croquis) et DXF (polyligne découpée) suivent l'arc. Un point ajouté sur un arc le coupe en deux côtés droits.
+- Code : `arcParTroisPoints`, `pointsDuCote`, `figureDecoupee`, `longueurCote2d` (`topo/mesure-rapide.js`) ; point du début du côté : `arc: { est, nord }` ; `quandCourber` des poignées (`plan/plan.js`, `main.js`).
+- Tests `mesure-rapide-arcs.test.js`, essai d'écran `mesure-rapide-arc.ecran.js`.
+
+## 0.428.0 — Réseaux : profondeur seule (demande n° 102)
+
+- Réseaux › Créer (Expert) : avec une surface de référence choisie, le tableau des points a une colonne « Prof. » : la profondeur tapée va du terrain jusqu'au FE (bas extérieur du tuyau, réponse du 04.12) : FE = Z du terrain − profondeur, au mm, écrit en gris avec « profondeur ». Par point : FE, pente ou profondeur (taper l'un vide les autres) ; un FE calculé par la profondeur sert aux pentes et aux interpolations comme un FE tapé. Point hors de la surface : « hors surface ». Le réseau enregistré garde le FE (la profondeur n'est pas gardée).
+- Code : `feDepuisProfondeur`, `entreesAvecProfondeur` (`topo/reseau.js`), `tableauPoints(…, terrainEn)` (`reseaux/ecran.js`), `terrainDuBrouillon` (`reseaux/reseaux.js`).
+- Tests `reseau-profondeur.test.js`, essai d'écran `reseau-profondeur.ecran.js` (PC + téléphone).
+
+## 0.427.0 — Réseaux : tranchée commune en escalier et volume de fouille (demande n° 76)
+
+- Réseaux › Voir (Expert) : « ＋ Tranchée commune » : cocher les autres réseaux de la même fouille, taper la place entre chaque tuyau et le bord de sa marche (tapée à chaque fois, pas de valeur par défaut, réponse du 04.12), le lit sous le FE et le talus des bords (vide = droits). Fond en escalier : chaque tuyau sur sa marche (FE − lit) ; marches qui se recouvrent = la plus basse ; entre deux marches séparées = la plus haute des deux (à faire valider). Volume de fouille : coupes en travers tous les 50 cm le long du 1er réseau, jusqu'à sa surface de référence (aire moyenne × longueur). Coupe en travers : un seul polygone en escalier à la place des tranchées seules. « Supprimer la tranchée commune » (les réseaux restent) ; supprimer un réseau le retire de sa tranchée commune.
+- Données : `projet.trancheesCommunes` [{ id, nom (TC-1…), reseaux, marge, lit, talus }]. Code : `marchesTrancheeCommune`, `formeTrancheeCommune`, `aireTrancheeCommune`, `volumeTrancheeCommune`, `erreurTrancheeCommune`, `trancheeCommuneDe` (`topo/reseau.js`), `htmlCommune` (`reseaux/ecran.js`), option `commune` de `svgCoupeEnTravers`.
+- Pas encore : contour de la tranchée commune sur le plan, implanter ses bords.
+- Tests `tranchee-commune.test.js` (cas fait à la main : 95.700 m³), essai d'écran `tranchee-commune.ecran.js`.
+
+## 0.426.0 — Implanter › Surface : suivre une ligne (demande n° 88)
+
+- Variante A de la planche n° 88, dès Intermédiaire : bouton « Suivre une ligne » sous Monter / Descendre, puis toucher la ligne sur le plan (côté de dessin, ligne d'un levé ou ligne DXF entière, comme Implanter › Ligne). La ligne passe en orange épais sur le plan (toujours nette) ; « Ligne suivie : BORDURE (DXF) » + « ✕ Retirer » ; bandeau orange « Distance BORDURE (DXF) ← 2.000 m » : distance en plan au point le plus proche de la ligne (sans la prolonger), flèche ← / → = côté où est la ligne selon la direction de marche (sans direction : pas de flèche). Topo Tablette Windows : le plan s'agrandit pendant le choix (comme n° 90).
+- Code : `distanceALigneSuivie` (`topo/ligne-implantation.js`), `implanter.ligneSuivie` / `choixLigneSuivie`, `toucherPourLigneSuivie`, `ligneSuivieControle` (`main.js`), `blocLigneSuivie` (`leve/ecran.js`), nom du calque des lignes DXF accrochées (`sourcesDesPlans`), option `net` des `lignesAutres` du plan.
+- Tests `ligne-suivie.test.js`, essai d'écran `ligne-suivie-surface.ecran.js`.
+
+## 0.425.0 — Topo Tablette Windows : plan agrandi pendant le choix d'un point ou d'une ligne (demande n° 90)
+
+- Variante A de la planche n° 90 : dans Implanter (Point, Ligne, Talus), tant que rien n'est choisi, le plan prend presque tout l'écran ; les accroches passent dans une bande verte à gauche (dessin + mot) ; le bandeau « Touche … sur le plan » et « ✕ Fini » flottent en haut du plan. Le panneau revient tout seul dès que le point ou la ligne est choisi, ou avec « ✕ Fini » (jusqu'au prochain choix). Seulement Topo Tablette Windows (et Topo Bureau), tous les modes ; Topo Android ne change pas.
+- Code : `invitation(titre, true)` + `planAgrandiFerme` (`leve/ecran.js`), CSS `body.appli-windows:has(.invite-selection-plan)` (`--largeur-panneau: 108px`).
+- Essai d'écran `plan-agrandi-windows.ecran.js`.
+
+## 0.424.0 — Épaisseur des lignes des plans DXF (demande n° 89)
+
+- **Réglages › Affichage › « Lignes des plans DXF »** : Fin (1 px, comme avant) / Moyen (1,6 px) / Large (2,3 px), comme sur la planche n° 89 validée (« Go comme ça »). Tous les modes, réglage de l'appareil (`topo-reglages.epaisseurDxf`, `EPAISSEURS_DXF`, `epaisseurDxf()` dans `reglages/reglages.js`).
+- Vaut pour tous les plans DXF à l'écran : plan, loupe, Plans de chantier, Calage, Métré, Plateformes (`dessinerPlansDxf(…, { epaisseur })`). Les PDF exportés gardent le trait fin.
+- Essai d'écran `epaisseur-dxf.ecran.js` (réglage choisi ; Large = beaucoup plus de pixels dessinés que Fin).
+
+## 0.423.0 — Réseaux : modifier après coup, types pour tous les projets, téléphone (demande n° 13)
+
+- **✎ Modifier** (page « Voir », Expert comme Réseaux) : le réseau revient dans « Créer » (points, FE, Ø par tronçon, type, nom, tranchée, surface ; un FE interpolé reste vide et se recalcule : `champsDuReseau`, `topo/reseau.js`), bandeau « Modifier « EU-1 » » + « Abandonner » ; toucher le plan ajoute un point au bout (accroche gardée) ; « Enregistrer les changements » (et « Enreg. » de la bande du bas) remplace le réseau à sa place, avec son id, ses dossiers et la couleur de son type.
+- **Types pour tous les projets** : case « Pour tous les projets (Drive) » du formulaire « ＋ Type » (code de sécurité) : le type va dans les listes partagées (partie `typesReseau`, `nettoyerTypesReseau`), proposé dans tous les projets et sur tous les appareils ; un type du projet ajouté avec la case y passe. Le formulaire ouvert liste les types ajoutés (« ce projet » / « tous les projets ») avec ✕ pour les retirer (les réseaux déjà faits gardent leur couleur).
+- **Téléphone** (< 500 px) : champs sur toute la largeur, tableau des points serré (rien ne dépasse), tableau des tronçons lisible.
+- **Pas fait** : « profondeur seule » (question n° 13 dans l'Atelier : la profondeur va du terrain jusqu'où ?).
+- Tests `reseau-modifier.test.js` ; essai d'écran `reseaux-modifier.ecran.js` (PC : modifier, abandonner, type partagé ; téléphone 390 px : Créer, tableau des points, Voir).
+
+## 0.422.0 — Plans de chantier : nouveaux 2D des blocs choisis le 03.12
+- Demande n° 98 (« go, fais les nouveaux 2D ») : les choix faits bloc par bloc sur les planches du 03.12 (`plan2D` des modèles de `vue3d/realiste/`) sont mis dans la bibliothèque livrée.
+- **29 blocs avec le 2D en traits tiré du modèle 3D** (`primitivesDuModele`) : camions benne (vide, plein, enrobé), camion toupie, chargeuse, pelle 20 t, mini-pelle 5 t, pelle sur pneus, palette de parpaings, bobine de câble, silo à ciment ; avec le texte de l'ancien bloc : conteneurs de base vie (bureau, réfectoire, vestiaire, CM, DT, douches, doubles, outils, contenair) et bennes (déchets, tri bois / métal / inertes / plâtre, recyclage). Les blocs déjà posés sur les plans prennent le nouveau dessin. Les autres gardent leur 2D.
+- Outil `outils-dev/nouveaux-2d.mjs` (+ `charger-json.mjs` pour lancer avec node) : refait les 29 à partir des modèles (même résultat à chaque fois). **Tourelle** des pelles : primitives à la fin, `pivote.depuis` + centre = celui du modèle 3D (groupe `userData.tourelle`). **Couleurs** : engins tirés en jaune `#f5c518`, jaunes et orangés ombrés ramenés aux couleurs que le fichier entreprise sait changer. **Boîte** = vraies dimensions du bloc (le dessin peut dépasser de quelques cm : gouttières, marches).
+- Pas encore fait : grues « les deux » (deux blocs, l'un avec le nouveau 2D) ; base-vie à étage (objet composé). Bibliothèque : +78 Ko compressés.
+- Essai : `tests-ecran/nouveaux-2d.ecran.js` ; tests `symboles-chantier.test.js`.
+
+## 0.421.0 — Démolir un bâtiment swisstopo, 3D d'un seul stock, zones drapées sur le terrain en 3D
+- Demandes de l'Atelier : n° 79 (Expert), 85 (mode de Calculs), 83 (mode de Plans de chantier).
+- **n° 79** : menu du plan « Bâtiments » (Projet › Plans) : « Démolir un bâtiment » (Expert), puis toucher le bâtiment sur le plan et confirmer : il disparaît du plan 2D et de la maquette 3D (`topo/demolition.js` : `batimentADemolir`, `demolirBatiment`). Gardé à part (`plan.demolis`) : « Remettre (n) » les fait revenir (`remettreBatiments`). Sa clé reste dans `clesBatiments` (une nouvelle zone téléchargée ne le rajoute pas). Essai : `tests-ecran/demolir-batiment.ecran.js`.
+- **n° 85** : Calculs › volume : bouton « 3D du stock » (ou « 3D des 2 levés ») : la fenêtre 3D ne montre que les surfaces du calcul, bandeau « Tout afficher » pour revenir à tout (`fenetre3d.ouvrir({ seulement })`). Essai : `tests-ecran/stock-3d.ecran.js`.
+- **n° 83** : en 3D, une zone de plan de chantier (sans volume) suit le relief : nappe triangulée au pas d'environ 1/50 de la zone (0,5 à 20 m), chaque point posé sur la surface (`topo/nappe-drapee.js`), 10 cm au-dessus. Surface : Swisstopo par défaut (sinon la surface de référence), ou une autre choisie dans l'onglet « 3D » du bandeau de la zone (`o.surface3d`). Les zones réalistes (matériau) suivent aussi la surface choisie. Essai : `tests-ecran/zone-drapee.ecran.js`.
+
+## 0.420.0 — Plan DXF en fond des PDF, initiales dans tous les cartouches, dossiers de l'entreprise
+- Demandes du 04.12 (Atelier) : n° 95 (réponse « PDF »), 96 (« Go, avec GEO + nom aussi »), 97.
+- **n° 95** : dans Exporter (PDF), les plans DXF du projet (« Fond du plan », « Plans calés ») peuvent être cochés : ils sont dessinés en image, à 60 %, en fond du plan (levés, volumes, mesures de Calculs : `dessinerPlansPdf` dans `export/pdf.js`, `sources.dessinerPlans`) et du croquis d'une mesure rapide (`fondDuCroquisMesure`). Plan en PDF : mode d'Exporter (Intermédiaire) ; plan en DXF : Expert comme avant. Essai : `tests-ecran/export-fond-dxf.ecran.js`.
+- **n° 96** : avec un fichier entreprise, les sous-dossiers « NOM1 », « NOM2 », « GEONOM » (1er mot du nom de l'entreprise, majuscules sans accents) sont toujours proposés, après PIC, sans doublon (`dossiersEntreprise`, `topo/sous-dossiers.js`). Sans entreprise : rien.
+- **n° 97** : « Dessiné par » = l'abréviation de l'utilisateur aussi dans le PDF des coupes seules, les tableaux de points (Exporter et Gérer), la mesure rapide et le rapport du comparateur de PDF (les autres l'avaient depuis la 0.407.0). Un auteur écrit dans la mise en page du projet passe toujours devant.
+
+## 0.419.0 — Lever : « Que lèves-tu ? » à la 1re ouverture, carte des projets par utilisateur, main rendue plus vite, même utilisateur
+- Demandes du 04.12 (Atelier, réponses « Go ») : n° 87, 93, 84, 94.
+- **n° 87** : en Intermédiaire et Expert, la 1re ouverture de Lever dans un projet (depuis le lancement de Topo) montre « Que lèves-tu ? » au lieu de reprendre tout seul le dernier levé ; bouton « Continuer « LV-… » » pour le reprendre (`leveChoisiDans`, `leveAReprendre`, action `continuerLeve`). En Base : levé chantier direct (inchangé, n° 48). Essai : `tests-ecran/premier-leve.ecran.js`.
+- **n° 93** : la carte des projets ne montre que les projets que l'utilisateur peut ouvrir (mêmes règles que « Ouvrir projet » : ses dossiers / projets, l'Expert voit tout) : `projetsPermis` (`projet/ecran.js`).
+- **n° 84** : verrou d'un projet libéré après **5 min** sans signe de vie (avant 15) ; signe de vie toutes les 90 s (avant 5 min) (`partage/synchro.js`). La croix de la fenêtre de Topo Bureau / Topo Tablette Windows passe par la page (`window.__topoAvantFermeture`) : projet envoyé et main rendue (6 s au plus) avant de fermer (`Fenetre.cs`, `fermetureAutorisee`). « Fermer l'appli » existait déjà en bas de la page Applications de Topo Bureau.
+- **n° 94** : le verrou porte aussi l'utilisateur (`verrouUtil`, nom de « Qui utilise Topo ? ») ; la même personne sur un autre appareil peut « Prendre la main » sans code, dans tous les modes (fenêtre à l'ouverture, main de l'en-tête, Réglages › Drive) ; l'autre appareil passe en lecture seule. Jamais pour l'Invité (`memeUtilisateur`, `topo/utilisateurs.js`).
+
 ## 0.418.0 — Règle des 3,5 cm désactivée (récepteur)
 - Demande du 04.12 (« désactive tout de suite tout ce qu'on a changé récemment ») : avec un RS4 et un RX2, l'appli affichait AUTONOME alors que le récepteur était fixe avec des corrections à jour. Cause : la règle de la 0.322.0 (précision H ou V > 3,5 cm = AUTONOME et prise de point refusée) ; les récepteurs annonçaient H 0.125 / V 0.200 (RS4) et 1.000 m fixe (RX2, valeur de remplissage du message GST ; position stable au mm dans le journal).
 - `android/pont.js` : `ecouterRecepteur` transmet l'état du récepteur tel quel (plus d'`appliquerSeuilPrecision`, plus d'`etatPourGuidage` du Guidage 0.384.0). La précision H / V reste affichée. `topo/seuil-precision.js` et ses tests sont gardés (non branchés) pour pouvoir remettre une règle plus tard.

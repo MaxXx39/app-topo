@@ -4,6 +4,7 @@
 //  - Mesures : tapées (quantité) ou dessinées sur le plan sous le tableau (longueur, surface ou nombre selon l'unité),
 //    accrochées aux points levés et aux sommets des plans ; plusieurs mesures et plusieurs dates par poste.
 // Calculs : topo/metre.js. Rangé dans le projet : projet.postesMetre (par affaire, pastilles).
+import { epaisseurDxf } from '../reglages/reglages.js';
 import { habillerPage } from '../navigation/cadre-page.js';
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
@@ -249,7 +250,7 @@ export function ouvrirMetre({
     etat.vue = { ...etat.vue, largeur, hauteur };
     const densite = Math.min(window.devicePixelRatio || 1, 2);
     dessinerPhoto(densite);
-    dessinerPlansDxf(fond, plansMontres(), etat.vue, densite);
+    dessinerPlansDxf(fond, plansMontres(), etat.vue, densite, { epaisseur: epaisseurDxf() }); // 0.424.0 (n° 89)
     dessus.width = Math.round(largeur * densite);
     dessus.height = Math.round(hauteur * densite);
     const ctx = dessus.getContext('2d');

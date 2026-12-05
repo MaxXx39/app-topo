@@ -40,7 +40,10 @@ export function entreesBibliotheque(bib) {
     const s = bib.filter((x) => x.modele === modele).sort((a, b) => a.fleche - b.fleche);
     if (!s.length) return;
     const milieu = s[Math.floor(s.length / 2)];
-    res.push({ cle: `grue:${modele}`, nom, categorie: 'Grues', largeur: null, hauteur: null, detail: `flèche ${s[0].fleche}–${s[s.length - 1].fleche} m`, pose: { type: 'grue', modele, fleche: milieu.fleche, chassis: modele === 'auto' ? '4.20' : '4.50', rayon: true }, symbole: milieu });
+    const pose = { type: 'grue', modele, fleche: milieu.fleche, chassis: modele === 'auto' ? '4.20' : '4.50', rayon: true };
+    res.push({ cle: `grue:${modele}`, nom, categorie: 'Grues', largeur: null, hauteur: null, detail: `flèche ${s[0].fleche}–${s[s.length - 1].fleche} m`, pose, symbole: milieu });
+    // 0.431.0 (n° 101, choix « les deux » du 03.12) : le même bloc avec le nouveau dessin du pied (tiré de la 3D)
+    res.push({ cle: `grue:${modele}:nouveau`, nom: `${nom} · nouveau dessin`, categorie: 'Grues', largeur: null, hauteur: null, detail: `pied tiré de la 3D · flèche ${s[0].fleche}–${s[s.length - 1].fleche} m`, pose: { ...pose, nouveau2D: true }, symbole: milieu });
   };
   grue('tour', 'Grue à tour (générique)'); // 0.374.0 : « générique » dans la liste des grues
   grue('auto', 'Grue automontante (générique)');
@@ -51,6 +54,9 @@ export function entreesBibliotheque(bib) {
     const milieu = m.fleches[Math.floor(m.fleches.length / 2)].nom;
     const pose = { type: 'grue', modele: 'fiche', modeleGrue: m.id, fleche: milieu, tour: m.tours[0].id, hauteur: 30, cercles: 'principaux', rayon: true, afficherCrochet: false, afficherHsc: false, afficherModele: true }; // 0.360.0 : crochet et HSC décochés, nom du modèle écrit
     res.push({ cle: `grue:fiche:${m.id}`, nom: `Grue ${m.nom} (fiche technique)`, categorie: 'Grues', largeur: null, hauteur: null, detail: `${m.fleches.length} flèches, ${m.tours.length} tour(s), HSC et charges de la fiche`, pose, symbole: grueFiche(pose) });
+    // 0.431.0 (n° 101) : la même grue avec le nouveau dessin du pied (tiré de la 3D) ; flèche, cercles et charges inchangés
+    const neuf = { ...pose, nouveau2D: true };
+    res.push({ cle: `grue:fiche:${m.id}:nouveau`, nom: `Grue ${m.nom} (fiche technique) · nouveau dessin`, categorie: 'Grues', largeur: null, hauteur: null, detail: 'pied tiré de la 3D, flèche, HSC et charges de la fiche', pose: neuf, symbole: grueFiche(neuf) });
   }
   // 0.293.0 : panneau de déviation suisse, texte et sens au choix (dans le panneau de droite une fois posé).
   res.push({ cle: CLE_DEVIATION, nom: 'Panneau de déviation (texte, sens)', categorie: 'Signalisation', largeur: null, hauteur: null, detail: 'texte modifiable, flèche à gauche / droite / tout droit', pose: { type: 'symbole', cle: CLE_DEVIATION, texte: 'Lugano', sens: 'droite' }, symbole: panneauDeviation({ texte: 'Lugano', sens: 'droite' }) });

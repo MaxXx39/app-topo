@@ -69,6 +69,8 @@ test('Intermédiaire : Implanter s\'ouvre sur Point, rôle de Lever gardé, « F
   await page.getByRole('button', { name: /Continuer sur/ }).click().catch(() => {});
   await page.locator('.tuile-appli[data-appli="lever"]').click();
   await page.waitForTimeout(800);
+  // 0.419.0 (n° 87) : 1re ouverture de Lever après le lancement = « Que lèves-tu ? » ; « Continuer » reprend le levé.
+  await page.locator('.bouton-continuer-leve').click();
   await expect(page.locator('[data-action="role"][data-role="isole"]').first()).toHaveAttribute('aria-pressed', 'true');
   expect(erreurs).toEqual([]);
 });

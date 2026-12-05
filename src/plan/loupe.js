@@ -7,6 +7,7 @@
 // La loupe dessine elle-même les plans DXF / PDF grossis (même dessin que le plan, plus zoomé) :
 // l'image reste nette, au lieu d'agrandir les pixels de l'écran. 0.159.0 : dessous, la photo aérienne
 // swisstopo (tuiles plus détaillées) quand elle est affichée sur le plan.
+import { epaisseurDxf } from '../reglages/reglages.js';
 import { versEcran, versTerrain, zoneVisible } from './vue.js';
 import { dessinerPlansDxf } from './dxf-canvas.js';
 import { niveauDeZoom, tuilesPourZone } from './fond.js';
@@ -95,7 +96,7 @@ export function creerLoupe(cadre, { lireVue, lirePlans, lireFond = () => null })
     const densite = Math.min(window.devicePixelRatio || 1, 2);
     const vueLoupe = { ...vue, largeur: 2 * r, hauteur: 2 * r, echelle: vue.echelle * zoom, estCentre: cible.est, nordCentre: cible.nord };
     dessinerPhoto(vueLoupe, densite);
-    dessinerPlansDxf(canvas, lirePlans(), vueLoupe, densite);
+    dessinerPlansDxf(canvas, lirePlans(), vueLoupe, densite, { epaisseur: epaisseurDxf() }); // 0.424.0 (n° 89)
     texteZoom.textContent = `×${zoom}`;
   }
 

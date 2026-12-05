@@ -152,6 +152,9 @@ export function creerEcranLeve(conteneur, actions) {
   let reglagesCoupesOuverts = false; // roue ⚙ des coupes d'Implanter › Surface (0.144.0)
   const elementsOuverts = new Set(); // lignes du levé dépliées en bas de Lever ('contour', 'ligne-2', 'isoles')
   let accrochesChoisies = false; // flèche de la barre d'accroche : les noms sous les dessins
+  // 0.425.0 (demande n° 90) : Topo Tablette Windows : plan agrandi pendant qu'on touche un point ou une ligne (bande
+  // d'accroches à gauche) ; « ✕ Fini » le referme jusqu'au prochain choix.
+  let planAgrandiFerme = false;
   // 0.167.0 : en Base les noms des accroches restent affichés, sans flèche pour les replier.
   const accrochesOuvertes = () => estModeBase() || accrochesChoisies;
   let gestionControleOuverte = false; // mode Contrôler : roue ⚙ (après le code de sécurité)
@@ -239,6 +242,11 @@ export function creerEcranLeve(conteneur, actions) {
       ouvrirListePoints({ groupes: actions.groupesPoints(), choisir: (nom) => actions.trouverPoint(nom) });
       return;
     }
+    if (action === 'finiPlanAgrandi') {
+      planAgrandiFerme = true;
+      dessiner();
+      return;
+    }
     if (action === 'basculerAccroches') {
       accrochesChoisies = !accrochesChoisies;
       dessiner();
@@ -281,6 +289,12 @@ export function creerEcranLeve(conteneur, actions) {
       return;
     }
     // Nouveau levé (0.90.0) : la fenêtre du nom s'ouvre tout de suite (sinon tous s'appellent pareil).
+    // 0.419.0 (n° 87) : 1re ouverture de Lever dans le projet : reprendre le dernier levé.
+    if (action === 'continuerLeve') {
+      choixNatureOuvert = false;
+      actions.choisirStock(bouton.dataset.valeur);
+      return;
+    }
     if (action === 'nouvelleSurface') {
       choixNatureOuvert = false;
       actions.nouvelleSurface(bouton.dataset.valeur);
@@ -547,6 +561,15 @@ export function creerEcranLeve(conteneur, actions) {
           <span class="detail-ecart">${donnees.controle.implantation === 'altitude' ? 'voulue' : 'surface'} ${formaterNombre(c.altitudeSurface)} · canne ${formaterNombre(c.altitudeCanne)}</span>`;
       }
     }
+    // 0.426.0 (n° 88) : distance à la ligne suivie, avec le côté où elle est (← / →, selon la direction de marche).
+    const distance = conteneur.querySelector('[data-vivant="distance-ligne"]');
+    if (distance) {
+      const l = c?.ligne;
+      distance.classList.toggle('attente', !l);
+      const fleche = l?.cote === 'gauche' ? '← ' : '';
+      const flecheDroite = l?.cote === 'droite' ? ' →' : '';
+      distance.querySelector('.valeur-distance-ligne').textContent = l ? `${fleche}${formaterNombre(l.distance)} m${flecheDroite}` : '—';
+    }
     const regle = conteneur.querySelector('[data-vivant="regle"]');
     if (regle) regle.innerHTML = htmlRegleHauteur(c?.ecart ?? null);
     for (const sens of ['perpendiculaire', 'axe']) {
@@ -579,16 +602,19 @@ export function creerEcranLeve(conteneur, actions) {
     const choixImplantation = bandeauImplantation();
     // Rien de choisi : on le rappelle bien en vue (après « ← », on ne savait plus quoi faire).
     const imp = donnees.implanter;
+    // Un point ou une ligne est choisi : le prochain choix agrandira de nouveau le plan (n° 90).
+    if ((reglages.implantation === 'point' && imp.choix) || (['ligne', 'talus'].includes(reglages.implantation) && (imp.pointsLigne.length > 0 || imp.ligneAValider))) planAgrandiFerme = false;
+    if (reglages.implantation === 'surface' && donnees.ligneSuivie?.nom) planAgrandiFerme = false;
     if (reglages.implantation === 'point') {
-      const invite = imp.choix ? '' : invitation('Touche un point sur le plan');
+      const invite = imp.choix ? '' : invitation('Touche un point sur le plan', true);
       return choixImplantation + barreAccroche() + invite + implanterPoint();
     }
     if (reglages.implantation === 'ligne') {
-      const invite = imp.pointsLigne.length > 0 || imp.ligneAValider ? '' : invitation('Touche une ligne sur le plan');
+      const invite = imp.pointsLigne.length > 0 || imp.ligneAValider ? '' : invitation('Touche une ligne sur le plan', true);
       return choixImplantation + barreAccroche() + invite + implanterLigne();
     }
     if (reglages.implantation === 'talus') {
-      const invite = imp.pointsLigne.length > 0 || imp.ligneAValider ? '' : invitation('Touche la ligne du talus sur le plan');
+      const invite = imp.pointsLigne.length > 0 || imp.ligneAValider ? '' : invitation('Touche la ligne du talus sur le plan', true);
       return choixImplantation + barreAccroche() + invite + implanterLigne() + mesTalus() + talusDesSurfaces();
     }
     if (reglages.implantation === 'altitude') {
@@ -608,6 +634,7 @@ export function creerEcranLeve(conteneur, actions) {
           </select>`
         : '<p class="vide">Aucune surface.</p>'}
       ${ecartEtRegle()}
+      ${aAcces('intermediaire') ? blocLigneSuivie() : ''}
       <div class="ligne-choix choix-coupe seulement-intermediaire">${boutonsChoix('choisirVueCoupes', VUES_COUPES, vue)}
         ${aAcces('expert') && donnees.nbReseaux > 0 ? `<button type="button" class="puce-choix ${reglages.cana ? 'actif' : ''}" data-action="basculerCana" role="switch" aria-checked="${Boolean(reglages.cana)}" title="Montrer les tuyaux et les tranchées des réseaux dans les coupes">${reglages.cana ? '☑' : '☐'} Cana</button>` : ''}
         <button type="button" class="bouton-roue ${reglagesCoupesOuverts ? 'actif' : ''}" data-action="basculerReglagesCoupes" aria-label="Réglages des coupes" aria-expanded="${reglagesCoupesOuverts}">⚙</button></div>
@@ -619,6 +646,24 @@ export function creerEcranLeve(conteneur, actions) {
         </div>
       </div>
       <p class="aide" data-vivant="orientation"></p>`;
+  }
+
+  /**
+   * 0.426.0 (demande n° 88, dès Intermédiaire) : suivre une ligne du plan (bordure…) en implantant une surface : on la touche
+   * sur le plan, puis la distance à cette ligne (et le côté, ← / →) s'affiche sous le Δ hauteur.
+   */
+  function blocLigneSuivie() {
+    const l = donnees.ligneSuivie ?? {};
+    if (l.enChoix) {
+      return `${invitation('Touche la ligne à suivre sur le plan', true)}
+        <div class="ligne-choix ligne-suivie-surface"><button type="button" class="bouton-secondaire" data-action="suivreLigne">✕ Abandonner</button></div>`;
+    }
+    if (!l.nom) return `<div class="ligne-choix ligne-suivie-surface"><button type="button" class="bouton-secondaire" data-action="suivreLigne">Suivre une ligne</button> ${bulle('ligneSuivie')}</div>`;
+    return `<div class="ligne-suivie-surface choisie">
+        <span class="nom-ligne-suivie">Ligne suivie : <b>${echapper(l.nom)}</b></span>
+        <button type="button" class="bouton-secondaire" data-action="retirerLigneSuivie">✕ Retirer</button>
+      </div>
+      <div class="distance-ligne-suivie attente" data-vivant="distance-ligne"><span class="titre-distance-ligne">Distance ${echapper(l.nom)}</span><span class="valeur-distance-ligne">—</span></div>`;
   }
 
   /** Delta Z de la surface (0.152.0, dès Intermédiaire) : champ (m, + = plus haut) et bouton « 0 ». */
@@ -646,10 +691,13 @@ export function creerEcranLeve(conteneur, actions) {
   }
 
   /** Bandeau sarcelle : ce qu'il faut faire maintenant (flèche vers le plan) ; 0.152.0 : une seule ligne courte. */
-  function invitation(titre) {
-    return `<div class="invite-choix invite-courte" role="status">
+  function invitation(titre, selection = false) {
+    // 0.425.0 (n° 90) : choix sur le plan dans Topo Tablette Windows : le plan s'agrandit (voir style.css, .invite-selection-plan).
+    const agrandi = selection && estDansAppliWindows() && !planAgrandiFerme;
+    return `<div class="invite-choix invite-courte ${agrandi ? 'invite-selection-plan' : ''}" role="status">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6" /></svg>
       <strong>${titre}</strong>
+      ${agrandi ? '<button type="button" class="bouton-fini-selection" data-action="finiPlanAgrandi">✕ Fini</button>' : ''}
     </div>`;
   }
 
@@ -1144,6 +1192,7 @@ export function creerEcranLeve(conteneur, actions) {
       <div class="natures-terrain">
         ${NATURES_TERRAIN.filter(([cle]) => permises.includes(cle) && (!estModeBase() || NATURES_BASE.includes(cle))).map(([cle, titre]) => `<button type="button" class="bouton-nature nature-${cle}" data-action="nouvelleSurface" data-valeur="${cle}"><span>${titre}</span>${DETAIL_NATURE[cle] ? `<small>${DETAIL_NATURE[cle]}</small>` : ''}</button>`).join('')}
       </div>
+      ${donnees.leveAReprendre ? `<button type="button" class="bouton-continuer-leve" data-action="continuerLeve" data-valeur="${echapper(donnees.leveAReprendre.id)}">Continuer « ${echapper(donnees.leveAReprendre.nom)} »</button>` : ''}
       ${donnees.stock ? '<button type="button" class="bouton-lien bouton-lien-neutre" data-action="fermerChoixNature">annuler</button>' : ''}
     </div>`;
   }

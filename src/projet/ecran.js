@@ -16,7 +16,7 @@ import { titreProjet } from './projet.js';
 import { verrouActif } from '../partage/synchro.js';
 import { lireDossiers, regrouperParDossier, dossierDuProjet, SANS_DOSSIER } from './dossiers.js';
 import { nomsUtilisateurs } from '../materiel/utilisateurs.js';
-import { groupesVisibles, utilisateurNomme, nettoyerUtilisateurs } from '../topo/utilisateurs.js';
+import { groupesVisibles, utilisateurNomme, nettoyerUtilisateurs, memeUtilisateur } from '../topo/utilisateurs.js';
 import { lireListesPartagees } from '../reglages/listes-partagees.js';
 import { appareil as appareilCourant } from '../partage/memoire.js';
 import { aAcces as accesMode } from '../reglages/reglages.js';
@@ -205,6 +205,20 @@ export function projetsReunis(resumes, partage, tri = 'date') {
 }
 
 /**
+ * 0.419.0 (demande n° 93) : projets que l'utilisateur de la tablette peut voir (mêmes règles que la liste « Ouvrir projet » :
+ * ses dossiers et ses projets ; l'Expert voit tout). Un projet à plusieurs affaires est gardé si une de ses affaires est permise.
+ */
+export function projetsPermis(projets) {
+  const dossiers = lireDossiers();
+  if (dossiers.liste.length === 0) return projets;
+  const entrees = projets.flatMap((p) => ((p.local?.affaires ?? []).length > 0 ? p.local.affaires.map((a) => ({ ...p, affaireLigne: a, cleDossier: `${p.id}#${a.id}` })) : [p]));
+  const utilisateur = utilisateurNomme(nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []), appareilCourant().utilisateur);
+  const groupes = groupesVisibles(regrouperParDossier(entrees, dossiers), utilisateur, accesMode('expert'));
+  const ids = new Set(groupes.flatMap((g) => g.projets.map((p) => p.id)));
+  return projets.filter((p) => ids.has(p.id));
+}
+
+/**
  * Page « Gestion de projets » : « ← » pour revenir, puis une seule liste. Toucher un projet l'ouvre ;
  * ⋮ : exporter, dupliquer, supprimer de cet appareil, supprimer partout (appareil et Drive).
  * Puis un fichier projet (.topo.json).
@@ -344,7 +358,7 @@ export function blocPartage({ etat, appareil, noms = { articles: [], responsable
   const heure = etat.etat === 'a-jour' && etat.derniereSynchro ? ` · ${etat.derniereSynchro.toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' })}` : '';
   const reprise = etat.etat === 'repris' && etat.repris
     ? `<p class="avertissement"><strong>${echapper(etat.repris.nom)}</strong> a la main : lecture seule, rien ne s'enregistre.
-        <button type="button" class="bouton-lien bouton-lien-neutre seulement-expert" data-action="reprendreLaMain">prendre la main</button></p>`
+        <button type="button" class="bouton-lien bouton-lien-neutre ${memeUtilisateur(etat.repris, appareil.utilisateur) ? '' : 'seulement-expert'}" data-action="reprendreLaMain">prendre la main</button></p>`
     : '';
   return `<section class="carte-section bloc-partage">
     ${titreSection('partage', 'Partage (Google Drive)', bulle('partage'))}

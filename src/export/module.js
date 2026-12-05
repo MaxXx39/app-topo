@@ -41,7 +41,7 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
         ${FORMATS_EXPORT.map(([cle, titre, detail, niveau]) => `<button type="button" class="tuile-export ${niveau ? `seulement-${niveau}` : ''}" data-format-export="${cle}" role="radio"><strong>${titre}</strong><small>${detail}</small></button>`).join('')}
       </div>
       <div data-zone="quoi">
-        <p class="titre-choix titre-etape">Quoi ? <span class="aide">tout dans un seul fichier</span></p>
+        <p class="titre-choix titre-etape">Quoi ? <span class="aide" data-zone="sous-titre-quoi">tout dans un seul fichier</span></p>
         <div class="ligne-outils rapides-export">
           <button type="button" class="bouton-lien bouton-lien-neutre" data-rapide="tout">Tout</button>
           <button type="button" class="bouton-lien bouton-lien-neutre" data-rapide="rien">Rien</button>
@@ -52,6 +52,10 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
       <div data-zone="reglages">
         <p class="titre-choix titre-etape"><span data-zone="titre-reglages">Réglages</span></p>
         ${htmlReglagesFormats()}
+      </div>
+      <div data-zone="transfert" hidden>
+        <p class="titre-choix titre-etape">Vers quel projet ?</p>
+        <div class="champs-export"><label>Projet d'arrivée <select data-champ="projet-transfert"></select></label></div>
       </div>
       <div class="panneau-export" data-panneau="paquet" hidden></div>
       <div class="panneau-export" data-panneau="projet" hidden></div>
@@ -77,12 +81,16 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
     return CATEGORIES_EXPORT.map((c) => {
       const extras = reglage?.extras?.[c.cle] ?? [];
       const ids = new Set(extras.map((e) => e.id));
-      return { ...c, elements: [...(parCle[c.cle] ?? []).filter((e) => !ids.has(e.id)), ...extras] };
+      let elements = [...(parCle[c.cle] ?? []).filter((e) => !ids.has(e.id)), ...extras];
+      // 0.430.0 (n° 98) : Transférer : seulement ce qui est rangé dans le projet (le reste grisé).
+      if (format === 'transfert') elements = elements.map((e) => (actions.peutTransferer?.(e.id) ? e : { ...e, transfert: false }));
+      return { ...c, elements };
     });
   };
   const selection = () => selectionPossible(categories(), coches, format, niveauOk);
   // Fenêtre d'une appli : rien n'est retenu (la page Exporter du projet garde son propre choix).
-  const retenir = () => (reglage ? null : retenirChoixExport(actions.idProjet(), { format, coches }));
+  // 0.430.0 : Transférer n'est pas retenu (Exporter repart sur un vrai format).
+  const retenir = () => (reglage || format === 'transfert' ? null : retenirChoixExport(actions.idProjet(), { format, coches }));
 
   /** Le format est-il permis dans ce mode ? (sinon : PDF) */
   const formatPermis = (f) => {
@@ -118,6 +126,10 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
 
   function dessinerNom() {
     if (!FORMATS_AVEC_LISTE.includes(format)) return;
+    if (format === 'transfert') {
+      zone('nom-fichier').innerHTML = selection().size ? '<span class="aide">Copie : le projet ouvert ne change pas</span>' : '<span class="aide">Rien de coché</span>';
+      return;
+    }
     const sel = selection();
     const extension = { pdf: 'pdf', dxf: 'dxf', csv: 'csv', txt: 'txt', png: 'png', landxml: 'xml' }[format];
     const nom = actions.sources.nomFichier(contenuDuNom(categories(), sel), lireCartouche(conteneur).date);
@@ -135,7 +147,11 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
     for (const b of conteneur.querySelectorAll('[data-sous-format]')) b.classList.toggle('actif', b.dataset.sousFormat === format);
     const avecListe = FORMATS_AVEC_LISTE.includes(format);
     zone('quoi').hidden = !avecListe;
-    zone('reglages').hidden = !avecListe || format === 'png'; // l'image n'a pas de réglages : telle qu'à l'écran
+    zone('reglages').hidden = !avecListe || format === 'png' || format === 'transfert'; // l'image n'a pas de réglages : telle qu'à l'écran
+    zone('transfert').hidden = format !== 'transfert';
+    zone('sous-titre-quoi').textContent = format === 'transfert' ? 'copié dans un autre projet' : 'tout dans un seul fichier';
+    conteneur.querySelector('[data-action="exporter"]').textContent = format === 'transfert' ? 'Transférer' : 'Exporter';
+    if (format === 'transfert') remplirProjetsTransfert();
     zone('pied').hidden = !avecListe;
     for (const p of conteneur.querySelectorAll('[data-panneau]')) p.hidden = p.dataset.panneau !== format;
     for (const bloc of zone('reglages').querySelectorAll('[data-pour]')) bloc.hidden = !bloc.dataset.pour.split(' ').includes(format);
@@ -203,6 +219,10 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
       retenir();
       return dessinerListe();
     }
+    if (ev.target.dataset.champ === 'projet-transfert') {
+      choixTransfert = ev.target.value;
+      return;
+    }
     const paquet = ev.target.closest('[data-paquet]');
     if (paquet) return changerPaquet(paquet);
     // Réglages des formats : retenus sur l'appareil (comme avant).
@@ -212,8 +232,32 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
     dessinerNom();
   });
 
+  // 0.430.0 (demande n° 98) : liste des projets d'arrivée (« ＋ Nouveau projet » en premier, puis ceux de l'appareil).
+  let choixTransfert = 'nouveau';
+  async function remplirProjetsTransfert() {
+    const liste = zone('transfert').querySelector('[data-champ="projet-transfert"]');
+    const projets = (await actions.projetsPourTransfert?.()) ?? [];
+    if (!projets.some((p) => p.id === choixTransfert)) choixTransfert = 'nouveau';
+    liste.innerHTML = `<option value="nouveau">＋ Nouveau projet</option>${projets.map((p) => `<option value="${echapper(p.id)}">${echapper(p.titre)}</option>`).join('')}`;
+    liste.value = choixTransfert;
+  }
+
   async function exporter() {
     const sel = selection();
+    if (format === 'transfert') {
+      if (!sel.size) return message('Rien de coché à transférer.');
+      const bouton = conteneur.querySelector('[data-action="exporter"]');
+      bouton.disabled = true;
+      try {
+        message(await actions.transferer(sel, choixTransfert));
+        await remplirProjetsTransfert();
+      } catch (erreur) {
+        message(erreur?.message || 'Le transfert n\'a pas pu se faire.');
+      } finally {
+        bouton.disabled = false;
+      }
+      return;
+    }
     if (!sel.size) return message('Rien de coché à exporter.');
     const bouton = conteneur.querySelector('[data-action="exporter"]');
     bouton.disabled = true;

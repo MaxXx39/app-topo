@@ -238,3 +238,20 @@ describe('dossier réservé au projet (0.272.1)', () => {
     expect(a.sousDossiersPropres).toEqual(['Cana Sous Sol']);
   });
 });
+
+describe('dossiers de l\'entreprise (0.420.0, n° 96)', () => {
+  it('1er mot du nom : NOM1, NOM2, GEONOM', async () => {
+    const { dossiersEntreprise } = await import('../src/topo/sous-dossiers.js');
+    expect(dossiersEntreprise('Perrin SA')).toEqual(['PERRIN1', 'PERRIN2', 'GEOPERRIN']);
+    expect(dossiersEntreprise('Gérard-Frères')).toEqual(['GERARD1', 'GERARD2', 'GEOGERARD']);
+    expect(dossiersEntreprise('')).toEqual([]);
+  });
+  it('proposés après PIC avec une entreprise, sans doublon ; rien sans entreprise', async () => {
+    const { lireSousDossiers } = await import('../src/topo/sous-dossiers.js');
+    const noms = lireSousDossiers(null, { entreprise: { nom: 'Martin Travaux' } }).map((d) => d.nom);
+    expect(noms.slice(noms.indexOf('PIC') + 1, noms.indexOf('PIC') + 4)).toEqual(['MARTIN1', 'MARTIN2', 'GEOMARTIN']);
+    const perrin = lireSousDossiers(null, { entreprise: { nom: 'Perrin', sousDossiers: ['TER.', 'PIC', 'PERRIN1', 'PERRIN2', 'GEOPERRIN'] } }).map((d) => d.nom);
+    expect(perrin.filter((n) => n === 'PERRIN1')).toHaveLength(1);
+    expect(lireSousDossiers(null, {}).map((d) => d.nom).some((n) => n.startsWith('GEO') && n !== 'GEOOFF')).toBe(false);
+  });
+});

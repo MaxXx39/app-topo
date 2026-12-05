@@ -54,3 +54,27 @@ describe('Plans de chantier dans la 3D (0.383.0)', () => {
     expect(cleGrue3d({ modele: 'mobile' })).toBe('grue:mobile');
   });
 });
+
+describe('zone posée sur sa surface (0.421.0, n° 83)', () => {
+  const zone = { id: 'z', type: 'zone', categorie: 'autre', points: [[0, 0], [20, 0], [20, 20], [0, 20]] };
+  const chantier = [{ pc: { id: 'pc', nom: 'Plan' }, objets: [zone] }];
+  it('Swisstopo par défaut : la nappe suit la surface, même au milieu de la zone', () => {
+    const bosse = (e, n) => 500 + (Math.abs(e - 10) < 3 && Math.abs(n - 10) < 3 ? 4 : 0);
+    const solDeZone = (id) => (id === null ? bosse : null);
+    const [zones] = elementsChantier(chantier, [], () => 400, 0, solDeZone).filter((e) => e.groupe === 'zones');
+    const nappe = zones.poses[0].nappe;
+    expect(nappe.length).toBeGreaterThan(10);
+    expect(Math.max(...nappe.flat().map((p) => p.altitude))).toBe(504);
+    expect(zones.poses[0].points.every((p) => p.altitude === 500)).toBe(true);
+  });
+  it('surface choisie dans l\'onglet 3D', () => {
+    const choisie = [{ ...chantier[0], objets: [{ ...zone, surface3d: 'S2' }] }];
+    const solDeZone = (id) => (id === 'S2' ? () => 420 : () => 500);
+    const [zones] = elementsChantier(choisie, [], () => 400, 0, solDeZone).filter((e) => e.groupe === 'zones');
+    expect(zones.poses[0].nappe.flat().every((p) => p.altitude === 420)).toBe(true);
+  });
+  it('sans surface : la règle d\'avant (sol de référence)', () => {
+    const [zones] = elementsChantier(chantier, [], () => 400, 0, () => null).filter((e) => e.groupe === 'zones');
+    expect(zones.poses[0].nappe.flat().every((p) => p.altitude === 400)).toBe(true);
+  });
+});

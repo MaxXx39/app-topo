@@ -33,6 +33,11 @@ export function creerEcranVolumes(conteneur, options) {
       montrer(bouton.dataset.id);
       return;
     }
+    // 0.421.0 (demande n° 85) : la 3D avec seulement ce stock (et sa surface de référence), rien à cocher.
+    if (action === 'voir-3d') {
+      options.voir3d?.(bouton.dataset.id);
+      return;
+    }
     if (action === 'aller-lever') {
       options.allerLever?.();
       return;
@@ -216,7 +221,8 @@ function carte({ calcul, resultat, nom }, surfaces, { etiquette, montre }) {
                   ? '<p class="ok">✓ Remblai / déblai affiché sur le plan</p>'
                   : `<button type="button" class="bouton-secondaire" data-action="montrer" data-id="${id}">Voir sur le plan</button>`
                 : ''
-            }`
+            }
+            ${calcul.surface1Id ? `<button type="button" class="bouton-secondaire bouton-3d-stock" data-action="voir-3d" data-id="${id}">${sorte === 'stock' ? '3D du stock' : '3D des 2 levés'}</button>` : ''}`
           : ''
       }
       <div class="ligne-outils pied-role"><button type="button" class="bouton-lien" data-action="supprimer-calcul" data-id="${id}">supprimer ce volume</button></div>

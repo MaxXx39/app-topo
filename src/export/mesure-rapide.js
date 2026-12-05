@@ -7,6 +7,7 @@
 import { jsPDF } from 'jspdf';
 import { cartouchePiedDePage, nordCommun, barreCommune, miseCommune } from './feuille-commune.js';
 import { formaterNombre } from '../topo/format.js';
+import { pointsDuCote, figureDecoupee } from '../topo/mesure-rapide.js';
 import { COULEURS } from './pdf.js';
 import { ECHELLES, barreEchellePapier } from './echelle.js';
 import { ecrireDxf, xyz, texteCentre, texteAscii, polyligne3D } from './dxf.js';
@@ -87,7 +88,7 @@ export function pdfMesureRapide({ mesure, titre = 'Mesure rapide', cartouche = {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(...COULEURS.gris);
-  doc.text([cartouche.affaire ? `Affaire ${cartouche.affaire}` : null, cartouche.date || null].filter(Boolean).join(' · '), 210 - MARGE, y, { align: 'right' });
+  doc.text([cartouche.affaire ? `Affaire ${cartouche.affaire}` : null, cartouche.date || null, cartouche.dessinePar ? `Dessiné par ${cartouche.dessinePar}` : null].filter(Boolean).join(' · '), 210 - MARGE, y, { align: 'right' });
   doc.setFillColor(...COULEURS.ambre);
   doc.rect(MARGE, y + 2, 24, 0.9, 'F');
   y += 8;
@@ -130,9 +131,13 @@ function croquis(doc, { points, cotes }, x, y, l, h, fond = null) {
   for (const c of cotes) {
     const [x1, y1] = versPage(points[c.de - 1]);
     const [x2, y2] = versPage(points[c.a - 1]);
-    doc.line(x1, y1, x2, y2);
+    // 0.429.0 (n° 99) : côté en arc = petits segments ; la longueur au milieu de l'arc.
+    const arc = c.arc ? pointsDuCote(points[c.de - 1], points[c.a - 1]).map(versPage) : [];
+    const trace = [[x1, y1], ...arc, [x2, y2]];
+    for (let k = 1; k < trace.length; k += 1) doc.line(...trace[k - 1], ...trace[k]);
+    const [mx, my] = arc.length ? arc[Math.floor(arc.length / 2)] : [(x1 + x2) / 2, (y1 + y2) / 2];
     doc.setTextColor(...VIOLET);
-    doc.text(nombre(c.longueur2d), (x1 + x2) / 2, (y1 + y2) / 2 - 1, { align: 'center' });
+    doc.text(nombre(c.longueur2d), mx, my - 1, { align: 'center' });
   }
   doc.setFillColor(...VIOLET);
   doc.setTextColor(...COULEURS.texte);
@@ -219,10 +224,16 @@ export function dxfMesureRapide(mesure) {
     entites.push(['0', 'TEXT', '8', 'MESURE_NOMS', ...xyz({ est: p.est + 0.2, nord: p.nord + 0.2, altitude: p.altitude }, 0), '40', '0.3', '1', texteAscii(nomDuPoint(p, i))]);
   });
   if (mesure.points.length >= 2) {
-    entites.push(...polyligne3D(mesure.points, Boolean(mesure.ferme), 'MESURE_LIGNES'));
+    // 0.429.0 (n° 99) : les côtés en arc sont découpés en petits segments dans la polyligne.
+    entites.push(...polyligne3D(figureDecoupee(mesure.points, Boolean(mesure.ferme)), Boolean(mesure.ferme), 'MESURE_LIGNES'));
     for (const c of mesure.cotes) {
-      const a = mesure.points[c.de - 1];
-      const b = mesure.points[c.a - 1];
+      let a = mesure.points[c.de - 1];
+      let b = mesure.points[c.a - 1];
+      const arc = c.arc ? pointsDuCote(a, b) : [];
+      if (arc.length >= 2) {
+        const k = Math.floor(arc.length / 2);
+        [a, b] = [arc[k - 1], arc[k + 1] ?? b];
+      }
       let angle = (Math.atan2(b.nord - a.nord, b.est - a.est) * 180) / Math.PI;
       if (angle > 90) angle -= 180;
       if (angle < -90) angle += 180;

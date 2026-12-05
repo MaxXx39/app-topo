@@ -12,7 +12,8 @@ import {
 } from './plan-chantier.js';
 import { couleurAci } from './dxf-plan.js';
 import { grueDeLObjet, symboleDeLObjetPose } from './grue-mobile.js';
-import { chassisLibre, primitivesEtage, echelleDeLObjet, coteChassis } from './symboles.js';
+import { primitivesEtage, echelleDeLObjet, coteChassis } from './symboles.js';
+import { chassisDeLaGrue } from './pied-grue-2d.js';
 import { fondationGenerique } from './grue-fiche.js';
 import { nomDeCalque, texteAscii } from '../export/dxf.js';
 
@@ -226,7 +227,7 @@ function blocDuPoseBrut(o, bib) {
   if (o.type === 'grue') {
     const g = grueDeLObjet(bib, o);
     if (!g) return null;
-    const ch = chassisLibre(bib, o.chassis);
+    const ch = chassisDeLaGrue(bib, o); // 0.431.0 : ou le pied tiré de la 3D (nouveau2D)
     const orient = o.modele === 'mobile' ? `_${g.tonnes}T_T${Math.round(Number(o.tourelle) || 0)}${o.stabilisateurs === false ? '_SANS' : ''}${o.repliee ? '_REPLIEE' : ''}` : Number(o.rotationFleche) ? `_R${Math.round(o.rotationFleche)}` : '';
     const base = g.nomBloc ?? `GRUE_${o.modele === 'auto' ? 'AUTO' : o.modele === 'mobile' ? 'MOBILE' : 'TOUR'}_${g.fleche}M${ch ? `_${ch.cote.toFixed(2)}` : ''}${orient}`;
     const generique = o.modele === 'tour' || o.modele === 'auto' || !o.modele;

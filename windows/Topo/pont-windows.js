@@ -105,6 +105,8 @@
     enregistrerFichier: function (nom, type, contenuBase64) { envoyer('enregistrerFichier', nom, type, contenuBase64); },
     partagerFichier: function (nom, type, contenuBase64) { envoyer('partagerFichier', nom, type, contenuBase64, ''); },
     partagerFichierMail: function (nom, type, contenuBase64, adresse) { envoyer('partagerFichier', nom, type, contenuBase64, adresse || ''); },
+    // 0.433.0 : avec l'objet et le message préparés par Topo.
+    partagerFichierMailTexte: function (nom, type, contenuBase64, adresse, objet, message) { envoyer('partagerFichier', nom, type, contenuBase64, adresse || '', objet || '', message || ''); },
 
     // --- Divers ---
     demanderJetonDrive: function (renouveler) { envoyer('demanderJetonDrive', Boolean(renouveler)); },

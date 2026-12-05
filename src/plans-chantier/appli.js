@@ -3410,7 +3410,10 @@ export function ouvrirPlansChantier({
           ${o.tasH > 0 ? `${champNombre('Hauteur du tas', 'prop', 'tasH', o.tasH, 0.2, 30, 0.1, 'm')}
             ${champNombre('Talus (m horizontal pour 1 m de haut)', 'prop', 'tasTalus', o.tasTalus ?? TAS_TALUS, 0.1, 10, 0.1, '/ 1')}
             ${champCase('Écrire la hauteur', 'prop-case', 'afficherHauteur', o.afficherHauteur)}
-            ${aAcces('expert') ? champCase('Écrire le volume', 'prop-case', 'afficherVolume', o.afficherVolume) + texteVolumeTas(o) : ''}` : ''}</div>`,
+            ${aAcces('expert') ? champCase('Écrire le volume', 'prop-case', 'afficherVolume', o.afficherVolume) + texteVolumeTas(o) : ''}` : ''}</div>
+          ${o.tasH > 0 ? '' : `<div class="groupe-grue"><b>3D</b><label class="champ-calage"><span>Posée sur la surface (3D)</span><select data-prop="surface3d">
+            <option value="">Swisstopo (sinon la surface de référence)</option>
+            ${surfaces().filter((x) => x.type !== 'swisstopo').map((x) => `<option value="${echapper(x.id)}" ${o.surface3d === x.id ? 'selected' : ''}>${echapper(x.nom)}</option>`).join('')}</select></label></div>`}`,
         // 0.417.0 : les réglages qui ne changent que la 3D sont dans un onglet « 3D » à part
         ligne: ((troisD, reste) => (troisD.trim() ? `<div class="groupe-grue"><b>Ligne</b>${selectGenres('ligne', styleLigne(o.style).cle)}${reste}</div><div class="groupe-grue"><b>3D</b>${troisD}</div>` : `${selectGenres('ligne', styleLigne(o.style).cle)}${reste}`))(`
           ${styleLigne(o.style).cle === 'echafaudage' ? champNombre('Nombre d\'étages', 'prop', 'etages', o.etages ?? 3, 1, 20, 1, '') : ''}
@@ -3751,7 +3754,7 @@ export function ouvrirPlansChantier({
     });
   }
 
-  const cleDeLaPose = (pose) => (!pose ? null : pose.type === 'grue' ? (pose.modele === 'fiche' ? `grue:fiche:${pose.modeleGrue}` : `grue:${pose.modele}`) : pose.etage ? 'etage' : pose.cle);
+  const cleDeLaPose = (pose) => (!pose ? null : pose.type === 'grue' ? (pose.modele === 'fiche' ? `grue:fiche:${pose.modeleGrue}` : `grue:${pose.modele}`) + (pose.nouveau2D ? ':nouveau' : '') : pose.etage ? 'etage' : pose.cle);
 
   async function importerBlocs() {
     if (lectureSeule()) return message('Projet ouvert en lecture seule ici : rien n\'est modifié.', 5000);

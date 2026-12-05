@@ -9,6 +9,7 @@ import { coteDuChassis } from './symboles.js';
 import { bornesPrimitives } from './blocs-dxf.js';
 import { fixe3 } from './format.js';
 import { modeleDe, versionModeles, estModeleGenerique } from './grue-modele.js';
+import { piedGrue2D } from './pied-grue-2d.js';
 
 export const CLE_FICHE = 'fiche';
 export const RAYON_MIN = 2.6; // m : rayon minimal du crochet proposé
@@ -386,16 +387,19 @@ function cerclesDeCharge(g) {
  */
 export function grueFiche(o = {}) {
   const g = reglagesGrue(o);
-  const cle = JSON.stringify([g.modele.id, versionModeles(), g.fleche.nom, g.tour.id, g.hauteur.h, g.r, g.mode, g.cerclesMode, g.afficherCrochet, g.texteFleche, g.rotationFleche, g.afficherCharge, g.afficherHsc, g.afficherModele, g.afficherZPied, g.afficherZHsc, g.afficherZHaut, g.zPied, g.couleurTexte, g.massifs, g.massifL, g.massifB, g.radier, g.radierL, g.radierB]);
+  const cle = JSON.stringify([g.modele.id, versionModeles(), g.fleche.nom, g.tour.id, g.hauteur.h, g.r, g.mode, g.cerclesMode, g.afficherCrochet, g.texteFleche, g.rotationFleche, g.afficherCharge, g.afficherHsc, g.afficherModele, g.afficherZPied, g.afficherZHsc, g.afficherZHaut, g.zPied, g.couleurTexte, g.massifs, g.massifL, g.massifB, g.radier, g.radierL, g.radierB, Boolean(o.nouveau2D)]);
   return garder(cle, () => {
     const dessous = g.radier ? radier(g) : g.massifs ? massifs(g) : [];
-    const base = pied(g.tour);
+    // 0.431.0 (n° 101) : « nouveau 2D » : le pied (et le mât d'une grue à tour) tiré du modèle 3D ; sinon le dessin d'avant
+    const auto = g.modele.type === 'automontante';
+    const neuf = o.nouveau2D ? piedGrue2D(auto ? 'auto' : 'tour', g.tour.pied?.type ?? 'FA', g.tour.pied?.c ?? g.tour.mat, g.tour.mat) : null;
+    const base = neuf ?? pied(g.tour);
     // Pied toujours coté (côté du carré d'appui) ; massifs : leur taille écrite
     const bornes = bornesPrimitives([...dessous, ...base]);
     const cote = g.tour.pied.type === 'FA' ? [] : coteDuChassis(g.tour.pied.c, bornes);
     if (g.massifs) cote.push(...coteDuMassif(appuisDuPied(g.tour)[0], g.massifL));
     if (g.radier) cote.push(...coteDuMassif([0, 0], g.radierL, g.radierB));
-    const bas = [...dessous, ...base, ...mat(g.tour.mat), ...cote];
+    const bas = [...dessous, ...base, ...(neuf && !auto ? [] : mat(g.tour.mat)), ...cote];
     let haut = partieHaute(g);
     // 0.315.0 : UNE étiquette le long de la flèche (côté opposé au texte du crochet) : longueur de flèche + HSC
     // 0.318.0 : l'étiquette de la flèche est toujours là : [texte libre ·] Flèche … m [· HSC … m si la case est cochée]

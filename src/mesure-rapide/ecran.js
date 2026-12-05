@@ -84,7 +84,7 @@ export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = 
   const points = tableauPagine('points', `Points (${n})`, avecAngles ? ['N°', 'Nom', 'Est', 'Nord', 'H', 'Angle'] : ['N°', 'Nom', 'Est', 'Nord', 'H'],
     mesure.points.map((p, i) => [String(i + 1), p.nom || '—', nombre(p.est), nombre(p.nord), nombre(p.altitude), ...(avecAngles ? [degres(mesure.angles?.[i])] : [])]), pages.points);
   const cotes = tableauPagine('cotes', `Côtés (${mesure.cotes.length})`, ['Côté', 'L 2D', 'L 3D', 'Δh', 'Pente'],
-    mesure.cotes.map((c) => [`${c.de} → ${c.a}`, nombre(c.longueur2d), nombre(c.longueur3d), nombre(c.deltaH), pente(c.pente)]), pages.cotes);
+    mesure.cotes.map((c) => [`${c.de} → ${c.a}${c.arc ? " (arc)" : ""}`, nombre(c.longueur2d), nombre(c.longueur3d), nombre(c.deltaH), pente(c.pente)]), pages.cotes);
   return `<div class="ecran-mesure-rapide">
       <div class="barre-accroche barre-accroche-mesure ${accrochesOuvertes ? 'ouverte' : ''}">
         <div class="accroches" role="group" aria-label="Accroche : ce que l'on prend">${boutons}
