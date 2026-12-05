@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.432.0 — Tablettes Windows : envoi par mail avec Thunderbird, fichier joint (demande n° 86)
+
+- Choix du 05.12 : Thunderbird. Sur Topo Tablette Windows et Topo Bureau, « Mail » (fenêtre Exporter, contrôles…) cherche Thunderbird (registre App Paths, puis Program Files / Program Files (x86) / AppData\Local). S'il est là, il s'ouvre en « nouveau message » avec l'adresse choisie, l'objet = nom du fichier et le fichier déjà joint : il reste à toucher « Envoyer ». Sans Thunderbird : comme avant (fichier montré dans Documents › Topo › Envois + appli de mail).
+- À faire une fois par tablette : installer Thunderbird et y ajouter le compte Gmail.
+- Code : `windows/Topo/Thunderbird.cs` (`Trouver`, `ArgumentsCompose`), `Fenetre.PartagerFichier` ; test C# dans `Topo.Tests`.
+
 ## 0.431.0 — Plans de chantier : grues, 2e bloc avec le nouveau dessin (demande n° 101)
 
 - Choix « les deux » du 03.12 : chaque grue de la bibliothèque (à tour et automontante génériques, Liebherr 172 EC-B, Condecta EURO 4513, Liebherr 81 K.1, et les grues créées par l'utilisateur) existe aussi en « · nouveau dessin » : le bas de la grue (pied d'ancrage, croix lestée, châssis roulant ou stabilisateurs, mât et couronne pour une grue à tour) est le dessin vu de dessus du modèle 3D réaliste. La flèche, la contre-flèche, les cercles, les charges, les massifs / radier et les cotes restent ceux d'avant (réglables). Grues génériques : le châssis choisi (côté libre) devient le pied tiré de la 3D, mis à l'échelle, avec sa cote.

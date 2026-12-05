@@ -613,11 +613,19 @@ namespace Topo
                 Directory.CreateDirectory(dossier);
                 string chemin = Path.Combine(dossier, NomPropre(nom));
                 File.WriteAllBytes(chemin, contenu);
+                // 0.432.0 (n° 86) : Thunderbird installé : nouveau mail avec le fichier déjà joint.
+                string thunderbird = Thunderbird.Trouver();
+                if (thunderbird != null)
+                {
+                    Process.Start(new ProcessStartInfo(thunderbird, Thunderbird.ArgumentsCompose(adresse, Path.GetFileName(chemin), chemin)) { UseShellExecute = false });
+                    Message("Mail prêt dans Thunderbird, fichier joint : touchez « Envoyer ».");
+                    return;
+                }
                 Process.Start("explorer.exe", "/select,\"" + chemin + "\"");
                 if (!string.IsNullOrWhiteSpace(adresse))
                 {
                     OuvrirDehors("mailto:" + Uri.EscapeDataString(adresse.Trim()).Replace("%40", "@") + "?subject=" + Uri.EscapeDataString(Path.GetFileName(chemin)));
-                    Message("Fichier prêt dans Documents › Topo › Envois : glissez-le dans le mail.");
+                    Message("Fichier prêt dans Documents › Topo › Envois : glissez-le dans le mail (installez Thunderbird pour qu'il soit joint tout seul).");
                 }
                 else Message("Fichier prêt dans Documents › Topo › Envois.");
             }

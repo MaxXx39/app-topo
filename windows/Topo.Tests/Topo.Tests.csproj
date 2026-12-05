@@ -25,5 +25,6 @@
     <Compile Include="..\Topo\ServeurAppli.cs" />
     <Compile Include="..\Topo\MiseAJour.cs" />
     <Compile Include="..\Topo\ConversionDwg.cs" />
+    <Compile Include="..\Topo\Thunderbird.cs" />
   </ItemGroup>
 </Project>

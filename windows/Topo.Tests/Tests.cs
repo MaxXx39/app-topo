@@ -153,6 +153,12 @@ static class Tests
         Verifier(ConversionDwg.Arguments("a", "b") == "\"a\" \"b\" \"ACAD2018\" \"DXF\" \"0\" \"1\" \"*.DWG\"", "arguments d'ODA");
         Verifier(ConversionDwg.TrouverOda(null, new[] { System.IO.Path.GetTempPath() + "pas-de-dossier-oda" }) == null, "ODA absent : null");
 
+        Console.WriteLine("Mail par Thunderbird (n° 86)");
+        string tb = Thunderbird.ArgumentsCompose("chef@exemple.ch", "10203_points_2026-12-05.pdf", @"C:\Users\topo\Documents\Topo\Envois\10203_points_2026-12-05.pdf");
+        Verifier(tb == "-compose \"to='chef@exemple.ch',subject='10203_points_2026-12-05.pdf',attachment='file:///C:/Users/topo/Documents/Topo/Envois/10203_points_2026-12-05.pdf'\"", "mail avec adresse : " + tb);
+        string sansAdresse = Thunderbird.ArgumentsCompose("", "Plan d'Annecy, v2.pdf", @"C:\Envois\Plan d'Annecy v2.pdf");
+        Verifier(!sansAdresse.Contains("to=") && sansAdresse.Contains("subject='Plan d Annecy  v2.pdf'") && sansAdresse.Contains("Plan%20d%27Annecy"), "mail sans adresse : " + sansAdresse);
+
         Console.WriteLine(echecs == 0 ? "\nTous les tests passent." : "\n" + echecs + " test(s) en échec.");
         return echecs == 0 ? 0 : 1;
     }
