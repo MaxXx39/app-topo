@@ -14126,6 +14126,7 @@ body.mode-telephone .pastille-hors-ligne { top: 4px; right: 6px; width: 60px; mi
 .points-reseau .cellule-pente { white-space: nowrap; }
 .points-reseau input[data-champ="pente-point-reseau"] { width: 4.5em; }
 .points-reseau input[data-champ="fe-point-reseau"] { width: 6.5em; }
+.points-reseau input[data-champ="prof-point-reseau"] { width: 4.5em; } /* 0.428.0 (n° 102) : profondeur seule */
 .points-reseau .bouton-meme-pente { margin-left: 4px; min-width: 32px; min-height: 32px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--fond-carte, #fff); font-weight: 800; }
 .champ-diametre-reseau { display: inline-flex; gap: 6px; align-items: center; }
 .champ-diametre-reseau select { min-height: 36px; }
@@ -16195,6 +16196,7 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
   .ecran-reseaux .cellule-pente { white-space: nowrap; }
   .ecran-reseaux table.points-reseau .cellule-pente input { width: calc(100% - 22px); }
   .ecran-reseaux .bouton-meme-pente { width: 20px; padding: 0; }
+  .ecran-reseaux .points-reseau.avec-profondeur .note-interpole:not([hidden]) { display: block; margin-left: 0; font-size: 0.65rem; }
   .ecran-reseaux .choix-segment-reseau button { font-size: 0.9rem; padding: 10px 4px; }
   .ecran-reseaux .svg-coupe-reseau { max-width: 100%; height: auto; }
   .ecran-reseaux .liste-reseaux .ligne-reseau { flex-wrap: wrap; }

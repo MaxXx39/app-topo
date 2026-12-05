@@ -2,7 +2,7 @@
 // les données envoyées au plan. main.js lui donne ce dont elle a besoin (projet, surfaces, touchers…) : voir creerReseaux.
 import { htmlReseaux } from './ecran.js';
 import { svgCoupeEnTravers, svgCoupeAxe } from './coupe-svg.js';
-import { nouveauReseau, erreurReseau, coupeEnTravers, croisementsSurAxe, longueurReseau, ligneAImplanterDuReseau, TYPES_RESEAU, fesDuTrace, nomProposeReseau, lireNomCalque, tronconsDeLignes, typesDuProjet, coupeAuToucher, abscissesDesSommets } from '../topo/reseau.js';
+import { nouveauReseau, erreurReseau, coupeEnTravers, croisementsSurAxe, longueurReseau, ligneAImplanterDuReseau, TYPES_RESEAU, fesDuTrace, entreesAvecProfondeur, nomProposeReseau, lireNomCalque, tronconsDeLignes, typesDuProjet, coupeAuToucher, abscissesDesSommets } from '../topo/reseau.js';
 import { tableauPoints } from './ecran.js';
 import { profilSurface } from '../topo/coupe.js';
 import { champsDuReseau, nettoyerTypesReseau, trancheeCommuneDe, formeTrancheeCommune, volumeTrancheeCommune, erreurTrancheeCommune } from '../topo/reseau.js';
@@ -136,6 +136,7 @@ export function creerReseaux(deps) {
       vue: etat.vue, brouillon: etat.brouillon, surfaces: deps.surfaces(), types: types(), nouveauType: etat.nouveauType, reseaux: liste(), selectionId: choisi()?.id ?? null,
       abscisse: etat.abscisse, coupe: etat.coupe, cible: etat.cible, altitude: etat.altitude, afficher: etat.afficher, coupeSvg, exageration,
       commune: etat.vue === 'voir' ? infoCommune(choisi()) : null, formCommune: etat.commune,
+      terrainEn: etat.vue === 'creer' ? terrainDuBrouillon() : null,
       libres: liste().filter((x) => x.id !== choisi()?.id && !trancheeCommuneDe(communes(), x.id)),
     });
     deps.majPlan();
@@ -225,8 +226,14 @@ export function creerReseaux(deps) {
   }
 
   /** Sommets avec leur FE : tapé, calculé par la pente tapée (0.267.0), sinon interpolé entre deux FE (0.266.0, marqué « interpole »). */
+  /** Z de la surface de référence du brouillon (0.428.0, n° 102 : profondeur seule), ou null sans surface. */
+  function terrainDuBrouillon() {
+    return etat.brouillon.surfaceId ? deps.altitudeDe(etat.brouillon.surfaceId) ?? null : null;
+  }
+
   function sommetsAvecFe(sommets) {
-    const calcules = fesDuTrace(sommets.map((s) => ({ est: s.est, nord: s.nord, fe: nombreTape(s.fe), pente: nombreTape(s.pente) })));
+    const terrainEn = terrainDuBrouillon();
+    const calcules = fesDuTrace(entreesAvecProfondeur(sommets.map((s) => ({ est: s.est, nord: s.nord, fe: nombreTape(s.fe), pente: nombreTape(s.pente), prof: terrainEn ? nombreTape(s.prof) : null })), terrainEn));
     return sommets.map((s, k) => {
       const d = k > 0 ? nombreTape(s.diametre) : null; // 0.414.0 (n° 66) : Ø du tronçon tapé en mm
       return { est: s.est, nord: s.nord, fe: calcules[k].fe, ...(calcules[k].source === 'interpole' ? { interpole: true } : {}), ...(d != null ? { diametre: d / 1000 } : {}) };
@@ -406,7 +413,8 @@ export function creerReseaux(deps) {
         const t = bouton.dataset.troncon;
         const sommets = t != null ? b.troncons[Number(t)].sommets : b.sommets;
         const k = Number(bouton.dataset.index);
-        const calcules = fesDuTrace(sommets.map((q) => ({ est: q.est, nord: q.nord, fe: nombreTape(q.fe), pente: nombreTape(q.pente) })));
+        const terrainEn = terrainDuBrouillon();
+        const calcules = fesDuTrace(entreesAvecProfondeur(sommets.map((q) => ({ est: q.est, nord: q.nord, fe: nombreTape(q.fe), pente: nombreTape(q.pente), prof: terrainEn ? nombreTape(q.prof) : null })), terrainEn));
         const avant = calcules[k - 1]?.pente;
         if (avant == null) {
           deps.message('Pas de pente connue sur le segment d\'avant', 2500);
@@ -414,6 +422,7 @@ export function creerReseaux(deps) {
         }
         sommets[k].pente = String(avant);
         sommets[k].fe = '';
+        sommets[k].prof = '';
         break;
       }
       case 'type-reseau': b.type = valeur; break;
@@ -508,9 +517,9 @@ export function creerReseaux(deps) {
   function majInterpoles(sommets, troncon) {
     // Les textes d'exemple (FE et pentes calculés) du tableau refait, recopiés dans les champs en place (le champ tapé garde la main).
     const modele = document.createElement('div');
-    modele.innerHTML = tableauPoints(sommets, troncon);
+    modele.innerHTML = tableauPoints(sommets, troncon, '', terrainDuBrouillon());
     const filtre = troncon != null ? `[data-troncon="${troncon}"]` : ':not([data-troncon])';
-    for (const champ of conteneur.querySelectorAll(`:is([data-champ="fe-point-reseau"], [data-champ="pente-point-reseau"])${filtre}`)) {
+    for (const champ of conteneur.querySelectorAll(`:is([data-champ="fe-point-reseau"], [data-champ="pente-point-reseau"], [data-champ="prof-point-reseau"])${filtre}`)) {
       const neuf = modele.querySelector(`[data-champ="${champ.dataset.champ}"][data-index="${champ.dataset.index}"]`);
       if (!neuf) continue;
       champ.placeholder = neuf.placeholder;
@@ -544,17 +553,19 @@ export function creerReseaux(deps) {
     else if (champ === 'largeur-tranchee') b.tranchee.largeur = v;
     else if (champ === 'talus-tranchee') b.tranchee.talus = v;
     else if (['marge-commune', 'lit-commune', 'talus-commune'].includes(champ) && etat.commune) etat.commune[champ.replace('-commune', '')] = v;
-    else if (champ === 'fe-point-reseau' || champ === 'pente-point-reseau') {
-      // 0.267.0 : FE OU pente pour un point : taper l'un vide l'autre.
+    else if (champ === 'fe-point-reseau' || champ === 'pente-point-reseau' || champ === 'prof-point-reseau') {
+      // 0.267.0 : FE OU pente pour un point : taper l'un vide l'autre ; 0.428.0 (n° 102) : OU la profondeur.
       const t = evenement.target.dataset.troncon;
       const k = Number(evenement.target.dataset.index);
       const sommets = t != null ? b.troncons[Number(t)].sommets : b.sommets;
-      const autre = champ === 'fe-point-reseau' ? 'pente' : 'fe';
-      sommets[k][champ === 'fe-point-reseau' ? 'fe' : 'pente'] = v;
+      const cle = champ.replace('-point-reseau', '');
+      sommets[k][cle] = v;
       if (v.trim() !== '') {
-        sommets[k][autre] = '';
-        const champAutre = evenement.target.closest('tr')?.querySelector(`[data-champ="${autre === 'pente' ? 'pente' : 'fe'}-point-reseau"]`);
-        if (champAutre) champAutre.value = '';
+        for (const autre of ['fe', 'pente', 'prof'].filter((x) => x !== cle)) {
+          sommets[k][autre] = '';
+          const champAutre = evenement.target.closest('tr')?.querySelector(`[data-champ="${autre}-point-reseau"]`);
+          if (champAutre) champAutre.value = '';
+        }
       }
       majInterpoles(sommets, t);
     }
@@ -571,6 +582,7 @@ export function creerReseaux(deps) {
     if (champ === 'surface-reseau') {
       etat.brouillon.surfaceId = evenement.target.value;
       etat.brouillon.surfaceTouchee = true;
+      afficher(); // 0.428.0 (n° 102) : la colonne « Prof. » suit la surface de référence
     }
     else if (champ === 'diametre-troncon-reseau') {
       // 0.414.0 (n° 66) : Ø d'un tronçon d'un réseau déjà enregistré (vide = celui du réseau).

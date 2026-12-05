@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.428.0 — Réseaux : profondeur seule (demande n° 102)
+
+- Réseaux › Créer (Expert) : avec une surface de référence choisie, le tableau des points a une colonne « Prof. » : la profondeur tapée va du terrain jusqu'au FE (bas extérieur du tuyau, réponse du 04.12) : FE = Z du terrain − profondeur, au mm, écrit en gris avec « profondeur ». Par point : FE, pente ou profondeur (taper l'un vide les autres) ; un FE calculé par la profondeur sert aux pentes et aux interpolations comme un FE tapé. Point hors de la surface : « hors surface ». Le réseau enregistré garde le FE (la profondeur n'est pas gardée).
+- Code : `feDepuisProfondeur`, `entreesAvecProfondeur` (`topo/reseau.js`), `tableauPoints(…, terrainEn)` (`reseaux/ecran.js`), `terrainDuBrouillon` (`reseaux/reseaux.js`).
+- Tests `reseau-profondeur.test.js`, essai d'écran `reseau-profondeur.ecran.js` (PC + téléphone).
+
 ## 0.427.0 — Réseaux : tranchée commune en escalier et volume de fouille (demande n° 76)
 
 - Réseaux › Voir (Expert) : « ＋ Tranchée commune » : cocher les autres réseaux de la même fouille, taper la place entre chaque tuyau et le bord de sa marche (tapée à chaque fois, pas de valeur par défaut, réponse du 04.12), le lit sous le FE et le talus des bords (vide = droits). Fond en escalier : chaque tuyau sur sa marche (FE − lit) ; marches qui se recouvrent = la plus basse ; entre deux marches séparées = la plus haute des deux (à faire valider). Volume de fouille : coupes en travers tous les 50 cm le long du 1er réseau, jusqu'à sa surface de référence (aire moyenne × longueur). Coupe en travers : un seul polygone en escalier à la place des tranchées seules. « Supprimer la tranchée commune » (les réseaux restent) ; supprimer un réseau le retire de sa tranchée commune.

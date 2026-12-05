@@ -5,7 +5,7 @@
 // les actions passent par data-action (voir main.js « Réseaux »).
 import { echapper } from '../outils/echapper.js';
 import { formaterNombre } from '../topo/format.js';
-import { couleurDuReseau, pentesDesSegments, longueurReseau, CIBLES_RESEAU, ALTITUDES_RESEAU, fesDuTrace, diametreDuSegment, diametresVariables } from '../topo/reseau.js';
+import { entreesAvecProfondeur, couleurDuReseau, pentesDesSegments, longueurReseau, CIBLES_RESEAU, ALTITUDES_RESEAU, fesDuTrace, diametreDuSegment, diametresVariables } from '../topo/reseau.js';
 import { DIAMETRES_LISTE } from '../topo/chantier.js';
 import { ACCROCHES } from '../leve/ecran.js';
 import { bulle } from '../aide/bulles.js';
@@ -49,22 +49,26 @@ const nombreTape = (texte) => {
  * segment d'avant. Un FE calculé (par la pente, ou interpolé entre deux FE) est écrit en gris italique dans le champ vide
  * (texte d'exemple) avec « pente » ou « interpolé » à côté ; la pente calculée aussi. troncon : n° du tronçon (« Par calque »).
  */
-export function tableauPoints(sommets, troncon = null, diametre = '') {
-  const calcules = fesDuTrace(sommets.map((s) => ({ est: s.est, nord: s.nord, fe: nombreTape(s.fe), pente: nombreTape(s.pente) })));
+export function tableauPoints(sommets, troncon = null, diametre = '', terrainEn = null) {
+  // 0.428.0 (n° 102) : avec une surface de référence, colonne « Prof. » : FE = Z du terrain − profondeur.
+  const entrees = entreesAvecProfondeur(sommets.map((s) => ({ est: s.est, nord: s.nord, fe: nombreTape(s.fe), pente: nombreTape(s.pente), prof: terrainEn ? nombreTape(s.prof) : null })), terrainEn);
+  const calcules = fesDuTrace(entrees);
   const attributTroncon = troncon == null ? '' : ` data-troncon="${troncon}"`;
+  const prof = (s, i) => (terrainEn ? `<td class="cellule-prof"><input data-clavier="chiffres" type="text" inputmode="decimal" data-champ="prof-point-reseau" data-index="${i}"${attributTroncon} value="${echapper(s.prof ?? '')}" placeholder="m" aria-label="Profondeur du point ${i + 1} sous le terrain jusqu'au FE (m)" /></td>` : '');
   const lignes = sommets.map((s, i) => {
     const c = calcules[i];
-    const calcule = c.source === 'pente' || c.source === 'interpole';
-    const note = c.source === 'pente' ? 'pente' : 'interpolé';
+    const e = entrees[i];
+    const calcule = c.source === 'pente' || c.source === 'interpole' || e.depuisProfondeur;
+    const note = e.depuisProfondeur ? 'profondeur' : c.source === 'pente' ? 'pente' : 'interpolé';
     const penteCalculee = c.pente != null && nombreTape(s.pente) == null;
     const pente = i === 0 ? '<td></td>' : `<td class="cellule-pente"><input data-clavier="chiffres" type="text" inputmode="text" data-champ="pente-point-reseau" data-index="${i}"${attributTroncon} value="${echapper(s.pente ?? '')}" placeholder="${penteCalculee ? c.pente.toFixed(2) : '%'}" class="${penteCalculee ? 'fe-interpole' : ''}" aria-label="Pente vers le point ${i + 1} (%)" />${i >= 2 ? `<button type="button" class="bouton-meme-pente" data-action="meme-pente" data-index="${i}"${attributTroncon} title="Même pente que le segment d'avant" aria-label="Même pente que le segment d'avant">=</button>` : ''}</td>`;
     // 0.414.0 (demande n° 66) : Ø du tronçon qui arrive à ce point (vide = celui du réseau).
     const dm = i === 0 ? '<td></td>' : `<td class="cellule-diametre"><input data-clavier="chiffres" type="text" inputmode="decimal" data-champ="diametre-point-reseau" data-index="${i}"${attributTroncon} value="${echapper(s.diametre ?? '')}" placeholder="${echapper(String(diametre ?? '').trim() || 'Ø')}" aria-label="Diamètre du tronçon vers le point ${i + 1} (mm)" /></td>`;
     return `<tr><td>${i + 1}</td><td class="coord-reseau">${nombre(s.est)}<br />${nombre(s.nord)}</td>
-      <td class="cellule-fe"><input type="text" inputmode="decimal" data-champ="fe-point-reseau" data-index="${i}"${attributTroncon} value="${echapper(s.fe)}" placeholder="${calcule ? c.fe.toFixed(3) : 'FE'}" class="${calcule ? 'fe-interpole' : ''}" aria-label="Fil d'eau du point ${i + 1}" />
-        <small class="note-interpole" ${calcule ? '' : 'hidden'}>${note}</small></td>${pente}${dm}</tr>`;
+      <td class="cellule-fe"><input type="text" inputmode="decimal" data-champ="fe-point-reseau" data-index="${i}"${attributTroncon} value="${echapper(s.fe)}" placeholder="${calcule && c.fe != null ? c.fe.toFixed(3) : 'FE'}" class="${calcule ? 'fe-interpole' : ''}" aria-label="Fil d'eau du point ${i + 1}" />
+        <small class="note-interpole" ${calcule || e.horsSurface ? '' : 'hidden'}>${e.horsSurface ? 'hors surface' : note}</small></td>${prof(s, i)}${pente}${dm}</tr>`;
   }).join('');
-  return `<table class="points-reseau"><thead><tr><th>#</th><th>Est · Nord</th><th>FE</th><th>Pente %</th><th>Ø mm</th></tr></thead><tbody>${lignes}</tbody></table>`;
+  return `<table class="points-reseau ${terrainEn ? 'avec-profondeur' : ''}"><thead><tr><th>#</th><th>Est · Nord</th><th>FE</th>${terrainEn ? '<th>Prof.</th>' : ''}<th>Pente %</th><th>Ø mm</th></tr></thead><tbody>${lignes}</tbody></table>`;
 }
 
 /** Barre d'accroches du mode « Point par point » (mêmes dessins que dans Implanter). */
@@ -75,7 +79,7 @@ function barreAccroches(active) {
   }).join('')}</div>`;
 }
 
-function htmlCreer(b, surfaces, types, nouveauType) {
+function htmlCreer(b, surfaces, types, nouveauType, terrainEn = null) {
   const mode = (cle, titre) => `<button type="button" data-action="mode-reseau" data-valeur="${cle}" class="${b.mode === cle ? 'actif' : ''}" aria-pressed="${b.mode === cle}">${titre}</button>`;
   // 0.423.0 (n° 13) : un réseau modifié se continue point par point (pas de changement de façon de choisir le tracé).
   const selection = `${b.modifieId ? '' : `<div class="choix-segment-reseau" role="group" aria-label="Façon de choisir le tracé">
@@ -88,10 +92,10 @@ function htmlCreer(b, surfaces, types, nouveauType) {
     : b.message ? `<p class="ok-reseau">${echapper(b.message)}</p>` : '';
   let points = '';
   if (b.mode === 'calque' && b.troncons.length > 0) {
-    points = b.troncons.map((t, k) => `<div class="cadre-reseau"><h3>Tronçon ${k + 1}${b.troncons.length > 1 ? ` / ${b.troncons.length}` : ''} (fil d'eau en m)</h3>${tableauPoints(t.sommets, k, b.diametre)}</div>`).join('');
+    points = b.troncons.map((t, k) => `<div class="cadre-reseau"><h3>Tronçon ${k + 1}${b.troncons.length > 1 ? ` / ${b.troncons.length}` : ''} (fil d'eau en m)</h3>${tableauPoints(t.sommets, k, b.diametre, terrainEn)}</div>`).join('');
   } else if (b.sommets.length > 0) {
     points = `<div class="cadre-reseau"><h3>Points du tracé (fil d'eau en m)</h3>
-        ${tableauPoints(b.sommets, null, b.diametre)}
+        ${tableauPoints(b.sommets, null, b.diametre, terrainEn)}
         <p class="note-reseau">${b.mode === 'points' ? 'Touche un autre point du plan pour continuer. ' : ''}<button type="button" class="bouton-lien" data-action="enlever-point-reseau" ${b.mode === 'points' ? '' : 'hidden'}>enlever le dernier</button></p></div>`;
   }
   const t = b.tranchee;
@@ -228,6 +232,6 @@ export function htmlReseaux(e) {
   const onglet = (cle, titre) => `<button type="button" class="${e.vue === cle ? 'actif' : ''}" data-action="vue-reseaux" data-valeur="${cle}" aria-pressed="${e.vue === cle}">${titre}</button>`;
   return `<div class="ecran-reseaux">
     <div class="choix-segment-reseau" role="group" aria-label="Page">${onglet('creer', 'Créer')}${onglet('voir', 'Voir')}${onglet('implanter', 'Implanter')}</div>
-    ${e.vue === 'creer' ? htmlCreer(e.brouillon, e.surfaces, e.types, e.nouveauType) : e.vue === 'implanter' ? htmlImplanter(e) : htmlVoir(e)}
+    ${e.vue === 'creer' ? htmlCreer(e.brouillon, e.surfaces, e.types, e.nouveauType, e.terrainEn) : e.vue === 'implanter' ? htmlImplanter(e) : htmlVoir(e)}
   </div>`;
 }

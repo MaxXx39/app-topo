@@ -636,3 +636,26 @@ export function volumeTrancheeCommune(reseaux, commune, altitudeEn, pas = 0.5) {
   for (let i = 0; i + 1 < coupes.length; i++) volume += ((coupes[i].aire + coupes[i + 1].aire) / 2) * (coupes[i + 1].abscisse - coupes[i].abscisse);
   return { volume, longueur: L, coupes };
 }
+
+/**
+ * Profondeur seule (0.428.0, demande n° 102, Expert) : fil d'eau d'un point du réseau quand on tape sa profondeur sous le
+ * terrain (surface de référence) au lieu du FE. La profondeur va du terrain jusqu'au FE (bas extérieur du tuyau, réponse du
+ * 04.12) : FE = Z du terrain − profondeur (m, arrondi au mm). null si le terrain ou la profondeur manque.
+ */
+export function feDepuisProfondeur(zTerrain, profondeur) {
+  if (!nombreOk(zTerrain) || !nombreOk(profondeur)) return null;
+  return Math.round((zTerrain - profondeur) * 1000) / 1000;
+}
+
+/**
+ * Entrées de fesDuTrace à partir des champs tapés (déjà en nombres ou null) : { est, nord, fe, pente, prof }. Un FE tapé passe
+ * avant la profondeur ; terrainEn(est, nord) donne le Z de la surface de référence (ou null). Renvoie
+ * [{ est, nord, fe, pente, depuisProfondeur (vrai si le FE vient de la profondeur), horsSurface (profondeur tapée, pas de terrain) }].
+ */
+export function entreesAvecProfondeur(sommets, terrainEn = null) {
+  return sommets.map((s) => {
+    if (nombreOk(s.fe) || !nombreOk(s.prof)) return { est: s.est, nord: s.nord, fe: s.fe, pente: s.pente, depuisProfondeur: false, horsSurface: false };
+    const fe = feDepuisProfondeur(terrainEn?.(s.est, s.nord) ?? null, s.prof);
+    return { est: s.est, nord: s.nord, fe, pente: fe == null ? s.pente : null, depuisProfondeur: fe != null, horsSurface: fe == null };
+  });
+}
