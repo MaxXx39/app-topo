@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.436.0 — Bouton Réduire plus petit (demande n° 105)
+
+- Page Applications, en bas (Topo Android et Topo Tablette Windows, tous les modes) : « Réduire » n'est plus que le logo (flèche vers le bas, 64 px de large, 48 px sur téléphone) ; Réglages prend la plus grande place ; « Fermer l'appli » reste à droite. Choix de l'utilisateur après les maquettes A / B / C : « Réglages la majorité de la place, Réduire le minimum, Fermer à droite ».
+- Code : `navigation/bande.js` (bouton sans texte, `aria-label` « Réduire ») ; `style.css` (pied des applis).
+- Essais d'écran `nouvel-utilisateur.ecran.js` : Topo Tablette Windows et nouveau cas Topo Android en portrait (logo seul, Réglages plus large que Fermer, ordre Réglages · Réduire · Fermer).
+
 ## 0.435.0 — Mesure rapide : « Enreg. » dans la bande du bas (n° 103) ; Matériel dans Topo Android et sur téléphone (n° 106)
 
 - Mesure rapide (Intermédiaire) : « Enreg. » est maintenant dans la bande du bas (dès 2 points), entre « Export » et le bouton GNSS ; le bouton du panneau est retiré. Le bouton GNSS s'appelle « ＋ Point (Vol −) » (« ＋ Point » sur Topo Tablette Windows) pour ne plus le confondre avec « Enreg. ».

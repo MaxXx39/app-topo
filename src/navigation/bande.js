@@ -458,9 +458,9 @@ export function creerNavigation(nav, actions) {
       ${lireMasquees().length > 0 ? `<button type="button" class="bouton-masquees" data-pied="masquees">Applications masquées (${lireMasquees().length})</button>` : ''}
       </div>
       <div class="pied-applis">
-        <!-- 0.408.0 (n° 55) : « Fermer l'appli » à droite, jamais sous le ☰ (en bas à gauche) -->
+        <!-- 0.408.0 (n° 55) : « Fermer l'appli » à droite, jamais sous le ☰ (en bas à gauche) ; 0.436.0 (n° 105) : Réduire = logo seul -->
         <button type="button" class="bouton-pied-applis" data-pied="reglages">${svg(ICONE_REGLAGES)}Réglages</button>
-        ${actions.reduireAppli ? `<button type="button" class="bouton-pied-applis reduire" data-pied="reduire">${svg('<path d="M5 19h14" /><path d="M12 4v10M7 9l5 5 5-5" />')}Réduire</button>` : ''}
+        ${actions.reduireAppli ? `<button type="button" class="bouton-pied-applis reduire" data-pied="reduire" aria-label="Réduire" title="Réduire">${svg('<path d="M5 19h14" /><path d="M12 4v10M7 9l5 5 5-5" />')}</button>` : ''}
         ${actions.fermerAppli ? `<button type="button" class="bouton-pied-applis fermer" data-pied="fermer">${svg('<path d="M12 3v9" /><path d="M6.3 7.3a8 8 0 1 0 11.4 0" />')}Fermer l'appli</button>` : ''}
       </div>`;
     suivreLigneDossiers(defilementDossiers);

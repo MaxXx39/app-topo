@@ -40,10 +40,40 @@ test('Réduire : Topo Tablette Windows oui, Topo Bureau non', async ({ page }) =
   const reduire = page.locator('.pied-applis .bouton-pied-applis.reduire');
   await expect(reduire).toBeVisible();
   await expect(page.locator('.pied-applis .bouton-pied-applis.fermer')).toBeVisible();
+  await verifierPied(page);
   await reduire.click();
   const messages = await page.evaluate(() => window.__messagesWindows.map((m) => JSON.stringify(m)).join(' '));
   expect(messages).toContain('reduireAppli');
   await page.screenshot({ path: 'tests-ecran/tmp/reduire.png' });
+  expect(erreurs).toEqual([]);
+});
+
+// 0.436.0 (n° 105) : Réduire = logo seul (le plus petit), Réglages = la plus grande place, Fermer l'appli à droite.
+async function verifierPied(page) {
+  const largeur = async (sel) => (await page.locator(`.pied-applis ${sel}`).boundingBox());
+  const reglages = await largeur('[data-pied="reglages"]');
+  const reduire = await largeur('.reduire');
+  const fermer = await largeur('.fermer');
+  expect(reduire.width).toBeLessThan(70);
+  expect(await page.locator('.pied-applis .reduire').textContent()).toBe('');
+  await expect(page.locator('.pied-applis .reduire')).toHaveAttribute('aria-label', 'Réduire');
+  expect(reglages.width).toBeGreaterThan(fermer.width);
+  expect(fermer.x).toBeGreaterThan(reduire.x);
+  expect(reduire.x).toBeGreaterThan(reglages.x);
+}
+
+test('Réduire : Topo Android en portrait, logo seul', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 1280 });
+  const erreurs = await ouvrirTopo(page, { appli: 'android' });
+  await page.addInitScript(() => { window.AppliAndroid.reduireAppli = () => { window.__reduit = true; }; window.AppliAndroid.fermerAppli = () => {}; });
+  await page.reload();
+  await expect(page.locator('.pied-applis .reduire')).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  await verifierPied(page);
+  await page.locator('.pied-applis .reduire').click();
+  expect(await page.evaluate(() => window.__reduit)).toBe(true);
+  await page.locator('.pied-applis').screenshot({ path: 'test-results/reduire-android.png' });
   expect(erreurs).toEqual([]);
 });
 
