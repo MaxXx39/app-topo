@@ -9202,6 +9202,9 @@ const plan = creerPlan(document.querySelector('#plan'), {
     modifie();
   },
   quandGlisserCoupe: () => fenetreCoupes?.rafraichir(), // 0.368.0 : la fenêtre Coupe suit le doigt
+  // 0.438.0 (n° 112) : souris sur le trait d'une coupe, ou toucher sans glisser : la fenêtre Coupe montre cet endroit.
+  quandSurvolCoupe: (id, position) => fenetreCoupes?.montrerDepuisPlan(id, position),
+  quandToucherCoupe: (id, position) => fenetreCoupes?.montrerDepuisPlan(id, position),
   // 0.371.0 : bouton « 3D » : nouvelle fenêtre (three.js) ; sans WebGL, l'ancienne vue 3D (plan.js).
   quandOuvrir3d: () => {
     if (!webglDisponible()) {
@@ -9594,6 +9597,9 @@ fenetreCoupes = creerFenetreCoupes({
   lectureSeule: () => refuserEnLectureSeule(),
   quandChange: () => modifie(),
   ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.404.0 : la fenêtre Exporter commune
+  // 0.438.0 (n° 112) : endroit du curseur de la coupe montré sur le plan (celui de la page ouverte, Plateformes…).
+  cadrerPlan: (coins, cachee) => (contexteOutils ? contexteOutils.cadrerAuDessus?.(coins, cachee) : plan.cadrerAuDessus(coins, cachee)),
+  montrerSurPlan: (point) => (contexteOutils ? contexteOutils.montrerPointCoupe?.(point) : plan.montrerPointCoupe(point)),
 });
 
 // 0.371.0 : fenêtre 3D (bouton « 3D » du plan) : ce qui est montré sur le plan, en vraie 3D.

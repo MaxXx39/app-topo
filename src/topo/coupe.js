@@ -218,3 +218,43 @@ export function mesureDansCoupe(a, b) {
     pente: horizontale > 1e-9 ? (denivele / horizontale) * 100 * Math.sign(b.distance - a.distance) : null,
   };
 }
+
+/**
+ * Point du plan ramené sur une coupe (0.438.0, demande n° 112) : pied de la perpendiculaire sur la ligne début → fin.
+ * point, debut, fin : { est, nord } (m, MN95).
+ * Renvoie { distance (m depuis le début, entre 0 et la longueur), ecart (m, + à gauche de début → fin), est, nord (le pied) },
+ * ou null si la coupe n'a pas de longueur.
+ */
+export function projeterSurCoupe(point, debut, fin) {
+  const longueur = longueurCoupe(debut, fin);
+  if (longueur === 0 || !Number.isFinite(point?.est) || !Number.isFinite(point?.nord)) return null;
+  const [ux, uy] = [(fin.est - debut.est) / longueur, (fin.nord - debut.nord) / longueur];
+  const [dx, dy] = [point.est - debut.est, point.nord - debut.nord];
+  const distance = Math.min(longueur, Math.max(0, dx * ux + dy * uy));
+  return { distance, ecart: -dx * uy + dy * ux, est: debut.est + ux * distance, nord: debut.nord + uy * distance };
+}
+
+/** Point du plan { est, nord } à "distance" (m) du début d'une coupe, sur la ligne début → fin (0.438.0). */
+export function positionSurCoupe(debut, fin, distance) {
+  const longueur = longueurCoupe(debut, fin) || 1;
+  const t = distance / longueur;
+  return { est: debut.est + t * (fin.est - debut.est), nord: debut.nord + t * (fin.nord - debut.nord) };
+}
+
+/**
+ * Altitude d'un profil à une distance donnée (0.438.0) : interpolée entre les 2 sommets qui l'entourent.
+ * lignes : morceaux du profil [[{ distance, altitude }]] (voir profilSurface) ; distance en m.
+ * Renvoie l'altitude (m) ou null si le profil ne passe pas à cette distance (hors surface).
+ */
+export function altitudeDuProfil(lignes, distance) {
+  for (const ligne of lignes ?? []) {
+    for (let i = 1; i < ligne.length; i++) {
+      const [a, b] = [ligne[i - 1], ligne[i]];
+      const [min, max] = a.distance <= b.distance ? [a.distance, b.distance] : [b.distance, a.distance];
+      if (distance < min - PRECISION || distance > max + PRECISION) continue;
+      if (max - min < 1e-9) return Math.max(a.altitude, b.altitude); // marche verticale : le haut
+      return a.altitude + ((distance - a.distance) / (b.distance - a.distance)) * (b.altitude - a.altitude);
+    }
+  }
+  return null;
+}

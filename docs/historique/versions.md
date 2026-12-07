@@ -2,6 +2,16 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.438.0 — Coupe : curseur, plan ↔ coupe, Mesurer accroché, fenêtre « En bas » (demande n° 112)
+
+- Fenêtre Coupe (Intermédiaire, comme la fenêtre Coupe ; toutes les applis) :
+  - **Curseur** : la souris (ou un toucher hors de « Mesurer ») sur la coupe montre un trait vertical, la distance depuis A, l'altitude de chaque surface à cet endroit, et l'écart entre les deux premières (« 15.000 m · Tas 404.000 · Terrain 400.000 · écart 4.000 m »). Le même endroit est montré sur le plan (rond de la couleur de la coupe).
+  - **Plan → coupe** : la souris sur le trait de la coupe du plan (ou un toucher sur le trait sans glisser) montre cet endroit sur la coupe (à la perpendiculaire du trait).
+  - **Mesurer accroché** : les points de la mesure s'accrochent aux sommets des profils, aux croisements de deux profils, sinon à la ligne la plus proche.
+  - **« En bas »** : la fenêtre se range en bas du plan, toute la largeur (aussi sur Topo Android en portrait) ; la poignée du haut change sa hauteur (retenue sur l'appareil, réglage `topo-coupe-en-bas`) ; le plan se cadre sur la coupe dans la partie restée visible ; « Détacher » la remet comme avant.
+- Code : `projeterSurCoupe`, `positionSurCoupe`, `altitudeDuProfil` (`topo/coupe.js`) ; `accrocheDansDessin` (`coupes/dessin.js`) ; curseur, « En bas », poignée (`coupes/fenetre.js`, options `montrerSurPlan`, `cadrerPlan`) ; `montrerPointCoupe`, `cadrerAuDessus`, `quandSurvolCoupe`, `quandToucherCoupe` (`plan/plan.js`) ; bulle `fenetreCoupe`.
+- Tests `coupe-curseur.test.js` ; essai d'écran `coupe-curseur.ecran.js` (Topo Android en portrait).
+
 ## 0.437.0 — Flèches qui déplient plus visibles (demande n° 113)
 
 - Plan (tous les modes, toutes les applis) : dans les menus « Plan » et « Points », les flèches qui déplient un type de plans (Importés, PDF, IFC, Cadastre…) ou un levé sont des ronds foncés avec la flèche blanche ; la petite flèche des calques d'un plan (DXF, PDF, maquette IFC) devient le bouton « Calques ▾ » (foncé, vert quand il est ouvert).

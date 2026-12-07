@@ -135,6 +135,8 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
  * - quandCreerCoupe() : bouton « Coupe » touché (0.122.0, Intermédiaire) ; quandDeplacerCoupe(id, 'debut' ou 'fin', { est, nord }) :
  *   une extrémité de coupe glissée au doigt ; peutDeplacerCoupe() : faux en lecture seule ;
  *   quandGlisserCoupe(id) : pendant le glissement d'une coupe (0.368.0, la fenêtre Coupe suit en direct) ;
+ *   quandSurvolCoupe(id, { est, nord }) / quandSurvolCoupe(null) : souris sur le trait d'une coupe (ou plus) ;
+ *   quandToucherCoupe(id, { est, nord }) : doigt posé puis levé sur le trait d'une coupe sans glisser (0.438.0, n° 112) ;
  *   quandOuvrir3d() : bouton « 3D » (0.371.0) ; vrai si la nouvelle fenêtre 3D s'est ouverte (sinon : ancienne vue 3D) ;
  * - quandChangerZone(sommets) : zone Swisstopo changée (sommet ajouté ou glissé ; voir tracerZone) ;
  *   près d'un point levé, la position est celle de ce point
@@ -150,7 +152,7 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
 // chaque geste sur le plan (poser, bouger, relâcher, molette) remet le délai de 5 s à zéro.
 const DELAI_RETOUR_SUIVI = 5000;
 
-export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire, quandMessage, quandSurvol, lirePoignees } = {}) {
+export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandSurvolCoupe, quandToucherCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire, quandMessage, quandSurvol, lirePoignees } = {}) {
   // Réglage d'une liste : son choix, sinon celui de départ (en dessous d'Expert, les réglages d'Expert gardent leur valeur de départ).
   const reglageListe = (cle, id) => {
     const choix = id != null ? reglagesListe.get(id) : null;
@@ -705,6 +707,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   let zone = null;
   let glisse = null;
   let glisseCoupe = null; // 0.122.0 : { coupe, bout, bouge } pendant qu'un bout de coupe est glissé au doigt
+  let pointCoupe = null; // 0.438.0 (n° 112) : { est, nord, couleur } : endroit montré par le curseur de la fenêtre Coupe
+  let survolCoupe = null; // 0.438.0 : id de la coupe sous la souris (ou null)
   function dessinerZone() {
     svg.querySelector('g.zone-swisstopo')?.remove();
     if (!zone || !vue) return;
@@ -1819,6 +1823,13 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         sous.append(etiquette);
       }
     }
+    // 0.438.0 (n° 112) : endroit du curseur de la fenêtre Coupe (rond blanc cerclé de la couleur de la coupe, point au centre).
+    if (pointCoupe) {
+      const p = versEcran(pointCoupe.est, pointCoupe.nord, vue);
+      const g = creerElement('g', { class: 'curseur-coupe-plan', style: `--couleur-coupe: ${pointCoupe.couleur ?? '#f97316'}` });
+      g.append(creerElement('circle', { cx: p.x, cy: p.y, r: 9, class: 'anneau' }), creerElement('circle', { cx: p.x, cy: p.y, r: 3, class: 'centre' }));
+      groupe.append(g);
+    }
     if (dessin.traceCoupe?.debut) {
       const a = versEcran(dessin.traceCoupe.debut.est, dessin.traceCoupe.debut.nord, vue);
       groupe.append(creerElement('circle', { cx: a.x, cy: a.y, r: 7, class: 'debut-trace' }));
@@ -2854,8 +2865,23 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   svg.addEventListener('pointermove', (evenement) => {
     if (evenement.pointerType !== 'mouse' || evenement.buttons || geste) return;
     survoler(positionDansPlan(evenement));
+    survolerCoupe(positionDansPlan(evenement));
   });
+  /** 0.438.0 (n° 112) : souris près du trait d'une coupe : la fenêtre Coupe montre cet endroit (à la perpendiculaire). */
+  function survolerCoupe(position) {
+    if (!quandSurvolCoupe || !vue) return;
+    let proche = null;
+    let meilleur = RAYON_TOUCHER / 2;
+    for (const coupe of position ? dessin.coupes ?? [] : []) {
+      const d = distanceAuSegment(position, versEcran(coupe.debut.est, coupe.debut.nord, vue), versEcran(coupe.fin.est, coupe.fin.nord, vue));
+      if (d <= meilleur) [meilleur, proche] = [d, coupe];
+    }
+    if (!proche && !survolCoupe) return;
+    survolCoupe = proche?.id ?? null;
+    quandSurvolCoupe(survolCoupe, proche ? versTerrain(position.x, position.y, vue) : null);
+  }
   svg.addEventListener('pointerleave', () => {
+    survolerCoupe(null);
     cancelAnimationFrame(survolDemande);
     if (survol) { survol = null; dessinerPoignees(); }
   });
@@ -2950,6 +2976,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         quandDeplacerCoupe?.(fini.coupe.id, 'debut', { ...fini.coupe.debut });
         quandDeplacerCoupe?.(fini.coupe.id, 'fin', { ...fini.coupe.fin });
       } else if (fini.bouge) quandDeplacerCoupe?.(fini.coupe.id, fini.bout, { ...fini.coupe[fini.bout] });
+      else if (fini.bout === 'tout') quandToucherCoupe?.(fini.coupe.id, fini.depart); // 0.438.0 : toucher le trait sans glisser
       if (pointeurs.size === 0) finirLeGeste();
       return;
     }
@@ -3115,6 +3142,27 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   }).observe(svg);
 
   return {
+    /** 0.438.0 (n° 112) : montre l'endroit du curseur de la fenêtre Coupe ({ est, nord, couleur }), ou rien (null). */
+    montrerPointCoupe(point) {
+      const avant = pointCoupe;
+      pointCoupe = point ?? null;
+      if (vue && (avant || pointCoupe)) rafraichirCoupes();
+    },
+    /**
+     * 0.438.0 (n° 112) : cadre ces coins ({ est, nord }) dans la partie du plan restée visible au-dessus d'une fenêtre
+     * accrochée en bas (cachee = hauteur cachée en bas, en pixels). Nord en haut, le suivi de la position s'arrête.
+     */
+    cadrerAuDessus(coins, cachee = 0) {
+      const { largeur, hauteur } = taille();
+      const visible = hauteur - Math.max(0, cachee);
+      if (largeur === 0 || visible < 80 || !(coins?.length > 0)) return;
+      changerSuivi('libre');
+      const c = cadrerSurPoints(coins, largeur, visible, 70); // marge : place pour les repères A / A'
+      const echelle = Math.min(c.echelle, Math.min(largeur, visible) / 10);
+      // Le centre du cadre va au milieu de la partie visible (plus haut que le milieu du plan).
+      vue = { ...c, rotation: 0, echelle, largeur, hauteur, nordCentre: c.nordCentre - (hauteur - visible) / 2 / echelle };
+      dessiner();
+    },
     /** Loupe de l'accroche « Manuel » (0.130.0) : voir loupe.js (montrer, cacher, deplacerDe, changerZoom, placerSur). */
     loupe,
     /** 0.225.0 : choix des éléments à geler / isoler : actif (les touchers vont à main.js) et formes à montrer en orange. */
