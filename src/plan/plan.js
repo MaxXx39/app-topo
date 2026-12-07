@@ -2922,7 +2922,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         glissePoignee.pos = position;
         glissePoignee.bouge = true;
         // Le point accroché là où on lâcherait (même règle que le clic).
-        survol = quandSurvol?.(versTerrain(position.x, position.y, vue), RAYON_TOUCHER / vue.echelle) ?? null;
+        // 0.449.0 (n° 99) : point d'arc = accroche objet (sommet, croisement, milieu…), voir pointAccrocheArc (main.js).
+        survol = quandSurvol?.(versTerrain(position.x, position.y, vue), RAYON_TOUCHER / vue.echelle, { arc: glissePoignee.type === 'arc' || Boolean(glissePoignee.courbe) }) ?? null;
         dessinerPoignees();
       }
       return;

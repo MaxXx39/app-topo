@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.449.0 — Mesure rapide : accroche objet pour le point d'arc (n° 99)
+
+- Essai 0.429.0 pas OK du 07.12 : « Ajoute l'accroche objet pour le point d'arc ».
+- Le point de passage d'un arc (« + » tenu puis glissé, ou poignée ronde) s'accroche d'abord selon l'accroche choisie ; si elle ne trouve rien (ou en GNSS, Manuel, Centre pts), il prend tout seul l'objet sous le doigt : sommet, croisement, centre de cercle, milieu, point du projet, puis sur une ligne. La croix de visée le montre pendant le glissé (PC).
+- Code : `pointAccrocheArc` (main.js), `quandSurvol(…, { arc })` (plan.js). Essai d'écran `mesure-rapide-arc.ecran.js`.
+
 ## 0.448.0 — Boutons de la tablette Windows : n'importe quel bouton, action au choix (n° 122)
 
 - Demande du 07.12 (réponse « Oui, expert ») : remplacer « Apprendre + / Apprendre − » par un seul « Apprendre un bouton de la tablette » qui retient n'importe quel bouton pour une action au choix (Entrée = Enreg., etc.).

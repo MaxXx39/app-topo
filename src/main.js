@@ -953,9 +953,35 @@ function pointAccrocheMesure(position, tolerance, avant = mesureRapideEtat.point
   return { point: { nom, est: trouve.est, nord: trouve.nord, altitude: trouve.altitude ?? null }, texte };
 }
 
-/** 0.415.0 (demande n° 70) : visée à la souris en Mesure rapide (undefined ailleurs : pas de croix). */
-function survolMesureRapide(position, tolerance) {
-  if (!mesureRapideActive() || mesureRapideEtat.accroche === 'gnss') return undefined;
+/**
+ * 0.449.0 (n° 99, essai pas OK : « ajoute l'accroche objet pour le point d'arc ») : le point de passage d'un arc s'accroche
+ * d'abord selon l'accroche choisie ; si elle ne trouve rien (ou si c'est GNSS, Libre, Manuel, Centre pts), il prend tout seul
+ * l'objet le plus utile sous le doigt : sommet, croisement, centre de cercle, milieu, point du projet, puis sur une ligne.
+ */
+function pointAccrocheArc(position, tolerance, avant) {
+  const r = pointAccrocheMesure(position, tolerance, avant);
+  if (r.point) return r;
+  const sources = sourcesDesPlans(plansAccrochables(), position, tolerance);
+  for (const sorte of ['sommet', 'croisement', 'centre', 'milieu', 'point', 'ligne']) {
+    const source = sorte === 'point' ? { lignes: [], cercles: [], points: pointsDuProjet() } : avecToutesLesLignes(sorte, sources);
+    const trouve = accrocher(sorte, position, tolerance, source);
+    if (trouve) {
+      const nom = sorte === 'point' ? trouve.nom : '';
+      const texte = nom || { sommet: 'Sommet', milieu: 'Milieu', ligne: 'Sur ligne', croisement: 'Croisement', centre: 'Centre' }[sorte];
+      return { point: { nom, est: trouve.est, nord: trouve.nord, altitude: trouve.altitude ?? null }, texte };
+    }
+  }
+  return { message: '' };
+}
+
+/** 0.415.0 (demande n° 70) : visée à la souris en Mesure rapide (undefined ailleurs : pas de croix). 0.449.0 : arc = accroche objet. */
+function survolMesureRapide(position, tolerance, options = {}) {
+  if (!mesureRapideActive()) return undefined;
+  if (options.arc) {
+    const r = pointAccrocheArc(position, tolerance, null);
+    return r.point ? { est: r.point.est, nord: r.point.nord, texte: r.texte } : null;
+  }
+  if (mesureRapideEtat.accroche === 'gnss') return undefined;
   const r = pointAccrocheMesure(position, tolerance);
   return r.point ? { est: r.point.est, nord: r.point.nord, texte: r.texte } : null;
 }
@@ -993,7 +1019,8 @@ function poigneesMesureRapide() {
       const a = pts[i];
       const b = pts[(i + 1) % pts.length];
       if (!a || !b) return;
-      const p = placer(ici, tolerance, a);
+      const r = tolerance != null ? pointAccrocheArc(ici, tolerance, a) : {}; // 0.449.0 : accroche objet
+      const p = r.point ?? { nom: '', est: ici.est, nord: ici.nord, altitude: null };
       const corde = Math.hypot(b.est - a.est, b.nord - a.nord);
       const ecartDroite = corde > 0 ? Math.abs((b.est - a.est) * (p.nord - a.nord) - (b.nord - a.nord) * (p.est - a.est)) / corde : 0;
       const droit = corde === 0 || ecartDroite < corde * 0.01;
@@ -9199,7 +9226,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const plan = creerPlan(document.querySelector('#plan'), {
-  quandSurvol: (position, tolerance) => survolMesureRapide(position, tolerance), // 0.415.0 (n° 70)
+  quandSurvol: (position, tolerance, options) => survolMesureRapide(position, tolerance, options), // 0.415.0 (n° 70)
   lirePoignees: () => poigneesMesureRapide(), // 0.415.0 (n° 70)
   quandMessage: (texte) => afficherMessage(texte, 3500), // 0.408.0 (n° 53) : appui long sur Plan, Points, Surface
   dossiersDuProjet: () => lireSousDossiers(projet),
