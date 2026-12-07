@@ -5,7 +5,7 @@
 import { echapper } from '../outils/echapper.js';
 import { nomsUtilisateurs } from './utilisateurs.js';
 import { demanderChoix, demanderChamps, demanderCases } from '../outils/choix.js';
-import { texteSurCouleur, dateSuisse, chantiersTries, ajouterChantier, modifierChantier, normaliserNumeroChantier, articlesTries } from './donnees.js';
+import { texteSurCouleur, couleurChantier, dateSuisse, chantiersTries, ajouterChantier, modifierChantier, normaliserNumeroChantier, articlesTries } from './donnees.js';
 import {
   MOIS, JOURS_COURTS, donneesDuMois, ajouterJours, nombreDeJours, aujourdhui, moisVoisin, bornesDuMois, joursDuMois,
   isoDuJour, poserAffectation, lireAffectation, chevauchements, supprimerAffectation, rendreAuDepot, couperAffectation,
@@ -35,7 +35,7 @@ const DEPLACEMENT_MINI = 4; // px : en dessous, c'est un toucher (ouvrir la barr
 export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer, redessiner, chargerJournaux = null }) {
   const jour = aujourdhui();
   const etat = { annee: Number(jour.slice(0, 4)), mois: Number(jour.slice(5, 7)), vue: 'mois', inactifs: false, reperer: '', logosPdf: lireLogosPdf() };
-  // Affichage du mois (0.276.0) : 'prevu' (le planning), 'reel' (ce que les journaux ont vu), 'comp' (les deux, avec les écarts).
+  // Affichage du mois (0.276.0) : 'prevu' (le planning) ou 'comp' (0.450.0, n° 123 : « Prévu + vu », deux bandes par article).
   const recap = { affichage: 'prevu', journaux: null, chargement: false, erreur: '' };
   const pile = []; // copies des affectations avant chaque changement du planning
   let geste = null; // glisser en cours
@@ -347,7 +347,6 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
       'vue-annee': () => { etat.vue = 'annee'; },
       'ouvrir-mois': () => Object.assign(etat, { vue: 'mois', mois: Number(bouton.dataset.mois) }),
       'affichage-prevu': () => { recap.affichage = 'prevu'; },
-      'affichage-reel': () => { recap.affichage = 'reel'; },
       'affichage-comp': () => { recap.affichage = 'comp'; },
     };
     if (actions[action]) {
@@ -383,7 +382,7 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
         <input type="search" data-planning="reperer" value="${echapper(etat.reperer)}" placeholder="Repérer (chantier, article…)" aria-label="Repérer un chantier ou un article" />
         <label class="case-materiel"><input type="checkbox" data-planning="inactifs" ${etat.inactifs ? 'checked' : ''} /> Inactifs</label>
         ${etat.vue === 'mois' && chargerJournaux ? `<span class="choix-vue" role="group" aria-label="Affichage du mois">
-          ${[['prevu', 'Prévu'], ['reel', 'Réel'], ['comp', 'Comparer']].map(([c, t]) => `<button type="button" class="${recap.affichage === c ? 'actif' : ''}" data-action="affichage-${c}" aria-pressed="${recap.affichage === c}">${t}</button>`).join('')}
+          ${[['prevu', 'Prévu'], ['comp', 'Prévu + vu']].map(([c, t]) => `<button type="button" class="${recap.affichage === c ? 'actif' : ''}" data-action="affichage-${c}" aria-pressed="${recap.affichage === c}">${t}</button>`).join('')}
         </span>` : ''}
         ${etat.vue === 'mois' && recap.affichage !== 'prevu' ? `<button type="button" class="bouton-secondaire" data-action="actualiser-recap" ${recap.chargement ? 'aria-disabled="true"' : ''}>${recap.chargement ? 'Lecture…' : '⟳ Relire le recap'}</button>` : ''}
         ${etat.vue === 'mois' && recap.affichage === 'prevu' ? `
@@ -400,7 +399,7 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
       <div class="bulle-planning" data-zone="bulle" hidden></div>`;
   }
 
-  /** Sous la grille en « Réel » / « Comparer » : légende, avertissements, liste « À vérifier » et « Préremplir ». */
+  /** Sous la grille en « Prévu + vu » (0.450.0, avant « Réel » / « Comparer ») : légende, avertissements, liste « À vérifier » et « Préremplir ». */
   function htmlRecap() {
     if (recap.chargement) return '<p class="aide">Lecture des journaux des tablettes…</p>';
     if (recap.erreur) return `<p class="erreur">Journaux illisibles : ${echapper(recap.erreur)}</p>`;
@@ -409,9 +408,8 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
     const parc = obtenirParc();
     const ecarts = ecartsAVerifier(comparaison);
     const court = (iso) => dateSuisse(iso).slice(0, 5);
-    const legende = [['ok', 'vu comme prévu'], ['ecart', 'vu sur un autre chantier'], ['sans', 'vu, rien de prévu'], ['absent', 'prévu, pas vu (jours ouvrés passés)']];
     return `
-      <div class="legende-recap">${legende.map(([c, t]) => `<span><i class="vu vu-${c}"></i>${t}</span>`).join('')}</div>
+      <div class="legende-recap"><span><i class="legende-bandes"></i>en haut : prévu · en bas : vu (couleur du chantier)</span><span><i class="legende-cadre"></i>jour à vérifier</span><span><i class="legende-manque"></i>prévu, pas vu (jours ouvrés passés)</span></div>
       ${!comparaison.premierJour ? '<p class="aide">Aucun jour du recap n\'est relié à un article du parc : choisir l\'article de chaque tablette dans Réglages › Drive, puis travailler dans un projet dont le nom commence par le n° du chantier.</p>' : `<p class="aide">Recap lu depuis le ${dateSuisse(comparaison.premierJour)}.</p>`}
       ${comparaison.sansArticle.length ? `<p class="aide">Pas d'article du parc (donc pas comparées) : ${echapper(comparaison.sansArticle.join(', '))}.</p>` : ''}
       <div class="carte"><h2>À vérifier <span class="pastille ${ecarts.length ? 'p-ecart' : 'p-ok'}">${ecarts.length}</span></h2>
@@ -427,7 +425,10 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
     const parc = obtenirParc();
     const d = donneesDuMois(parc, etat.annee, etat.mois, { inactifs: etat.inactifs, avecVeille: true });
     const comparaison = recap.affichage === 'prevu' ? null : comparaisonCourante();
-    const reel = recap.affichage === 'reel';
+    // 0.450.0 (n° 123, maquette B) : « Prévu + vu » = deux bandes par article : en haut le prévu, en bas ce que les tablettes
+    // ont vu, chacune de la couleur du chantier ; un jour qui ne colle pas est encadré en rouge (remplace « Réel » et « Comparer »).
+    const deuxBandes = Boolean(comparaison);
+    const couleurDuChantier = (id) => couleurChantier(parc, id);
     const colonne = (j) => j + 2; // colonne 1 = article ; la veille (j = 0) = colonne 2
     const classesJour = (x) => `jour-pl${x.semaine >= 5 ? ' we' : ''}${x.iso === jour ? ' auj' : ''}${x.j === 0 ? ' veille' : ''}${x.semaine === 0 && x.j > 1 ? ' lundi' : ''}`;
     const entete = `<div class="ligne-pl entete-pl"><div class="nom-pl">Article</div>${d.jours.map((x) => `<div class="${classesJour(x)}" style="grid-column:${colonne(x.j)}"><b>${x.j === 0 ? Number(x.iso.slice(8)) : x.j}</b>${JOURS_COURTS[x.semaine]}</div>`).join('')}</div>`;
@@ -441,18 +442,20 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
             const r = comparaison ? resultatDuJour(comparaison, article.id, x.iso) : null;
             if (!r) return `<div class="${classesJour(x)}" data-j="${x.j}" style="grid-column:${colonne(x.j)}"></div>`;
             const chantierVu = r.vus.map((v) => parc.chantiers.find((c) => c.id === v.chantierId)).find(Boolean);
-            const fond = reel && r.vus.length ? `background:${article.couleur};color:${texteSurCouleur(article.couleur)}` : '';
-            return `<div class="${classesJour(x)} avec-vu" data-j="${x.j}" data-vu="${r.statut}" style="grid-column:${colonne(x.j)};${fond}">${reel && r.vus.length ? `<span class="chiffres-vu">${echapper(chantierVu ? chantierVu.cle.slice(-3) : '?')}</span>` : ''}${reel ? '' : `<i class="vu vu-${r.statut}"></i>`}</div>`;
+            const bas = r.vus.length
+              ? `<span class="vu-bas" style="background:${chantierVu ? couleurDuChantier(chantierVu.id) : '#9ca3af'}"></span>`
+              : '<span class="vu-bas vu-bas-manque"></span>';
+            return `<div class="${classesJour(x)} avec-vu" data-j="${x.j}" data-vu="${r.statut}" style="grid-column:${colonne(x.j)}">${bas}${r.statut !== 'ok' ? '<span class="cadre-a-verifier"></span>' : ''}</div>`;
           }).join('')}
-          ${reel ? '' : barres.map((b) => `<div class="barre-pl${b.avant ? ' avant' : ''}${b.apres ? ' apres' : ''}${etat.reperer.trim() && !repere(b.principal, b.responsable, article.numero) ? ' pale' : ''}" data-af="${echapper(b.af.id)}"
-              style="grid-column:${colonne(b.j1)} / ${colonne(b.j2) + 1};background:${article.couleur};color:${texteSurCouleur(article.couleur)}"
+          ${barres.map((b) => `<div class="barre-pl${b.avant ? ' avant' : ''}${b.apres ? ' apres' : ''}${etat.reperer.trim() && !repere(b.principal, b.responsable, article.numero) ? ' pale' : ''}" data-af="${echapper(b.af.id)}"
+              style="grid-column:${colonne(b.j1)} / ${colonne(b.j2) + 1};background:${deuxBandes ? couleurDuChantier(b.af.chantierId) : article.couleur};color:${texteSurCouleur(deuxBandes ? couleurDuChantier(b.af.chantierId) : article.couleur)}"
               title="${echapper(`${b.principal}${b.responsable ? ` – ${b.responsable}` : ''} · du ${dateSuisse(b.af.debut)} au ${dateSuisse(b.af.fin)}${b.af.remarque ? ` · ${b.af.remarque}` : ''}`)}">
               <span class="poignee-pl g" data-bord="g"></span>
               <span class="texte-pl">${echapper(b.principal)}${b.responsable ? ` <i>– ${echapper(b.responsable)}</i>` : ''}</span>
               <span class="poignee-pl d" data-bord="d"></span></div>`).join('')}
         </div>`;
       }).join('')}`).join('');
-    return `<div class="grille-planning${comparaison ? ' lecture' : ''}${recap.affichage === 'comp' ? ' comparer' : ''}" style="--jours:${d.jours.length}">${entete}${lignes || '<p class="vide">Aucun article à montrer.</p>'}</div>`;
+    return `<div class="grille-planning${comparaison ? ' lecture deux-bandes' : ''}" style="--jours:${d.jours.length}">${entete}${lignes || '<p class="vide">Aucun article à montrer.</p>'}</div>`;
   }
 
   function htmlAnnee() {

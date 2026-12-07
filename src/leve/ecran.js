@@ -715,11 +715,11 @@ export function creerEcranLeve(conteneur, actions) {
   /** Bandeau sarcelle : ce qu'il faut faire maintenant (flèche vers le plan) ; 0.152.0 : une seule ligne courte. */
   function invitation(titre, selection = false) {
     // 0.425.0 (n° 90) : choix sur le plan dans Topo Tablette Windows : le plan s'agrandit (voir style.css, .invite-selection-plan).
+    // 0.450.0 (n° 90, « enlève ») : plus de « ✕ Fini » (il remettait l'écran 50 / 50) ; le panneau revient une fois le choix fait.
     const agrandi = selection && estDansAppliWindows() && !planAgrandiFerme;
     return `<div class="invite-choix invite-courte ${agrandi ? 'invite-selection-plan' : ''}" role="status">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6" /></svg>
       <strong>${titre}</strong>
-      ${agrandi ? '<button type="button" class="bouton-fini-selection" data-action="finiPlanAgrandi">✕ Fini</button>' : ''}
     </div>`;
   }
 

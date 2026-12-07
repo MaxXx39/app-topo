@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.450.0 — Matériel « Prévu + vu » en deux bandes (n° 123) ; plus de « ✕ Fini » (n° 90)
+
+- n° 123 (maquette B choisie le 07.12) : Matériel › Planning : « Réel » et « Comparer » remplacés par « Prévu + vu » : deux bandes par article, en haut le prévu, en bas ce que les tablettes ont vu, chacune de la couleur du chantier (`couleurChantier`, `PALETTE_CHANTIERS`) ; jour à vérifier encadré en rouge ; prévu pas vu = pointillé orange. Légende, « À vérifier » et « Préremplir » inchangés. Essai `materiel-prevu-vu.ecran.js`.
+- n° 90 (« Enlève ») : Topo Tablette Windows, Implanter : plus de « ✕ Fini » sur le plan agrandi (il remettait l'écran 50 / 50).
+
 ## 0.449.0 — Mesure rapide : accroche objet pour le point d'arc (n° 99)
 
 - Essai 0.429.0 pas OK du 07.12 : « Ajoute l'accroche objet pour le point d'arc ».

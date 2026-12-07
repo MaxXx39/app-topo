@@ -433,6 +433,18 @@ export function chantiersTries(parc) {
     || a.numero.localeCompare(b.numero, 'fr', { numeric: true }) || a.nom.localeCompare(b.nom, 'fr'));
 }
 
+// 0.450.0 (n° 123) : couleurs des chantiers pour « Prévu + vu » (bandes fines : couleurs plus franches que celles des articles).
+export const PALETTE_CHANTIERS = ['#2F6FD6', '#8A4FD0', '#0F9488', '#D97706', '#C2410C', '#15803D', '#DB2777', '#0369A1', '#65A30D', '#7C3AED', '#B45309', '#0E7490'];
+
+/**
+ * Couleur d'un chantier : toujours la même tant que la liste des chantiers ne change pas (rang dans chantiersTries, sur la
+ * palette des chantiers) ; chantier inconnu = gris.
+ */
+export function couleurChantier(parc, chantierId) {
+  const rang = chantiersTries(parc).findIndex((c) => c.id === chantierId);
+  return rang < 0 ? '#9CA3AF' : PALETTE_CHANTIERS[rang % PALETTE_CHANTIERS.length];
+}
+
 /** Responsables déjà tapés dans les chantiers (sans doublon, par ordre alphabétique). */
 export function responsables(parc) {
   const vus = new Map();

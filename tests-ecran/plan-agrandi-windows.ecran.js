@@ -1,5 +1,5 @@
 // 0.425.0 (demande n° 90, variante A) : Topo Tablette Windows, Implanter › Ligne : tant qu'on n'a pas touché la ligne, le plan
-// prend presque tout l'écran (accroches dans une bande à gauche) ; « ✕ Fini » remet le panneau de gauche.
+// prend presque tout l'écran (accroches dans une bande à gauche) ; 0.450.0 : plus de « ✕ Fini ».
 import { test, expect } from '@playwright/test';
 import { ouvrirTopo } from './outils.js';
 import { lirePlanDxf } from '../src/topo/dxf-plan.js';
@@ -16,7 +16,7 @@ const DXF = ['0', 'SECTION', '2', 'ENTITIES', ...L, '0', 'ENDSEC', '0', 'EOF'].j
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test('Tablette Windows : plan agrandi pendant le choix d\'une ligne, « ✕ Fini »', async ({ page }) => {
+test('Tablette Windows : plan agrandi pendant le choix d\'une ligne, sans « ✕ Fini »', async ({ page }) => {
   test.setTimeout(60_000);
   const erreurs = await ouvrirTopo(page, { appli: 'tablette-windows', mode: 'intermediaire' });
   const { plan } = lirePlanDxf(DXF, 'Plan rue');
@@ -37,10 +37,8 @@ test('Tablette Windows : plan agrandi pendant le choix d\'une ligne, « ✕ Fini
   await expect(accroche).toBeVisible();
   expect((await accroche.boundingBox()).x).toBeLessThan(40);
   if (process.env.IMAGES) await page.screenshot({ path: 'tests-ecran/tmp/plan-agrandi-windows.png' });
-  // « ✕ Fini » : le panneau de gauche revient (le plan rétrécit), l'invitation reste dans le panneau.
-  await invite.locator('[data-action="finiPlanAgrandi"]').click();
-  await expect(page.locator('.invite-selection-plan')).toHaveCount(0);
-  await expect.poll(async () => (await page.locator('#plan .plan-cadre').boundingBox()).width).toBeLessThan(700);
+  // 0.450.0 (n° 90) : plus de « ✕ Fini » (il remettait l'écran 50 / 50).
+  await expect(invite.locator('[data-action="finiPlanAgrandi"]')).toHaveCount(0);
   expect(erreurs).toEqual([]);
 });
 

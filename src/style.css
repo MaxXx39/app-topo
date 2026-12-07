@@ -14602,6 +14602,18 @@ dialog.page-materiel[open] {
 .grille-planning.lecture .barre-pl { pointer-events: none; cursor: default; }
 .grille-planning.comparer .barre-pl { opacity: 0.45; }
 .chiffres-vu { font-size: 0.68rem; font-weight: 700; }
+/* 0.450.0 (n° 123, maquette B) : « Prévu + vu » : deux bandes par article, en haut le prévu (barre fine, couleur du chantier),
+   en bas ce que les tablettes ont vu (couleur du chantier vu) ; cadre rouge = jour à vérifier. */
+.grille-planning.deux-bandes .ligne-pl:not(.entete-pl) { grid-template-rows: 42px; }
+.grille-planning.deux-bandes .barre-pl { align-self: start; height: 17px; margin-top: 3px; font-size: 0.7rem; opacity: 1; }
+.grille-planning.deux-bandes .barre-pl .texte-pl i { display: none; }
+.grille-planning.deux-bandes .jour-pl.avec-vu { position: relative; }
+.vu-bas { position: absolute; left: 2px; right: 2px; bottom: 3px; height: 15px; border-radius: 4px; pointer-events: none; }
+.vu-bas-manque { border: 2px dashed #e88a10; background: transparent; }
+.cadre-a-verifier { position: absolute; inset: 1px; border: 2.5px solid #d6332a; border-radius: 6px; z-index: 3; pointer-events: none; }
+.legende-recap .legende-bandes { display: inline-block; width: 16px; height: 14px; margin-right: 6px; vertical-align: -2px; background: linear-gradient(#2f6fd6 0 45%, transparent 45% 55%, #0f9488 55%); border-radius: 3px; }
+.legende-recap .legende-cadre { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border: 2.5px solid #d6332a; border-radius: 4px; }
+.legende-recap .legende-manque { display: inline-block; width: 16px; height: 8px; margin-right: 6px; border: 2px dashed #e88a10; border-radius: 3px; }
 .legende-recap { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--gris); font-size: 0.85rem; }
 .legende-recap span { display: inline-flex; gap: 6px; align-items: center; }
 .liste .vu { vertical-align: middle; }
