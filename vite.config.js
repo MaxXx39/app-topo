@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => ({
   build: mode === 'android' ? { outDir: 'android/app/src/main/assets/app-topo', emptyOutDir: true }
     : mode === 'windows' ? { outDir: 'windows/Topo/appli', emptyOutDir: true } : {},
   plugins: [
+    // 0.456.0 (n° 130) : version.json = numéro de la version publiée, lu par la pastille « Mettre à jour » de Topo Web.
+    { name: 'version-json', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version }) }); } },
     // Rend l'application installable sur téléphone et ordinateur (PWA),
     // et utilisable sans connexion une fois installée.
     mode !== 'android' && mode !== 'windows' && VitePWA({
