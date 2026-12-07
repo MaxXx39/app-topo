@@ -116,7 +116,7 @@ export function ouvrirPlateformes({
     accroches: new Set(['point', 'sommet']),
     voir: { noms: true, alt: true, pentes: true, tri: true, talus: true },
     selPoint: null, selCote: null, // point / côté surlignés dans le tableau
-    seul: false, // 0.451.0 (n° 124) : pastille « Seul » = seulement les plateformes (ni plans, ni points, ni fond)
+    seul: false, // 0.451.0 (n° 124) : pastille « Seul » = seulement les plateformes (ni plans, ni points ; le fond reste, comme Lever)
     selCalques: null, // 0.451.0 : Geler / Isoler en cours : { mode, elements }
     planDeplie: null, typesOuverts: null, // menu « Plan » : plan dont on voit les calques ; types dépliés (null = tous)
     curseur: null,
@@ -551,7 +551,7 @@ export function ouvrirPlateformes({
       points: `${caseP('data-pastille-points', 'points', 'Points levés', f.points !== false)}${caseP('data-pastille-points', 'noms', 'Noms des plateformes', etat.voir.noms)}${caseP('data-pastille-points', 'alt', 'Altitudes', etat.voir.alt)}`,
     };
     const pales = { fond: !f.ortho && !f.carte && !f.cadastre, plan: tous.length > 0 && tous.every((p) => caches.has(p.id)), points: f.points === false };
-    const extra = `<button type="button" class="puce puce-seul ${etat.seul ? 'actif' : ''}" data-action="seul-pf" aria-pressed="${etat.seul}" title="Seulement les plateformes (cache plans, points et fond)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg>Seul</button><button type="button" class="puce" data-action="vue-3d" title="Vue 3D">3D</button><button type="button" class="puce" data-action="pastille-coupe" title="Coupe A (onglet Coupe ; tracer si elle n'existe pas)">Coupe</button>`;
+    const extra = `<button type="button" class="puce puce-seul ${etat.seul ? 'actif' : ''}" data-action="seul-pf" aria-pressed="${etat.seul}" title="Seulement ce sur quoi je travaille : cache les plans et les points"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg>Seul</button><button type="button" class="puce" data-action="vue-3d" title="Vue 3D">3D</button><button type="button" class="puce" data-action="pastille-coupe" title="Coupe A (onglet Coupe ; tracer si elle n'existe pas)">Coupe</button>`;
     z.innerHTML = htmlPastilles({ ouvert: pastilleOuverte, pales, menus, extra });
     cocherCasesPartielles(z);
   }
@@ -1118,7 +1118,7 @@ export function ouvrirPlateformes({
     photo.height = Math.round(vue.hauteur * d);
     const ctx = photo.getContext('2d');
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    dessinerFondSwisstopo(ctx, vue, etat.seul ? { ...fondPf(), ortho: false, carte: false, cadastre: false } : fondPf(), d, () => {
+    dessinerFondSwisstopo(ctx, vue, fondPf(), d, () => {
       cancelAnimationFrame(imagePhoto);
       imagePhoto = requestAnimationFrame(() => vue && dessinerPhoto());
     });
@@ -2624,7 +2624,7 @@ export function ouvrirPlateformes({
     // 0.451.0 (n° 124) : menu « Plan » commun (comme Lever) et pastille « Seul »
     if (b.dataset.action === 'seul-pf') {
       etat.seul = !etat.seul;
-      message(etat.seul ? 'Seul : seulement les plateformes (plans, points et fond cachés)' : 'Plans, points et fond de nouveau montrés', 2500);
+      message(etat.seul ? 'Seul : plans et points cachés' : 'Plans et points de nouveau montrés', 2500);
       majTout();
       return redessiner();
     }

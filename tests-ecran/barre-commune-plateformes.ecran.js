@@ -79,3 +79,37 @@ test('Plateformes : pastilles et menu Plan comme Lever, 📁 du sous-dossier dan
   await expect(menu).not.toContainText('Projet route');
   expect(erreurs).toEqual([]);
 });
+
+// 0.452.0 (n° 124, 2e partie) : Plans de chantier : mêmes pastilles (Seul, 3D, Coupe en plus), menu Plan par type, « 📁 » dans l'en-tête.
+test('Plans de chantier : pastilles comme Lever, menu Plan par type, 📁 dans l\'en-tête', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const erreurs = await ouvrirTopo(page, { appli: 'web', mode: 'expert' });
+  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'barre.topo.json', mimeType: 'application/json', buffer: fichierProjet() });
+  await page.locator('.tuile-appli[data-appli="plans-chantier"]').click();
+  const pc = page.locator('dialog.page-chantier');
+  await pc.locator('[data-action="nouveau"]').click();
+  await page.getByRole('button', { name: 'Plan d\'installation de chantier' }).click();
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  const puces = pc.locator('[data-zone="pastilles"] .plan-puces > .puce');
+  await expect(puces).toHaveText(['Fond', 'Plan', 'Points', 'Seul', '3D', 'Coupe']);
+  await pc.locator('[data-pastille="plan"]').click();
+  const menu = pc.locator('[data-menu-pastille="plan"]');
+  await expect(menu.locator('summary')).toContainText('Plans importés');
+  await expect(menu.locator('.ligne-gel [data-gel-calques="isoler"]')).toBeVisible();
+  // Case « tout » du type : décocher cache les deux plans.
+  await menu.locator('[data-pastille-plans-tous="importe"]').uncheck();
+  await expect(menu.locator('[data-pastille-plan="p1"]')).not.toBeChecked();
+  await expect(menu.locator('[data-pastille-plan="p2"]')).not.toBeChecked();
+  // Seul
+  await pc.locator('[data-action="seul-chantier"]').click();
+  await expect(pc.locator('[data-action="seul-chantier"]')).toHaveAttribute('aria-pressed', 'true');
+  // 📁 dans l'en-tête de Plans de chantier : même menu que l'en-tête de Topo.
+  const dossier = pc.locator('[data-dossier-chantier]');
+  await expect(dossier).toBeVisible();
+  await dossier.click();
+  await pc.locator('#menu-dossiers [data-dossier-choix="Projet"]').click();
+  await expect(dossier).toContainText('Projet');
+  if (process.env.IMAGES) await page.screenshot({ path: 'tests-ecran/tmp/chantier-barre.png' });
+  expect(erreurs).toEqual([]);
+});

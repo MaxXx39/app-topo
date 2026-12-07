@@ -2,11 +2,19 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.452.0 — Plans de chantier : barre commune du plan et 📁 (n° 124, 2e partie)
+
+- Pastilles dans l'ordre de Lever : Fond · Plan · Points · **Seul** · **3D** · **Coupe** (3D et Coupe font comme les boutons du haut et du ruban ; Seul cache plans et points à l'écran seulement, la feuille ne change pas).
+- Menu « Plan » commun (fait en 0.451.0) : plans rangés par type avec case « tout » (décocher = cacher tous les plans du type), dossiers de chaque plan.
+- Pastille « 📁 » du sous-dossier dans l'en-tête de Plans de chantier (à côté de l'affaire), même menu que l'en-tête de Topo.
+- Les plans de Plans de chantier ne suivent pas encore le dossier (question posée dans l'Atelier : la feuille / le PDF changerait avec le dossier choisi).
+- Essai `barre-commune-plateformes.ecran.js` (2e essai).
+
 ## 0.451.0 — Barre commune du plan : Plateformes comme Lever, 📁 dans les applis plein écran (n° 124, 1re partie)
 
 - Demande n° 124 (« Go » du 07.12, maquette « Barre commune ») : Plateformes reprend les pastilles du plan de Lever, dans le même ordre : Fond · Plan · Points · Seul · 3D · Coupe. Le ruban perd ses doublons (Plans, Calques, Points, Photo, Carte, Cadastre, 3D).
 - Menu « Plan » commun (`htmlMenuPlan`, `plans-chantier/pastilles.js`, aussi dans Plans de chantier) : Geler / Isoler / ↺ Tout réafficher, plans rangés par type (Plans importés, PDF, IFC, Cadastre, Bâtiments) avec case « tout », et pour chaque plan : case, nom, ses dossiers, couleur (↺ d'origine), réglette Trans., Calques ▾. Réglages propres à Plateformes (`fondPlateformes`), le plan du projet ne change pas.
-- Plateformes : Geler / Isoler (toucher des éléments, Valider) ; « Seul » = seulement les plateformes (plans, points et fond cachés) ; réglettes Trans. de la photo et de la carte.
+- Plateformes : Geler / Isoler (toucher des éléments, Valider) ; « Seul » = plans et points cachés, le fond reste (comme Lever) ; réglettes Trans. de la photo et de la carte.
 - Pastille « 📁 » du sous-dossier dans le bandeau des applis plein écran (Plateformes, Calage, Comparer, Métré ; pas Matériel) : même menu que l'en-tête, ouvert sous le bouton ; les plans de Plateformes suivent le dossier (`topo-dossier-change`). Plans de chantier et Métré : prochaines versions.
 - Essai `barre-commune-plateformes.ecran.js`.
 

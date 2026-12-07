@@ -251,6 +251,17 @@ export function ouvrirPlansChantier({
     bouton.textContent = source.textContent;
     const nom = page.querySelector('.nom-projet-entete');
     if (nom) nom.textContent = titreProjet(leProjet());
+    // 0.452.0 (n° 124) : le sous-dossier choisi aussi (copie de la pastille « 📁 » de l'en-tête)
+    const dossier = page.querySelector('[data-dossier-chantier]');
+    const sourceDossier = document.querySelector('#pastille-dossier');
+    if (dossier) {
+      dossier.hidden = !sourceDossier || sourceDossier.hidden;
+      if (sourceDossier) {
+        dossier.textContent = sourceDossier.textContent;
+        dossier.style.background = sourceDossier.style.background;
+        dossier.style.color = sourceDossier.style.color;
+      }
+    }
   }
   page.addEventListener('click', (ev) => {
     const pastille = ev.target.closest('[data-pastille-valeur]');
@@ -260,6 +271,11 @@ export function ouvrirPlansChantier({
       return;
     }
     if (ev.target.closest('[data-affaire-chantier]')) document.querySelector('#pastille-affaire')?.click();
+    const dossier = ev.target.closest('[data-dossier-chantier]');
+    if (dossier) {
+      ev.stopPropagation();
+      document.dispatchEvent(new CustomEvent('topo-menu-dossiers', { detail: { ancre: dossier } }));
+    }
     const aff = ev.target.closest('[data-affaire-de]');
     if (aff) {
       ev.stopPropagation();
@@ -278,6 +294,12 @@ export function ouvrirPlansChantier({
   };
   document.addEventListener('topo-affaire-changee', rafraichirListeAffaire);
   document.addEventListener('topo-affaire-changee', majPastilleAffaire);
+  // 0.452.0 (n° 124) : le dossier changé (en-tête ou « 📁 » de la page) : pastille et plans montrés à jour
+  const surDossier = () => {
+    majPastilleAffaire();
+    rafraichirVue();
+  };
+  document.addEventListener('topo-dossier-change', surDossier);
 
   // 0.383.0 : la fenêtre 3D commune montre ce plan de chantier (phase choisie, ou toutes) avec ce que le plan principal
   // montre (surfaces, bâtiments swisstopo, maquettes…) ; elle s'ouvre dans cette page.
@@ -297,6 +319,7 @@ export function ouvrirPlansChantier({
     outilsPlan?.sortir();
     document.removeEventListener('topo-affaire-changee', majPastilleAffaire);
     document.removeEventListener('topo-affaire-changee', rafraichirListeAffaire);
+    document.removeEventListener('topo-dossier-change', surDossier);
     fermee = true;
     vue?.detruire();
     feuille?.observateur?.disconnect();
@@ -633,6 +656,7 @@ export function ouvrirPlansChantier({
         <span class="aide-entete-chantier">${bulle('plansChantier')}</span>
         <span class="nom-projet-entete" title="Projet ouvert">${echapper(titreProjet(leProjet()))}</span>
         <button type="button" class="pastille-affaire-page pastille-affaire-chantier" data-affaire-chantier hidden></button>
+        <button type="button" class="pastille-dossier-page pastille-affaire-chantier" data-dossier-chantier hidden title="Dossier choisi : touche pour en changer"></button>
         <nav class="etapes-calage" aria-label="Parties">
           <button type="button" data-ecran="liste" class="${etat.ecran === 'liste' ? 'actif' : ''}">Gestion</button>
           <button type="button" data-ecran="dessin" class="${etat.ecran === 'dessin' ? 'actif' : ''}" ${plan() ? '' : 'disabled'}>Dessin</button>
@@ -787,8 +811,8 @@ export function ouvrirPlansChantier({
   function monterVue() {
     page.querySelector('[data-toile]').addEventListener('pointerleave', () => cacherSurvol()); // 0.357.0 : la bulle part avec la souris
     vue = creerVueChantier(page.querySelector('[data-toile]'), {
-      plans: plansFond,
-      points: () => (pointsMontres()),
+      plans: (idPhase) => (etat.seul ? [] : plansFond(idPhase)), // 0.452.0 (n° 124) : « Seul » cache plans et points (écran seulement)
+      points: () => (etat.seul ? [] : pointsMontres()),
       planChantier: plan,
       choisi: () => etat.choisi,
       multi: () => [...etat.multi],
@@ -1700,7 +1724,7 @@ export function ouvrirPlansChantier({
     if (estCoupe) {
       etat.coupeProchaine = false;
       etat.coupe = { ...etat.coupe, ouvert: true, ligne: `constr:${o.id}`, suivre: o.id };
-      page.querySelector('[data-action="coupe"]')?.setAttribute('aria-pressed', 'true');
+      page.querySelectorAll('[data-action="coupe"]').forEach((x) => x.setAttribute('aria-pressed', 'true'));
     }
     etat.saisie = null;
     etat.choisi = o.id;
@@ -3006,7 +3030,8 @@ export function ouvrirPlansChantier({
     const f = p.fond;
     const pales = { fond: !(f.ortho || f.carte || f.cadastre || f.surfaces !== false), plan: !plansMontres().length, points: f.points === false };
     // 0.338.0 : « Répliquer » est à côté de Fond / Plan / Points dans Présentation (reprend les plans et fonds réglés dans Dessin)
-    const replique = '';
+    // 0.452.0 (n° 124) : mêmes pastilles que Lever, dans le même ordre : Fond · Plan · Points · Seul · 3D · Coupe
+    const replique = `<button type="button" class="puce puce-seul ${etat.seul ? 'actif' : ''}" data-action="seul-chantier" aria-pressed="${Boolean(etat.seul)}" title="Seulement ce sur quoi je travaille : cache les plans et les points (écran seulement, pas la feuille)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg>Seul</button><button type="button" class="puce" data-action="vue-3d" title="Vue 3D du chantier (phase montrée)">3D</button><button type="button" class="puce" data-action="coupe" title="Vue de côté (coupe)">Coupe</button>`;
     zone.innerHTML = htmlPastilles({ ouvert: etat.menuPastille, pales, menus: etat.menuPastille ? { [etat.menuPastille]: menuPastille(etat.menuPastille) } : {}, extra: replique });
     cocherCasesPartielles(zone);
   }
@@ -4042,7 +4067,7 @@ export function ouvrirPlansChantier({
     if (b.dataset.action === 'coupe' || b.dataset.action === 'coupe-fermer') {
       etat.coupe.ouvert = b.dataset.action === 'coupe' ? !etat.coupe.ouvert : false;
       etat.coupe.suivre = null;
-      page.querySelector('[data-action="coupe"]')?.setAttribute('aria-pressed', String(etat.coupe.ouvert));
+      page.querySelectorAll('[data-action="coupe"]').forEach((x) => x.setAttribute('aria-pressed', String(etat.coupe.ouvert)));
       majCoupe();
       return vue?.redessiner();
     }
@@ -4199,6 +4224,12 @@ export function ouvrirPlansChantier({
     }
     if (b.dataset.action === 'decaler-choisi') return decalerChoisi();
     if (b.dataset.action === 'vue-3d') return ouvrir3d();
+    if (b.dataset.action === 'seul-chantier') {
+      etat.seul = !etat.seul;
+      message(etat.seul ? 'Seul : plans et points cachés (écran seulement)' : 'Plans et points de nouveau montrés', 2500);
+      majPastilles();
+      return rafraichirVue();
+    }
     if (b.dataset.action === 'effacer') return supprimerChoisi();
     if (b.dataset.action === 'annuler') return annuler();
     if (b.dataset.action === 'hachure-outil-couleur-zone') {
