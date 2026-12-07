@@ -1,0 +1,81 @@
+// 0.451.0 (demande n° 124) : Plateformes reprend la barre du plan de Lever : pastilles Fond · Plan · Points · Seul · 3D · Coupe,
+// menu « Plan » rangé par type (Geler / Isoler, couleur, Trans., calques, dossiers) ; plus de doublons dans le ruban ;
+// pastille « 📁 » du sous-dossier dans le bandeau : changer de dossier coche / décoche les plans de la page.
+import { test, expect } from '@playwright/test';
+import { ouvrirTopo } from './outils.js';
+import { lirePlanDxf } from '../src/topo/dxf-plan.js';
+import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
+
+const E0 = 2500000, N0 = 1117000;
+function dxf(calques) {
+  const L = [];
+  calques.forEach((c, k) => {
+    L.push('0', 'LWPOLYLINE', '8', c, '62', String(k + 1), '90', '2', '70', '0');
+    L.push('10', String(E0 + k * 10), '20', String(N0), '10', String(E0 + k * 10 + 30), '20', String(N0 + 20));
+  });
+  return ['0', 'SECTION', '2', 'ENTITIES', ...L, '0', 'ENDSEC', '0', 'EOF'].join('\r\n');
+}
+
+function fichierProjet() {
+  const projet = creerProjet('Barre commune');
+  const a = lirePlanDxf(dxf(['BAT', 'ROUTE']), 'Existant rue').plan;
+  const b = lirePlanDxf(dxf(['AXE']), 'Projet route').plan;
+  projet.plansDxf = [
+    { id: 'p1', importeLe: '2026-12-07T10:00:00Z', ...a, couleur: null, dejaCale: true, sousDossiers: ['Existant'] },
+    { id: 'p2', importeLe: '2026-12-07T10:00:00Z', ...b, couleur: null, dejaCale: true, sousDossiers: ['Projet'] },
+  ];
+  return Buffer.from(ecrireFichierProjet(projet));
+}
+
+test('Plateformes : pastilles et menu Plan comme Lever, 📁 du sous-dossier dans le bandeau', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  const erreurs = await ouvrirTopo(page, { appli: 'web', mode: 'expert' });
+  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'barre.topo.json', mimeType: 'application/json', buffer: fichierProjet() });
+  await page.locator('.tuile-appli[data-appli="plateformes"]').click();
+  const pf = page.locator('dialog.page-plateformes[open]');
+  await expect(pf).toBeVisible();
+  // Ruban : plus de Plans / Calques / Photo / Carte / Cadastre / 3D (tout est dans les pastilles).
+  await expect(pf.locator('.ruban-plateformes [data-fond]')).toHaveCount(0);
+  await expect(pf.locator('.ruban-plateformes [data-action="fond-plans"]')).toHaveCount(0);
+  await expect(pf.locator('.ruban-plateformes [data-action="vue-3d"]')).toHaveCount(0);
+  // Pastilles dans l'ordre de Lever.
+  const puces = pf.locator('[data-zone="pastilles"] .plan-puces > .puce');
+  await expect(puces).toHaveText(['Fond', 'Plan', 'Points', 'Seul', '3D', 'Coupe']);
+  // Menu Plan : type, Geler / Isoler, les deux plans avec leur dossier, calques dépliables.
+  await pf.locator('[data-pastille="plan"]').click();
+  const menu = pf.locator('[data-menu-pastille="plan"]');
+  await expect(menu.locator('summary')).toContainText('Plans importés');
+  await expect(menu.locator('[data-gel-calques="geler"]')).toBeVisible();
+  await expect(menu).toContainText('Existant rue');
+  await expect(menu).toContainText('Projet route');
+  await expect(menu.locator('.pastille-pastel-dossier', { hasText: 'Existant' })).toBeVisible();
+  await expect(menu.locator('[data-pastille-trans="plan:p1"]')).toBeVisible();
+  await menu.locator('[data-pastille-deplier="p1"]').click();
+  await expect(menu.locator('[data-pastille-calque="p1:0"]')).toBeChecked();
+  await expect(menu.locator('.liste-calques-menu')).toContainText('ROUTE');
+  // Décocher un calque : retenu dans le projet (réglages de Plateformes).
+  await menu.locator('[data-pastille-calque="p1:1"]').uncheck();
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-pastille-calque="p1:1"]')?.checked)).toBe(false);
+  if (process.env.IMAGES) await page.screenshot({ path: 'tests-ecran/tmp/plateformes-menu-plan.png' });
+  // Geler : la barre « Touchez un ou plusieurs éléments » apparaît, Annuler la ferme.
+  await menu.locator('[data-gel-calques="geler"]').click();
+  const barre = pf.locator('[data-zone="barre-calques"]');
+  await expect(barre).toContainText('Touchez un ou plusieurs éléments');
+  await barre.locator('[data-barre-calques="annuler"]').click();
+  await expect(barre).toBeHidden();
+  // Seul : pastille enfoncée.
+  await pf.locator('[data-action="seul-pf"]').click();
+  await expect(pf.locator('[data-action="seul-pf"]')).toHaveAttribute('aria-pressed', 'true');
+  // 📁 dans le bandeau : choisir « Existant » cache « Projet route » du menu Plan.
+  const dossier = pf.locator('.bandeau-projet-page .pastille-dossier-page');
+  await expect(dossier).toBeVisible();
+  await expect(dossier).toContainText('Tout');
+  await dossier.click();
+  await pf.locator('#menu-dossiers [data-dossier-choix="Existant"]').click();
+  await expect(dossier).toContainText('Existant');
+  await pf.locator('[data-pastille="plan"]').click();
+  await expect(menu).toContainText('Existant rue');
+  await expect(menu).not.toContainText('Projet route');
+  expect(erreurs).toEqual([]);
+});

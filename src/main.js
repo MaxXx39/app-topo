@@ -10509,6 +10509,8 @@ function choisirSousDossier(nom) {
   recalculer({ recadrer: false }); // 0.268.0 : changer de dossier ne bouge ni la position ni le zoom du plan
   enregistrerBientot(); // les cases cochées par le dossier sont retenues par la tablette
   navigation?.mettreAJour?.();
+  mettreAJourPastilleDossier();
+  document.dispatchEvent(new CustomEvent('topo-dossier-change')); // 0.451.0 : les applis plein écran se remettent à jour
 }
 
 function enregistrerBientot() {
@@ -10573,7 +10575,7 @@ function mettreAJourPastilleDossier() {
 }
 
 /** Menu sous la pastille de l'en-tête (0.252.0) : choisir un autre dossier sans passer par la page Applications. */
-function ouvrirMenuDossiers() {
+function ouvrirMenuDossiers(ancre = null) {
   const existant = document.querySelector('#menu-dossiers');
   if (existant) {
     existant.remove();
@@ -10587,16 +10589,25 @@ function ouvrirMenuDossiers() {
   menu.id = 'menu-dossiers';
   menu.setAttribute('role', 'menu');
   menu.innerHTML = [ligne('', 'Tout'), ...remplis.map((d) => ligne(d.nom, echappe(d.nom), d.couleur))].join('');
-  const entete = document.querySelector('.entete')?.getBoundingClientRect();
-  menu.style.top = `${Math.round(entete?.bottom ?? 56) + 4}px`;
-  document.body.append(menu);
+  // 0.451.0 (n° 124) : ouvert depuis le bandeau d'une appli plein écran : le menu va dans la page (au-dessus d'elle), sous le bouton.
+  const page = ancre?.closest('dialog');
+  if (ancre) {
+    const r = ancre.getBoundingClientRect();
+    menu.style.top = `${Math.round(r.bottom) + 4}px`;
+    menu.style.right = 'auto';
+    menu.style.left = `${Math.max(8, Math.min(Math.round(r.left), window.innerWidth - 240))}px`;
+  } else {
+    const entete = document.querySelector('.entete')?.getBoundingClientRect();
+    menu.style.top = `${Math.round(entete?.bottom ?? 56) + 4}px`;
+  }
+  (page ?? document.body).append(menu);
   const fermer = () => {
     menu.remove();
     document.removeEventListener('pointerdown', dehors, true);
     document.removeEventListener('keydown', touche, true);
   };
   const dehors = (evenement) => {
-    if (!menu.contains(evenement.target) && !evenement.target.closest('#pastille-dossier')) fermer();
+    if (!menu.contains(evenement.target) && !evenement.target.closest('#pastille-dossier, .pastille-dossier-page')) fermer();
   };
   const touche = (evenement) => {
     if (evenement.key === 'Escape') fermer();
@@ -10700,6 +10711,7 @@ document.querySelector('#pastille-dossier')?.addEventListener('click', (evenemen
   evenement.stopPropagation();
   ouvrirMenuDossiers();
 });
+document.addEventListener('topo-menu-dossiers', (evenement) => ouvrirMenuDossiers(evenement.detail?.ancre ?? null));
 document.querySelector('#pastille-verrou').addEventListener('click', async () => {
   // 0.419.0 (n° 94) : la même personne sur l'autre appareil peut prendre la main ici, dans tous les modes.
   if (partage?.etat.repris?.projetId === projet.id && memeUtilisateur(partage.etat.repris, appareilDuJournal().utilisateur)) {

@@ -4,6 +4,7 @@
 // Appui long sur une pastille = tout montrer (si tout est caché) ou tout cacher. Menus comme dans Lever : réglettes « Trans. »,
 // Geler / Isoler / Tout réafficher (on touche des éléments du plan, puis « Valider »).
 import { echapper } from '../outils/echapper.js';
+import { plansParType } from '../plan/types-plans.js';
 
 const icone = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const PASTILLES = [
@@ -41,25 +42,41 @@ export function htmlMenuFond(fond, valeurs = {}) {
 }
 
 /**
- * Menu Plan (comme Lever) : boutons Geler / Isoler / Tout réafficher ; puis pour chaque plan : case, réglette « Trans. », couleur
- * (↺ = couleur d'origine) et ▾ qui montre ses calques (case + couleur). plans = [{ id, nom, montre, transparence, couleur, calques:
- * [{ i, nom, visible, couleur }] }] ; deplie = id du plan dont on voit les calques ; phase = { nom, propre } s'il y a plusieurs phases.
+ * Menu Plan, le même que celui de Lever (0.451.0, demande n° 124) : Geler / Isoler / Tout réafficher ; puis les plans rangés
+ * par type (Plans importés, PDF, IFC, Cadastre, Bâtiments), chaque type repliable avec sa case « tout » ; pour chaque plan :
+ * case + nom + ses dossiers, couleur (↺ = d'origine), réglette « Trans. » et « Calques ▾ » (case + couleur de chaque calque).
+ * plans = [{ id, nom, type, dossiers (HTML), montre, transparence, couleur, calques: [{ i, nom, visible, couleur }] }] ;
+ * deplie = id du plan dont on voit les calques ; ouverts = types dépliés (Set) ; phase = { nom, propre } s'il y a plusieurs phases.
  */
-export function htmlMenuPlan({ plans, deplie, phase }) {
+export function htmlMenuPlan({ plans, deplie, phase, ouverts = null }) {
   if (!plans.length) return '<p class="aide-calage">Aucun plan dans le projet.</p>';
+  const lignePlan = (p) => `<div class="plan-menu">
+      <div class="ligne-menu-plan"><label class="oeil-plan" title="Afficher / cacher"><input type="checkbox" data-pastille-plan="${echapper(p.id)}" ${p.montre ? 'checked' : ''}>
+        <span class="nom-plan-menu" title="${echapper(p.nom)}">${echapper(p.nom)}</span>${p.dossiers ?? ''}</label>
+        <input type="color" value="${p.couleur}" data-pastille-plan-couleur="${echapper(p.id)}" aria-label="Couleur de ${echapper(p.nom)}" title="Couleur"><button type="button" class="bouton-secondaire petit bouton-origine" data-pastille-plan-origine="${echapper(p.id)}" title="Couleur d'origine">↺</button></div>
+      <div class="ligne-trans-calques">${reglette(`plan:${p.id}`, p.transparence)}
+        ${p.calques.length ? `<button type="button" class="fleche-calques-dxf" data-pastille-deplier="${echapper(p.id)}" aria-expanded="${deplie === p.id}" title="Calques" aria-label="Calques de ${echapper(p.nom)}"><span>Calques</span><b>${deplie === p.id ? '▴' : '▾'}</b></button>` : ''}</div>
+      ${deplie === p.id ? `<ul class="liste-calques liste-calques-menu">${p.calques.map((c) => `<li>
+        <label><input type="checkbox" data-pastille-calque="${echapper(p.id)}:${c.i}" ${c.visible ? 'checked' : ''}> ${echapper(c.nom)}</label>
+        <input type="color" value="${c.couleur}" data-pastille-couleur="${echapper(p.id)}:${c.i}" aria-label="Couleur de ${echapper(c.nom)}"></li>`).join('')}</ul>` : ''}</div>`;
   return `<div class="ligne-gel">
       <button type="button" class="bouton-gel" data-gel-calques="geler" title="Geler : cacher le calque des éléments touchés">Geler</button>
       <button type="button" class="bouton-gel" data-gel-calques="isoler" title="Isoler : ne garder que le calque des éléments touchés">Isoler</button>
       <button type="button" class="bouton-gel" data-gel-calques="reafficher" title="Tout réafficher : tous les calques cachés reviennent">↺ Tout réafficher</button></div>
     ${phase ? caseHtml('data-pastille-phase-propre', '1', `Choix propre à « ${echapper(phase.nom)} »`, phase.propre) : ''}
-    ${plans.map((p) => `<div class="plan-menu">
-      <div class="ligne-menu-plan">${caseHtml('data-pastille-plan', p.id, echapper(p.nom), p.montre)}
-        ${p.calques.length ? `<button type="button" class="bouton-secondaire petit" data-pastille-deplier="${echapper(p.id)}" aria-expanded="${deplie === p.id}" title="Calques de ce plan">${deplie === p.id ? '▴' : '▾'} ${p.calques.length}</button>` : ''}</div>
-      ${reglette(`plan:${p.id}`, p.transparence)}
-      <div class="ligne-menu-plan"><input type="color" value="${p.couleur}" data-pastille-plan-couleur="${echapper(p.id)}" aria-label="Couleur de ${echapper(p.nom)}"><button type="button" class="bouton-secondaire petit" data-pastille-plan-origine="${echapper(p.id)}" title="Couleur d'origine">↺</button></div>
-      ${deplie === p.id ? `<ul class="liste-calques liste-calques-menu">${p.calques.map((c) => `<li>
-        <label><input type="checkbox" data-pastille-calque="${echapper(p.id)}:${c.i}" ${c.visible ? 'checked' : ''}> ${echapper(c.nom)}</label>
-        <input type="color" value="${c.couleur}" data-pastille-couleur="${echapper(p.id)}:${c.i}" aria-label="Couleur de ${echapper(c.nom)}"></li>`).join('')}</ul>` : ''}</div>`).join('')}`;
+    ${plansParType(plans.map((p) => ({ ...p, typeMenu: p.type ?? 'importe' }))).map(({ type, titre, plans: groupe }) => {
+      const n = groupe.filter((p) => p.montre).length;
+      const etat = n === 0 ? 'rien' : n === groupe.length ? 'tout' : 'partiel';
+      return `<details class="categorie-affichage section-plans-${type}" data-pastille-type="${type}" ${!ouverts || ouverts.has(type) ? 'open' : ''}>
+        <summary class="titre-partie-menu"><input type="checkbox" data-pastille-plans-tous="${type}" data-etat="${etat}" ${etat === 'tout' ? 'checked' : ''} aria-label="Tout afficher ou cacher : ${titre}">
+          <span>${titre}</span><span class="nombre-categorie">${groupe.length}</span></summary>
+        ${groupe.map(lignePlan).join('')}</details>`;
+    }).join('')}`;
+}
+
+/** Après avoir posé le HTML du menu : les cases « tout » d'un type à moitié coché passent en « indéterminé ». */
+export function cocherCasesPartielles(zone) {
+  for (const c of zone.querySelectorAll('[data-pastille-plans-tous]')) c.indeterminate = c.dataset.etat === 'partiel';
 }
 
 /** Menu Points : noms + une case par liste de points levés. */

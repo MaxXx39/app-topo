@@ -11,7 +11,10 @@ import { bulle } from '../aide/bulles.js';
 import { demanderChoix, demanderTexte, demanderChamps } from '../outils/choix.js';
 import { dessinerPlansDxf } from '../plan/dxf-canvas.js';
 import { dessinerFondSwisstopo, PALEUR_ORTHO } from '../plans-chantier/tuiles.js';
-import { plansAvecCalques, ouvrirGestionCalques } from '../plans-chantier/gestion-calques.js';
+import { plansAvecCalques, ouvrirGestionCalques, gelIsolementChantier, reafficherCalquesChantier } from '../plans-chantier/gestion-calques.js';
+import { calqueSousLeDoigt } from '../topo/calque-sous-doigt.js';
+import { typeDePlan } from '../plan/types-plans.js';
+import { lireSousDossiers, pastilleSousDossier } from '../topo/sous-dossiers.js';
 import { demanderCases } from '../outils/choix.js';
 import { ouvrirVue3d } from '../plan/vue3d.js';
 import { webglDisponible } from '../vue3d/fenetre.js';
@@ -35,7 +38,7 @@ import {
 import { ajouterEtape, deplacerEtape, retirerEtape, etapeDeUnite, plateformesParEtape } from '../topo/plateforme-etapes.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 import { trianglesHorsEmprise } from '../topo/emprise-3d.js';
-import { htmlPastilles, htmlMenuFond } from '../plans-chantier/pastilles.js';
+import { htmlPastilles, htmlMenuFond, htmlMenuPlan, cocherCasesPartielles } from '../plans-chantier/pastilles.js';
 import { pointOrthoDepuis } from '../topo/ortho.js';
 import { epaisseurTotale, quantitesStructure, texteStructure, surfaceDuContour, bermeDeSurLargeur, lireCouches, STRUCTURES_DEPART } from '../topo/plateforme-structure.js';
 
@@ -102,7 +105,9 @@ export function ouvrirPlateformes({
   // 0.307.0 : ce qu'on voit dessous (comme Plans de chantier) : plans du projet cochés, leurs calques, points levés,
   // photo / carte / cadastre swisstopo. Rangé dans le projet (part sur Drive avec lui).
   const fondPf = () => (projet().fondPlateformes ??= { plansCaches: [], calques: {}, points: true, ortho: false, carte: false, cadastre: false, paleur: PALEUR_ORTHO });
-  const plansMontres = () => plansAvecCalques(plans().filter((p) => p.visible !== false && !(fondPf().plansCaches ?? []).includes(p.id)), fondPf());
+  const plansMontres = () => (etat.seul ? [] : plansAvecCalques(plans().filter((p) => p.visible !== false && !(fondPf().plansCaches ?? []).includes(p.id)), fondPf()));
+  // 0.451.0 (n° 124) : plans du menu « Plan » = plans du projet affichés (le sous-dossier choisi coche / décoche), réglages de Plateformes appliqués.
+  const plansDuMenu = () => plansAvecCalques(plans().filter((p) => p.visible !== false), fondPf());
 
   const etat = {
     choisiId: liste()[0]?.id ?? null,
@@ -111,6 +116,9 @@ export function ouvrirPlateformes({
     accroches: new Set(['point', 'sommet']),
     voir: { noms: true, alt: true, pentes: true, tri: true, talus: true },
     selPoint: null, selCote: null, // point / côté surlignés dans le tableau
+    seul: false, // 0.451.0 (n° 124) : pastille « Seul » = seulement les plateformes (ni plans, ni points, ni fond)
+    selCalques: null, // 0.451.0 : Geler / Isoler en cours : { mode, elements }
+    planDeplie: null, typesOuverts: null, // menu « Plan » : plan dont on voit les calques ; types dépliés (null = tous)
     curseur: null,
     // 0.302.0 : étape choisie (id d'une plateforme seule ou d'un groupe), « l'étape seule » sur le plan, onglet du bas
     // ('tableau', 'c1', 'c2').
@@ -397,6 +405,7 @@ export function ouvrirPlateformes({
   }
 
   function fermer() {
+    document.removeEventListener('topo-dossier-change', surDossier);
     outilsPlan?.sortir();
     observateur?.disconnect();
     page.close();
@@ -441,14 +450,7 @@ export function ouvrirPlateformes({
     ['ouvrage', '<path d="M4 20V8h4v12M8 14h12"/><path d="M4 8h4"/>', 'Ouvrage', 'Mur (la ligne = face extérieure), radier ou dalle : pas de talus contre eux'],
   ];
   const ACCROCHES = [['point', '<circle cx="12" cy="12" r="4"/>', 'Point', 'points levés'], ['sommet', '<rect x="8" y="8" width="8" height="8"/>', 'Sommet', 'plans et plateformes'], ['milieu', '<path d="M4 12h16M12 8l-4 8h8z"/>', 'Milieu', ''], ['ligne', '<path d="M4 18L20 6"/><path d="M10 10l4 4"/>', 'Sur ligne', ''], ['croisement', '<path d="M5 5L19 19M19 5L5 19"/>', 'Croisem.', '']];
-  const FONDS = [
-    ['action:fond-plans', '<path d="M3 6L9 4L15 6L21 4V18L15 20L9 18L3 20Z"/><path d="M9 4V18M15 6V20"/>', 'Plans', 'Plans du projet montrés dessous'],
-    ['action:fond-calques', '<path d="M12 4L21 9L12 14L3 9Z"/><path d="M3 13L12 18L21 13"/>', 'Calques', 'Calques des plans montrés (masquer, couleur)'],
-    ['points', '<circle cx="7" cy="8" r="1.7"/><circle cx="16" cy="7" r="1.7"/><circle cx="11" cy="16" r="1.7"/><circle cx="19" cy="15" r="1.7"/>', 'Points', 'Points levés'],
-    ['ortho', '<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.2"/><path d="M8 7L9.5 5H14.5L16 7"/>', 'Photo', 'Fond : photo aérienne swisstopo (pâlie)'],
-    ['carte', '<circle cx="12" cy="12" r="8"/><path d="M15.5 8.5L13.2 13.2L8.5 15.5L10.8 10.8Z"/>', 'Carte', 'Fond : carte nationale'],
-    ['cadastre', '<path d="M4 4H20V20H4Z"/><path d="M4 12H20M12 4V20"/>', 'Cadastre', 'Fond : cadastre'],
-  ];
+  // 0.451.0 (n° 124) : plus de boutons Plans / Calques / Points / Photo / Carte / Cadastre / 3D dans le ruban : tout est dans les pastilles du plan.
   const VOIR = [['noms', '<path d="M5 18V6h5a3 3 0 010 6H5"/>', 'Noms'], ['alt', '<path d="M4 20l6-10 4 6 2-3 4 7z"/>', 'Altitudes'], ['pentes', '<path d="M4 18L20 8M15 8h5v5"/>', 'Pentes'], ['tri', '<path d="M3 20h18L12 4z M12 4v16"/>', 'Triangles'], ['talus', '<path d="M3 8h18M6 8v6M12 8v6M18 8v6"/>', 'Talus']];
 
   function dessiner() {
@@ -465,16 +467,14 @@ export function ouvrirPlateformes({
             <button type="button" class="outil-ruban" data-action="effacer" title="Effacer la plateforme choisie">${ico('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}<span>Effacer</span></button></div></div>
           <div data-zone="ruban-construction" class="zone-ruban-construction"></div>
           <div class="groupe-ruban"><div class="boutons-groupe"><button type="button" class="outil-ruban" data-action="ortho" title="Ortho (F8) : le point suivant part horizontal ou vertical (E-O / N-S) du point d'avant">${ico('<path d="M5 19V5M5 19H19"/><path d="M5 9H9V5" opacity=".6"/>')}<span>Ortho</span></button>${ACCROCHES.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" data-accroche="${c}" title="Accroche : ${t}${aide ? ` (${aide})` : ''}">${ico(i)}<span>${t}</span></button>`).join('')}</div></div>
-          <div class="groupe-ruban"><div class="boutons-groupe">${FONDS.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" ${c.startsWith('action:') ? `data-action="${c.slice(7)}"` : `data-fond="${c}"`} title="${echapper(aide)}">${ico(i)}<span>${t}</span></button>`).join('')}</div></div>
           <div class="groupe-ruban"><div class="boutons-groupe">${VOIR.map(([c, i, t]) => `<button type="button" class="outil-ruban" data-voir="${c}" title="Montrer / cacher : ${t}">${ico(i)}<span>${t}</span></button>`).join('')}
-            <button type="button" class="outil-ruban" data-action="vue-3d" title="Vue 3D : plateformes, talus et surface de référence">${ico('<path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5Z"/><path d="M12 12L20 7.5M12 12L4 7.5M12 12V21"/>')}<span>3D</span></button>
             <button type="button" class="outil-ruban" data-action="tout-voir" title="Tout voir">${ico('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}<span>Tout</span></button></div></div>
         </div>
         <div class="bandeau-plateforme" data-zone="bandeau"></div>
         <p class="consigne-calage" data-zone="consigne"></p>
         <div class="travail-plateformes">
           <div class="gauche-plateformes">
-            <div class="vue-calage vue-plateformes avec-pastilles"><div class="toile-plateformes" data-toile></div><div class="plan-calques pastilles-chantier" data-zone="pastilles"></div><div class="pied-vue etat-chantier" data-zone="etat"></div></div>
+            <div class="vue-calage vue-plateformes avec-pastilles"><div class="toile-plateformes" data-toile></div><div class="plan-calques pastilles-chantier" data-zone="pastilles"></div><div class="barre-calques-chantier" data-zone="barre-calques" hidden></div><div class="pied-vue etat-chantier" data-zone="etat"></div></div>
             <div class="poignee-tableau-pf" data-poignee-tableau role="separator" aria-orientation="horizontal" title="Glisser pour agrandir ou réduire le tableau"></div>
             <section class="carte-calage tableau-plateforme">
               <div class="onglets-plateforme" role="tablist"><button type="button" data-onglet="tableau" role="tab"><span data-zone="titre-tableau">Tableau</span></button></div>
@@ -526,21 +526,122 @@ export function ouvrirPlateformes({
    * Fond = photo, carte, cadastre ; Plan = plans montrés dessous ; Points = points levés et leurs noms.
    */
   let pastilleOuverte = null;
+  /** 0.451.0 (n° 124) : couleur pour un champ couleur (#rrggbb), noir sinon. */
+  const couleurChamp = (c) => (/^#[0-9a-f]{6}$/i.test(c ?? '') ? c : '#000000');
   function majPastilles() {
     const z = page.querySelector('[data-zone="pastilles"]');
     if (!z) return;
     const f = fondPf();
-    const tous = plans().filter((p) => p.visible !== false);
+    const tous = plansDuMenu();
     const caches = new Set(f.plansCaches ?? []);
+    const dossiers = lireSousDossiers(projet());
     const caseP = (attr, v, texte, coche) => `<label class="case ligne-menu-plan"><input type="checkbox" ${attr}="${echapper(v)}" ${coche ? 'checked' : ''}> ${texte}</label>`;
     const menus = {
-      fond: htmlMenuFond({ ortho: f.ortho, carte: f.carte, cadastre: f.cadastre, surfaces: true }).replace(/<label[^>]*>\s*<input[^>]*data-pastille-fond="surfaces"[\s\S]*?<\/label>/, ''),
-      plan: tous.length ? `${tous.map((p) => caseP('data-pastille-plan', p.id, echapper(p.nom ?? p.id), !caches.has(p.id))).join('')}<button type="button" class="bouton-secondaire petit" data-action="fond-calques">Calques…</button>` : '<p class="aide-calage">Aucun plan affiché dans le projet.</p>',
+      fond: htmlMenuFond({ ortho: f.ortho, carte: f.carte, cadastre: f.cadastre, surfaces: true }, { paleur: f.paleur ?? PALEUR_ORTHO, paleurCarte: f.paleurCarte ?? 0 }).replace(/<label[^>]*>\s*<input[^>]*data-pastille-fond="surfaces"[\s\S]*?<\/label>/, ''),
+      // 0.451.0 (n° 124) : le même menu que Lever (types, Geler / Isoler, couleur, Trans., calques, dossiers).
+      plan: tous.length ? htmlMenuPlan({
+        plans: tous.map((x) => ({
+          id: x.id, nom: x.nom ?? x.id, type: typeDePlan(x), montre: !caches.has(x.id),
+          dossiers: (x.sousDossiers ?? []).length ? `<span class="dossiers-cliquables">${x.sousDossiers.map((d) => pastilleSousDossier(d, dossiers)).join('')}</span>` : '',
+          transparence: x.transparence ?? 0, couleur: couleurChamp(x.couleur),
+          calques: (x.calques ?? []).map((c, i) => ({ i, nom: c.nom, visible: c.visible !== false, couleur: couleurChamp(c.couleur) })),
+        })),
+        deplie: etat.planDeplie, ouverts: etat.typesOuverts,
+      }) : '<p class="aide-calage">Aucun plan affiché dans le projet (ou aucun dans le dossier choisi).</p>',
       points: `${caseP('data-pastille-points', 'points', 'Points levés', f.points !== false)}${caseP('data-pastille-points', 'noms', 'Noms des plateformes', etat.voir.noms)}${caseP('data-pastille-points', 'alt', 'Altitudes', etat.voir.alt)}`,
     };
     const pales = { fond: !f.ortho && !f.carte && !f.cadastre, plan: tous.length > 0 && tous.every((p) => caches.has(p.id)), points: f.points === false };
-    const extra = `<button type="button" class="puce" data-action="vue-3d" title="Vue 3D">3D</button><button type="button" class="puce" data-action="pastille-coupe" title="Coupe A (onglet Coupe ; tracer si elle n'existe pas)">Coupe</button>`;
+    const extra = `<button type="button" class="puce puce-seul ${etat.seul ? 'actif' : ''}" data-action="seul-pf" aria-pressed="${etat.seul}" title="Seulement les plateformes (cache plans, points et fond)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg>Seul</button><button type="button" class="puce" data-action="vue-3d" title="Vue 3D">3D</button><button type="button" class="puce" data-action="pastille-coupe" title="Coupe A (onglet Coupe ; tracer si elle n'existe pas)">Coupe</button>`;
     z.innerHTML = htmlPastilles({ ouvert: pastilleOuverte, pales, menus, extra });
+    cocherCasesPartielles(z);
+  }
+
+  /** 0.451.0 (n° 124) : Geler / Isoler / Tout réafficher, comme dans Lever : on touche des éléments du plan, puis « Valider ». */
+  function choisirCalques(mode) {
+    pastilleOuverte = null;
+    etat.selCalques = null;
+    if (mode === 'reafficher') {
+      const remis = reafficherCalquesChantier(fondPf());
+      if (remis) modifie();
+      message(remis > 0 ? `${remis} calque${remis > 1 ? 's' : ''} réaffiché${remis > 1 ? 's' : ''}` : 'Tous les calques sont déjà affichés', 3000);
+      majBarreCalques();
+      majTout();
+      return redessiner();
+    }
+    etat.selCalques = { mode, elements: [] };
+    etat.outil = 'choisir';
+    etat.saisie = null;
+    majBarreCalques();
+    majTout();
+  }
+
+  function majBarreCalques() {
+    const zone = page.querySelector('[data-zone="barre-calques"]');
+    if (!zone) return;
+    const sel = etat.selCalques;
+    zone.hidden = !sel;
+    if (!sel) {
+      zone.innerHTML = '';
+      return;
+    }
+    const n = sel.elements.length;
+    const noms = [...new Set(sel.elements.map((e) => e.calqueNom || 'Calque sans nom'))];
+    zone.innerHTML = `<strong>${sel.mode === 'geler' ? 'Geler' : 'Isoler'}</strong><span>${n} élément${n > 1 ? 's' : ''}</span>
+      <span class="noms-calques">${n ? noms.map(echapper).join(' · ') : 'Touchez un ou plusieurs éléments du plan'}</span>
+      <button type="button" class="bouton" data-barre-calques="valider" ${n ? '' : 'disabled'}>Valider</button>
+      <button type="button" class="bouton-secondaire" data-barre-calques="annuler">Annuler</button>`;
+  }
+
+  function actionBarreCalques(action) {
+    const sel = etat.selCalques;
+    if (!sel) return;
+    etat.selCalques = null;
+    if (action === 'valider' && sel.elements.length) {
+      const caches = gelIsolementChantier(plansMontres(), fondPf(), sel.elements, sel.mode);
+      modifie();
+      message(`Calques ${sel.mode === 'geler' ? 'gelés' : 'isolés'} (${caches} masqué${caches > 1 ? 's' : ''}) · Plan › ↺ Tout réafficher pour les remettre`, 5000);
+    }
+    majBarreCalques();
+    majTout();
+    redessiner();
+  }
+
+  /** Un toucher du plan pendant le choix : ajoute l'élément le plus proche, ou le retire s'il est déjà choisi. */
+  function toucherSelectionCalques(pos) {
+    const trouve = calqueSousLeDoigt(plansMontres(), pos, tolerance());
+    if (!trouve) return;
+    const sel = etat.selCalques;
+    const deja = sel.elements.findIndex((e) => e.cle === trouve.cle);
+    if (deja >= 0) sel.elements.splice(deja, 1);
+    else sel.elements.push(trouve);
+    majBarreCalques();
+    redessinerDessus();
+  }
+
+  /** Éléments choisis pour Geler / Isoler, en orange sur le calque du dessus. */
+  function dessinerSelectionCalques(ctx) {
+    for (const e of etat.selCalques?.elements ?? []) {
+      const f = e.forme;
+      ctx.save();
+      ctx.strokeStyle = '#ea580c';
+      ctx.fillStyle = '#ea580c';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      if (f.type === 'trait') {
+        f.pts.forEach((pt, i) => { const q = ecran(pt); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
+        if (f.ferme) ctx.closePath();
+        ctx.stroke();
+      } else if (f.type === 'cercle') {
+        const q = ecran(f);
+        ctx.arc(q.x, q.y, Math.max(2, f.r * vue.echelle), 0, 2 * Math.PI);
+        ctx.stroke();
+      } else {
+        const q = ecran(f);
+        ctx.arc(q.x, q.y, 5, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   function majTout() {
@@ -1000,7 +1101,7 @@ export function ouvrirPlateformes({
     const ctx = fond.getContext('2d');
     ctx.setTransform(densite(), 0, 0, densite(), 0, 0);
     ctx.fillStyle = '#64748b';
-    for (const p of fondPf().points === false ? [] : points()) {
+    for (const p of fondPf().points === false || etat.seul ? [] : points()) {
       const q = ecran(p);
       if (q.x < -5 || q.y < -5 || q.x > largeur + 5 || q.y > hauteur + 5) continue;
       ctx.beginPath();
@@ -1017,7 +1118,7 @@ export function ouvrirPlateformes({
     photo.height = Math.round(vue.hauteur * d);
     const ctx = photo.getContext('2d');
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    dessinerFondSwisstopo(ctx, vue, fondPf(), d, () => {
+    dessinerFondSwisstopo(ctx, vue, etat.seul ? { ...fondPf(), ortho: false, carte: false, cadastre: false } : fondPf(), d, () => {
       cancelAnimationFrame(imagePhoto);
       imagePhoto = requestAnimationFrame(() => vue && dessinerPhoto());
     });
@@ -1041,6 +1142,7 @@ export function ouvrirPlateformes({
     const r = resultats();
     // Lignes de construction (tirets, leur couleur ; outils communs)
     constructions.dessiner(ctx, (e, n) => versEcran(e, n, vue));
+    dessinerSelectionCalques(ctx);
     // Talus (sous les plateformes)
     // 0.377.0 : zones des décapages (tirets bruns + nom)
     for (const d of decapages()) {
@@ -1640,6 +1742,7 @@ export function ouvrirPlateformes({
   }
 
   function clic(pos, cible) {
+    if (etat.selCalques) return toucherSelectionCalques(pos);
     const pf = choisie();
     if (constructions.actif()) {
       const a = pointAccroche(pos);
@@ -2518,6 +2621,27 @@ export function ouvrirPlateformes({
       pastilleOuverte = pastilleOuverte === b.dataset.pastille ? null : b.dataset.pastille;
       return majPastilles();
     }
+    // 0.451.0 (n° 124) : menu « Plan » commun (comme Lever) et pastille « Seul »
+    if (b.dataset.action === 'seul-pf') {
+      etat.seul = !etat.seul;
+      message(etat.seul ? 'Seul : seulement les plateformes (plans, points et fond cachés)' : 'Plans, points et fond de nouveau montrés', 2500);
+      majTout();
+      return redessiner();
+    }
+    if (b.dataset.pastilleDeplier) {
+      etat.planDeplie = etat.planDeplie === b.dataset.pastilleDeplier ? null : b.dataset.pastilleDeplier;
+      return majPastilles();
+    }
+    if (b.dataset.pastillePlanOrigine) {
+      const r = fondPf().reglagesPlans?.[b.dataset.pastillePlanOrigine];
+      if (!r?.couleur) return;
+      delete r.couleur;
+      modifie();
+      majPastilles();
+      return redessiner();
+    }
+    if (b.dataset.gelCalques) return choisirCalques(b.dataset.gelCalques);
+    if (b.dataset.barreCalques) return actionBarreCalques(b.dataset.barreCalques);
     if (b.dataset.action === 'pastille-coupe') return ouvrirCoupe();
     if (b.dataset.action === 'vue-3d') return ouvrir3d();
     if (b.dataset.action === 'remblayer') return remblayerContre();
@@ -2648,8 +2772,61 @@ export function ouvrirPlateformes({
   // Le tableau est redessiné après un changement : on attend la fin de l'événement (un champ qui perd la main pendant
   // qu'on le remplace provoque une erreur du navigateur).
   page.addEventListener('change', (ev) => setTimeout(() => changement(ev.target), 0));
+  // 0.451.0 (n° 124) : réglettes « Trans. » des pastilles (photo, carte, un plan) : effet pendant qu'on glisse, enregistré au lâcher.
+  page.addEventListener('input', (ev) => {
+    const cle = ev.target.dataset?.pastilleTrans;
+    if (cle === undefined) return;
+    const v = Number(ev.target.value);
+    const etiquette = page.querySelector(`[data-vivant-trans="${cle}"]`);
+    if (etiquette) etiquette.textContent = `${v} %`;
+    const f = fondPf();
+    if (cle === 'photo') f.paleur = v;
+    else if (cle === 'carte') f.paleurCarte = v;
+    else if (cle.startsWith('plan:')) {
+      f.reglagesPlans ??= {};
+      f.reglagesPlans[cle.slice(5)] = { ...(f.reglagesPlans[cle.slice(5)] ?? {}), transparence: v };
+    }
+    redessiner();
+  });
+  // Types du menu « Plan » repliés / dépliés : retenus pendant que la page est ouverte.
+  page.addEventListener('toggle', (ev) => {
+    const type = ev.target.dataset?.pastilleType;
+    if (!type) return;
+    etat.typesOuverts ??= new Set([...page.querySelectorAll('[data-pastille-type]')].map((d) => d.dataset.pastilleType));
+    if (ev.target.open) etat.typesOuverts.add(type); else etat.typesOuverts.delete(type);
+  }, true);
+  // 0.451.0 (n° 124) : le sous-dossier changé depuis le bandeau « 📁 » coche / décoche les plans : on redessine.
+  const surDossier = () => {
+    if (!page.isConnected) return document.removeEventListener('topo-dossier-change', surDossier);
+    majTout();
+    redessiner();
+  };
+  document.addEventListener('topo-dossier-change', surDossier);
   async function changement(c) {
     if (!c.isConnected && !c.dataset) return;
+    // 0.451.0 (n° 124) : menu « Plan » commun : case « tout » d'un type, couleur d'un plan, calques, fin d'une réglette « Trans. »
+    if (c.dataset.pastilleTrans !== undefined) return modifie();
+    if (c.dataset.pastillePlansTous || c.dataset.pastillePlanCouleur || c.dataset.pastilleCalque || c.dataset.pastilleCouleur) {
+      const f = fondPf();
+      if (c.dataset.pastillePlansTous) {
+        const ids = plansDuMenu().filter((x) => typeDePlan(x) === c.dataset.pastillePlansTous).map((x) => x.id);
+        const caches = new Set(f.plansCaches ?? []);
+        for (const id of ids) if (c.checked) caches.delete(id); else caches.add(id);
+        f.plansCaches = [...caches];
+      } else if (c.dataset.pastillePlanCouleur) {
+        f.reglagesPlans ??= {};
+        f.reglagesPlans[c.dataset.pastillePlanCouleur] = { ...(f.reglagesPlans[c.dataset.pastillePlanCouleur] ?? {}), couleur: c.value };
+      } else {
+        const cle = c.dataset.pastilleCalque ?? c.dataset.pastilleCouleur;
+        const [id, i] = [cle.slice(0, cle.lastIndexOf(':')), cle.slice(cle.lastIndexOf(':') + 1)];
+        f.calques ??= {};
+        f.calques[id] ??= {};
+        f.calques[id][i] = { ...(f.calques[id][i] ?? {}), ...(c.dataset.pastilleCalque ? { visible: c.checked } : { couleur: c.value }) };
+      }
+      modifie();
+      majTout();
+      return redessiner();
+    }
     if (c.dataset.constructionChamp) return constructions.changer(c.dataset.constructionChamp, c.value);
     if (c.dataset.cochePf) {
       if (c.checked) selectionTableau.add(c.dataset.cochePf);

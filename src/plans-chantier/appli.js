@@ -53,7 +53,8 @@ import { ouvrirGestionPhases } from './gestion-phases.js';
 import { ouvrirFenetrePhases } from './fenetre-phases.js';
 import { plansAvecCalques, gelIsolementChantier, reafficherCalquesChantier } from './gestion-calques.js';
 import { calqueSousLeDoigt } from '../topo/calque-sous-doigt.js';
-import { htmlPastilles, htmlMenuFond, htmlMenuPlan, htmlMenuPoints } from './pastilles.js';
+import { typeDePlan } from '../plan/types-plans.js';
+import { htmlPastilles, htmlMenuFond, htmlMenuPlan, htmlMenuPoints, cocherCasesPartielles } from './pastilles.js';
 import { autogrueDe, TONNES_MOBILES, FLECHE_MOBILE_MIN } from '../topo/grue-mobile.js';
 import { reglagesGrue, ficheGrue, hauteursDe as hauteursGrue, hauteurChoisie as hauteurGrue, tourDe as tourGrue, flecheDe as flecheGrue, porteeMax as porteeGrue, RAYON_MIN as RAYON_MIN_GRUE, COULEUR_TEXTE } from '../topo/grue-fiche.js';
 import { tousLesModeles, modeleDe, definirModelesPerso } from '../topo/grue-modele.js';
@@ -2988,11 +2989,11 @@ export function ouvrirPlansChantier({
     const montres = new Set(plansMontres().map((x) => x.id));
     return htmlMenuPlan({
       plans: plans().map((x) => ({
-        id: x.id, nom: x.nom ?? x.id, montre: montres.has(x.id),
+        id: x.id, nom: x.nom ?? x.id, type: typeDePlan(x), montre: montres.has(x.id),
         transparence: p.fond.reglagesPlans?.[x.id]?.transparence ?? x.transparence ?? 0, couleur: p.fond.reglagesPlans?.[x.id]?.couleur ?? x.couleur ?? '#000000',
         calques: (x.calques ?? []).map((c, i) => { const r = reglageCalque(x.id, i); return { i, nom: c.nom, visible: (r.visible ?? c.visible) !== false, couleur: r.couleur ?? c.couleur ?? '#000000' }; }),
       })),
-      deplie: etat.planDeplie,
+      deplie: etat.planDeplie, ouverts: etat.typesOuverts ?? null,
       phase: p.phases.length > 1 ? { nom: libellePhase(p, p.phases.find((ph) => ph.id === p.phaseActive)), propre: Boolean(p.fond.plansParPhase?.[p.phaseActive]) } : null,
     });
   }
@@ -3007,6 +3008,7 @@ export function ouvrirPlansChantier({
     // 0.338.0 : « Répliquer » est à côté de Fond / Plan / Points dans Présentation (reprend les plans et fonds réglés dans Dessin)
     const replique = '';
     zone.innerHTML = htmlPastilles({ ouvert: etat.menuPastille, pales, menus: etat.menuPastille ? { [etat.menuPastille]: menuPastille(etat.menuPastille) } : {}, extra: replique });
+    cocherCasesPartielles(zone);
   }
 
   function rafraichirVue() {
@@ -3814,6 +3816,13 @@ export function ouvrirPlansChantier({
     else vue?.redessiner();
   });
   page.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-pastille]')) ev.preventDefault(); });
+  // 0.451.0 : types du menu « Plan » repliés / dépliés, retenus tant que la page est ouverte
+  page.addEventListener('toggle', (ev) => {
+    const type = ev.target.dataset?.pastilleType;
+    if (!type) return;
+    etat.typesOuverts ??= new Set([...page.querySelectorAll('[data-pastille-type]')].map((x) => x.dataset.pastilleType));
+    if (ev.target.open) etat.typesOuverts.add(type); else etat.typesOuverts.delete(type);
+  }, true);
   page.addEventListener('click', (ev) => { // après un appui long, le clic qui suit est ignoré
     if (appuiLongFait && ev.target.closest('[data-pastille]')) {
       appuiLongFait = false;
@@ -3875,6 +3884,9 @@ export function ouvrirPlansChantier({
       rafraichirVue();
     } else if (d.pastilleFond) basculerFond(d.pastilleFond);
     else if (d.pastillePlan) basculerPlan(d.pastillePlan, c.checked);
+    else if (d.pastillePlansTous) { // 0.451.0 (n° 124) : case « tout » d'un type de plans (menu commun avec Lever)
+      for (const x of plans().filter((y) => typeDePlan(y) === d.pastillePlansTous)) basculerPlan(x.id, c.checked);
+    }
     else if (d.pastillePhasePropre) choixPropreDePhase(c.checked);
     else if (d.pastilleCalque) reglerCalque(d.pastilleCalque, { visible: c.checked });
     else if (d.pastilleCouleur) reglerCalque(d.pastilleCouleur, { couleur: c.value });

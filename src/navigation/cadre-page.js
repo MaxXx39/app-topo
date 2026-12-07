@@ -9,11 +9,25 @@ import { echapper } from '../outils/echapper.js';
 
 /** Recopie la pastille d'affaire de l'en-tête dans le bandeau de la page. */
 function majAffaire(haut) {
+  majDossier(haut);
   const source = document.querySelector('#pastille-affaire');
   const bouton = haut.querySelector('.pastille-affaire-page');
   if (!bouton || !source) return;
   bouton.hidden = source.hidden;
   bouton.textContent = source.textContent;
+}
+
+/** 0.451.0 (n° 124) : recopie la pastille « 📁 » du sous-dossier de l'en-tête (texte, couleur, cachée ou non). */
+function majDossier(haut) {
+  const source = document.querySelector('#pastille-dossier');
+  const bouton = haut.querySelector('.pastille-dossier-page');
+  if (!bouton) return;
+  bouton.hidden = !source || source.hidden;
+  if (!source) return;
+  bouton.textContent = source.textContent;
+  bouton.style.background = source.style.background;
+  bouton.style.color = source.style.color;
+  bouton.title = source.title;
 }
 
 /** Nom du projet affiché dans l'en-tête de l'appli (vide si rien). */
@@ -25,13 +39,18 @@ function nomDuProjet() {
  * Habille la page (dialog) : couleur = couleur de l'appli, titre = nom de l'appli.
  * Renvoie une fonction qui arrête la surveillance (à appeler à la fermeture).
  */
-export function habillerPage(page, { couleur, titre, contenuBande = null }) {
+export function habillerPage(page, { couleur, titre, contenuBande = null, dossier = true }) {
   const poser = () => {
     if (!page.querySelector(':scope > .bandeau-projet-page')) {
       const haut = document.createElement('div');
       haut.className = 'bandeau-projet-page';
-      haut.innerHTML = `<span class="projet-page-nom">${echapper(nomDuProjet())}</span><button type="button" class="pastille-affaire-page" hidden></button>`;
+      haut.innerHTML = `<span class="projet-page-nom">${echapper(nomDuProjet())}</span><button type="button" class="pastille-affaire-page" hidden></button>${dossier ? '<button type="button" class="pastille-dossier-page" hidden></button>' : ''}`;
       page.prepend(haut);
+      // 0.451.0 (n° 124) : le sous-dossier choisi se voit et se change aussi ici (même menu que l'en-tête, ouvert sous ce bouton).
+      haut.querySelector('.pastille-dossier-page')?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        document.dispatchEvent(new CustomEvent('topo-menu-dossiers', { detail: { ancre: ev.currentTarget } }));
+      });
       // 0.344.0 : l'affaire choisie se voit et se change aussi dans les applis plein écran (même menu que l'en-tête).
       haut.querySelector('.pastille-affaire-page').addEventListener('click', () => document.querySelector('#pastille-affaire')?.click());
       majAffaire(haut);
@@ -70,9 +89,11 @@ export function habillerPage(page, { couleur, titre, contenuBande = null }) {
     if (nom) nom.textContent = nomDuProjet();
   };
   document.addEventListener('topo-affaire-changee', surAffaire);
+  document.addEventListener('topo-dossier-change', surAffaire);
   return () => {
     observateur.disconnect();
     document.removeEventListener('topo-affaire-changee', surAffaire);
+    document.removeEventListener('topo-dossier-change', surAffaire);
   };
 }
 

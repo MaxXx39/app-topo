@@ -74,7 +74,7 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
   definirProjetsDrive(projetsDrive); // 0.398.0 : projets du Drive dans « Projets visibles » des utilisateurs
   const page = document.createElement('dialog');
   page.className = 'page-materiel';
-  habillerPage(page, { couleur: '#15803d', titre: 'Matériel' });
+  habillerPage(page, { couleur: '#15803d', titre: 'Matériel', dossier: false });
   page.innerHTML = '<p class="vide">Chargement du parc…</p>';
   document.body.append(page);
   page.showModal();

@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.451.0 — Barre commune du plan : Plateformes comme Lever, 📁 dans les applis plein écran (n° 124, 1re partie)
+
+- Demande n° 124 (« Go » du 07.12, maquette « Barre commune ») : Plateformes reprend les pastilles du plan de Lever, dans le même ordre : Fond · Plan · Points · Seul · 3D · Coupe. Le ruban perd ses doublons (Plans, Calques, Points, Photo, Carte, Cadastre, 3D).
+- Menu « Plan » commun (`htmlMenuPlan`, `plans-chantier/pastilles.js`, aussi dans Plans de chantier) : Geler / Isoler / ↺ Tout réafficher, plans rangés par type (Plans importés, PDF, IFC, Cadastre, Bâtiments) avec case « tout », et pour chaque plan : case, nom, ses dossiers, couleur (↺ d'origine), réglette Trans., Calques ▾. Réglages propres à Plateformes (`fondPlateformes`), le plan du projet ne change pas.
+- Plateformes : Geler / Isoler (toucher des éléments, Valider) ; « Seul » = seulement les plateformes (plans, points et fond cachés) ; réglettes Trans. de la photo et de la carte.
+- Pastille « 📁 » du sous-dossier dans le bandeau des applis plein écran (Plateformes, Calage, Comparer, Métré ; pas Matériel) : même menu que l'en-tête, ouvert sous le bouton ; les plans de Plateformes suivent le dossier (`topo-dossier-change`). Plans de chantier et Métré : prochaines versions.
+- Essai `barre-commune-plateformes.ecran.js`.
+
 ## 0.450.0 — Matériel « Prévu + vu » en deux bandes (n° 123) ; plus de « ✕ Fini » (n° 90)
 
 - n° 123 (maquette B choisie le 07.12) : Matériel › Planning : « Réel » et « Comparer » remplacés par « Prévu + vu » : deux bandes par article, en haut le prévu, en bas ce que les tablettes ont vu, chacune de la couleur du chantier (`couleurChantier`, `PALETTE_CHANTIERS`) ; jour à vérifier encadré en rouge ; prévu pas vu = pointillé orange. Légende, « À vérifier » et « Préremplir » inchangés. Essai `materiel-prevu-vu.ecran.js`.
