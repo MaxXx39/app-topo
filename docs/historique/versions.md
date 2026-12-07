@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.440.0 — Nom de l'appareil = son article du parc (n° 117) ; plans DXF dans la 3D : couleurs, calques, sous-dossiers (n° 116)
+
+- **n° 117 (tous les modes)** : un appareil relié à un article du parc s'appelle partout « Appareil » + son n° (ex. « Appareil 9534 », aussi dans « Ouvert sur … » des projets), à la place du nom d'avant (ex. « Appareil 748d » donné tout seul à la connexion Drive, ou un nom tapé). Corrigé tout seul à la 1re ouverture. Sans article : rien ne change. `appareil()`, `nomAvecArticle` (`partage/memoire.js`) ; le nom automatique avec article devient « Appareil n° » (avant « Article n° »).
+- **n° 116 (Intermédiaire, comme la 3D)** : plans DXF dans la 3D avec leurs couleurs (comme sur le plan : couleur choisie du plan, sinon celle du trait, sinon du calque) ; sous chaque plan, « Calques n / m » : cases pour montrer / cacher un calque dans la 3D seulement (au départ comme sur le plan ; « Comme le plan » remet) ; plans rangés par sous-dossier (📁 + case = montrer / cacher tout le sous-dossier). Réglage gardé sur l'appareil (`topo-vue3d`, `calques3d`).
+- Correction au passage : les catégories dépliées de la fenêtre 3D sont de nouveau retenues quand le panneau se refait (`data-categorie-3d` mal lu).
+- Code : `lignesDesPlans(plans, { couleursDxf, tousCalques })` (`topo/drapage.js`) ; plans de la 3D avec `calques` et `sousDossiers` (`main.js`) ; `htmlCalques3d`, `refaireLaScene`, champs `calque-3d` et `dossier-3d` (`vue3d/fenetre.js`) ; bulles `articleTablette` et 3D.
+- Tests `nom-appareil-article.test.js`, `drapage.test.js` ; essai d'écran `calques-3d.ecran.js` (Topo Web sur PC).
+
 ## 0.439.0 — Coupe : zoom à la molette, « En bas » sous le plan seulement, croix et repères d'accroche (n° 112, essai pas OK)
 
 - Retour d'essai de la 0.438.0 : « Pouvoir zoomer molette sur la coupe ; En bas la met sous l'appli totale, je veux que sous le plan ; pour cliquer la coupe : accroches objet et une croix plutôt que la main ».

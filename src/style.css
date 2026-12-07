@@ -16324,3 +16324,9 @@ body.theme-sombre .ligne-suivie-surface.choisie { background: #431407; color: #f
 .dessin-coupe .trait-curseur { vector-effect: non-scaling-stroke; stroke-width: 1px; }
 .tout-voir-coupe { margin: 0 0 2px; font-weight: 700; }
 .tout-voir-coupe[hidden] { display: none; }
+
+/* 0.440.0 (n° 116) : calques des plans DXF dans la 3D, sous-dossiers */
+.calques-3d { font-size: 0.85rem; }
+.calques-3d > summary { cursor: pointer; color: var(--gris); font-weight: 700; padding: 2px 0; }
+.calques-3d .case { min-height: 28px; padding-left: 8px; }
+.dossier-3d { font-weight: 800; }

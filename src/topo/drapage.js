@@ -5,18 +5,24 @@
 /**
  * Lignes 2D des plans DXF montrés : [{ points: [{ est, nord }], couleur }]. plans : plans recalés
  * (origine + contenu.traits, p = [x, y, x, y…] depuis l'origine) ; seuls les plans et calques visibles.
+ * 0.440.0 (n° 116, vue 3D) : couleursDxf = la couleur de chaque trait comme sur le plan (couleur du plan si elle est
+ * choisie, sinon celle du trait, sinon celle de son calque) ; tousCalques = aussi les calques cachés ; chaque ligne
+ * porte alors le nom de son calque (calque).
  */
-export function lignesDesPlans(plans) {
+export function lignesDesPlans(plans, { couleursDxf = false, tousCalques = false } = {}) {
   const lignes = [];
   for (const plan of plans ?? []) {
     if (plan.visible === false || !plan.contenu?.traits) continue;
     const origine = plan.origine ?? { est: 0, nord: 0 };
     for (const trait of plan.contenu.traits) {
-      if (plan.calques?.[trait.c] && plan.calques[trait.c].visible === false) continue;
+      const calque = plan.calques?.[trait.c];
+      if (!tousCalques && calque && calque.visible === false) continue;
       const points = [];
       for (let i = 0; i + 1 < trait.p.length; i += 2) points.push({ est: origine.est + trait.p[i], nord: origine.nord + trait.p[i + 1] });
       if (trait.f && points.length > 2) points.push({ ...points[0] });
-      if (points.length >= 2) lignes.push({ points, couleur: plan.couleur || '#1f2937' });
+      if (points.length < 2) continue;
+      const couleur = couleursDxf ? plan.couleur || trait.k || calque?.couleur || '#1f2937' : plan.couleur || '#1f2937';
+      lignes.push(tousCalques ? { points, couleur, calque: calque?.nom ?? '0' } : { points, couleur });
     }
   }
   return lignes;

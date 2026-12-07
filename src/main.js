@@ -9613,7 +9613,12 @@ fenetre3d = creerFenetre3d({
     surfaces: surfacesDesOutils().filter((s) => surfacesIds?.has(s.id) || contexteOutils?.idsSurfaces || estMontre(projet, s, 'surface') || s.type === 'swisstopo') /* 0.414.0 (n° 67) : terrain Swisstopo toujours dans la 3D */.map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
     maquettes: maquettesPourCoupe(projet.plansDxf),
     points: pointsAffiches ?? [],
-    plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({ id: p.id, nom: p.nom, lignes: lignesDesPlans([p]) })),
+    // 0.440.0 (n° 116) : couleurs du DXF, tous les calques (la 3D choisit les siens, voir vue3d/fenetre.js) et sous-dossiers.
+    plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({
+      id: p.id, nom: p.nom, lignes: lignesDesPlans([p], { couleursDxf: true, tousCalques: true }),
+      calques: (p.calques ?? []).map((c) => ({ nom: c.nom, couleur: c.couleur ?? null, visible: c.visible !== false })),
+      sousDossiers: sousDossiersEffectifs(projet, p),
+    })),
     reseaux: projet.canalisations ?? [],
     coupes: projet.coupes ?? [],
     // 0.383.0 : plans de chantier : celui de la page Plans de chantier (contexteOutils.chantier), sinon ceux montrés sur le plan

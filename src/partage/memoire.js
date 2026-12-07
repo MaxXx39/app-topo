@@ -29,7 +29,17 @@ function ecrire(cle, valeur) {
 /** Appareil : { id, nom } ('' tant que pas nommé). L'identifiant est créé au premier appel. */
 export function appareil() {
   const lu = lire(CLE_APPAREIL, null);
-  if (lu?.id) return lu;
+  if (lu?.id) {
+    // 0.440.0 (demande n° 117) : relié à un article du parc, l'appareil porte son n° (« Appareil 9534 ») partout,
+    // plus le nom donné avant (ex. « Appareil 748d » inventé à la connexion à Drive).
+    const nom = nomAvecArticle(lu);
+    if (nom && nom !== lu.nom) {
+      const corrige = { ...lu, nom };
+      ecrire(CLE_APPAREIL, corrige);
+      return corrige;
+    }
+    return lu;
+  }
   const nouveau = { id: `app-${crypto.randomUUID().slice(0, 8)}`, nom: '' };
   ecrire(CLE_APPAREIL, nouveau);
   return nouveau;
@@ -40,8 +50,13 @@ export function appareil() {
  * « Article 953 » s'il a un article du parc, sinon « Appareil » + 4 caractères de son identifiant (unique).
  */
 export function nomAutomatique(a) {
+  return nomAvecArticle(a) || `Appareil ${String(a?.id ?? '').replace(/^app-/, '').slice(0, 4)}`.trim();
+}
+
+/** 0.440.0 (n° 117) : nom d'un appareil relié à un article du parc (« Appareil 9534 »), '' sans article. */
+export function nomAvecArticle(a) {
   const article = String(a?.article ?? '').trim();
-  return article ? `Article ${article}` : `Appareil ${String(a?.id ?? '').replace(/^app-/, '').slice(0, 4)}`.trim();
+  return article ? `Appareil ${article}`.slice(0, 40) : '';
 }
 
 export function nommerAppareil(nom) {
