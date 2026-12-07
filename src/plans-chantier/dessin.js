@@ -17,6 +17,7 @@ import { chassisDeLaGrue } from '../topo/pied-grue-2d.js';
 import { fondationGenerique } from '../topo/grue-fiche.js';
 import { secteursInterdits, azimutDe, centreDansDisque } from '../topo/survol-grue.js';
 import { primitivesRecolorees } from '../topo/couleur-bloc.js';
+import { VOIE_NORMALE, profilVoie } from '../topo/voie-ferree.js';
 
 const ecranDe = (d) => ([e, n]) => versEcran(e, n, d.vue);
 
@@ -1154,6 +1155,32 @@ function dessinerBande(ctx, pts, m, couleur, epaisseur, ech, pxM, o) {
       ctx.lineWidth = Math.max(0.6, epaisseur * 0.5);
       ctx.stroke();
     });
+  } else if (m.type === 'rail') {
+    // 0.442.0 (n° 118) : voie ferrée vue de dessus (mesures v30, topo/voie-ferree.js) : ballast (pied puis crête),
+    // traverses béton tous les 0,60 m, deux rails. u = pixels pour 1 m (la largeur de l'élément peut être changée).
+    const pv = profilVoie();
+    const u = w / (2 * pv.pied);
+    tube(w, '#9c9488');
+    tube(Math.max(2, 2 * pv.crete * u), '#bdb5a8');
+    const demiT = pv.traverse * u;
+    const largT = Math.max(0.8, VOIE_NORMALE.traverseLargeur * u);
+    for (const r of positionsLeLong(pts, Math.max(2, VOIE_NORMALE.traverseEntraxe * u), VOIE_NORMALE.traverseEntraxe * u / 2)) {
+      ctx.save();
+      ctx.translate(r.x, r.y);
+      ctx.rotate(r.angle);
+      ctx.fillStyle = '#8b8f93';
+      ctx.fillRect(-largT / 2, -demiT, largT, 2 * demiT);
+      ctx.restore();
+    }
+    const bords = bordsBande(pts, pv.rail * u);
+    ctx.strokeStyle = couleur;
+    ctx.lineWidth = Math.max(1, VOIE_NORMALE.railChampignon * u * 1.4);
+    ctx.lineJoin = 'round';
+    for (const cote of [bords.L, bords.R]) {
+      ctx.beginPath();
+      cote.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.stroke();
+    }
   } else if (m.type === 'heras') {
     // Treillis : trait double fin ; pieds en béton perpendiculaires à chaque joint de panneau ; croisillon par panneau.
     tube(Math.max(2, w * 0.1), '#94a3b8');

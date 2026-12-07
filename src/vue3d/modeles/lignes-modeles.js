@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { LIGNES_3D } from './lignes.js';
 import { peinture, M, ajouter, boite, barre, cylindre } from './outils3d.js';
 import { imageLogo } from '../../topo/entreprise.js';
+import { voieFerree3D } from './voie-3d.js';
 
 /** Morceaux réguliers le long de la polyligne : [{ x, y, angle (rad, depuis +x), l (longueur du morceau) }] de longueur ~ pas. */
 function morceaux(points, pas) {
@@ -138,3 +139,7 @@ const hp = (o) => Math.max(0.5, Math.min(40, Number(o?.hauteurParoi) || 3)); // 
 LIGNES_3D.palplanches = (points, style, o) => { const H = hp(o), g = new THREE.Group(), C = peinture(style.couleur, { metal: 0.7, rugosite: 0.45 }); let k2 = 0; for (const m of morceaux(points, 0.6)) { const p = poser(g, m), z = (k2++ % 2) ? 0.17 : -0.17; boite(p, m.l * 0.55, H, 0.012, C, 0, H / 2, z, 0); for (const s of [-1, 1]) { const w = boite(p, 0.2, H, 0.012, C, s * m.l * 0.36, H / 2, 0, 0); w.rotation.y = s * (z > 0 ? 1 : -1) * 1.0; } } return g; };
 LIGNES_3D.berlinoise = (points, style, o) => { const H = hp(o), g = new THREE.Group(), C = peinture(style.couleur, { metal: 0.7 }), B = peinture('#b88955', { rugosite: 0.9 }); for (const m of morceaux(points, 2)) { const p = poser(g, m); boite(p, 0.24, H + 0.3, 0.012, C, -m.l / 2, (H + 0.3) / 2, 0.12, 0); boite(p, 0.24, H + 0.3, 0.012, C, -m.l / 2, (H + 0.3) / 2, -0.12, 0); boite(p, 0.012, H + 0.3, 0.24, C, -m.l / 2, (H + 0.3) / 2, 0, 0); for (let i = 0; i < Math.floor(H / 0.21); i++) boite(p, m.l - 0.26, 0.2, 0.08, B, 0, 0.12 + i * 0.21, 0.05, 0.005); } return g; };
 LIGNES_3D.pieux = (points, style, o) => { const H = hp(o), g = new THREE.Group(); let k = 0; for (const m of morceaux(points, 0.6)) { const p = poser(g, m); cylindre(p, 0.4, H, peinture(k++ % 2 ? '#a7adb3' : '#7d848b', { rugosite: 0.95, vernis: 0 }), 'y', 0, H / 2, 0, 20); } void style; return g; };
+// --- Voie ferrée (0.442.0, demande n° 118) : construction commune dans voie-3d.js (modèle simple et réaliste)
+LIGNES_3D.rail = (points, style) => voieFerree3D(points, {
+  ballast: peinture('#a39b8f', { rugosite: 1, vernis: 0 }), beton: peinture('#b6b8b5', { rugosite: 0.9, vernis: 0 }), acier: peinture(style.couleur, { metal: 0.7, rugosite: 0.4 }),
+});

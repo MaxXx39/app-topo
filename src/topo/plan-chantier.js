@@ -16,6 +16,7 @@
 //   grue   : { point (la tour), rotation, modele ('tour' | 'auto' | 'mobile'), rotationFleche (°, tour / auto), tonnes + tourelle (°) + stabilisateurs + repliee (mobile), fleche (m), chassis ('4.50'… | 'aucun'), rayon (bool) }
 // Unités du dessin (0.288.0) : épaisseurs de trait, taille et espacement des motifs en **mm sur le papier** ; sur le
 // terrain, 1 mm de papier = « échelle du plan » / 1000 m (plan.echelle, 200 au départ : 1 mm = 0,2 m).
+import { VOIE_NORMALE, largeurVoie } from './voie-ferree.js';
 import { modeleDe } from './grue-modele.js';
 
 export const GENRES = [
@@ -74,6 +75,8 @@ export const STYLES_LIGNE = [
   // 0.293.0 : barrière suisse à 2 lattes rouges et blanches, cheminement piéton (bande verte avec flèches).
   { cle: 'lattes', nom: 'Barrière 2 lattes rouge et blanc', couleur: '#d63a3a', tirets: [], epaisseurMm: 0.3, motif: { type: 'lattes', largeurM: 0.35, elementM: 0.5 } },
   { cle: 'pieton', nom: 'Cheminement piéton', couleur: '#16a34a', tirets: [], epaisseurMm: 0.3, motif: { type: 'pieton', largeurM: 1.2, elementM: 2.5 } },
+  // 0.442.0 (demande n° 118) : voie ferrée dessinée à l'axe : ballast, traverses tous les 0,60 m, deux rails (voie normale, v30).
+  { cle: 'rail', nom: 'Voie ferrée (rails, traverses, ballast)', couleur: '#57534e', tirets: [], epaisseurMm: 0.3, motif: { type: 'rail', largeurM: largeurVoie(), elementM: VOIE_NORMALE.traverseEntraxe } },
   { cle: 'libre', nom: 'Ligne', couleur: '#1b2b36', tirets: [], epaisseurMm: 0.35 },
 ];
 // Anciens genres de ligne : « Câble électrique » (0.286.0) = Électricité ; « Barrière (chevrons) » et « Limite » (0.287.0)

@@ -7,6 +7,7 @@ import { groupe, boite, cylindre, barre, dessus, copies, ajouter } from './forme
 import { texUsure, texBoisBrut } from './modeles/commun-lot-f.js';
 import { matiereSol } from './sols.js';
 import barriereLattes from './modeles/barriere-lattes.js';
+import { voieFerree3D } from '../modeles/voie-3d.js';
 
 export const LIGNES_REALISTES = {};
 
@@ -301,3 +302,7 @@ LIGNES_REALISTES.conduite = (points) => {
   for (const m of morceaux(points, 3)) { const p = poser(g, m); boite(p, 0.12, 0.09, 0.45, BOIS, 0, 0.045, 0, 0.006); cylindre(p, 0.092, 0.12, N, 'x', m.l / 2 - 0.1, 0.17, 0, { seg: 20 }); }
   return g;
 };
+// --- Voie ferrée (0.442.0, n° 118) : même construction que le modèle simple, ballast et béton aux matières de sol réalistes
+LIGNES_REALISTES.rail = (points) => voieFerree3D(points, {
+  ballast: matiereSol('concasse'), beton: matiereSol('beton'), acier: new THREE.MeshStandardMaterial({ color: '#5b5550', metalness: 0.7, roughness: 0.4 }),
+});

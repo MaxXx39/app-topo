@@ -8,7 +8,7 @@ import { bornesDesPaires, variablesEtendue, tableVueR12 } from '../export/entete
 import {
   styleLigne, categorieZone, couleurObjet, dimensionsFleche, pointeDeFleche, centreZone, texteSurface, positionsLeLong,
   metresParMm, estPose, texteSymbolesM, texteDuBlocM,
-  geometrieCotation, lignesDuTexte, hachureZone, hachureDeLaZone,
+  geometrieCotation, lignesDuTexte, hachureZone, hachureDeLaZone, decalerPolyligne,
 } from './plan-chantier.js';
 import { couleurAci } from './dxf-plan.js';
 import { grueDeLObjet, symboleDeLObjetPose } from './grue-mobile.js';
@@ -16,6 +16,7 @@ import { primitivesEtage, echelleDeLObjet, coteChassis } from './symboles.js';
 import { chassisDeLaGrue } from './pied-grue-2d.js';
 import { fondationGenerique } from './grue-fiche.js';
 import { nomDeCalque, texteAscii } from '../export/dxf.js';
+import { profilVoie } from './voie-ferree.js';
 
 const f3 = (v) => (Math.abs(v) < 0.0005 ? '0.000' : v.toFixed(3));
 
@@ -152,7 +153,12 @@ export function dxfPlanChantier(plan, bib, objets = null) {
     } else if (o.type === 'ligne') {
       const st = styleLigne(o.style);
       const c = calque(o, st.nom.replace(/\s+[<>].*$/, ''), aci);
-      entites.push(...polyligne(o.points, c, st.motif?.largeurM ? { largeur: (o.largeurM ?? st.motif.largeurM) * (o.echelleMotif ?? 1) } : {}));
+      if (st.motif?.type === 'rail') {
+        // 0.442.0 (n° 118) : voie ferrée = axe, les deux rails (milieu du champignon), crête et pied du ballast (mesures v30)
+        const pv = profilVoie();
+        entites.push(...polyligne(o.points, c));
+        for (const d of [pv.rail, pv.crete, pv.pied]) for (const s of [1, -1]) entites.push(...polyligne(decalerPolyligne(o.points, s * d), c));
+      } else entites.push(...polyligne(o.points, c, st.motif?.largeurM ? { largeur: (o.largeurM ?? st.motif.largeurM) * (o.echelleMotif ?? 1) } : {}));
       if (st.motif?.type === 'texte') {
         for (const r of positionsLeLong(o.points, st.motif.pasMm * mParMm * (o.echelleMotif ?? 1))) {
           const a = (r.angle * 180) / Math.PI;

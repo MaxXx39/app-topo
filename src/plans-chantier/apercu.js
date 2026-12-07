@@ -63,6 +63,10 @@ export function apercuLigne(style, couleur = style.couleur) {
     for (let x = 8; x < L - 4; x += 22) marques += `<path d="M${x - 2.5} ${y - 5}H${x + 2.5}M${x - 2.5} ${y + 5}H${x + 2.5}M${x} ${y - 5}V${y + 5}" stroke="${couleur}" stroke-width="1.6" fill="none"/>`;
   } else if (m?.type === 'pieux') {
     for (let x = 7, i = 0; x < L - 2; x += 9, i++) marques += `<circle cx="${x}" cy="${y}" r="6" fill="${i % 2 ? 'rgba(148,163,184,0.55)' : 'rgba(71,85,105,0.55)'}" stroke="${couleur}" stroke-width="0.8"/>`;
+  } else if (m?.type === 'rail') {
+    marques += `<rect x="2" y="${y - 7}" width="${L - 4}" height="14" fill="#9c9488"/><rect x="2" y="${y - 5.5}" width="${L - 4}" height="11" fill="#bdb5a8"/>`;
+    for (let x = 4; x < L - 2; x += 5) marques += `<rect x="${x}" y="${y - 4}" width="2" height="8" fill="#8b8f93"/>`;
+    for (const dy of [-2.4, 2.4]) marques += `<line x1="2" y1="${y + dy}" x2="${L - 2}" y2="${y + dy}" stroke="${couleur}" stroke-width="1.2"/>`;
   } else if (m?.type === 'heras') {
     for (let x = 10; x < L; x += 36) marques += `<line x1="${x}" y1="${y - 5}" x2="${x}" y2="${y + 5}" stroke="#334155" stroke-width="2.4"/><circle cx="${x}" cy="${y}" r="1.8" fill="#cbd5e1"/>`;
   } else if (m?.type === 'texte') {

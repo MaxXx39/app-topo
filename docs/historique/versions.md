@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.442.0 — Plans de chantier : ligne « Voie ferrée » (rails, traverses, ballast) en 2D et en 3D (n° 118)
+
+- **n° 118 (même mode que Plans de chantier)** : nouveau genre de ligne « Voie ferrée (rails, traverses, ballast) » : on dessine l'axe de la voie, l'appli dessine le ballast, les traverses et les deux rails, à leurs vraies dimensions (voie simple).
+- Mesures de la voie normale validées le 07.12 (texte v30 de l'Atelier) : écartement 1,435 m (faces intérieures des champignons) ; rail 60 E2 (hauteur 172 mm, champignon 72 mm, patin 150 mm) ; traverses béton 2,60 × 0,30 m tous les 0,60 m ; ballast 0,30 m sous les traverses, banquette 0,50 m, talus 3/2. Largeur vue de dessus : 4,50 m (pied du ballast). Épaisseur des traverses en 3D : 0,20 m, valeur de dessin (pas dans v30).
+- 2D : ballast (pied plus foncé, crête plus claire), traverses, deux rails (couleur de la ligne) ; aperçu dans la liste des genres. 3D : ballast en trapèze, traverses, rails (patin + champignon) ; même modèle en « Réalistes ». DXF : axe, deux rails, crête et pied du ballast des deux côtés (7 polylignes).
+- Code : `topo/voie-ferree.js` (`VOIE_NORMALE`, `profilVoie`, `largeurVoie`) ; style `rail` (`STYLES_LIGNE`) ; `dessinerBande` (`plans-chantier/dessin.js`), `apercu.js`, `LIGNES_3D.rail` (`vue3d/modeles/lignes-modeles.js`), `plan-chantier-dxf.js`.
+- Tests `voie-ferree.test.js` ; essai d'écran `voie-ferree.ecran.js` (Topo Android, 2D + 3D).
+
 ## 0.441.0 — Plans de chantier : une zone sans matériau se voit toujours en 3D (n° 119)
 
 - Retour du 07.12 : « avec un matériau c'est OK, mais avec un matériau réglé sur couleur du genre on ne voit rien » en 3D.
