@@ -154,6 +154,7 @@ import { ICONES_LIGNE } from './outils/icones.js';
 import { brancherCameraWindows } from './outils/camera-windows.js';
 import { correctionsDisponibles, lireReglagesCorrections, demarrerCorrections, arreterCorrections, estDansAppliAndroid, ecouterPositionTablette, estDansAppliWindows, estDansAppliBureau } from './android/pont.js';
 import { EDITION_TEST } from './outils/mise-a-jour.js';
+import { surveillerMiseAJourSite } from './outils/maj-site.js';
 // 0.387.0 : version de test (Topo Android Test, Topo Tablette Windows Test, Topo Bureau Test) : marque « TEST » en haut,
 // pour ne jamais la confondre avec la vraie appli sur le terrain (voir .marque-test dans style.css).
 if (EDITION_TEST) {
@@ -9224,6 +9225,17 @@ partage = creerPartage({
 // L'appli passe en arrière-plan (on change d'appli, on éteint l'écran) : on envoie tout de suite.
 // Elle revient (0.103.4) : le verrou est vérifié tout de suite (main prise entre-temps, version
 // envoyée par un autre appareil pendant l'absence), sans attendre la vérification des 30 s.
+// 0.456.0 (n° 130) : Topo Web : pastille « Mettre à jour » quand une nouvelle version est prête (projet enregistré avant).
+surveillerMiseAJourSite({
+  bouton: document.querySelector('#pastille-maj-site'),
+  base: import.meta.env.BASE_URL,
+  dansAppli: estDansAppliAndroid() || estDansAppliWindows(),
+  avantRecharger: async () => {
+    clearTimeout(minuterie);
+    await enregistrer();
+  },
+});
+
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') partage.envoyerMaintenant();
   else partage.verifierMaintenant();

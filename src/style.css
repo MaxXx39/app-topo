@@ -16454,3 +16454,9 @@ dialog.fenetre-lignes-texte.plein-ecran { left: 0 !important; right: 0; top: aut
 .hauteur-ligne-texte input { width: 4.2em; }
 .table-lignes-texte input[type="color"] { width: 34px; height: 28px; padding: 1px; }
 .pied-lignes-texte { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+/* 0.456.0 (n° 130) : Topo Web, pastille « Mettre à jour » dans l'en-tête (nouvelle version prête). */
+.entete-pastilles .pastille-entete.pastille-maj-site { gap: 6px; padding: 0 12px; border: 2px solid #93c5fd; border-radius: 16px; background: #1d4ed8; color: #fff; font-weight: 700; font-size: 13px; white-space: nowrap; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.35); cursor: pointer; }
+.pastille-maj-site svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 499px) { .pastille-maj-site span { display: none; } }
+.entete-pastilles .pastille-entete.pastille-maj-site[hidden] { display: none; }

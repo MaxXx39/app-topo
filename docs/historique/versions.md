@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.456.0 — Topo Web : pastille « Mettre à jour » (n° 130, maquette B)
+
+- Topo Web seulement (pas Topo Android ni Topo Tablette Windows / Bureau, qui ont leur propre mise à jour), tous les modes : quand une nouvelle version a été téléchargée et a pris la main (service worker, `controllerchange`), une pastille bleue « ⟳ Mettre à jour · x.y.z » apparaît dans l'en-tête ; la toucher enregistre le projet puis recharge la page. Le numéro vient de `version.json` (fabriqué par `vite.config.js`). Recherche d'une nouvelle version toutes les 30 min et au retour sur l'onglet (avant : seulement à l'ouverture). Module `outils/maj-site.js`, test `maj-site.test.js`, essai d'écran `maj-site.ecran.js`.
+- La 1re version qui a la pastille doit encore être chargée une fois de la façon habituelle (F5 deux fois) : c'est à partir de la suivante que la pastille apparaît.
+
 ## 0.455.0 — Réseaux : aperçu avant le clic (n° 128, 1re partie)
 
 - Réseaux › Créer, à la souris (PC) : croix de visée et, en orange, ce que le clic prendrait : la polyligne (« Clic sur le DXF »), toutes les lignes du calque (« Par calque », lues une fois par calque visé), ou le point accroché et le côté depuis le dernier point (« Point par point »). Même dessin que la visée de Mesure rapide (`marque-survol`, nouveau trait `trait-survol` dans `plan/plan.js`) ; `reseaux.viser()`.
