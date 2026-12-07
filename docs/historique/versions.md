@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.441.0 — Plans de chantier : une zone sans matériau se voit toujours en 3D (n° 119)
+
+- Retour du 07.12 : « avec un matériau c'est OK, mais avec un matériau réglé sur couleur du genre on ne voit rien » en 3D.
+- Cause : une zone sans matériau est une nappe transparente qui n'écrit pas dans la profondeur ; le terrain (lui aussi « transparent » pour sa glissière Trans.) pouvait être dessiné après elle et la recouvrir, selon la place de la caméra (zone loin du milieu du terrain, vers le fond de la vue).
+- Correction : les zones (nappe et volume « Bâtiment ») sont toujours dessinées après le terrain (`APRES_LE_TERRAIN`, `vue3d/chantier-scene.js`). Même mode qu'avant (celui de la 3D des Plans de chantier).
+- Essai d'écran `zone-drapee.ecran.js` : nouveau cas, zone sans matériau au fond d'un terrain plat, comptage des pixels de sa couleur (échouait avant la correction).
+
 ## 0.440.0 — Nom de l'appareil = son article du parc (n° 117) ; plans DXF dans la 3D : couleurs, calques, sous-dossiers (n° 116)
 
 - **n° 117 (tous les modes)** : un appareil relié à un article du parc s'appelle partout « Appareil » + son n° (ex. « Appareil 9534 », aussi dans « Ouvert sur … » des projets), à la place du nom d'avant (ex. « Appareil 748d » donné tout seul à la connexion Drive, ou un nom tapé). Corrigé tout seul à la 1re ouverture. Sans article : rien ne change. `appareil()`, `nomAvecArticle` (`partage/memoire.js`) ; le nom automatique avec article devient « Appareil n° » (avant « Article n° »).

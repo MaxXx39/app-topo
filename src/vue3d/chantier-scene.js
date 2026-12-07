@@ -74,6 +74,13 @@ function modeleDePose(p, memoire, realiste) {
   return memoire.get(cle)?.clone() ?? null;
 }
 
+/**
+ * 0.441.0 (n° 119) : une zone sans matériau est transparente et n'écrit pas dans la profondeur ; si le terrain (aussi
+ * « transparent » pour sa glissière Trans.) était dessiné après elle, il la recouvrait selon la place de la caméra.
+ * Les zones sont donc toujours dessinées après le terrain.
+ */
+const APRES_LE_TERRAIN = 2;
+
 /** Nappe d'une zone (au sol, 5 cm au-dessus) ou volume d'une zone « Bâtiment » (Z bas → Z haut). */
 function zone3d(p, centre) {
   const groupe = new THREE.Group();
@@ -84,6 +91,7 @@ function zone3d(p, centre) {
     geo.rotateX(-Math.PI / 2); // l'extrusion monte (y) ; le nord va vers −z
     const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: p.couleur, transparent: true, opacity: 0.85 }));
     m.position.y = p.zBas - centre.altitude;
+    m.renderOrder = APRES_LE_TERRAIN;
     groupe.add(m);
     return groupe;
   }
@@ -94,7 +102,9 @@ function zone3d(p, centre) {
     const geoNappe = new THREE.BufferGeometry();
     geoNappe.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
     geoNappe.computeVertexNormals();
-    groupe.add(new THREE.Mesh(geoNappe, mat));
+    const m = new THREE.Mesh(geoNappe, mat);
+    m.renderOrder = APRES_LE_TERRAIN;
+    groupe.add(m);
     return groupe;
   }
   // Nappe : chaque sommet à l'altitude du sol sous lui (la nappe suit la pente).
@@ -113,7 +123,9 @@ function zone3d(p, centre) {
     pos.setXYZ(i, x, meilleur - centre.altitude + 0.05, -y);
   }
   geo.computeVertexNormals();
-  groupe.add(new THREE.Mesh(geo, mat));
+  const m = new THREE.Mesh(geo, mat);
+  m.renderOrder = APRES_LE_TERRAIN;
+  groupe.add(m);
   return groupe;
 }
 
