@@ -11,10 +11,8 @@ import { bulle } from '../aide/bulles.js';
 import { demanderChoix, demanderTexte, demanderChamps } from '../outils/choix.js';
 import { dessinerPlansDxf } from '../plan/dxf-canvas.js';
 import { dessinerFondSwisstopo, PALEUR_ORTHO } from '../plans-chantier/tuiles.js';
-import { plansAvecCalques, ouvrirGestionCalques, gelIsolementChantier, reafficherCalquesChantier } from '../plans-chantier/gestion-calques.js';
-import { calqueSousLeDoigt } from '../topo/calque-sous-doigt.js';
-import { typeDePlan } from '../plan/types-plans.js';
-import { lireSousDossiers, pastilleSousDossier } from '../topo/sous-dossiers.js';
+import { ouvrirGestionCalques } from '../plans-chantier/gestion-calques.js';
+import { plansDuMenu as plansDuMenuPage, plansMontresPage, htmlMenuPlanPage, htmlBoutonSeul, changerMenuPlan, glisserTransMenu, creerGelCalques, suivreTypesOuverts } from '../plan/menu-plan-page.js';
 import { demanderCases } from '../outils/choix.js';
 import { ouvrirVue3d } from '../plan/vue3d.js';
 import { webglDisponible } from '../vue3d/fenetre.js';
@@ -38,7 +36,7 @@ import {
 import { ajouterEtape, deplacerEtape, retirerEtape, etapeDeUnite, plateformesParEtape } from '../topo/plateforme-etapes.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 import { trianglesHorsEmprise } from '../topo/emprise-3d.js';
-import { htmlPastilles, htmlMenuFond, htmlMenuPlan, cocherCasesPartielles } from '../plans-chantier/pastilles.js';
+import { htmlPastilles, htmlMenuFond, cocherCasesPartielles } from '../plans-chantier/pastilles.js';
 import { pointOrthoDepuis } from '../topo/ortho.js';
 import { epaisseurTotale, quantitesStructure, texteStructure, surfaceDuContour, bermeDeSurLargeur, lireCouches, STRUCTURES_DEPART } from '../topo/plateforme-structure.js';
 
@@ -105,9 +103,9 @@ export function ouvrirPlateformes({
   // 0.307.0 : ce qu'on voit dessous (comme Plans de chantier) : plans du projet cochés, leurs calques, points levés,
   // photo / carte / cadastre swisstopo. Rangé dans le projet (part sur Drive avec lui).
   const fondPf = () => (projet().fondPlateformes ??= { plansCaches: [], calques: {}, points: true, ortho: false, carte: false, cadastre: false, paleur: PALEUR_ORTHO });
-  const plansMontres = () => (etat.seul ? [] : plansAvecCalques(plans().filter((p) => p.visible !== false && !(fondPf().plansCaches ?? []).includes(p.id)), fondPf()));
+  const plansMontres = () => (etat.seul ? [] : plansMontresPage(plans(), fondPf()));
   // 0.451.0 (n° 124) : plans du menu « Plan » = plans du projet affichés (le sous-dossier choisi coche / décoche), réglages de Plateformes appliqués.
-  const plansDuMenu = () => plansAvecCalques(plans().filter((p) => p.visible !== false), fondPf());
+  const plansDuMenu = () => plansDuMenuPage(plans(), fondPf());
 
   const etat = {
     choisiId: liste()[0]?.id ?? null,
@@ -117,7 +115,6 @@ export function ouvrirPlateformes({
     voir: { noms: true, alt: true, pentes: true, tri: true, talus: true },
     selPoint: null, selCote: null, // point / côté surlignés dans le tableau
     seul: false, // 0.451.0 (n° 124) : pastille « Seul » = seulement les plateformes (ni plans, ni points ; le fond reste, comme Lever)
-    selCalques: null, // 0.451.0 : Geler / Isoler en cours : { mode, elements }
     planDeplie: null, typesOuverts: null, // menu « Plan » : plan dont on voit les calques ; types dépliés (null = tous)
     curseur: null,
     // 0.302.0 : étape choisie (id d'une plateforme seule ou d'un groupe), « l'étape seule » sur le plan, onglet du bas
@@ -526,123 +523,30 @@ export function ouvrirPlateformes({
    * Fond = photo, carte, cadastre ; Plan = plans montrés dessous ; Points = points levés et leurs noms.
    */
   let pastilleOuverte = null;
-  /** 0.451.0 (n° 124) : couleur pour un champ couleur (#rrggbb), noir sinon. */
-  const couleurChamp = (c) => (/^#[0-9a-f]{6}$/i.test(c ?? '') ? c : '#000000');
   function majPastilles() {
     const z = page.querySelector('[data-zone="pastilles"]');
     if (!z) return;
     const f = fondPf();
     const tous = plansDuMenu();
     const caches = new Set(f.plansCaches ?? []);
-    const dossiers = lireSousDossiers(projet());
     const caseP = (attr, v, texte, coche) => `<label class="case ligne-menu-plan"><input type="checkbox" ${attr}="${echapper(v)}" ${coche ? 'checked' : ''}> ${texte}</label>`;
     const menus = {
       fond: htmlMenuFond({ ortho: f.ortho, carte: f.carte, cadastre: f.cadastre, surfaces: true }, { paleur: f.paleur ?? PALEUR_ORTHO, paleurCarte: f.paleurCarte ?? 0 }).replace(/<label[^>]*>\s*<input[^>]*data-pastille-fond="surfaces"[\s\S]*?<\/label>/, ''),
       // 0.451.0 (n° 124) : le même menu que Lever (types, Geler / Isoler, couleur, Trans., calques, dossiers).
-      plan: tous.length ? htmlMenuPlan({
-        plans: tous.map((x) => ({
-          id: x.id, nom: x.nom ?? x.id, type: typeDePlan(x), montre: !caches.has(x.id),
-          dossiers: (x.sousDossiers ?? []).length ? `<span class="dossiers-cliquables">${x.sousDossiers.map((d) => pastilleSousDossier(d, dossiers)).join('')}</span>` : '',
-          transparence: x.transparence ?? 0, couleur: couleurChamp(x.couleur),
-          calques: (x.calques ?? []).map((c, i) => ({ i, nom: c.nom, visible: c.visible !== false, couleur: couleurChamp(c.couleur) })),
-        })),
-        deplie: etat.planDeplie, ouverts: etat.typesOuverts,
-      }) : '<p class="aide-calage">Aucun plan affiché dans le projet (ou aucun dans le dossier choisi).</p>',
+      plan: htmlMenuPlanPage({ plans: plans(), fond: f, projet: projet(), etat }),
       points: `${caseP('data-pastille-points', 'points', 'Points levés', f.points !== false)}${caseP('data-pastille-points', 'noms', 'Noms des plateformes', etat.voir.noms)}${caseP('data-pastille-points', 'alt', 'Altitudes', etat.voir.alt)}`,
     };
     const pales = { fond: !f.ortho && !f.carte && !f.cadastre, plan: tous.length > 0 && tous.every((p) => caches.has(p.id)), points: f.points === false };
-    const extra = `<button type="button" class="puce puce-seul ${etat.seul ? 'actif' : ''}" data-action="seul-pf" aria-pressed="${etat.seul}" title="Seulement ce sur quoi je travaille : cache les plans et les points"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg>Seul</button><button type="button" class="puce" data-action="vue-3d" title="Vue 3D">3D</button><button type="button" class="puce" data-action="pastille-coupe" title="Coupe A (onglet Coupe ; tracer si elle n'existe pas)">Coupe</button>`;
+    const extra = `${htmlBoutonSeul(etat.seul)}<button type="button" class="puce" data-action="vue-3d" title="Vue 3D">3D</button><button type="button" class="puce" data-action="pastille-coupe" title="Coupe A (onglet Coupe ; tracer si elle n'existe pas)">Coupe</button>`;
     z.innerHTML = htmlPastilles({ ouvert: pastilleOuverte, pales, menus, extra });
     cocherCasesPartielles(z);
   }
 
-  /** 0.451.0 (n° 124) : Geler / Isoler / Tout réafficher, comme dans Lever : on touche des éléments du plan, puis « Valider ». */
-  function choisirCalques(mode) {
-    pastilleOuverte = null;
-    etat.selCalques = null;
-    if (mode === 'reafficher') {
-      const remis = reafficherCalquesChantier(fondPf());
-      if (remis) modifie();
-      message(remis > 0 ? `${remis} calque${remis > 1 ? 's' : ''} réaffiché${remis > 1 ? 's' : ''}` : 'Tous les calques sont déjà affichés', 3000);
-      majBarreCalques();
-      majTout();
-      return redessiner();
-    }
-    etat.selCalques = { mode, elements: [] };
-    etat.outil = 'choisir';
-    etat.saisie = null;
-    majBarreCalques();
-    majTout();
-  }
-
-  function majBarreCalques() {
-    const zone = page.querySelector('[data-zone="barre-calques"]');
-    if (!zone) return;
-    const sel = etat.selCalques;
-    zone.hidden = !sel;
-    if (!sel) {
-      zone.innerHTML = '';
-      return;
-    }
-    const n = sel.elements.length;
-    const noms = [...new Set(sel.elements.map((e) => e.calqueNom || 'Calque sans nom'))];
-    zone.innerHTML = `<strong>${sel.mode === 'geler' ? 'Geler' : 'Isoler'}</strong><span>${n} élément${n > 1 ? 's' : ''}</span>
-      <span class="noms-calques">${n ? noms.map(echapper).join(' · ') : 'Touchez un ou plusieurs éléments du plan'}</span>
-      <button type="button" class="bouton" data-barre-calques="valider" ${n ? '' : 'disabled'}>Valider</button>
-      <button type="button" class="bouton-secondaire" data-barre-calques="annuler">Annuler</button>`;
-  }
-
-  function actionBarreCalques(action) {
-    const sel = etat.selCalques;
-    if (!sel) return;
-    etat.selCalques = null;
-    if (action === 'valider' && sel.elements.length) {
-      const caches = gelIsolementChantier(plansMontres(), fondPf(), sel.elements, sel.mode);
-      modifie();
-      message(`Calques ${sel.mode === 'geler' ? 'gelés' : 'isolés'} (${caches} masqué${caches > 1 ? 's' : ''}) · Plan › ↺ Tout réafficher pour les remettre`, 5000);
-    }
-    majBarreCalques();
-    majTout();
-    redessiner();
-  }
-
-  /** Un toucher du plan pendant le choix : ajoute l'élément le plus proche, ou le retire s'il est déjà choisi. */
-  function toucherSelectionCalques(pos) {
-    const trouve = calqueSousLeDoigt(plansMontres(), pos, tolerance());
-    if (!trouve) return;
-    const sel = etat.selCalques;
-    const deja = sel.elements.findIndex((e) => e.cle === trouve.cle);
-    if (deja >= 0) sel.elements.splice(deja, 1);
-    else sel.elements.push(trouve);
-    majBarreCalques();
-    redessinerDessus();
-  }
-
-  /** Éléments choisis pour Geler / Isoler, en orange sur le calque du dessus. */
-  function dessinerSelectionCalques(ctx) {
-    for (const e of etat.selCalques?.elements ?? []) {
-      const f = e.forme;
-      ctx.save();
-      ctx.strokeStyle = '#ea580c';
-      ctx.fillStyle = '#ea580c';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      if (f.type === 'trait') {
-        f.pts.forEach((pt, i) => { const q = ecran(pt); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
-        if (f.ferme) ctx.closePath();
-        ctx.stroke();
-      } else if (f.type === 'cercle') {
-        const q = ecran(f);
-        ctx.arc(q.x, q.y, Math.max(2, f.r * vue.echelle), 0, 2 * Math.PI);
-        ctx.stroke();
-      } else {
-        const q = ecran(f);
-        ctx.arc(q.x, q.y, 5, 0, 2 * Math.PI);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-  }
+  // 0.451.0 (n° 124) : Geler / Isoler / Tout réafficher, comme dans Lever (module commun, 0.453.0)
+  const gel = creerGelCalques({
+    page, fond: fondPf, plansMontres, modifie: () => modifie(), message: (t, d) => message(t, d),
+    apres: () => { pastilleOuverte = null; majTout(); redessiner(); }, dessus: () => redessinerDessus(),
+  });
 
   function majTout() {
     if (!page.isConnected) return;
@@ -1142,7 +1046,7 @@ export function ouvrirPlateformes({
     const r = resultats();
     // Lignes de construction (tirets, leur couleur ; outils communs)
     constructions.dessiner(ctx, (e, n) => versEcran(e, n, vue));
-    dessinerSelectionCalques(ctx);
+    gel.dessiner(ctx, ecran, vue.echelle);
     // Talus (sous les plateformes)
     // 0.377.0 : zones des décapages (tirets bruns + nom)
     for (const d of decapages()) {
@@ -1742,7 +1646,7 @@ export function ouvrirPlateformes({
   }
 
   function clic(pos, cible) {
-    if (etat.selCalques) return toucherSelectionCalques(pos);
+    if (gel.actif()) return gel.toucher(pos, tolerance());
     const pf = choisie();
     if (constructions.actif()) {
       const a = pointAccroche(pos);
@@ -2622,7 +2526,7 @@ export function ouvrirPlateformes({
       return majPastilles();
     }
     // 0.451.0 (n° 124) : menu « Plan » commun (comme Lever) et pastille « Seul »
-    if (b.dataset.action === 'seul-pf') {
+    if (b.dataset.action === 'seul-page') {
       etat.seul = !etat.seul;
       message(etat.seul ? 'Seul : plans et points cachés' : 'Plans et points de nouveau montrés', 2500);
       majTout();
@@ -2640,8 +2544,8 @@ export function ouvrirPlateformes({
       majPastilles();
       return redessiner();
     }
-    if (b.dataset.gelCalques) return choisirCalques(b.dataset.gelCalques);
-    if (b.dataset.barreCalques) return actionBarreCalques(b.dataset.barreCalques);
+    if (b.dataset.gelCalques) return gel.choisir(b.dataset.gelCalques);
+    if (b.dataset.barreCalques) return gel.action(b.dataset.barreCalques);
     if (b.dataset.action === 'pastille-coupe') return ouvrirCoupe();
     if (b.dataset.action === 'vue-3d') return ouvrir3d();
     if (b.dataset.action === 'remblayer') return remblayerContre();
@@ -2773,28 +2677,8 @@ export function ouvrirPlateformes({
   // qu'on le remplace provoque une erreur du navigateur).
   page.addEventListener('change', (ev) => setTimeout(() => changement(ev.target), 0));
   // 0.451.0 (n° 124) : réglettes « Trans. » des pastilles (photo, carte, un plan) : effet pendant qu'on glisse, enregistré au lâcher.
-  page.addEventListener('input', (ev) => {
-    const cle = ev.target.dataset?.pastilleTrans;
-    if (cle === undefined) return;
-    const v = Number(ev.target.value);
-    const etiquette = page.querySelector(`[data-vivant-trans="${cle}"]`);
-    if (etiquette) etiquette.textContent = `${v} %`;
-    const f = fondPf();
-    if (cle === 'photo') f.paleur = v;
-    else if (cle === 'carte') f.paleurCarte = v;
-    else if (cle.startsWith('plan:')) {
-      f.reglagesPlans ??= {};
-      f.reglagesPlans[cle.slice(5)] = { ...(f.reglagesPlans[cle.slice(5)] ?? {}), transparence: v };
-    }
-    redessiner();
-  });
-  // Types du menu « Plan » repliés / dépliés : retenus pendant que la page est ouverte.
-  page.addEventListener('toggle', (ev) => {
-    const type = ev.target.dataset?.pastilleType;
-    if (!type) return;
-    etat.typesOuverts ??= new Set([...page.querySelectorAll('[data-pastille-type]')].map((d) => d.dataset.pastilleType));
-    if (ev.target.open) etat.typesOuverts.add(type); else etat.typesOuverts.delete(type);
-  }, true);
+  page.addEventListener('input', (ev) => { if (glisserTransMenu(ev.target, fondPf(), page)) redessiner(); });
+  suivreTypesOuverts(page, etat);
   // 0.451.0 (n° 124) : le sous-dossier changé depuis le bandeau « 📁 » coche / décoche les plans : on redessine.
   const surDossier = () => {
     if (!page.isConnected) return document.removeEventListener('topo-dossier-change', surDossier);
@@ -2806,23 +2690,7 @@ export function ouvrirPlateformes({
     if (!c.isConnected && !c.dataset) return;
     // 0.451.0 (n° 124) : menu « Plan » commun : case « tout » d'un type, couleur d'un plan, calques, fin d'une réglette « Trans. »
     if (c.dataset.pastilleTrans !== undefined) return modifie();
-    if (c.dataset.pastillePlansTous || c.dataset.pastillePlanCouleur || c.dataset.pastilleCalque || c.dataset.pastilleCouleur) {
-      const f = fondPf();
-      if (c.dataset.pastillePlansTous) {
-        const ids = plansDuMenu().filter((x) => typeDePlan(x) === c.dataset.pastillePlansTous).map((x) => x.id);
-        const caches = new Set(f.plansCaches ?? []);
-        for (const id of ids) if (c.checked) caches.delete(id); else caches.add(id);
-        f.plansCaches = [...caches];
-      } else if (c.dataset.pastillePlanCouleur) {
-        f.reglagesPlans ??= {};
-        f.reglagesPlans[c.dataset.pastillePlanCouleur] = { ...(f.reglagesPlans[c.dataset.pastillePlanCouleur] ?? {}), couleur: c.value };
-      } else {
-        const cle = c.dataset.pastilleCalque ?? c.dataset.pastilleCouleur;
-        const [id, i] = [cle.slice(0, cle.lastIndexOf(':')), cle.slice(cle.lastIndexOf(':') + 1)];
-        f.calques ??= {};
-        f.calques[id] ??= {};
-        f.calques[id][i] = { ...(f.calques[id][i] ?? {}), ...(c.dataset.pastilleCalque ? { visible: c.checked } : { couleur: c.value }) };
-      }
+    if (changerMenuPlan(c, fondPf(), plans())) {
       modifie();
       majTout();
       return redessiner();
@@ -2841,15 +2709,6 @@ export function ouvrirPlateformes({
       f[cle] = c.checked;
       if (cle === 'carte' && f.carte) f.ortho = false;
       if (cle === 'ortho' && f.ortho) f.carte = false;
-      modifie();
-      majTout();
-      return redessiner();
-    }
-    if (c.dataset.pastillePlan) {
-      const caches = new Set(fondPf().plansCaches ?? []);
-      if (c.checked) caches.delete(c.dataset.pastillePlan);
-      else caches.add(c.dataset.pastillePlan);
-      fondPf().plansCaches = [...caches];
       modifie();
       majTout();
       return redessiner();

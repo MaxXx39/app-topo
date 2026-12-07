@@ -65,8 +65,8 @@ test('Plateformes : pastilles et menu Plan comme Lever, 📁 du sous-dossier dan
   await barre.locator('[data-barre-calques="annuler"]').click();
   await expect(barre).toBeHidden();
   // Seul : pastille enfoncée.
-  await pf.locator('[data-action="seul-pf"]').click();
-  await expect(pf.locator('[data-action="seul-pf"]')).toHaveAttribute('aria-pressed', 'true');
+  await pf.locator('[data-action="seul-page"]').click();
+  await expect(pf.locator('[data-action="seul-page"]')).toHaveAttribute('aria-pressed', 'true');
   // 📁 dans le bandeau : choisir « Existant » cache « Projet route » du menu Plan.
   const dossier = pf.locator('.bandeau-projet-page .pastille-dossier-page');
   await expect(dossier).toBeVisible();
@@ -111,5 +111,37 @@ test('Plans de chantier : pastilles comme Lever, menu Plan par type, 📁 dans l
   await pc.locator('#menu-dossiers [data-dossier-choix="Projet"]').click();
   await expect(dossier).toContainText('Projet');
   if (process.env.IMAGES) await page.screenshot({ path: 'tests-ecran/tmp/chantier-barre.png' });
+  expect(erreurs).toEqual([]);
+});
+
+// 0.453.0 (n° 124, 3e partie) : Métré : pastilles Fond · Plan · Points · Seul, menu Plan de Lever, 📁 dans le bandeau.
+test('Métré : menu Plan comme Lever, Seul, Geler, 📁 du sous-dossier', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  const erreurs = await ouvrirTopo(page, { appli: 'web', mode: 'expert' });
+  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'barre.topo.json', mimeType: 'application/json', buffer: fichierProjet() });
+  await page.locator('.tuile-appli[data-appli="metre"]').click();
+  const mt = page.locator('dialog.page-metre[open]');
+  await expect(mt).toBeVisible();
+  await expect(mt.locator('[data-zone="pastilles"] .plan-puces > .puce')).toHaveText(['Fond', 'Plan', 'Points', 'Seul']);
+  await mt.locator('[data-pastille="plan"]').click();
+  const menu = mt.locator('[data-menu-pastille="plan"]');
+  await expect(menu.locator('summary')).toContainText('Plans importés');
+  await expect(menu.locator('.pastille-pastel-dossier', { hasText: 'Projet' })).toBeVisible();
+  await menu.locator('[data-pastille-deplier="p1"]').click();
+  await menu.locator('[data-pastille-calque="p1:0"]').uncheck();
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-pastille-calque="p1:0"]')?.checked)).toBe(false);
+  await menu.locator('[data-gel-calques="isoler"]').click();
+  await expect(mt.locator('[data-zone="barre-calques"]')).toContainText('Isoler');
+  await mt.locator('[data-barre-calques="annuler"]').click();
+  await mt.locator('[data-action="seul-page"]').click();
+  await expect(mt.locator('[data-action="seul-page"]')).toHaveAttribute('aria-pressed', 'true');
+  const dossier = mt.locator('.bandeau-projet-page .pastille-dossier-page');
+  await expect(dossier).toBeVisible();
+  await dossier.click();
+  await mt.locator('#menu-dossiers [data-dossier-choix="Existant"]').click();
+  await expect(dossier).toContainText('Existant');
+  await mt.locator('[data-pastille="plan"]').click();
+  await expect(menu).not.toContainText('Projet route');
   expect(erreurs).toEqual([]);
 });

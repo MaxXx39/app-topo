@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.453.0 — Métré : barre commune du plan (n° 124, 3e partie)
+
+- Métré : pastilles Fond · Plan · Points · **Seul** (pas de 3D ni de Coupe dans Métré) ; menu « Plan » de Lever (types, Geler / Isoler / ↺, couleur, Trans., calques, dossiers), réglages propres à Métré (`fondMetre`) ; Seul cache plans et points ; les plans suivent le dossier choisi (📁 du bandeau ou en-tête).
+- Module commun `plan/menu-plan-page.js` (menu Plan, Seul, Geler / Isoler, réglettes) utilisé par Plateformes et Métré ; test `menu-plan-page.test.js` ; essai d'écran `barre-commune-plateformes.ecran.js` (3e essai).
+
 ## 0.452.0 — Plans de chantier : barre commune du plan et 📁 (n° 124, 2e partie)
 
 - Pastilles dans l'ordre de Lever : Fond · Plan · Points · **Seul** · **3D** · **Coupe** (3D et Coupe font comme les boutons du haut et du ruban ; Seul cache plans et points à l'écran seulement, la feuille ne change pas).
