@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.444.0 — Calage de plans : supprimer un plan calé depuis la liste (n° 120)
+
+- Demande du 07.12 : pouvoir supprimer un plan dans la liste des plans calés.
+- Menu « ⋮ » d'une ligne : nouveau bouton « Supprimer… », puis confirmation (« Garder » / « Supprimer »). Le plan est retiré du projet avec ses anciens indices cachés (une ligne = un plan avec tous ses indices) ; les indices rangés dans les Archives ne bougent pas.
+- Même mode que la liste (Intermédiaire version simple, Expert complet) ; refusé en lecture seule.
+- Code : `supprimerPlanListe` (`calage/appli.js`). Essai d'écran `supprimer-plan-cale.ecran.js`.
+
 ## 0.443.0 — Plans de chantier : en 3D, « Rotation flèche » ne tourne plus toute la grue (n° 121)
 
 - Retour du 07.12 : « quand je tourne une grue, juste la flèche, pas la base, la 3D me tourne toute la grue ».

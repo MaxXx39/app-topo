@@ -1468,6 +1468,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       ]),
       { cle: 'verifier', texte: 'Vérifier', detail: 'Contre un autre plan du projet' },
       ...(controlerPlan ? [{ cle: 'controler', texte: 'Contrôler (points)', detail: 'Un point du plan contre un point levé' }] : []),
+      { cle: 'supprimer', texte: 'Supprimer…', detail: 'Retirer ce plan du projet' },
       { cle: 'annuler', texte: 'Fermer' },
     ];
     const choix = await demanderChoix({ titre: plan.nom, texte: `Indice ${plan.calage.indice || '—'} · ${plan.calage.fichier ?? ''}`, boutons });
@@ -1475,11 +1476,33 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     else if (choix === 'indice') commencerIndice(planId);
     else if (choix === 'nettoyage') renettoyer(planId);
     else if (choix === 'verifier') verifier(planId);
+    else if (choix === 'supprimer') supprimerPlanListe(planId);
     else if (choix === 'controler') {
       // Contrôle avec les points levés (0.309.0) : celui de la page Plans (barre sur le plan de l'appli).
       fermer({ sansRetour: true });
       controlerPlan?.(planId);
     }
+  }
+
+  /**
+   * 0.444.0 (n° 120) : supprimer un plan calé de la liste et du projet, après confirmation. Une ligne = un plan avec
+   * tous ses indices (les anciens, gardés cachés, partent aussi).
+   */
+  async function supprimerPlanListe(planId) {
+    const plan = projet.plansDxf.find((p) => p.id === planId);
+    if (!plan) return;
+    const ids = new Set(indicesDuGroupe(projet.plansDxf, plan).map((p) => p.id));
+    ids.add(planId);
+    const ok = await demanderChoix({
+      titre: 'Supprimer le plan ?',
+      texte: ids.size === 1 ? `« ${plan.nom} » sera retiré du projet.`
+        : `« ${plan.nom} » et ${ids.size === 2 ? 'son ancien indice' : `ses ${ids.size - 1} anciens indices`} seront retirés du projet.`,
+      boutons: [{ cle: 'non', texte: 'Garder', principal: true }, { cle: 'oui', texte: 'Supprimer', classe: 'bouton-danger' }],
+    });
+    if (ok !== 'oui') return;
+    if (!modifier(() => { projet.plansDxf = projet.plansDxf.filter((p) => !ids.has(p.id)); })) return;
+    message(`Plan « ${plan.nom} » supprimé.`, 4000);
+    dessiner();
   }
 
   /**
