@@ -133,3 +133,32 @@ test('Tablette Windows : point choisi, le plan reste en grand, coordonnées dans
   await expect(page.locator('#leve-direct [data-champ="nom-implantation"]')).toBeVisible();
   expect(erreurs).toEqual([]);
 });
+
+// 0.446.0 (n° 90, retour du 07.12) : accroche « Manuel » sur le plan agrandi : ses réglages dans une petite fenêtre lisible.
+test('Tablette Windows : accroche Manuel, réglages dans une petite fenêtre', async ({ page }) => {
+  test.setTimeout(60_000);
+  const erreurs = await ouvrirTopo(page, { appli: 'tablette-windows', mode: 'intermediaire' });
+  const { plan } = lirePlanDxf(DXF, 'Plan rue');
+  const projet = creerProjet('Rue');
+  projet.plansDxf = [{ id: 'p1', importeLe: '2026-12-04T10:00:00Z', ...plan, couleur: null, dejaCale: true }];
+  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'rue.topo.json', mimeType: 'application/json', buffer: Buffer.from(ecrireFichierProjet(projet)) });
+  await page.locator('.tuile-appli[data-appli="implanter"]').click();
+  await expect(page.locator('.invite-selection-plan')).toBeVisible();
+  await page.locator('.barre-accroche [data-action="choisirAccroche"][data-valeur="manuel"]').click();
+  const fenetre = page.locator('.barre-accroche-manuel');
+  await expect(fenetre).toBeVisible();
+  // Tous les boutons entiers dans la fenêtre (rien de coupé).
+  const f = await fenetre.boundingBox();
+  for (const b of await fenetre.locator('button').all()) {
+    const r = await b.boundingBox();
+    expect(r.x).toBeGreaterThanOrEqual(f.x - 1);
+    expect(r.x + r.width).toBeLessThanOrEqual(f.x + f.width + 1);
+  }
+  await expect(fenetre.locator('[data-valeur="droite"]')).toBeVisible();
+  if (process.env.IMAGES) await page.screenshot({ path: 'tests-ecran/tmp/plan-agrandi-manuel.png' });
+  // Retour aux accroches : la bande revient.
+  await fenetre.locator('.bouton-retour-grand').click();
+  await expect(page.locator('.barre-accroche [data-valeur="manuel"]')).toBeVisible();
+  expect(erreurs).toEqual([]);
+});

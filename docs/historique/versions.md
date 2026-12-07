@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.446.0 — Topo Tablette Windows / Topo Bureau : accroche Manuel dans une petite fenêtre (n° 90)
+
+- Retour du 07.12 (captures) : avec le plan agrandi d'Implanter, les réglages de l'accroche « Manuel » (flèches, zoom, retour « Accroches ») étaient coupés dans la bande étroite : « il faut ouvrir un popup quand on se sert de l'accroche manuel ».
+- Maintenant : une petite fenêtre flottante (bord orange) en haut à gauche du plan, sous la barre Fond / Plan…, avec « ‹ Accroches », les 4 flèches et Zoom ×2 / ×4 / ×8, tout lisible.
+- Les mêmes captures montraient le plan agrandi par-dessus la page Applications : déjà corrigé en 0.445.0.
+- Code : `style.css` (`.barre-accroche-manuel` dans le plan agrandi). Essai d'écran `plan-agrandi-windows.ecran.js` (4e essai).
+
 ## 0.445.0 — Topo Tablette Windows / Topo Bureau : Implanter, le plan reste en grand après le choix (n° 90)
 
 - Retours du 07.12 : « quand j'ai cliqué un point, ne pas revenir à l'affichage 50/50, mettre les coordonnées dans le gros bouton Implanter, pareil ligne » (maquettes validées) et « quand je démarre l'appli, il met le plan en grand et le menu tout petit à gauche alors que je n'en veux qu'en Implanter ».
