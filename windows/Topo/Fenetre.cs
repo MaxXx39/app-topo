@@ -680,8 +680,9 @@ namespace Topo
             string[] choisis;
             using (var fenetre = new OpenFileDialog())
             {
-                fenetre.Title = "Plan DWG ou DXF (et ses xrefs : Ctrl + clic)";
-                fenetre.Filter = "Plans DWG / DXF|*.dwg;*.dxf|Tous les fichiers|*.*";
+                // 0.447.0 (n° 126) : un PDF aussi (Calage de plans : un seul bouton pour le plan reçu).
+                fenetre.Title = "Plan PDF, DWG ou DXF (et ses xrefs : Ctrl + clic)";
+                fenetre.Filter = "Plans PDF / DWG / DXF|*.pdf;*.dwg;*.dxf|Tous les fichiers|*.*";
                 fenetre.Multiselect = true;
                 string dernier = reglages.Texte("dossier_plans");
                 if (!string.IsNullOrEmpty(dernier) && Directory.Exists(dernier)) fenetre.InitialDirectory = dernier;
@@ -692,6 +693,33 @@ namespace Topo
                 }
                 choisis = fenetre.FileNames;
                 reglages.Ecrire("dossier_plans", Path.GetDirectoryName(choisis[0]));
+            }
+            // Un PDF : pas de conversion, le fichier est servi tel quel (lu par l'appli web).
+            string pdf = Array.Find(choisis, c => string.Equals(Path.GetExtension(c), ".pdf", StringComparison.OrdinalIgnoreCase));
+            if (pdf != null)
+            {
+                var reponsePdf = new Dictionary<string, object>();
+                try
+                {
+                    string nomPdf = Path.GetFileName(pdf);
+                    lock (conversions)
+                    {
+                        conversions.Clear();
+                        conversions[numero + "/" + nomPdf] = File.ReadAllBytes(pdf);
+                    }
+                    reponsePdf["fichiers"] = new List<object> { new Dictionary<string, object> {
+                        { "nom", nomPdf },
+                        { "adresse", ServeurAppli.ADRESSE_ACCUEIL + DOSSIER_CONVERSIONS + numero + "/" + Uri.EscapeDataString(nomPdf) },
+                        { "xrefTrouve", false },
+                    } };
+                }
+                catch (Exception erreur)
+                {
+                    reponsePdf.Clear();
+                    reponsePdf["erreur"] = "PDF illisible : " + erreur.Message;
+                }
+                Executer("window.recevoirConversionDwg && window.recevoirConversionDwg(" + numero + "," + Json.Ecrire(reponsePdf) + ")");
+                return;
             }
             Message("Conversion du plan en DXF…");
             string oda = ConversionDwg.TrouverOda(reglages.Texte("oda_chemin"), new[] {

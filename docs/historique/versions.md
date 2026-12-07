@@ -2,6 +2,16 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.447.0 — Calage de plans réorganisé (n° 126) ; Import › Plan PDF passe par le Calage (n° 125)
+
+- Demandes du 07.12 : « un seul + Caler un nouveau ; enlever le choix d'un plan déjà dans le projet (il est forcément calé) ; ne pas demander PDF ou DXF/DWG, traiter selon la nature du fichier ; choisir la référence à l'étape d'après » ; « Importer PDF en traits : passer par Calage ».
+- Liste : seulement « ＋ Caler un nouveau plan » (plus « Importer un plan déjà calé »).
+- 1 Le plan : un seul bouton « Choisir le plan : PDF, DWG ou DXF (et ses xrefs)… » (sans Topo Bureau : PDF ou DXF) ; plus de « Un plan déjà dans le projet ». Plan déjà en MN95 : « ✓ Ce plan est déjà en MN95 » + « Ranger tel quel (déjà calé) → » (puis Nettoyer) ; sinon « Référence → ».
+- Nouvelle étape « 2 Référence » (version complète) : choix de la référence et « ＋ Ajouter une référence » ; puis 3 Caler, 4 Nettoyer, 5 Terminé. Version simple (Intermédiaire) et nouvel indice : inchangés.
+- Projet › Import (Topo Web, Topo Bureau, Topo Tablette Windows) : un seul bouton « Plan PDF / DXF (/ DWG) » qui ouvre le Calage (« nouveau plan »). Topo Android : inchangé.
+- Topo Bureau : la fenêtre Windows de choix accepte aussi un PDF (servi tel quel, sans ODA) — `Fenetre.cs`.
+- Mode : même mode que le Calage de plans. Essais d'écran `calage-un-bouton.ecran.js` (2), `zone-calage.ecran.js` adapté.
+
 ## 0.446.0 — Topo Tablette Windows / Topo Bureau : accroche Manuel dans une petite fenêtre (n° 90)
 
 - Retour du 07.12 (captures) : avec le plan agrandi d'Implanter, les réglages de l'accroche « Manuel » (flèches, zoom, retour « Accroches ») étaient coupés dans la bande étroite : « il faut ouvrir un popup quand on se sert de l'accroche manuel ».

@@ -272,7 +272,7 @@ export function creerEcranImport(conteneur, contenu, actions) {
     else if (action === 'recaler-plan') actions.recalerPlanDxf(id);
     else if (action === 'annuler-recalage') actions.annulerRecalagePlan(id);
     else if (action === 'controler-plan') actions.controlerPlanDxf(id);
-    else if (action === 'importer-plan-cale') actions.importerPlanCale(); // 0.309.0 : écran du Calage de plans
+    else if (action === 'importer-plan-cale') actions.importerPlanCale(); // 0.309.0 : écran du Calage de plans ; 0.447.0 (n° 125) : PDF aussi
     else if (action === 'tous-calques') actions.montrerTousCalquesDxf(id, bouton.dataset.visible === 'oui');
   });
 
@@ -385,17 +385,17 @@ export function creerEcranImport(conteneur, contenu, actions) {
             </label>
             ${actions.importPlanCaleDisponible?.() ? `<button type="button" class="bouton-import" data-action="importer-plan-cale">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21 21 3M3 9l6-6M15 21l6-6M3 15h6v6" /></svg>
-              <span><strong>${actions.dwgDisponible?.() ? 'Plan DXF / DWG' : 'Plan DXF'}</strong><span class="aide">déjà calé, nettoyage</span></span>
+              <span><strong>${actions.dwgDisponible?.() ? 'Plan PDF / DXF / DWG' : 'Plan PDF / DXF'}</strong><span class="aide">calage, nettoyage</span></span>
             </button>` : `<label class="bouton-import">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21 21 3M3 9l6-6M15 21l6-6M3 15h6v6" /></svg>
               <span><strong>Plan DXF</strong><span class="aide">fond de plan</span></span>
               <input type="file" data-champ="fichier-plan" accept=".dxf,application/dxf" hidden />
-            </label>`}
+            </label>
             <label class="bouton-import">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" /><path d="M14 2v6h6" /><path d="M9 17l3-5 3 3" /></svg>
               <span><strong>Plan PDF</strong><span class="aide">PDF en traits</span></span>
               <input type="file" data-champ="fichier-plan-pdf" accept=".pdf,application/pdf" hidden />
-            </label>
+            </label>`}
             <label class="bouton-import">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 7v10l-9 5-9-5V7z" /><path d="M3 7l9 5 9-5M12 12v10" /></svg>
               <span><strong>Maquette IFC</strong><span class="aide">bâtiment en 3D</span></span>

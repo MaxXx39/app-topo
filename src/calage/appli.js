@@ -25,7 +25,7 @@ import { differencesPlans, sousPlan } from '../topo/differences-plan.js';
 import { archiver, restaurer } from '../projet/archives.js';
 import { calculerAuto } from './calcul-auto.js';
 import { recetteDeDepart, nettoyerPlan, compterParCalque, calqueSousLePoint, TYPES_RETIRABLES, CHOIX_HACHURES, planVisible, planDesEnleves, objetSousLePoint, objetsDansZone, objetsEnleves, libelleObjet, exploserTextes } from '../topo/nettoyage-plan.js';
-import { planRecuDuProjet, plansDeReference, plansCales, indicesDuGroupe, etiquettes, planCale, planReference, planDesPoints, planEnMn95, REF_POINTS, resultatDejaCale, estDejaCale, referencesPourVerifier } from './plans.js';
+import { plansDeReference, plansCales, indicesDuGroupe, etiquettes, planCale, planReference, planDesPoints, planEnMn95, REF_POINTS, resultatDejaCale, estDejaCale, referencesPourVerifier } from './plans.js';
 import { resumeControlePlan } from '../topo/controle-plan.js';
 import { creerVueCalage } from './vue-calage.js';
 import { poigneeDeZone, zoneAvecPoignee } from '../topo/zone-poignees.js';
@@ -163,7 +163,10 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
   function dessinerEtape() {
     vues.forEach((v) => v.detruire());
     vues = [];
-    const etapes = etat.dejaCale ? [['plan', '1 Le plan'], ['nettoyer', '2 Nettoyer'], ['fin', '3 Terminé']] : simple ? [['plan', '1 Le plan'], ['caler', '2 Caler'], ['fin', '3 Terminé']] : [['plan', '1 Le plan'], ['caler', '2 Caler'], ['nettoyer', '3 Nettoyer'], ['fin', '4 Terminé']];
+    const etapes = etat.dejaCale ? [['plan', '1 Le plan'], ['nettoyer', '2 Nettoyer'], ['fin', '3 Terminé']] : simple ? [['plan', '1 Le plan'], ['caler', '2 Caler'], ['fin', '3 Terminé']]
+      : etat.nouvelIndice ? [['plan', '1 Le plan'], ['caler', '2 Caler'], ['nettoyer', '3 Nettoyer'], ['fin', '4 Terminé']]
+        // 0.447.0 (n° 126) : la référence a son étape à part, après le plan reçu.
+        : [['plan', '1 Le plan'], ['reference', '2 Référence'], ['caler', '3 Caler'], ['nettoyer', '4 Nettoyer'], ['fin', '5 Terminé']];
     page.innerHTML = `
       <header class="entete-calage">
         <button type="button" class="retour-reglages" data-action="retour" aria-label="Retour aux applications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg></button>
@@ -173,7 +176,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
           ${etapes.map(([cle, titre]) => `<button type="button" data-aller="${cle}" class="${etape === cle ? 'actif' : ''}" ${accessible(cle) ? '' : 'disabled'}>${titre}</button>`).join('')}
         </nav>
       </header>
-      <main class="contenu-calage ${etape === 'caler' || etape === 'nettoyer' || etape === 'comparer' ? 'en-calage' : ''}">${{ liste: htmlListe, plan: htmlPlan, caler: htmlCaler, nettoyer: htmlNettoyer, fin: htmlFin, comparer: htmlComparer }[etape]()}</main>
+      <main class="contenu-calage ${etape === 'caler' || etape === 'nettoyer' || etape === 'comparer' ? 'en-calage' : ''}">${{ liste: htmlListe, plan: htmlPlan, reference: htmlReference, caler: htmlCaler, nettoyer: htmlNettoyer, fin: htmlFin, comparer: htmlComparer }[etape]()}</main>
       ${etat.occupe ? `<div class="chargement-calage" role="status"><div class="rond-chargement"></div><p>${echapper(etat.occupe)}</p><button type="button" class="lien-calage" data-action="masquer-chargement">Ça dure trop : masquer</button></div>` : ''}`;
     if (etape === 'caler') monterVues();
     if (etape === 'nettoyer') monterNettoyer();
@@ -184,6 +187,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     if (etat.modeReference) return cle === 'nettoyer';
     if (etat.verif) return cle === 'caler';
     if (cle === 'plan') return etat.enregistre === null;
+    if (cle === 'reference') return Boolean(etat.lu) && !etat.dejaCale && !simple && !etat.nouvelIndice && etat.enregistre === null;
     if (cle === 'caler') return Boolean(etat.lu && reference()) && etat.enregistre === null;
     if (cle === 'nettoyer' && etat.dejaCale) return Boolean(etat.lu) && etat.enregistre === null;
     if (cle === 'nettoyer') return Boolean(etat.resultat && etat.resultat.verdict !== 'faux') && etat.enregistre === null;
@@ -231,7 +235,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     const tableRefs = refs.length ? `<h3 class="titre-section-calage">Références (${refs.length})</h3><div class="cadre-tableau-calage"><table class="tableau-calage">
         <thead><tr><th>Référence</th><th>Repère</th><th>Dossier</th><th>Ajoutée le</th><th></th></tr></thead><tbody>${lignesRefs}</tbody></table></div>` : '';
     return `
-      <div class="barre-calage"><button type="button" class="bouton" data-action="nouveau">＋ Caler un nouveau plan</button>${simple ? '' : '<button type="button" class="bouton-secondaire" data-action="deja-cale">＋ Importer un plan déjà calé (DXF / DWG)</button>'}</div>
+      <div class="barre-calage"><button type="button" class="bouton" data-action="nouveau">＋ Caler un nouveau plan</button></div>
       ${cales.length ? `<div class="cadre-tableau-calage"><table class="tableau-calage">
         <thead><tr><th>Plan</th><th>Référence</th><th>Échelle</th><th>Rotation</th><th>Vérification</th><th>Indice</th><th>Calé le</th><th></th></tr></thead>
         <tbody>${lignes}</tbody></table></div>` : '<p class="vide">Aucun plan calé dans ce projet.</p>'}
@@ -272,7 +276,6 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
   }
 
   function htmlPlan() {
-    const refs = plansDeReference(projet.plansDxf);
     const lu = etat.lu;
     const ni = etat.nouvelIndice;
     let resume = '';
@@ -289,17 +292,13 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         ${etat.lecturePdf ? `<p class="aide-calage">PDF, page ${etat.lecturePdf.page}, lu ${etat.lecturePdf.mode === 'traits' ? 'en traits' : 'en image'} (taille de la feuille : le calage trouve l'échelle).</p>${etat.lecturePdf.avertissements.map((a) => `<p class="aide-calage">⚠ ${echapper(a)}</p>`).join('')}` : ''}
         ${etat.dejaCale ? (estEnMn95(b) ? '<p class="note-calage ok">✓ En MN95 : importé tel quel, sans calage.</p>'
     : '<p class="note-calage alerte">⚠ Ce plan n\'est PAS en MN95 (coordonnées locales ou autres unités) : il faut le caler sur une référence. <button type="button" class="bouton-secondaire petit" data-action="vers-calage">Le caler sur une référence →</button></p>')
-    : estEnMn95(b) && !ni ? '<p class="note-calage ok">✓ Ce plan semble déjà en MN95 : le caler n\'est peut-être pas utile. <button type="button" class="bouton-secondaire petit" data-action="passer-deja-cale">L\'importer déjà calé →</button></p>' : ''}`;
+    : estEnMn95(b) && !ni ? '<div class="note-calage ok choix-mn95"><p>✓ Ce plan est déjà en MN95 : pas besoin de le caler.</p><div class="barre-calage"><button type="button" class="bouton" data-action="passer-deja-cale">Ranger tel quel (déjà calé) →</button></div><p class="aide-calage">Sinon : « Référence → » en bas pour le caler quand même.</p></div>' : ''}`;
     }
-    // Tablette (0.285.0) : le plan reçu est un plan DXF déjà dans le projet, ou un fichier DXF choisi sur la tablette.
-    // 0.385.0 : aussi en version complète (recaler un plan déjà importé), et un plan PDF du projet.
-    const plansRecus = !etat.dejaCale && !etat.nouvelIndice ? projet.plansDxf.filter((p) => !p.ifc && !p.calage && p.contenu && (p.contenu.traits?.length || p.contenu.cercles?.length || p.contenu.points?.length || p.contenu.image)) : [];
-    const choixProjet = plansRecus.length ? `<label class="champ-calage"><span>Un plan déjà dans le projet</span><select data-champ="plan-projet"><option value="">— choisir —</option>${plansRecus.map((p) => `<option value="${echapper(p.id)}" ${p.nom === etat.fichier ? 'selected' : ''}>${echapper(p.nom)}</option>`).join('')}</select></label><span class="aide-calage">ou un fichier :</span>` : '';
-    // 0.298.0 : un PDF aussi (vectoriel = traits accrochables, scanné = image).
-    const boutonPdf = '<label class="bouton-secondaire bouton-fichier">Choisir un PDF…<input type="file" accept=".pdf,application/pdf" data-action="fichier" hidden></label>';
+    // 0.447.0 (n° 126) : un seul bouton pour le fichier reçu (PDF, DXF ou DWG sur Topo Bureau), reconnu tout seul ;
+    // plus de choix d'un plan déjà dans le projet (un plan du projet est déjà calé). PDF : vectoriel = traits, scanné = image.
     const choix = `<div class="barre-calage">${peutConvertirDwg()
-      ? '<button type="button" class="bouton-secondaire bouton-fichier" data-action="choisir-dwg">Choisir le plan DWG / DXF (et ses xrefs)…</button>'
-      : '<label class="bouton-secondaire bouton-fichier">Choisir le DXF (et ses xrefs)…<input type="file" accept=".dxf" multiple data-action="fichier" hidden></label>'}${etat.dejaCale ? '' : boutonPdf}</div>`;
+      ? '<button type="button" class="bouton-secondaire bouton-fichier" data-action="choisir-dwg">Choisir le plan : PDF, DWG ou DXF (et ses xrefs)…</button>'
+      : '<label class="bouton-secondaire bouton-fichier">Choisir le plan : PDF ou DXF (et ses xrefs)…<input type="file" accept=".dxf,.pdf,application/pdf" multiple data-action="fichier" hidden></label>'}</div>`;
     const controle = ni?.controle;
     let piedIndice = '';
     if (ni && lu && controle?.enCours) piedIndice = '<button type="button" class="bouton" aria-disabled="true" disabled>Contrôle en cours…</button>';
@@ -314,7 +313,6 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         <p class="aide-calage">Indice actuel : ${echapper(ni.ancien.calage.indice || '—')} · ${echapper(ni.ancien.calage.fichier ?? '')} · calé le ${dateCourte(ni.ancien.calage.le)}</p></section>` : ''}
       <section class="carte-calage">
         <h3>Plan reçu</h3>
-        ${choixProjet}
         ${choix}
         ${etat.lecture ? `<p class="aide-calage">${echapper(etat.lecture)}</p>` : ''}
         ${resume}
@@ -325,7 +323,18 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
           ${ni ? '' : `<label class="champ-calage"><span>Dossier du projet</span><select data-champ="dossier"><option value="">Sans dossier</option>${dossiers().map((d) => `<option value="${echapper(d)}" ${d === etat.dossier ? 'selected' : ''}>${echapper(d)}</option>`).join('')}</select></label>`}
         </div>` : ''}
       </section>
-      ${ni || simple || etat.dejaCale ? '' : `<section class="carte-calage">
+      ${simple ? `<section class="carte-calage"><h3>Caler sur les points du projet${prendreGnss ? ' ou avec la canne GNSS' : ''}</h3><p class="aide-calage">${points().length} point(s) dans le projet (levés, à implanter, contrôle).${prendreGnss ? ' Canne : à l\'étape Caler, touchez un point du plan reçu, mettez-vous dessus, puis « Prendre au GNSS ».' : points().length < 2 ? ' ⚠ Il en faut au moins 2 : levez d\'abord des points sur place.' : ''}</p></section>` : ''}
+      <div class="pied-calage"><button type="button" class="bouton-secondaire" data-aller="liste">← Plans calés</button>${ni || etat.dejaCale ? piedIndice
+    : simple ? `<button type="button" class="bouton" data-aller="caler" ${accessible('caler') ? '' : 'aria-disabled="true"'}>Caler →</button>`
+      : `<button type="button" class="bouton" data-aller="reference" ${accessible('reference') ? '' : 'aria-disabled="true"'}>Référence →</button>`}</div>`;
+  }
+
+  /** 0.447.0 (n° 126) : étape « 2 Référence » (version complète) : la base sur laquelle caler le plan reçu. */
+  function htmlReference() {
+    const refs = plansDeReference(projet.plansDxf);
+    return `
+      <section class="carte-calage"><h3>Plan reçu</h3><p class="aide-calage"><strong>${echapper(etat.fichier ?? '')}</strong></p></section>
+      ${`<section class="carte-calage">
         <h3>Référence : un plan du projet (MN95 ou local) ou des points du projet</h3>
         ${true ? `<select data-champ="reference"><option value="">— choisir —</option><option value="${REF_POINTS}" ${REF_POINTS === etat.referenceId ? 'selected' : ''} ${points().length || prendreGnss ? '' : 'disabled'}>Points du projet${prendreGnss ? ' ou canne GNSS' : ''} (${points().length ? `${points().length} points : levés, à implanter, contrôle` : 'aucun point dans le projet'})</option>${refs.map((p) => `<option value="${echapper(p.id)}" ${p.id === etat.referenceId ? 'selected' : ''}>${echapper(p.nom)}${planEnMn95(p) ? '' : ' (local)'}</option>`).join('')}</select>`
           : '<p class="note-calage alerte">⚠ Aucun plan ni point dans ce projet : ajoutez une référence ci-dessous ou levez des points.</p>'}
@@ -334,8 +343,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     ? '<button type="button" class="bouton-secondaire bouton-fichier" data-action="choisir-dwg-ref">＋ Ajouter une référence (DWG / DXF)…</button>'
     : '<label class="bouton-secondaire bouton-fichier">＋ Ajouter une référence (DXF)…<input type="file" accept=".dxf" multiple data-action="fichier-ref" hidden></label>'}
       </section>`}
-      ${simple ? `<section class="carte-calage"><h3>Caler sur les points du projet${prendreGnss ? ' ou avec la canne GNSS' : ''}</h3><p class="aide-calage">${points().length} point(s) dans le projet (levés, à implanter, contrôle).${prendreGnss ? ' Canne : à l\'étape Caler, touchez un point du plan reçu, mettez-vous dessus, puis « Prendre au GNSS ».' : points().length < 2 ? ' ⚠ Il en faut au moins 2 : levez d\'abord des points sur place.' : ''}</p></section>` : ''}
-      <div class="pied-calage"><button type="button" class="bouton-secondaire" data-aller="liste">← Plans calés</button>${ni || etat.dejaCale ? piedIndice : `<button type="button" class="bouton" data-aller="caler" ${accessible('caler') ? '' : 'aria-disabled="true"'}>Caler →</button>`}</div>`;
+      <div class="pied-calage"><button type="button" class="bouton-secondaire" data-aller="plan">← Le plan</button><button type="button" class="bouton" data-aller="caler" ${accessible('caler') ? '' : 'aria-disabled="true"'}>Caler →</button></div>`;
   }
 
   function htmlCaler() {
@@ -1304,7 +1312,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     reserve = null;
     etat.modeReference = false;
     if (nouvelleReference) Object.assign(etat, { referenceId: idNouvelle, elements: [], enCours: null, resultat: null, recette: null, auto: null });
-    etape = 'plan';
+    etape = simple ? 'plan' : 'reference';
   }
 
   /** Plan reçu, textes multi-lignes explosés si la recette le demande (0.307.0). */
@@ -1369,7 +1377,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         ni.controle.message += ` Calage automatique : confiance ${r.niveau}, ${Math.round(partApres * 100)} % des repères après correction : pas assez sûr.`;
       }
     }
-    if (etape === 'plan') dessiner();
+    if (etape === 'plan' || etape === 'reference') dessiner();
   }
 
   /** Calage automatique du plan reçu sur la référence et les plans déjà calés du projet. */
@@ -1939,17 +1947,6 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       Promise.all([...t.files].map(async (f) => ({ nom: f.name, octets: new Uint8Array(await f.arrayBuffer()) }))).then(lireFichiers);
     } else if (t.dataset.action === 'fichier-ref' && t.files?.length) {
       Promise.all([...t.files].map(async (f) => ({ nom: f.name, octets: new Uint8Array(await f.arrayBuffer()) }))).then((f) => lireFichiers(f, { reference: true }));
-    } else if (t.dataset.champ === 'plan-projet') {
-      const choisi = projet.plansDxf.find((p) => p.id === t.value);
-      if (!choisi) return;
-      const recu = planRecuDuProjet(choisi);
-      if (!recu.bornes) {
-        message(`« ${choisi.nom} » n'a rien de dessiné : il ne peut pas être calé.`, 6000);
-        return;
-      }
-      Object.assign(etat, { lu: recu, fichier: choisi.nom, nom: `${choisi.nom} (calé)`, lecture: '', elements: [], enCours: null, resultat: null, erreur: '', recette: null, avant: [], selection: [] });
-      if (simple || !etat.referenceId) etat.referenceId = REF_POINTS;
-      dessiner();
     } else if (t.dataset.champ === 'indice') etat.indice = t.value;
     else if (t.dataset.champ === 'dossier') etat.dossier = t.value;
     else if (t.dataset.champ === 'base') {
@@ -2019,6 +2016,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
 
   // 0.309.0 : ouverte par Importer › Plan DXF : directement l'import d'un plan déjà calé.
   if (depart === 'deja-cale' && !simple) commencerDejaCale();
+  else if (depart === 'nouveau') nouveau(); // 0.447.0 (n° 125) : depuis Projet › Import
   else dessiner();
   return { fermer };
 }

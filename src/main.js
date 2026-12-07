@@ -2891,7 +2891,8 @@ const ecranImport = creerEcranImport(document.querySelector('#importer'), docume
   // (DXF / DWG par ODA, nettoyage, indices, contrôles) ; les tablettes Android gardent l'import simple ci-dessous.
   importPlanCaleDisponible: () => !(estDansAppliAndroid() && !estDansAppliBureau() && !estDansAppliWindows()),
   dwgDisponible: () => peutConvertirDwg(),
-  importerPlanCale: () => ouvrirCalage({ depart: 'deja-cale' }),
+  // 0.447.0 (n° 125, 126) : PDF, DXF ou DWG : Calage de plans, « nouveau plan » (un plan déjà en MN95 est reconnu).
+  importerPlanCale: () => ouvrirCalage({ depart: 'nouveau' }),
   importerPlanDxf: async (fichier) => {
     afficherMessage(`Lecture du plan « ${fichier.name} »…`, null);
     // On laisse le message s'afficher avant la lecture (quelques secondes pour un gros plan).
