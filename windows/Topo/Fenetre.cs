@@ -55,6 +55,10 @@ namespace Topo
             drive = new Drive(reglages, google.Length > 0 ? google[0] : "", google.Length > 1 ? google[1] : "");
             boutons = new BoutonsTablette(reglages, action => { try { if (!IsDisposed && IsHandleCreated) BeginInvoke(action); } catch (Exception) { /* fenêtre fermée */ } });
             boutons.QuandChange = json => Executer("window.__topoWindows&&window.__topoWindows.boutons&&window.__topoWindows.boutons(" + json + ")");
+            // 0.448.0 (n° 122) : bouton appris pour « Enreg. » : comme Vol − sur Topo Android, seulement quand la page l'attend et
+            // que Topo est devant (sinon le bouton reste normal, ex. Entrée dans un autre programme).
+            boutons.PeutEnregistrer = () => toucheEnregAttendue && Form.ActiveForm == this;
+            boutons.QuandEnreg = () => Executer("window.toucheVolumeBas&&window.toucheVolumeBas()");
 
             Text = Edition.Nom + " " + Version();
             Icon = Ressources.Icone();
@@ -395,6 +399,7 @@ namespace Topo
                     case "montrerClavier": Clavier(true); break;
                     case "cacherClavier": Clavier(false); break;
                     case "apprendreBouton": boutons.Apprendre(Texte(args, 0)); break;
+                    case "activerToucheVolume": toucheEnregAttendue = args.Count > 0 && args[0] is bool && (bool)args[0]; break;
                 }
             }
             catch (Exception erreur)
@@ -403,6 +408,7 @@ namespace Topo
             }
         }
 
+        bool toucheEnregAttendue; // la page attend la touche « Enreg. » (bouton appris de la tablette)
         bool erreurClavierDite;
 
         // Clavier tactile (0.256.4) : sorti quand un champ de texte est touché du doigt, rangé quand plus aucun champ n'a la main.

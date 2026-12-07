@@ -14,7 +14,7 @@
     pointRecuLe: 0,
     reglages: { 1: depart.reglages1 || '{}', 2: depart.reglages2 || '{}' },
     journal: '',
-    // 0.266.0 : boutons + / − de la tablette (codes appris, apprentissage en cours, erreur), voir BoutonsTablette.cs.
+    // 0.266.0 : boutons de la tablette (0.448.0 : liste des boutons appris et leur action, apprentissage en cours, erreur), voir BoutonsTablette.cs.
     boutons: depart.boutons ? JSON.stringify(depart.boutons) : '{}',
   };
 
@@ -160,7 +160,8 @@
       arreterCorrections2: function () { retoucherReglages(2, { actives: false }); envoyer('arreterCorrections2'); },
       choisirModeCorrections2: function (mode) { envoyer('choisirModeCorrections2', mode); },
 
-      activerToucheVolume: function () { /* pas de touche « volume » sous Windows */ },
+      // 0.448.0 (n° 122) : un bouton de la tablette appris pour « Enreg. » fait comme Vol − sur Topo Android.
+      activerToucheVolume: function (actif) { envoyer('activerToucheVolume', Boolean(actif)); },
       // Propre à Windows (0.266.0) : boutons + / − de la tablette → changer de programme. quoi : 'plus', 'moins', 'oublier', 'annuler'.
       apprendreBouton: function (quoi) { envoyer('apprendreBouton', quoi); },
       lireBoutonsTablette: function () { return copie.boutons; },

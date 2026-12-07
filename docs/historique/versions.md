@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.448.0 — Boutons de la tablette Windows : n'importe quel bouton, action au choix (n° 122)
+
+- Demande du 07.12 (réponse « Oui, expert ») : remplacer « Apprendre + / Apprendre − » par un seul « Apprendre un bouton de la tablette » qui retient n'importe quel bouton pour une action au choix (Entrée = Enreg., etc.).
+- Réglages (Topo Tablette Windows, Expert) : « Boutons de la tablette » = liste des boutons appris (nom de la touche, action modifiable, ✕ pour l'oublier) + choix de l'action et « ＋ Apprendre un bouton ».
+- Actions : « Enreg. (point) » (comme Vol − de Topo Android : prendre le point en Lever, enregistrer l'implantation / le contrôle, point GNSS de Mesure rapide ; seulement quand Topo est devant et que la page attend la touche, sinon le bouton reste normal, ex. Entrée), « Programme suivant » (Alt+Tab), « Programme précédent » (Alt+Maj+Tab).
+- C# `BoutonsTablette.cs` : liste code → action (réglage `boutons_tablette`, les anciens boutons + / − sont repris) ; `Fenetre.cs` : `activerToucheVolume` reçu de la page, `window.toucheVolumeBas()` appelé. Pont : `ACTIONS_BOUTON_TABLETTE`, `nomToucheWindows`.
+- Jamais essayé sur la vraie tablette (pas de Windows ici).
+
 ## 0.447.0 — Calage de plans réorganisé (n° 126) ; Import › Plan PDF passe par le Calage (n° 125)
 
 - Demandes du 07.12 : « un seul + Caler un nouveau ; enlever le choix d'un plan déjà dans le projet (il est forcément calé) ; ne pas demander PDF ou DXF/DWG, traiter selon la nature du fichier ; choisir la référence à l'étape d'après » ; « Importer PDF en traits : passer par Calage ».

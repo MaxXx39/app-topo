@@ -9427,6 +9427,38 @@ body[data-onglet='terrain'][data-mode-terrain='lever'] .panneau[data-onglet='ter
   min-height: 44px;
 }
 
+/* Boutons de la tablette Windows (0.448.0, n° 122) : un bouton appris par ligne (nom, action, ✕), puis « ＋ Apprendre un bouton ». */
+.boutons-tablette-reglages {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.liste-boutons-tablette {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ligne-bouton-tablette {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ligne-bouton-tablette select {
+  flex: 1;
+  min-height: 40px;
+}
+.ligne-bouton-tablette .nom-bouton-tablette {
+  flex: 1;
+  font-weight: 600;
+}
+.ligne-bouton-tablette .bouton-secondaire {
+  min-height: 40px;
+}
+.apprend-bouton-tablette {
+  color: var(--accent, #b36b00);
+  font-weight: 600;
+}
+
 /* --- Projet (0.114.0) : « + Nouveau projet » et « Ouvrir projet » plus discrets ; en Base, « Ouvrir projet » prend toute la largeur --- */
 .actions-projets .bouton-projet {
   min-height: 44px;
