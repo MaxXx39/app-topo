@@ -16311,9 +16311,16 @@ body.theme-sombre .ligne-suivie-surface.choisie { background: #431407; color: #f
   box-shadow: 0 -8px 24px rgba(16, 24, 20, 0.25);
 }
 .fenetre-coupe.en-bas .barre-coupe { cursor: default; }
-.fenetre-coupe.en-bas .vues-coupes { padding-bottom: calc(var(--hauteur-onglets) + 16px); }
-.fenetre-coupe.en-bas:not(.plein-ecran) .panneau-coupe { padding-bottom: calc(var(--hauteur-onglets) + 16px); }
 .poignee-hauteur-coupe { flex: none; display: grid; place-items: center; height: 18px; background: var(--sombre); cursor: ns-resize; touch-action: none; }
 .poignee-hauteur-coupe span { width: 48px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.6); }
 .barre-coupe .bouton-en-bas { padding: 0 10px; font-weight: 700; }
 .barre-coupe .bouton-en-bas[aria-pressed="true"] { background: var(--ambre); color: var(--sombre); }
+
+/* 0.439.0 (n° 112) : croix sur la coupe (pas la main), repères d'accroche, zoom à la molette */
+.bloc-coupe svg.dessin-coupe { cursor: crosshair; }
+.dessin-coupe .trait-curseur.horizontal { stroke-dasharray: 0.6 0.6; opacity: 0.7; }
+.dessin-coupe .accroche-curseur { vector-effect: non-scaling-stroke; stroke-width: 2px; }
+.dessin-coupe .accroche-curseur.ligne { stroke: #2563eb; }
+.dessin-coupe .trait-curseur { vector-effect: non-scaling-stroke; stroke-width: 1px; }
+.tout-voir-coupe { margin: 0 0 2px; font-weight: 700; }
+.tout-voir-coupe[hidden] { display: none; }

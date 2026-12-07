@@ -9598,6 +9598,9 @@ fenetreCoupes = creerFenetreCoupes({
   quandChange: () => modifie(),
   ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.404.0 : la fenêtre Exporter commune
   // 0.438.0 (n° 112) : endroit du curseur de la coupe montré sur le plan (celui de la page ouverte, Plateformes…).
+  // 0.439.0 : la fenêtre « En bas » se pose sur le bas du plan visible (celui de la page ouverte, sinon le plan principal).
+  zonePlan: () => [...(contexteOutils?.parent ?? document).querySelectorAll('.plan-cadre'), document.querySelector('#plan .plan-cadre')]
+    .find((e) => e && e.getBoundingClientRect().height > 0) ?? null,
   cadrerPlan: (coins, cachee) => (contexteOutils ? contexteOutils.cadrerAuDessus?.(coins, cachee) : plan.cadrerAuDessus(coins, cachee)),
   montrerSurPlan: (point) => (contexteOutils ? contexteOutils.montrerPointCoupe?.(point) : plan.montrerPointCoupe(point)),
 });

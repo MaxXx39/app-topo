@@ -2,6 +2,15 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.439.0 — Coupe : zoom à la molette, « En bas » sous le plan seulement, croix et repères d'accroche (n° 112, essai pas OK)
+
+- Retour d'essai de la 0.438.0 : « Pouvoir zoomer molette sur la coupe ; En bas la met sous l'appli totale, je veux que sous le plan ; pour cliquer la coupe : accroches objet et une croix plutôt que la main ».
+- **Zoom** : la molette de la souris sur le dessin d'une coupe zoome autour de la souris (jusqu'à ×20) ; coupe zoomée : tirer avec la souris (bouton gauche hors Mesurer, ou bouton du milieu) pour se déplacer ; « ⤢ Tout voir (zoom ×n) » sous le dessin, ou un double-clic, revient au dessin entier. Le zoom reste quand la coupe se redessine.
+- **« En bas »** : la fenêtre se pose sur le bas du plan seulement (sur PC, à droite de la page Projet, pas sous les applications ; dans une appli plein écran, sur son plan) ; elle suit la taille de la fenêtre ; la poignée règle la hauteur à partir du bas du plan.
+- **Croix et accroches** : sur la coupe, le pointeur est une croix (plus la main) ; le curseur a aussi un trait horizontal (croix) ; repère d'accroche montré avant de toucher, comme en DAO : carré = sommet, croix rouge = croisement de deux profils, rond bleu = sur un trait. Taille des repères constante au zoom.
+- Code : `zooms`, `zoomerMolette`, `tirerDessin`, `poserZoom`, `poserEnBas` (`coupes/fenetre.js`, nouvelle option `zonePlan`) ; `zonePlan` dans `main.js` (le `.plan-cadre` visible) ; `style.css` (fin) ; bulle `fenetreCoupe`.
+- Essai d'écran `coupe-curseur.ecran.js` : croix, carré d'accroche, curseur « crosshair », fenêtre posée sur le plan (Topo Android), molette + « Tout voir », nouveau cas Topo Bureau sur PC (fenêtre à droite, sous le plan seulement).
+
 ## 0.438.0 — Coupe : curseur, plan ↔ coupe, Mesurer accroché, fenêtre « En bas » (demande n° 112)
 
 - Fenêtre Coupe (Intermédiaire, comme la fenêtre Coupe ; toutes les applis) :
