@@ -39,6 +39,8 @@ import { creerVueChantier } from './vue.js';
 import { listeGenres, apercuZone, apercuLigne } from './apercu.js';
 import { chargerBibliothequeBase, entreesBibliotheque, filtrerEntrees, CATEGORIES_SYMBOLES, symbolesDuDxf, ajouterSymbolesProjet } from './bibliotheque.js';
 import { dessinerVignette, symboleDeLObjet, CADRES_TEXTE, cadreDuTexte } from './dessin.js';
+import { installerFenetreFlottante, fenetreEnPleinEcran } from '../outils/fenetre-flottante.js';
+import { lireStyleCote, reglerStyleCote, PLACES_COTE, CADRES_COTE } from '../topo/style-cote.js';
 import { geometrieCotation, lignesDuTexte, CATEGORIES_ZONE, STYLES_LIGNE, nouvelId, objetsVus } from '../topo/plan-chantier.js';
 import { webglDisponible } from '../vue3d/fenetre.js';
 import { SENS_DEVIATION, CLE_DEVIATION } from '../topo/panneau-deviation.js';
@@ -53,7 +55,8 @@ import { ouvrirGestionPhases } from './gestion-phases.js';
 import { ouvrirFenetrePhases } from './fenetre-phases.js';
 import { plansAvecCalques, gelIsolementChantier, reafficherCalquesChantier } from './gestion-calques.js';
 import { calqueSousLeDoigt } from '../topo/calque-sous-doigt.js';
-import { htmlPastilles, htmlMenuFond, htmlMenuPlan, htmlMenuPoints } from './pastilles.js';
+import { typeDePlan } from '../plan/types-plans.js';
+import { htmlPastilles, htmlMenuFond, htmlMenuPlan, htmlMenuPoints, cocherCasesPartielles } from './pastilles.js';
 import { autogrueDe, TONNES_MOBILES, FLECHE_MOBILE_MIN } from '../topo/grue-mobile.js';
 import { reglagesGrue, ficheGrue, hauteursDe as hauteursGrue, hauteurChoisie as hauteurGrue, tourDe as tourGrue, flecheDe as flecheGrue, porteeMax as porteeGrue, RAYON_MIN as RAYON_MIN_GRUE, COULEUR_TEXTE } from '../topo/grue-fiche.js';
 import { tousLesModeles, modeleDe, definirModelesPerso } from '../topo/grue-modele.js';
@@ -118,10 +121,30 @@ const dateCourte = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-CH') : '
 function listeChoix(libelle, attr, cle, options, valeur) {
   return `<label class="champ-calage"><span>${libelle}</span><select data-${attr}="${cle}">${options.map(([v, t]) => `<option value="${v}" ${valeur === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
 }
-const STYLES_COTE = [['dessus', 'Au-dessus, sans cadre'], ['dessus-cadre', 'Au-dessus, avec cadre'], ['sur', 'Sur la ligne'], ['coupee', 'Ligne coupée sous le texte']];
-const COTE_POS = [['dessus', 'Dessus de la ligne'], ['dessous', 'Dessous de la ligne']]; // 0.363.0 : valeur collée à la ligne, d'un côté ou de l'autre
 const FLECHES_COTE = [['fleche', 'Flèche'], ['point', 'Point'], ['tiret', 'Tiret oblique']];
 const ARRONDIS = [['peu', 'Peu arrondi'], ['carre', 'Carré'], ['normal', 'Très arrondi']];
+
+// 0.454.0 (demande n° 129, maquette A) : style de cote en images : où va la valeur, quel cadre, quels bouts.
+const DESSINS_PLACE = {
+  dessus: '<line x1="6" y1="20" x2="54" y2="20" stroke-width="1.5"/><rect x="20" y="7" width="20" height="8" fill="currentColor" stroke="none" opacity=".55"/>',
+  dessous: '<line x1="6" y1="10" x2="54" y2="10" stroke-width="1.5"/><rect x="20" y="15" width="20" height="8" fill="currentColor" stroke="none" opacity=".55"/>',
+  sur: '<line x1="6" y1="15" x2="54" y2="15" stroke-width="1.5"/><rect x="20" y="11" width="20" height="8" fill="currentColor" stroke="none" opacity=".55"/>',
+  coupee: '<line x1="6" y1="15" x2="18" y2="15" stroke-width="1.5"/><line x1="42" y1="15" x2="54" y2="15" stroke-width="1.5"/><rect x="20" y="11" width="20" height="8" fill="currentColor" stroke="none" opacity=".55"/>',
+};
+const DESSINS_CADRE = {
+  aucun: '<text x="30" y="19" font-size="10" text-anchor="middle" fill="currentColor" stroke="none">12.50</text>',
+  carre: '<rect x="12" y="8" width="36" height="14" fill="none" stroke-width="1.2"/><text x="30" y="19" font-size="10" text-anchor="middle" fill="currentColor" stroke="none">12.50</text>',
+  arrondi: '<rect x="12" y="8" width="36" height="14" rx="6" fill="none" stroke-width="1.2"/><text x="30" y="19" font-size="10" text-anchor="middle" fill="currentColor" stroke="none">12.50</text>',
+};
+const DESSINS_BOUT = {
+  fleche: '<line x1="8" y1="15" x2="52" y2="15" stroke-width="1.5"/><path d="M8 15 L16 11 L16 19 Z M52 15 L44 11 L44 19 Z" fill="currentColor" stroke="none"/>',
+  point: '<line x1="8" y1="15" x2="52" y2="15" stroke-width="1.5"/><circle cx="8" cy="15" r="3" fill="currentColor" stroke="none"/><circle cx="52" cy="15" r="3" fill="currentColor" stroke="none"/>',
+  tiret: '<line x1="8" y1="15" x2="52" y2="15" stroke-width="1.5"/><line x1="4" y1="20" x2="12" y2="10" stroke-width="2"/><line x1="48" y1="20" x2="56" y2="10" stroke-width="2"/>',
+};
+/** Une rangée de tuiles : groupe = 'place' | 'cadre' | 'bout' ; cible = 'prop' (élément choisi) ou 'reglage' (outil). */
+function tuilesCote(titre, groupe, cible, options, dessins, valeur, grise = '') {
+  return `<div class="groupe-tuiles-cote"><div class="titre-tuiles-cote">${titre}</div><div class="tuiles-cote ${options.length === 4 ? 'quatre' : ''}" role="group" aria-label="${titre}">${options.map(([v, t]) => `<button type="button" class="tuile-cote ${valeur === v ? 'actif' : ''}" data-cote-${groupe}="${v}" data-cible="${cible}" aria-pressed="${valeur === v}" ${grise ? `aria-disabled="true" title="${grise}"` : `title="${t}"`}><svg viewBox="0 0 60 30" aria-hidden="true">${dessins[v]}</svg><span>${t}</span></button>`).join('')}</div></div>`;
+}
 
 export function ouvrirPlansChantier({
   projet: projetDonne, modifie, plans: plansDonnes = () => [], points = () => [], listesPoints = null, surfaces = () => [], enregistrer: enregistrerFichier = null,
@@ -250,6 +273,17 @@ export function ouvrirPlansChantier({
     bouton.textContent = source.textContent;
     const nom = page.querySelector('.nom-projet-entete');
     if (nom) nom.textContent = titreProjet(leProjet());
+    // 0.452.0 (n° 124) : le sous-dossier choisi aussi (copie de la pastille « 📁 » de l'en-tête)
+    const dossier = page.querySelector('[data-dossier-chantier]');
+    const sourceDossier = document.querySelector('#pastille-dossier');
+    if (dossier) {
+      dossier.hidden = !sourceDossier || sourceDossier.hidden;
+      if (sourceDossier) {
+        dossier.textContent = sourceDossier.textContent;
+        dossier.style.background = sourceDossier.style.background;
+        dossier.style.color = sourceDossier.style.color;
+      }
+    }
   }
   page.addEventListener('click', (ev) => {
     const pastille = ev.target.closest('[data-pastille-valeur]');
@@ -259,6 +293,11 @@ export function ouvrirPlansChantier({
       return;
     }
     if (ev.target.closest('[data-affaire-chantier]')) document.querySelector('#pastille-affaire')?.click();
+    const dossier = ev.target.closest('[data-dossier-chantier]');
+    if (dossier) {
+      ev.stopPropagation();
+      document.dispatchEvent(new CustomEvent('topo-menu-dossiers', { detail: { ancre: dossier } }));
+    }
     const aff = ev.target.closest('[data-affaire-de]');
     if (aff) {
       ev.stopPropagation();
@@ -277,6 +316,12 @@ export function ouvrirPlansChantier({
   };
   document.addEventListener('topo-affaire-changee', rafraichirListeAffaire);
   document.addEventListener('topo-affaire-changee', majPastilleAffaire);
+  // 0.452.0 (n° 124) : le dossier changé (en-tête ou « 📁 » de la page) : pastille et plans montrés à jour
+  const surDossier = () => {
+    majPastilleAffaire();
+    rafraichirVue();
+  };
+  document.addEventListener('topo-dossier-change', surDossier);
 
   // 0.383.0 : la fenêtre 3D commune montre ce plan de chantier (phase choisie, ou toutes) avec ce que le plan principal
   // montre (surfaces, bâtiments swisstopo, maquettes…) ; elle s'ouvre dans cette page.
@@ -296,6 +341,7 @@ export function ouvrirPlansChantier({
     outilsPlan?.sortir();
     document.removeEventListener('topo-affaire-changee', majPastilleAffaire);
     document.removeEventListener('topo-affaire-changee', rafraichirListeAffaire);
+    document.removeEventListener('topo-dossier-change', surDossier);
     fermee = true;
     vue?.detruire();
     feuille?.observateur?.disconnect();
@@ -632,6 +678,7 @@ export function ouvrirPlansChantier({
         <span class="aide-entete-chantier">${bulle('plansChantier')}</span>
         <span class="nom-projet-entete" title="Projet ouvert">${echapper(titreProjet(leProjet()))}</span>
         <button type="button" class="pastille-affaire-page pastille-affaire-chantier" data-affaire-chantier hidden></button>
+        <button type="button" class="pastille-dossier-page pastille-affaire-chantier" data-dossier-chantier hidden title="Dossier choisi : touche pour en changer"></button>
         <nav class="etapes-calage" aria-label="Parties">
           <button type="button" data-ecran="liste" class="${etat.ecran === 'liste' ? 'actif' : ''}">Gestion</button>
           <button type="button" data-ecran="dessin" class="${etat.ecran === 'dessin' ? 'actif' : ''}" ${plan() ? '' : 'disabled'}>Dessin</button>
@@ -786,8 +833,8 @@ export function ouvrirPlansChantier({
   function monterVue() {
     page.querySelector('[data-toile]').addEventListener('pointerleave', () => cacherSurvol()); // 0.357.0 : la bulle part avec la souris
     vue = creerVueChantier(page.querySelector('[data-toile]'), {
-      plans: plansFond,
-      points: () => (pointsMontres()),
+      plans: (idPhase) => (etat.seul ? [] : plansFond(idPhase)), // 0.452.0 (n° 124) : « Seul » cache plans et points (écran seulement)
+      points: () => (etat.seul ? [] : pointsMontres()),
       planChantier: plan,
       choisi: () => etat.choisi,
       multi: () => [...etat.multi],
@@ -1699,7 +1746,7 @@ export function ouvrirPlansChantier({
     if (estCoupe) {
       etat.coupeProchaine = false;
       etat.coupe = { ...etat.coupe, ouvert: true, ligne: `constr:${o.id}`, suivre: o.id };
-      page.querySelector('[data-action="coupe"]')?.setAttribute('aria-pressed', 'true');
+      page.querySelectorAll('[data-action="coupe"]').forEach((x) => x.setAttribute('aria-pressed', 'true'));
     }
     etat.saisie = null;
     etat.choisi = o.id;
@@ -2988,11 +3035,11 @@ export function ouvrirPlansChantier({
     const montres = new Set(plansMontres().map((x) => x.id));
     return htmlMenuPlan({
       plans: plans().map((x) => ({
-        id: x.id, nom: x.nom ?? x.id, montre: montres.has(x.id),
+        id: x.id, nom: x.nom ?? x.id, type: typeDePlan(x), montre: montres.has(x.id),
         transparence: p.fond.reglagesPlans?.[x.id]?.transparence ?? x.transparence ?? 0, couleur: p.fond.reglagesPlans?.[x.id]?.couleur ?? x.couleur ?? '#000000',
         calques: (x.calques ?? []).map((c, i) => { const r = reglageCalque(x.id, i); return { i, nom: c.nom, visible: (r.visible ?? c.visible) !== false, couleur: r.couleur ?? c.couleur ?? '#000000' }; }),
       })),
-      deplie: etat.planDeplie,
+      deplie: etat.planDeplie, ouverts: etat.typesOuverts ?? null,
       phase: p.phases.length > 1 ? { nom: libellePhase(p, p.phases.find((ph) => ph.id === p.phaseActive)), propre: Boolean(p.fond.plansParPhase?.[p.phaseActive]) } : null,
     });
   }
@@ -3005,8 +3052,10 @@ export function ouvrirPlansChantier({
     const f = p.fond;
     const pales = { fond: !(f.ortho || f.carte || f.cadastre || f.surfaces !== false), plan: !plansMontres().length, points: f.points === false };
     // 0.338.0 : « Répliquer » est à côté de Fond / Plan / Points dans Présentation (reprend les plans et fonds réglés dans Dessin)
-    const replique = '';
+    // 0.452.0 (n° 124) : mêmes pastilles que Lever, dans le même ordre : Fond · Plan · Points · Seul · 3D · Coupe
+    const replique = `<button type="button" class="puce puce-seul ${etat.seul ? 'actif' : ''}" data-action="seul-chantier" aria-pressed="${Boolean(etat.seul)}" title="Seulement ce sur quoi je travaille : cache les plans et les points (écran seulement, pas la feuille)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg>Seul</button><button type="button" class="puce" data-action="vue-3d" title="Vue 3D du chantier (phase montrée)">3D</button><button type="button" class="puce" data-action="coupe" title="Vue de côté (coupe)">Coupe</button>`;
     zone.innerHTML = htmlPastilles({ ouvert: etat.menuPastille, pales, menus: etat.menuPastille ? { [etat.menuPastille]: menuPastille(etat.menuPastille) } : {}, extra: replique });
+    cocherCasesPartielles(zone);
   }
 
   function rafraichirVue() {
@@ -3272,6 +3321,17 @@ export function ouvrirPlansChantier({
   const champNombre = (titre, attr, cle, valeur, min, max, pas, unite = '') =>
     `<label class="champ-calage"><span>${titre}${unite ? ` (${unite})` : ''}</span><input type="number" min="${min}" max="${max}" step="${pas}" value="${valeur}" data-${attr}="${cle}"></label>`;
   const champCase = (titre, attr, cle, coche) => `<label class="case-chantier"><input type="checkbox" data-${attr}="${cle}" ${coche ? 'checked' : ''}> ${titre}</label>`;
+  /** 0.454.0 (n° 129) : style de cote en images (outil : cible 'reglage', cote choisie : 'prop'). c = { cotePos, styleCote, nu, arrondi }. */
+  const htmlStyleCote = (cible, c, { fleche, taille, coteTexte, decalage = null }) => {
+    const { place, cadre } = lireStyleCote(c);
+    const cle = (prop, reglage) => (cible === 'prop' ? prop : reglage);
+    return `<div class="style-cote-tuiles">
+      ${tuilesCote('Valeur', 'place', cible, PLACES_COTE, DESSINS_PLACE, place)}
+      ${tuilesCote('Cadre de la valeur', 'cadre', cible, CADRES_COTE, DESSINS_CADRE, cadre, place === 'coupee' ? 'Ligne coupée : la valeur est sur un fond blanc, sans cadre' : '')}
+      ${tuilesCote('Bouts', 'bout', cible, FLECHES_COTE.map(([v, t]) => [v, v === 'tiret' ? 'Tiret' : t]), DESSINS_BOUT, fleche)}
+      <div class="deux-champs-cote">${champNombre('Taille des bouts', cible, cle('tailleFlecheMm', 'tailleFlecheCote'), taille, 0.8, 8, 0.2, 'mm')}${decalage === null ? '' : champNombre('Distance à l\'objet (+ gauche, − droite)', 'prop', 'decalage', decalage, -500, 500, 0.1, 'm')}</div>
+      <details class="plus-cote"><summary>Plus</summary>${listeChoix('Cote courte : valeur au', cible, 'coteTexte', [['fin', 'bout B'], ['debut', 'bout A']], coteTexte)}</details></div>`;
+  };
   const champCurseur = (titre, attr, cle, valeur) =>
     `<label class="champ-calage"><span>${titre} : <b data-valeur-de="${cle}">${Math.round(valeur)} %</b></span><input type="range" min="0" max="100" step="5" value="${valeur}" data-${attr}="${cle}"></label>`;
 
@@ -3351,7 +3411,7 @@ export function ouvrirPlansChantier({
           ${[['droite', 'Droite (2 points)'], ['angle', 'Droite par un point et un angle'], ['segment', 'Segment / polyligne (autant de points que voulu, Entrée pour finir)']].map(([v, t]) => `<option value="${v}" ${etat.constructionMode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <p class="aide-calage">Cyan en tirets, jamais imprimées ni exportées ; elles servent d'accroche (Sur ligne, Croisement, Perpendiculaire) et pour aligner. « Décaler » avec la case « En ligne de construction » donne une parallèle.</p>`,
       mesure: `<label class="champ-calage"><span>Mesurer</span><select data-reglage="mesureMode">${MODES_MESURE.map(([v, t]) => `<option value="${v}" ${etat.mesureMode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`,
-      cotation: `${listeChoix('Valeur', 'reglage', 'cotePos', COTE_POS, etat.cotePos)}<details class="style-cote"><summary>⚙ Style de cote</summary>${listeChoix('Style de la valeur', 'reglage', 'styleCote', STYLES_COTE, etat.styleCote)}${listeChoix('Bouts', 'reglage', 'flecheCote', FLECHES_COTE, etat.flecheCote)}${champNombre('Taille des bouts', 'reglage', 'tailleFlecheCote', etat.tailleFlecheCote, 0.8, 8, 0.2, 'mm')}${listeChoix('Si la cote est courte, valeur au', 'reglage', 'coteTexte', [['fin', 'bout B'], ['debut', 'bout A']], etat.coteTexte)}${listeChoix('Coins du cadre', 'reglage', 'arrondi', ARRONDIS, etat.arrondi)}${champCase('Valeur sans cadre ni fond', 'reglage-case', 'cotationNu', etat.cotationNu)}</details><label class="champ-calage"><span>Genre de cotation</span><select data-reglage="cotationGenre"><option value="longueur" ${etat.cotationGenre !== 'angle' ? 'selected' : ''}>Longueur alignée</option><option value="angle" ${etat.cotationGenre === 'angle' ? 'selected' : ''}>Angle</option></select></label>`,
+      cotation: `${htmlStyleCote('reglage', { cotePos: etat.cotePos, styleCote: etat.styleCote, nu: etat.cotationNu, arrondi: etat.arrondi }, { fleche: etat.flecheCote ?? 'fleche', taille: etat.tailleFlecheCote, coteTexte: etat.coteTexte })}<label class="champ-calage"><span>Genre de cotation</span><select data-reglage="cotationGenre"><option value="longueur" ${etat.cotationGenre !== 'angle' ? 'selected' : ''}>Longueur alignée</option><option value="angle" ${etat.cotationGenre === 'angle' ? 'selected' : ''}>Angle</option></select></label>`,
       decaler: `${champNombre('Distance du décalage', 'reglage', 'distanceDecalage', etat.distanceDecalage, 0.01, 100, 0.05, 'm')}
         ${champCase('En ligne de construction (parallèle)', 'reglage-case', 'decalerConstruction', etat.decalerConstruction)}
         ${selectGenresOutil('ligne', etat.style)}`,
@@ -3431,13 +3491,9 @@ export function ouvrirPlansChantier({
           ${champNombre('Hauteur du texte', 'prop', 'texteLigneMm', o.texteLigneMm ?? 2.5, 1, 10, 0.5, 'mm')}
           `),
         piste: champNombre('Largeur', 'prop', 'largeur', o.largeur ?? 4, 1, 30, 0.5, 'm'),
-        cotation: (o.genre === 'angle' ? '' : listeChoix('Valeur', 'prop', 'cotePos', COTE_POS, o.cotePos ?? 'dessus') + '<details class="style-cote"><summary>⚙ Style de cote</summary>' + listeChoix('Style de la valeur', 'prop', 'styleCote', STYLES_COTE, o.styleCote ?? 'dessus') + listeChoix('Bouts', 'prop', 'fleche', FLECHES_COTE, o.fleche ?? 'fleche') + champNombre('Taille des bouts', 'prop', 'tailleFlecheMm', o.tailleFlecheMm ?? 2.6, 0.8, 8, 0.2, 'mm') + listeChoix('Cote courte : valeur au', 'prop', 'coteTexte', [['fin', 'bout B'], ['debut', 'bout A']], o.coteTexte ?? 'fin')) + listeChoix('Coins du cadre', 'prop', 'arrondi', ARRONDIS, o.arrondi ?? 'peu') + champCase('Valeur sans cadre ni fond', 'prop-case', 'nu', Boolean(o.nu)) + (o.genre === 'angle' ? '' : '</details>') + (o.genre === 'angle' ? champNombre('Rayon de l\'arc', 'prop', 'rayon', o.rayon ?? Math.round((geometrieCotation(o)?.arc?.[0] ? Math.hypot(geometrieCotation(o).arc[0][0] - geometrieCotation(o).sommet[0], geometrieCotation(o).arc[0][1] - geometrieCotation(o).sommet[1]) : 1) * 100) / 100, 0.1, 500, 0.1, 'm') : champNombre('Distance de la ligne de cote (+ gauche, − droite)', 'prop', 'decalage', o.decalage ?? 1, -500, 500, 0.1, 'm')),
+        cotation: o.genre !== 'angle' ? htmlStyleCote('prop', o, { fleche: o.fleche ?? 'fleche', taille: o.tailleFlecheMm ?? 2.6, coteTexte: o.coteTexte ?? 'fin', decalage: o.decalage ?? 1 }) : (listeChoix('Coins du cadre', 'prop', 'arrondi', ARRONDIS, o.arrondi ?? 'peu') + champCase('Valeur sans cadre ni fond', 'prop-case', 'nu', Boolean(o.nu)) + champNombre('Rayon de l\'arc', 'prop', 'rayon', o.rayon ?? Math.round((geometrieCotation(o)?.arc?.[0] ? Math.hypot(geometrieCotation(o).arc[0][0] - geometrieCotation(o).sommet[0], geometrieCotation(o).arc[0][1] - geometrieCotation(o).sommet[1]) : 1) * 100) / 100, 0.1, 500, 0.1, 'm')),
         texte: `<label class="champ-calage"><span>Texte (Entrée = nouvelle ligne)</span><textarea data-prop="texte" maxlength="400" rows="2">${echapper(o.texte)}</textarea></label>
-          <div class="styles-lignes"><span>Par ligne :</span>${lignesDuTexte(o.texte).map((l, i) => `<span class="style-ligne">${i + 1}
-            <button type="button" data-style-ligne="${i}" data-s="g" class="${o.styles?.[i]?.g ? 'actif' : ''}" title="Gras" style="font-weight:800">G</button><button type="button" data-style-ligne="${i}" data-s="s" class="${o.styles?.[i]?.s ? 'actif' : ''}" title="Souligné" style="text-decoration:underline">S</button>
-            ${['g', 'c', 'd'].map((a) => `<button type="button" data-style-ligne="${i}" data-s="a" data-v="${a}" class="${(o.styles?.[i]?.a ?? 'c') === a ? 'actif' : ''}" title="${{ g: 'À gauche', c: 'Centré', d: 'À droite' }[a]}">${{ g: '⇤', c: '↔', d: '⇥' }[a]}</button>`).join('')}
-            <input type="number" min="0.2" max="10" step="0.1" data-style-ligne-champ="${i}" data-s="h" value="${o.styles?.[i]?.h ?? ''}" placeholder="${o.taille ?? 1}" title="Hauteur de cette ligne (m), vide = celle du texte" style="width:4.2em">
-            <input type="color" data-style-ligne-champ="${i}" data-s="k" value="${o.styles?.[i]?.k ?? '#1b2b36'}" title="Couleur de cette ligne"></span>`).join('')}</div>
+          <button type="button" class="bouton-secondaire bouton-lignes-texte" data-action="lignes-texte" aria-expanded="${etat.fenetreLignes === o.id}" title="Gras, souligné, place, hauteur et couleur de chaque ligne"><span>✎ Lignes du texte (${lignesDuTexte(o.texte).length})</span><b>›</b></button>
           ${champNombre('Hauteur des lettres', 'prop', 'taille', o.taille ?? 1, 0.2, 10, 0.1, 'm')}
           ${listeChoix('Cadre', 'prop', 'cadre', CADRES_TEXTE, cadreDuTexte(o))}
           ${champNombre('Épaisseur du cadre et du repère', 'prop', 'epaisseurCadreMm', o.epaisseurCadreMm ?? 0.3, 0.1, 3, 0.1, 'mm')}
@@ -3473,6 +3529,44 @@ export function ouvrirPlansChantier({
     zone.querySelectorAll('canvas[data-vignette-pose]').forEach((c) => dessinerPose(c, Number(c.dataset.vignettePose)));
     majBandeau(o, p, propreHtml, reglages);
     majCoupe();
+    majFenetreLignes(o);
+  }
+
+  /**
+   * 0.454.0 (demande n° 129, maquette A) : fenêtre « Lignes du texte » : un aperçu, puis une rangée par ligne du texte (gras,
+   * souligné, place, hauteur, couleur). PC : fenêtre flottante à côté du bandeau, déplaçable par sa barre, place retenue ;
+   * tablette / téléphone : en bas de l'écran, sur toute la largeur. Elle se ferme quand le texte n'est plus choisi.
+   */
+  function majFenetreLignes(o) {
+    let f = page.querySelector(':scope > dialog.fenetre-lignes-texte');
+    const ouverte = etat.fenetreLignes && o?.id === etat.fenetreLignes && o.type === 'texte';
+    if (!ouverte) {
+      etat.fenetreLignes = null;
+      if (f?.open) f.close();
+      return;
+    }
+    if (!f) {
+      f = document.createElement('dialog');
+      f.className = 'fenetre-lignes-texte flottante';
+      page.append(f);
+      installerFenetreFlottante(f, { cle: 'topo-fenetre-lignes-texte', selecteurBarre: '.barre-lignes-texte', actif: () => !fenetreEnPleinEcran() });
+    }
+    f.classList.toggle('plein-ecran', fenetreEnPleinEcran());
+    const lignes = lignesDuTexte(o.texte);
+    const st = (i) => o.styles?.[i] ?? {};
+    const taille = o.taille ?? 1;
+    const apercu = lignes.map((l, i) => `<div style="font-weight:${st(i).g ? 800 : 500};text-decoration:${st(i).s ? 'underline' : 'none'};text-align:${{ g: 'left', c: 'center', d: 'right' }[st(i).a ?? 'c']};color:${/^#[0-9a-f]{6}$/i.test(st(i).k ?? '') ? st(i).k : '#1b2b36'};font-size:${Math.max(0.5, Math.min(2.5, (Number(st(i).h) || taille) / taille))}em">${echapper(l) || '&nbsp;'}</div>`).join('');
+    f.innerHTML = `<div class="barre-lignes-texte"><strong>Lignes du texte</strong><button type="button" class="bouton-retour" data-action="lignes-texte-fermer" aria-label="Fermer">✕</button></div>
+      <div class="corps-lignes-texte">
+        <div class="apercu-lignes-texte">${apercu}</div>
+        <table class="table-lignes-texte">${lignes.map((l, i) => `<tr><td colspan="4" class="nom-ligne-texte"><span class="num-ligne-texte">${i + 1}</span> ${echapper(l) || '<i>(vide)</i>'}</td></tr>
+          <tr class="reglages-ligne-texte"><td><span class="groupe-boutons-ligne"><button type="button" data-style-ligne="${i}" data-s="g" class="${st(i).g ? 'actif' : ''}" title="Gras" style="font-weight:800">G</button><button type="button" data-style-ligne="${i}" data-s="s" class="${st(i).s ? 'actif' : ''}" title="Souligné" style="text-decoration:underline">S</button></span></td>
+          <td><span class="groupe-boutons-ligne">${['g', 'c', 'd'].map((a) => `<button type="button" data-style-ligne="${i}" data-s="a" data-v="${a}" class="${(st(i).a ?? 'c') === a ? 'actif' : ''}" title="${{ g: 'À gauche', c: 'Centré', d: 'À droite' }[a]}">${{ g: '⇤', c: '↔', d: '⇥' }[a]}</button>`).join('')}</span></td>
+          <td><label class="hauteur-ligne-texte"><input type="number" min="0.2" max="10" step="0.1" data-style-ligne-champ="${i}" data-s="h" value="${st(i).h ?? ''}" placeholder="${taille}" title="Hauteur de cette ligne (m), vide = celle du texte"> m</label></td>
+          <td><input type="color" data-style-ligne-champ="${i}" data-s="k" value="${st(i).k ?? '#1b2b36'}" title="Couleur de cette ligne" aria-label="Couleur de la ligne ${i + 1}"></td></tr>`).join('')}</table>
+        <div class="pied-lignes-texte"><button type="button" class="bouton" data-action="lignes-texte-fermer"><strong>OK</strong></button></div>
+      </div>`;
+    if (!f.open) f.show();
   }
 
   /**
@@ -3814,6 +3908,13 @@ export function ouvrirPlansChantier({
     else vue?.redessiner();
   });
   page.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-pastille]')) ev.preventDefault(); });
+  // 0.451.0 : types du menu « Plan » repliés / dépliés, retenus tant que la page est ouverte
+  page.addEventListener('toggle', (ev) => {
+    const type = ev.target.dataset?.pastilleType;
+    if (!type) return;
+    etat.typesOuverts ??= new Set([...page.querySelectorAll('[data-pastille-type]')].map((x) => x.dataset.pastilleType));
+    if (ev.target.open) etat.typesOuverts.add(type); else etat.typesOuverts.delete(type);
+  }, true);
   page.addEventListener('click', (ev) => { // après un appui long, le clic qui suit est ignoré
     if (appuiLongFait && ev.target.closest('[data-pastille]')) {
       appuiLongFait = false;
@@ -3875,6 +3976,9 @@ export function ouvrirPlansChantier({
       rafraichirVue();
     } else if (d.pastilleFond) basculerFond(d.pastilleFond);
     else if (d.pastillePlan) basculerPlan(d.pastillePlan, c.checked);
+    else if (d.pastillePlansTous) { // 0.451.0 (n° 124) : case « tout » d'un type de plans (menu commun avec Lever)
+      for (const x of plans().filter((y) => typeDePlan(y) === d.pastillePlansTous)) basculerPlan(x.id, c.checked);
+    }
     else if (d.pastillePhasePropre) choixPropreDePhase(c.checked);
     else if (d.pastilleCalque) reglerCalque(d.pastilleCalque, { visible: c.checked });
     else if (d.pastilleCouleur) reglerCalque(d.pastilleCouleur, { couleur: c.value });
@@ -4030,7 +4134,7 @@ export function ouvrirPlansChantier({
     if (b.dataset.action === 'coupe' || b.dataset.action === 'coupe-fermer') {
       etat.coupe.ouvert = b.dataset.action === 'coupe' ? !etat.coupe.ouvert : false;
       etat.coupe.suivre = null;
-      page.querySelector('[data-action="coupe"]')?.setAttribute('aria-pressed', String(etat.coupe.ouvert));
+      page.querySelectorAll('[data-action="coupe"]').forEach((x) => x.setAttribute('aria-pressed', String(etat.coupe.ouvert)));
       majCoupe();
       return vue?.redessiner();
     }
@@ -4141,6 +4245,33 @@ export function ouvrirPlansChantier({
       enregistrer();
       return majTout();
     }
+    if (b.dataset.action === 'lignes-texte') {
+      etat.fenetreLignes = etat.fenetreLignes === etat.choisi ? null : etat.choisi;
+      return majPanneau();
+    }
+    if (b.dataset.action === 'lignes-texte-fermer') {
+      etat.fenetreLignes = null;
+      return majPanneau();
+    }
+    // 0.454.0 (n° 129) : tuiles du style de cote (place, cadre, bouts) : outil ou cote choisie
+    if (b.dataset.cotePlace || b.dataset.coteCadre || b.dataset.coteBout) {
+      if (b.getAttribute('aria-disabled') === 'true') return message(b.title, 3000);
+      const choix = b.dataset.cotePlace ? { place: b.dataset.cotePlace } : b.dataset.coteCadre ? { cadre: b.dataset.coteCadre } : null;
+      if (b.dataset.cible === 'reglage') {
+        if (choix) {
+          const r = reglerStyleCote({ cotePos: etat.cotePos, styleCote: etat.styleCote, nu: etat.cotationNu, arrondi: etat.arrondi }, choix);
+          Object.assign(etat, { cotePos: r.cotePos, styleCote: r.styleCote, cotationNu: r.nu, arrondi: r.arrondi });
+        } else etat.flecheCote = b.dataset.coteBout;
+        return majPanneau();
+      }
+      const o = p.objets.find((x) => x.id === etat.choisi);
+      if (!o || !avantChangement()) return;
+      if (choix) Object.assign(o, reglerStyleCote(o, choix));
+      else o.fleche = b.dataset.coteBout;
+      enregistrer();
+      majTout();
+      return vue?.redessinerDessus();
+    }
     if (b.dataset.styleLigne !== undefined) {
       const o = p.objets.find((x) => x.id === etat.choisi);
       if (!o || !avantChangement()) return;
@@ -4187,6 +4318,12 @@ export function ouvrirPlansChantier({
     }
     if (b.dataset.action === 'decaler-choisi') return decalerChoisi();
     if (b.dataset.action === 'vue-3d') return ouvrir3d();
+    if (b.dataset.action === 'seul-chantier') {
+      etat.seul = !etat.seul;
+      message(etat.seul ? 'Seul : plans et points cachés (écran seulement)' : 'Plans et points de nouveau montrés', 2500);
+      majPastilles();
+      return rafraichirVue();
+    }
     if (b.dataset.action === 'effacer') return supprimerChoisi();
     if (b.dataset.action === 'annuler') return annuler();
     if (b.dataset.action === 'hachure-outil-couleur-zone') {

@@ -135,6 +135,8 @@ export function preparerDessinCoupe(coupe, profils, largeur, hauteur, { points =
     }),
     // Retour du dessin vers la coupe (outil Mesurer) : distance (m) et altitude (m) d'un point du dessin (mm).
     versDistance: (x) => (x - cadre.x) / mmParMetre,
+    versX, // 0.438.0 : distance (m) → x du dessin (mm), pour le curseur de la coupe
+    versY, // 0.438.0 : altitude (m) → y du dessin (mm)
     versAltitude: (y) => altitudeMin + (yBas - y) / mmParMetreHauteur,
     longueur,
     extremites: [
@@ -204,4 +206,76 @@ export function coupeEnSvg(dessin, largeur) {
     morceaux.push(`<text x="${((m.x1 + m.x2) / 2).toFixed(2)}" y="${(Math.min(m.y1, m.y2) - 1.5).toFixed(2)}" text-anchor="middle" class="texte-mesure-coupe">${echapperSvg(m.texte)}</text>`);
   }
   return `<svg class="dessin-coupe" viewBox="0 0 ${largeur} ${hauteur}" role="img" aria-label="${dessin.titre}">${morceaux.join('')}</svg>`;
+}
+
+/**
+ * Accroche de l'outil Mesurer et du curseur de la coupe (0.438.0, demande n° 112), en mm du dessin.
+ * Ordre : sommet dessiné (profils, points, objets, tuyaux, limites) ou croisement de deux traits à moins de "rayon",
+ * sinon point sur un trait (profil ou objet) à moins de "rayonLigne", sinon le point tel quel.
+ * dessin : voir preparerDessinCoupe ; ici : { x, y }.
+ * Renvoie { x, y, sorte: 'sommet' | 'croisement' | 'ligne' | 'libre' }.
+ */
+export function accrocheDansDessin(dessin, ici, { rayon = 2.5, rayonLigne = 2 } = {}) {
+  const traits = [
+    ...dessin.courbes.flatMap((c) => c.lignes),
+    ...(dessin.objets ?? []).filter((o) => !o.pale).map((o) => (o.ferme ? [...o.points, o.points[0]] : o.points)),
+  ];
+  // Segments près du point seulement (les autres ne peuvent ni accrocher ni croiser près de lui).
+  const segments = [];
+  traits.forEach((trait, n) => {
+    for (let i = 1; i < trait.length; i++) {
+      const [a, b] = [trait[i - 1], trait[i]];
+      if (Math.min(a.x, b.x) - rayon > ici.x || Math.max(a.x, b.x) + rayon < ici.x) continue;
+      if (Math.min(a.y, b.y) - rayon > ici.y || Math.max(a.y, b.y) + rayon < ici.y) continue;
+      segments.push({ a, b, n });
+    }
+  });
+  const sommets = [
+    ...segments.flatMap((s) => [s.a, s.b]),
+    ...(dessin.points ?? []),
+    ...(dessin.tuyaux ?? []).map((t) => ({ x: t.cx, y: t.cy + t.ry })),
+    ...(dessin.limites ?? []),
+  ].map((p) => ({ x: p.x, y: p.y, sorte: 'sommet' }));
+  // Croisements entre deux traits différents (ex. terrain et projet).
+  for (let i = 0; i < segments.length; i++) {
+    for (let j = i + 1; j < segments.length; j++) {
+      if (segments[i].n === segments[j].n) continue;
+      const c = croisement(segments[i], segments[j]);
+      if (c) sommets.push({ ...c, sorte: 'croisement' });
+    }
+  }
+  let meilleur = null;
+  let dMin = rayon;
+  for (const p of sommets) {
+    const d = Math.hypot(p.x - ici.x, p.y - ici.y);
+    if (d < dMin) [dMin, meilleur] = [d, p];
+  }
+  if (meilleur) return meilleur;
+  dMin = rayonLigne;
+  for (const { a, b } of segments) {
+    const p = piedSurSegment(ici, a, b);
+    const d = Math.hypot(p.x - ici.x, p.y - ici.y);
+    if (d < dMin) [dMin, meilleur] = [d, { ...p, sorte: 'ligne' }];
+  }
+  return meilleur ?? { x: ici.x, y: ici.y, sorte: 'libre' };
+}
+
+/** Point du segment a → b le plus proche de p (en mm du dessin). */
+function piedSurSegment(p, a, b) {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const l2 = dx * dx + dy * dy;
+  const t = l2 === 0 ? 0 : Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+  return { x: a.x + t * dx, y: a.y + t * dy };
+}
+
+/** Croisement de deux segments { a, b } (en mm du dessin), ou null s'ils ne se coupent pas. */
+function croisement(s1, s2) {
+  const [rx, ry, sx, sy] = [s1.b.x - s1.a.x, s1.b.y - s1.a.y, s2.b.x - s2.a.x, s2.b.y - s2.a.y];
+  const det = rx * sy - ry * sx;
+  if (Math.abs(det) < 1e-12) return null; // parallèles
+  const [qx, qy] = [s2.a.x - s1.a.x, s2.a.y - s1.a.y];
+  const t = (qx * sy - qy * sx) / det;
+  const u = (qx * ry - qy * rx) / det;
+  if (t < 0 || t > 1 || u < 0 || u > 1) return null;
+  return { x: s1.a.x + t * rx, y: s1.a.y + t * ry };
 }

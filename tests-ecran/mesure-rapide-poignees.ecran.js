@@ -35,6 +35,7 @@ test('Mesure rapide : visée à la souris, glisser un point, ＋ au milieu', asy
 });
 
 // 0.416.0 (demande n° 77) : Enreg. une mesure (« Mesure 1 »), la renommer, la reprendre, la voir dans Exporter.
+// 0.435.0 (n° 103) : « Enreg. » est dans la bande du bas ; une nouvelle mesure demande son nom et sa couleur.
 test('Mesure rapide : Enreg., renommer, modifier, Exporter', async ({ page }) => {
   const erreurs = await ouvrirTopo(page, { mode: 'expert', appli: 'bureau' });
   const txt = ['1\t2500000.000\t1117000.000\t400.000', '2\t2500020.000\t1117000.000\t399.800', '3\t2500040.000\t1117000.000\t399.600', '4\t2500020.000\t1117010.000\t401.000'].join('\r\n');
@@ -44,8 +45,15 @@ test('Mesure rapide : Enreg., renommer, modifier, Exporter', async ({ page }) =>
   await page.locator('.tuile-appli[data-appli="mesure"]').click();
   const ecran = page.locator('#mesure-rapide');
   for (const x of [574, 904]) await cliquer(page, x, 560);
-  await ecran.locator('[data-action="enregistrer-mesure"]').click();
+  const enreg = page.locator('.bouton-bande-mesure.enreg-mesure');
+  await enreg.click();
+  const fenetre = page.locator('dialog[open]');
+  await expect(fenetre).toContainText('Enregistrer la mesure');
+  await expect(fenetre.locator('input[data-champ="texte"]')).toHaveValue('Mesure 1');
+  await fenetre.locator('[data-couleur="#16a34a"]').click();
+  await fenetre.locator('[data-cle="ok"]').click();
   await expect(ecran.locator('.titre-mesure-enregistree')).toContainText('Mesure 1');
+  await expect(ecran.locator('.pastille-mesure')).toHaveAttribute('style', /22, 163, 74|#16a34a/);
   await expect(ecran).toContainText('Touche un point');
   await expect(page.locator('g.mesure-enregistree')).toHaveCount(1);
   // Renommer « Bord », puis la reprendre et lui ajouter le point 3.
@@ -57,9 +65,12 @@ test('Mesure rapide : Enreg., renommer, modifier, Exporter', async ({ page }) =>
   await ecran.locator('[data-action="modifier-mesure-enregistree"]').click();
   await expect(ecran).toContainText('Points (2)');
   await cliquer(page, 1234, 560);
-  await expect(ecran.locator('[data-action="enregistrer-mesure"]')).toHaveText('Enreg. (Bord)');
-  await ecran.locator('[data-action="enregistrer-mesure"]').click();
+  await expect(enreg.locator('small')).toHaveText('Bord');
+  await enreg.click();
+  // Mesure reprise : pas de fenêtre, nom et couleur gardés.
   await expect(ecran.locator('.titre-mesure-enregistree')).toContainText('3 pts');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(ecran.locator('.titre-mesure-enregistree strong')).toHaveText('Bord');
   // Fenêtre Exporter (bouton Export de la bande, avec un nouveau point) : « Bord » est dans Mesures rapides.
   await cliquer(page, 574, 560);
   await page.locator('.bouton-bande-mesure.export').click();

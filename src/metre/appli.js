@@ -12,7 +12,8 @@ import { dessinerPlansDxf } from '../plan/dxf-canvas.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
 import { accrocher, sourcesDesPlans } from '../topo/accroche.js';
 import { dessinerFondSwisstopo, PALEUR_ORTHO } from '../plans-chantier/tuiles.js';
-import { htmlPastilles, htmlMenuFond } from '../plans-chantier/pastilles.js';
+import { htmlPastilles, htmlMenuFond, cocherCasesPartielles } from '../plans-chantier/pastilles.js';
+import { plansMontresPage, htmlMenuPlanPage, htmlBoutonSeul, changerMenuPlan, glisserTransMenu, creerGelCalques, suivreTypesOuverts } from '../plan/menu-plan-page.js';
 import { creerOutilsConstruction } from '../plan/outils-construction.js';
 import {
   UNITES_METRE, texteUnite, sorteDessinee, nouveauPoste, nouvelleMesure, texteReferences, quantiteMesure, totalPoste,
@@ -66,9 +67,10 @@ export function ouvrirMetre({
   const tous = () => (leProjet().postesMetre ??= []);
   // 0.377.0 : pastilles Fond / Plan / Points comme les autres applis (rangé dans le projet, part sur Drive avec lui).
   const fondM = () => (leProjet().fondMetre ??= { plansCaches: [], ortho: false, carte: false, cadastre: false, paleur: PALEUR_ORTHO, points: true, noms: false, autres: true });
-  const plansMontres = () => plans().filter((p) => p.visible !== false && !(fondM().plansCaches ?? []).includes(p.id));
+  // 0.453.0 (n° 124) : réglages des plans propres à Métré (couleur, Trans., calques), « Seul » cache plans et points.
+  const plansMontres = () => (etat.seul ? [] : plansMontresPage(plans(), fondM()));
   const postes = () => trierPostes(tous().filter((p) => dansAffaire(p)));
-  const etat = { choisiId: null, recherche: '', dessin: null, vue: null, glisse: null, curseur: null };
+  const etat = { choisiId: null, recherche: '', dessin: null, vue: null, glisse: null, curseur: null, seul: false, planDeplie: null, typesOuverts: null };
   const choisi = () => tous().find((p) => p.id === etat.choisiId) ?? null;
 
   function peutModifier() {
@@ -100,6 +102,7 @@ export function ouvrirMetre({
         <div class="plan-metre">
           <canvas class="photo-metre" data-canvas="photo"></canvas><canvas class="fond-metre" data-canvas="fond"></canvas><canvas class="dessus-metre" data-canvas="dessus"></canvas>
           <div class="plan-calques pastilles-chantier" data-zone="pastilles"></div>
+          <div class="barre-calques-chantier" data-zone="barre-calques" hidden></div>
           <div class="consigne-metre" data-zone="consigne"></div>
           <div class="boutons-plan-metre"><button type="button" class="bouton-secondaire petit" data-action="zoom-plus" aria-label="Zoomer">＋</button><button type="button" class="bouton-secondaire petit" data-action="zoom-moins" aria-label="Dézoomer">−</button><button type="button" class="bouton-secondaire petit" data-action="tout-voir" title="Tout voir">⛶</button></div>
         </div>
@@ -260,7 +263,7 @@ export function ouvrirMetre({
     const f = fondM();
     ctx.fillStyle = '#475569';
     ctx.font = '10px sans-serif';
-    for (const p of f.points === false ? [] : points()) {
+    for (const p of f.points === false || etat.seul ? [] : points()) {
       const q = ecran(p.est, p.nord);
       if (q.x < -5 || q.y < -5 || q.x > largeur + 5 || q.y > hauteur + 5) continue;
       ctx.beginPath();
@@ -269,6 +272,7 @@ export function ouvrirMetre({
       if (f.noms && p.nom) ctx.fillText(p.nom, q.x + 4, q.y - 4);
     }
     constructions.dessiner(ctx, ecran);
+    gel.dessiner(ctx, (pt) => ecran(pt.est, pt.nord), etat.vue.echelle);
     // Mesures dessinées : 0.377.0 : le poste choisi en gras, les autres atténués (ou cachés : pastille Points).
     const choisiId = etat.choisiId;
     for (const p of postes()) {
@@ -316,12 +320,19 @@ export function ouvrirMetre({
     const caseP = (attr, v, texte, coche) => `<label class="case ligne-menu-plan"><input type="checkbox" ${attr}="${echapper(v)}" ${coche ? 'checked' : ''}> ${texte}</label>`;
     const menus = {
       fond: htmlMenuFond({ ortho: f.ortho, carte: f.carte, cadastre: f.cadastre, surfaces: true }, { paleur: f.paleur, paleurCarte: f.paleurCarte }).replace(/<label[^>]*>\s*<input[^>]*data-pastille-fond="surfaces"[\s\S]*?<\/label>/, ''),
-      plan: tousPlans.length ? tousPlans.map((p) => caseP('data-pastille-plan', p.id, echapper(p.nom ?? p.id), !caches.has(p.id))).join('') : '<p class="aide-calage">Aucun plan affiché dans le projet.</p>',
+      plan: htmlMenuPlanPage({ plans: plans(), fond: f, projet: leProjet(), etat }), // 0.453.0 (n° 124) : le menu de Lever
       points: `${caseP('data-pastille-points', 'points', 'Points levés', f.points !== false)}${caseP('data-pastille-points', 'noms', 'Noms des points', Boolean(f.noms))}${caseP('data-pastille-points', 'autres', 'Mesures des autres postes', f.autres !== false)}`,
     };
     const pales = { fond: !f.ortho && !f.carte && !f.cadastre, plan: tousPlans.length > 0 && tousPlans.every((p) => caches.has(p.id)), points: f.points === false };
-    z.innerHTML = htmlPastilles({ ouvert: pastilleOuverte, pales, menus });
+    z.innerHTML = htmlPastilles({ ouvert: pastilleOuverte, pales, menus, extra: htmlBoutonSeul(etat.seul) });
+    cocherCasesPartielles(z);
   }
+  // 0.453.0 (n° 124) : Geler / Isoler / Tout réafficher, comme Lever
+  const gel = creerGelCalques({
+    page, fond: fondM, plansMontres, modifie: () => modifie(), message: (t, d) => message(t, d),
+    apres: () => { pastilleOuverte = null; majPastilles(); dessinerPlan(); }, dessus: () => dessinerPlan(),
+  });
+  suivreTypesOuverts(page, etat);
 
   function tracerMesure(ctx, sorte, pts, couleur, epaisseur, alpha, enCours = false) {
     const ecran = pts.map(([e, n]) => versEcran(e, n, etat.vue));
@@ -437,6 +448,7 @@ export function ouvrirMetre({
     const g = etat.glisse;
     etat.glisse = null;
     if (!g || g.bouge) return;
+    if (gel.actif()) return gel.toucher(versTerrain(ev.offsetX, ev.offsetY, etat.vue), 10 / etat.vue.echelle);
     if (constructions.actif()) {
       const brut = versTerrain(ev.offsetX, ev.offsetY, etat.vue);
       constructions.clic(pointAccroche(ev.offsetX, ev.offsetY), [brut.est, brut.nord], 10 / etat.vue.echelle);
@@ -476,6 +488,25 @@ export function ouvrirMetre({
       constructions.basculer(bc.dataset.construction);
       if (constructions.actif()) etat.dessin = null;
       page.majBandePage?.();
+      return dessinerPlan();
+    }
+    // 0.453.0 (n° 124) : menu « Plan » commun et « Seul »
+    const bm = ev.target.closest('button[data-pastille-deplier], button[data-pastille-plan-origine], button[data-gel-calques], button[data-barre-calques], button[data-action="seul-page"]');
+    if (bm) {
+      const d = bm.dataset;
+      if (d.gelCalques) return gel.choisir(d.gelCalques);
+      if (d.barreCalques) return gel.action(d.barreCalques);
+      if (d.pastilleDeplier) etat.planDeplie = etat.planDeplie === d.pastilleDeplier ? null : d.pastilleDeplier;
+      else if (d.pastillePlanOrigine) {
+        const r = fondM().reglagesPlans?.[d.pastillePlanOrigine];
+        if (!r?.couleur) return;
+        delete r.couleur;
+        modifie();
+      } else {
+        etat.seul = !etat.seul;
+        message(etat.seul ? 'Seul : plans et points cachés' : 'Plans et points de nouveau montrés', 2500);
+      }
+      majPastilles();
       return dessinerPlan();
     }
     const bp = ev.target.closest('button[data-pastille]');
@@ -590,13 +621,7 @@ export function ouvrirMetre({
 
   page.addEventListener('input', (ev) => {
     const t = ev.target;
-    if (t.dataset.pastilleTrans) {
-      const f = fondM();
-      f[t.dataset.pastilleTrans === 'carte' ? 'paleurCarte' : 'paleur'] = Number(t.value);
-      const vivant = page.querySelector(`[data-vivant-trans="${t.dataset.pastilleTrans}"]`);
-      if (vivant) vivant.textContent = `${t.value} %`;
-      dessinerPlan();
-    }
+    if (glisserTransMenu(t, fondM(), page)) dessinerPlan();
   });
   page.addEventListener('change', (ev) => {
     const c = ev.target;
@@ -611,11 +636,7 @@ export function ouvrirMetre({
       majPastilles();
       return dessinerPlan();
     }
-    if (c.dataset.pastillePlan) {
-      const caches = new Set(fondM().plansCaches ?? []);
-      if (c.checked) caches.delete(c.dataset.pastillePlan);
-      else caches.add(c.dataset.pastillePlan);
-      fondM().plansCaches = [...caches];
+    if (changerMenuPlan(c, fondM(), plans())) {
       modifie();
       majPastilles();
       return dessinerPlan();
@@ -710,7 +731,16 @@ export function ouvrirMetre({
     fermer();
   });
 
+  // 0.453.0 (n° 124) : le dossier changé (📁 du bandeau ou en-tête) coche / décoche les plans : on redessine.
+  const surDossier = () => {
+    if (!page.isConnected) return;
+    majPastilles();
+    dessinerPlan();
+  };
+  document.addEventListener('topo-dossier-change', surDossier);
+
   function fermer() {
+    document.removeEventListener('topo-dossier-change', surDossier);
     observateur.disconnect();
     page.close();
     page.remove();

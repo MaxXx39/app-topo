@@ -1,18 +1,20 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace Topo
 {
-    // Boutons + et − de la tablette Windows (0.266.0, demande du 17.11) : au lieu de changer la luminosité (gardée à fond),
-    // ils font passer d'un programme Windows à l'autre (comme Alt+Tab ; − = Alt+Maj+Tab).
+    // Boutons de la tablette Windows (0.266.0, demande du 17.11 ; 0.448.0, n° 122 : n'importe quel bouton, action au choix).
+    // Actions : « programme-suivant » (Alt+Tab), « programme-precedent » (Alt+Maj+Tab), « enreg » (comme la touche Vol − de
+    // Topo Android : prend ou enregistre le point, seulement quand Topo est devant et que la page attend la touche ; sinon le
+    // bouton fait ce qu'il fait d'habitude, ex. Entrée dans un champ).
     //
-    // Les boutons de chaque tablette envoient des codes différents (et parfois rien du tout aux programmes) : on les
-    // « apprend » depuis Réglages (le prochain bouton appuyé est retenu). Écoute des touches de toute la tablette par un
-    // crochet clavier bas niveau (WH_KEYBOARD_LL), tant que Topo est ouvert ; une touche apprise est avalée (Windows ne la
-    // voit plus : la luminosité ne bouge plus si elle passait par le clavier).
-    // Jamais essayé sur la vraie tablette : si « Apprendre » ne voit rien, les boutons ne passent pas par le clavier.
+    // Les boutons de chaque tablette envoient des codes différents : on les « apprend » depuis Réglages (le prochain bouton
+    // appuyé est retenu). Écoute des touches de toute la tablette par un crochet clavier bas niveau (WH_KEYBOARD_LL), tant que
+    // Topo est ouvert ; une touche apprise est avalée (Windows ne la voit plus).
+    // Réglage « boutons_tablette » : « code=action;code=action » (les anciens bouton_plus_vk / bouton_moins_vk sont repris).
     public class BoutonsTablette : IDisposable
     {
         const int WH_KEYBOARD_LL = 13;
@@ -56,21 +58,60 @@ namespace Topo
         readonly Action<Action> surFenetre; // exécute une action sur le fil de la fenêtre (hors du crochet)
         readonly ProcClavier proc; // gardé ici : sinon le ramasse-miettes le libère et Windows plante en l'appelant
         IntPtr crochet = IntPtr.Zero;
-        string aApprendre; // "plus", "moins" ou null
-        int vkPlus, vkMoins;
+        string aApprendre; // action du prochain bouton appuyé, ou null
+        readonly List<KeyValuePair<int, string>> appris = new List<KeyValuePair<int, string>>(); // code → action
         int vkTenu; // touche apprise en cours d'appui (pour avaler aussi son relâchement)
+        public static readonly string[] ACTIONS = { "programme-suivant", "programme-precedent", "enreg" };
 
         // Appelé quand l'état change (bouton appris, erreur) : texte JSON pour la page.
         public Action<string> QuandChange;
         public string Erreur { get; private set; }
+        // Action « enreg » : vrai si la page attend la touche et que Topo est devant (sinon le bouton reste normal).
+        public Func<bool> PeutEnregistrer;
+        // Action « enreg » : appelé sur le fil de la fenêtre.
+        public Action QuandEnreg;
 
         public BoutonsTablette(Reglages reglages, Action<Action> surFenetre)
         {
             this.reglages = reglages;
             this.surFenetre = surFenetre;
             proc = Recevoir;
-            vkPlus = reglages.Entier("bouton_plus_vk", 0);
-            vkMoins = reglages.Entier("bouton_moins_vk", 0);
+            foreach (var morceau in (reglages.Texte("boutons_tablette", "") ?? "").Split(';'))
+            {
+                var parties = morceau.Split('=');
+                int vk;
+                if (parties.Length == 2 && int.TryParse(parties[0], out vk) && vk > 0 && Array.IndexOf(ACTIONS, parties[1]) >= 0) Retenir(vk, parties[1]);
+            }
+            // Avant la 0.448.0 : bouton + et bouton −.
+            int plus = reglages.Entier("bouton_plus_vk", 0), moins = reglages.Entier("bouton_moins_vk", 0);
+            if (plus > 0 || moins > 0)
+            {
+                if (plus > 0) Retenir(plus, "programme-suivant");
+                if (moins > 0) Retenir(moins, "programme-precedent");
+                reglages.Ecrire("bouton_plus_vk", null);
+                reglages.Ecrire("bouton_moins_vk", null);
+                Garder();
+            }
+        }
+
+        // Ajoute ou change l'action d'un code (un code n'a qu'une action).
+        void Retenir(int vk, string action)
+        {
+            appris.RemoveAll(b => b.Key == vk);
+            appris.Add(new KeyValuePair<int, string>(vk, action));
+        }
+
+        void Garder()
+        {
+            var textes = new List<string>();
+            foreach (var b in appris) textes.Add(b.Key + "=" + b.Value);
+            reglages.Ecrire("boutons_tablette", textes.Count > 0 ? string.Join(";", textes) : null);
+        }
+
+        string ActionDe(int vk)
+        {
+            foreach (var b in appris) if (b.Key == vk) return b.Value;
+            return null;
         }
 
         // Pose le crochet (à appeler depuis le fil de la fenêtre, qui a une boucle de messages).
@@ -83,24 +124,43 @@ namespace Topo
             Erreur = crochet == IntPtr.Zero ? "écoute des boutons refusée par Windows (" + new Win32Exception(Marshal.GetLastWin32Error()).Message + ")" : null;
         }
 
-        // "plus" ou "moins" : le prochain bouton appuyé est retenu ; "oublier" : plus aucun bouton ; "annuler" : arrête d'apprendre.
-        public void Apprendre(string quoi)
+        // Ordres de la page :
+        //   "nouveau:<action>" : le prochain bouton appuyé fera cette action ; "annuler" : arrête d'apprendre ;
+        //   "action:<code>:<action>" : change l'action d'un bouton ; "retirer:<code>" : l'oublie ; "oublier" : plus aucun bouton.
+        public void Apprendre(string ordre)
         {
-            if (quoi == "oublier")
+            var parties = (ordre ?? "").Split(':');
+            int vk;
+            switch (parties[0])
             {
-                vkPlus = vkMoins = 0;
-                reglages.Ecrire("bouton_plus_vk", null);
-                reglages.Ecrire("bouton_moins_vk", null);
-                aApprendre = null;
+                case "nouveau":
+                    aApprendre = parties.Length > 1 && Array.IndexOf(ACTIONS, parties[1]) >= 0 ? parties[1] : "enreg";
+                    break;
+                case "action":
+                    if (parties.Length > 2 && int.TryParse(parties[1], out vk) && Array.IndexOf(ACTIONS, parties[2]) >= 0 && ActionDe(vk) != null) { Retenir(vk, parties[2]); Garder(); }
+                    break;
+                case "retirer":
+                    if (parties.Length > 1 && int.TryParse(parties[1], out vk)) { appris.RemoveAll(x => x.Key == vk); Garder(); }
+                    aApprendre = null;
+                    break;
+                case "oublier":
+                    appris.Clear();
+                    Garder();
+                    aApprendre = null;
+                    break;
+                default:
+                    aApprendre = null;
+                    break;
             }
-            else aApprendre = quoi == "plus" || quoi == "moins" ? quoi : null;
             Signaler();
         }
 
-        // État pour la page : { plus (code ou 0), moins, apprend ("plus" / "moins" / ""), erreur }.
+        // État pour la page : { boutons: [{ code, action }], apprend (action en cours d'apprentissage ou ""), erreur }.
         public string EnJson()
         {
-            return "{\"plus\":" + vkPlus + ",\"moins\":" + vkMoins + ",\"apprend\":" + Json.Ecrire(aApprendre ?? "") + ",\"erreur\":" + Json.Ecrire(Erreur ?? "") + "}";
+            var liste = new List<string>();
+            foreach (var x in appris) liste.Add("{\"code\":" + x.Key + ",\"action\":" + Json.Ecrire(x.Value) + "}");
+            return "{\"boutons\":[" + string.Join(",", liste) + "],\"apprend\":" + Json.Ecrire(aApprendre ?? "") + ",\"erreur\":" + Json.Ecrire(Erreur ?? "") + "}";
         }
 
         void Signaler() { var q = QuandChange; if (q != null) q(EnJson()); }
@@ -118,16 +178,28 @@ namespace Topo
                 {
                     if (appui && aApprendre != null)
                     {
-                        if (aApprendre == "plus") { vkPlus = touche.vkCode; reglages.Ecrire("bouton_plus_vk", vkPlus); }
-                        else { vkMoins = touche.vkCode; reglages.Ecrire("bouton_moins_vk", vkMoins); }
+                        Retenir(touche.vkCode, aApprendre);
+                        Garder();
                         aApprendre = null;
                         vkTenu = touche.vkCode;
                         surFenetre(Signaler);
                         return (IntPtr)1; // avalée
                     }
-                    if (appui && touche.vkCode != 0 && (touche.vkCode == vkPlus || touche.vkCode == vkMoins))
+                    string action = appui && touche.vkCode != 0 ? ActionDe(touche.vkCode) : null;
+                    if (action == "enreg")
                     {
-                        bool arriere = touche.vkCode == vkMoins;
+                        var peut = PeutEnregistrer;
+                        if (peut != null && peut())
+                        {
+                            vkTenu = touche.vkCode;
+                            var quand = QuandEnreg;
+                            if (quand != null) surFenetre(quand);
+                            return (IntPtr)1;
+                        }
+                    }
+                    else if (action != null)
+                    {
+                        bool arriere = action == "programme-precedent";
                         vkTenu = touche.vkCode;
                         surFenetre(() => ChangerDeProgramme(arriere)); // jamais d'envoi de touches dans le crochet lui-même
                         return (IntPtr)1;

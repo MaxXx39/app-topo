@@ -288,20 +288,41 @@ export function anydeskDisponible() {
 /** Ouvre AnyDesk ; s'il n'est pas installé, Android propose de l'installer. */
 export const ouvrirAnydesk = () => window.AppliAndroid.ouvrirAnydesk();
 
-// --- Boutons + / − de la tablette Windows (0.266.0) : changer de programme (Alt+Tab), voir windows/Topo/BoutonsTablette.cs ---
+// --- Boutons de la tablette Windows (0.266.0 ; 0.448.0, n° 122 : n'importe quel bouton, action au choix), voir windows/Topo/BoutonsTablette.cs ---
+
+/** Actions possibles d'un bouton appris (« enreg » = comme la touche Vol − de Topo Android). */
+export const ACTIONS_BOUTON_TABLETTE = [
+  ['enreg', 'Enreg. (point)'],
+  ['programme-suivant', 'Programme suivant'],
+  ['programme-precedent', 'Programme précédent'],
+];
+
+/** Nom lisible d'un code de touche Windows (VK) : « Entrée », « Volume + », « F5 »… sinon « Bouton (code 123) ». */
+export function nomToucheWindows(code) {
+  const c = Number(code);
+  const noms = { 13: 'Entrée', 27: 'Échap', 32: 'Espace', 9: 'Tab', 8: 'Retour arrière', 0xad: 'Muet', 0xae: 'Volume −', 0xaf: 'Volume +', 0xb3: 'Lecture / pause', 0x5b: 'Windows', 0x21: 'Page précédente', 0x22: 'Page suivante', 0x25: 'Flèche gauche', 0x26: 'Flèche haut', 0x27: 'Flèche droite', 0x28: 'Flèche bas' };
+  if (noms[c]) return `${noms[c]} (code ${c})`;
+  if (c >= 0x70 && c <= 0x87) return `F${c - 0x6f} (code ${c})`;
+  if ((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a)) return `Touche ${String.fromCharCode(c)} (code ${c})`;
+  return `Bouton (code ${c})`;
+}
 
 /** Vrai si l'appli Windows sait écouter les boutons de la tablette. */
 export const boutonsTabletteDisponibles = () => estDansAppliWindows() && typeof window.AppliAndroid.apprendreBouton === 'function';
 
-/** 'plus' ou 'moins' : le prochain bouton appuyé est retenu ; 'oublier' : plus aucun ; 'annuler' : arrête d'apprendre. */
-export const apprendreBoutonTablette = (quoi) => window.AppliAndroid.apprendreBouton(quoi);
+/**
+ * Ordre à l'appli Windows : 'nouveau:<action>' (le prochain bouton appuyé est retenu), 'annuler', 'action:<code>:<action>',
+ * 'retirer:<code>', 'oublier' (plus aucun bouton).
+ */
+export const apprendreBoutonTablette = (ordre) => window.AppliAndroid.apprendreBouton(ordre);
 
-/** État des boutons : { plus (code ou 0), moins, apprend ('plus' / 'moins' / ''), erreur }. */
+/** État des boutons : { boutons: [{ code, action }], apprend (action ou ''), erreur }. */
 export function etatBoutonsTablette() {
   try {
-    return JSON.parse(window.AppliAndroid.lireBoutonsTablette() || '{}');
+    const etat = JSON.parse(window.AppliAndroid.lireBoutonsTablette() || '{}');
+    return { ...etat, boutons: Array.isArray(etat.boutons) ? etat.boutons : [] };
   } catch {
-    return {};
+    return { boutons: [] };
   }
 }
 

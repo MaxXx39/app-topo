@@ -20,8 +20,10 @@ test.use({ viewport: { width: 1366, height: 900 } });
 test('Calage : la zone à garder se modifie en glissant un sommet', async ({ page }) => {
   const erreurs = await ouvrirTopo(page, { mode: 'expert' });
   await page.locator('.tuile-appli[data-appli="calage"]').click();
-  await page.locator('[data-action="deja-cale"]').first().click();
+  // 0.447.0 (n° 126) : un seul « Caler un nouveau plan » ; le plan en MN95 est reconnu : « Ranger tel quel ».
+  await page.locator('dialog.page-calage [data-action="nouveau"]').click();
   await page.locator('input[data-action="fichier"]').setInputFiles({ name: 'grille.dxf', mimeType: 'application/dxf', buffer: Buffer.from(DXF, 'latin1') });
+  await page.locator('[data-action="passer-deja-cale"]').click();
   await page.locator('[data-action="nettoyer-deja-cale"]').click();
   const toile = page.locator('[data-toile="nettoyer"]');
   await expect(toile).toBeVisible();

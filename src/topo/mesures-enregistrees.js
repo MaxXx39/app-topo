@@ -15,11 +15,16 @@ export function prochainNomMesure(liste) {
   return `Mesure ${max + 1}`;
 }
 
+/** Couleur donnée à la prochaine nouvelle mesure (à tour de rôle). */
+export function couleurProchaineMesure(liste) {
+  return COULEURS_MESURES[(liste ?? []).length % COULEURS_MESURES.length];
+}
+
 /**
  * Enregistre la mesure en cours : une nouvelle (id absent ou inconnu : nom et couleur suivants) ou celle qu'on modifie
  * (même id : nom et couleur gardés). Renvoie { liste (nouvelle liste), mesure } ou { erreur } (moins de 2 points).
  */
-export function enregistrerMesure(liste, { id = null, points, fermee = true }, nouvelId = () => `mr-${Date.now().toString(36)}`) {
+export function enregistrerMesure(liste, { id = null, points, fermee = true, nom = null, couleur = null }, nouvelId = () => `mr-${Date.now().toString(36)}`) {
   if (!Array.isArray(points) || points.length < 2) return { erreur: 'il faut au moins 2 points' };
   // 0.429.0 (n° 99) : l'arc d'un côté (point de passage) est gardé.
   const copie = points.map((p) => ({ nom: p.nom ?? '', est: p.est, nord: p.nord, altitude: p.altitude ?? null, ...(p.arc ? { arc: { est: p.arc.est, nord: p.arc.nord } } : {}) }));
@@ -28,7 +33,7 @@ export function enregistrerMesure(liste, { id = null, points, fermee = true }, n
     const mesure = { ...avant, points: copie, fermee: Boolean(fermee) };
     return { liste: liste.map((m) => (m.id === id ? mesure : m)), mesure };
   }
-  const n = (liste ?? []).length;
-  const mesure = { id: nouvelId(), nom: prochainNomMesure(liste), couleur: COULEURS_MESURES[n % COULEURS_MESURES.length], fermee: Boolean(fermee), points: copie };
+  // 0.435.0 (n° 103) : nom et couleur choisis dans la fenêtre d'enregistrement (sinon les suivants).
+  const mesure = { id: nouvelId(), nom: String(nom ?? '').trim() || prochainNomMesure(liste), couleur: /^#[0-9a-f]{6}$/i.test(String(couleur ?? '')) ? couleur : couleurProchaineMesure(liste), fermee: Boolean(fermee), points: copie };
   return { liste: [...(liste ?? []), mesure], mesure };
 }

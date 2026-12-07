@@ -93,7 +93,8 @@ export function elementsChantier(chantiers, bib, sol, altDefaut = 0, solDeZone =
         const [est, nord] = o.point;
         const altitude = z(est, nord);
         const fleche = Number(g?.fleche) || Number(o.fleche) || null;
-        ajouter('grues', { genre: 'grue', cle: cleGrue3d(o), pose: { ...o, fleche, hauteur: hauteurGrue(o), crochet: crochetGrue(o) }, est, nord, altitude, rotation: (Number(o.rotation) || 0) + (o.modele === 'mobile' ? 0 : Number(o.rotationFleche) || 0), couleur: o.couleurBase ?? null },
+        // 0.443.0 (n° 121) : « Rotation flèche » (o.rotationFleche, dans la pose) ne tourne que le haut de la grue (modèles 3D), plus toute la grue.
+        ajouter('grues', { genre: 'grue', cle: cleGrue3d(o), pose: { ...o, fleche, hauteur: hauteurGrue(o), crochet: crochetGrue(o) }, est, nord, altitude, rotation: Number(o.rotation) || 0, couleur: o.couleurBase ?? null },
           // la vue de départ englobe la flèche et la hauteur de la grue
           [{ est, nord, altitude }, { est: est - (fleche ?? 0), nord: nord - (fleche ?? 0), altitude: altitude + (hauteurGrue(o) ?? 30) }, { est: est + (fleche ?? 0), nord: nord + (fleche ?? 0), altitude }]);
       } else if (o.type === 'symbole' && o.point) {

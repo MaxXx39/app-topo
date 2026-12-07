@@ -111,6 +111,13 @@ function creerAutomontante(o) {
     boite(cb, l * 0.8, 0.06, 0.5, G, 0, yc - 0.03, -(mat / 2) + 0.0, 0.01); // passerelle d'accès
     for (const sx of [-1, 1]) barre(cb, [sx * l * 0.3, yc, -mat / 2], [sx * l * 0.3, yc + h, -mat / 2], 0.06, J);
   }
+  // 0.443.0 (n° 121) : « Rotation flèche » du plan = tout tourne sauf le châssis (plate-forme, mât, flèche, cabine).
+  const rf = Number(o.rotationFleche) || 0;
+  if (rf) {
+    const tourne = groupe(g, 0, 0, 0, 'partie-tournante');
+    for (const enfant of [...g.children]) if (enfant !== tourne && enfant.userData.piece !== 'chassis') tourne.add(enfant);
+    tourne.rotation.y = (rf * Math.PI) / 180;
+  }
   return patiner(g, { hauteur: 2.2, force: 0.4 });
 }
 
@@ -118,7 +125,7 @@ function creerAutomontante(o) {
 function deLaFiche(modeleGrue, pose) {
   const R = reglagesGrue({ hauteur: 30, ...(pose ?? {}), modele: 'fiche', modeleGrue });
   const D = R.modele.dim, nv = niveauxGrue({ ...R, zPied: 0 });
-  return { rayon: R.r, fleche: boutDeFleche(R.modele, R.fleche), yFb: nv.flecheBas, yFh: nv.flecheHaut, yHaut: nv.haut, hsc: nv.crochet, mat: R.tour.mat, c: R.tour.pied?.c ?? 4.5, arriere: D.contreFlecheArriere, lArr: Math.max(D.contreFlecheLargeur, 1.8), lFl: D.flecheLargeur, cabine: D.cabine };
+  return { rayon: R.r, fleche: boutDeFleche(R.modele, R.fleche), yFb: nv.flecheBas, yFh: nv.flecheHaut, yHaut: nv.haut, hsc: nv.crochet, mat: R.tour.mat, c: R.tour.pied?.c ?? 4.5, arriere: D.contreFlecheArriere, lArr: Math.max(D.contreFlecheLargeur, 1.8), lFl: D.flecheLargeur, cabine: D.cabine, rotationFleche: Number(pose?.rotationFleche) || 0 };
 }
 
 const GENERIQUE = { fleche: 35, yFb: 24, yFh: 24.8, yHaut: 27.6, hsc: 22, mat: 1.2, c: 4.2, arriere: 2.5, lArr: 2.2, lFl: 0.9, cabine: null };
@@ -126,7 +133,7 @@ const GENERIQUE = { fleche: 35, yFb: 24, yFh: 24.8, yHaut: 27.6, hsc: 22, mat: 1
 /** Grue générique réglée comme sur le plan : longueur de flèche, hauteur sous crochet et rayon du crochet (sinon 35 m / 22 m). */
 function generique(pose) {
   const fleche = Number(pose?.fleche) || GENERIQUE.fleche, hsc = Number(pose?.hauteur) || GENERIQUE.hsc, d = hsc - GENERIQUE.hsc;
-  return { ...GENERIQUE, fleche, hsc, yFb: GENERIQUE.yFb + d, yFh: GENERIQUE.yFh + d, yHaut: GENERIQUE.yHaut + d, rayon: Number(pose?.rayonCrochet) || null };
+  return { ...GENERIQUE, fleche, hsc, yFb: GENERIQUE.yFb + d, yFh: GENERIQUE.yFh + d, yHaut: GENERIQUE.yHaut + d, rayon: Number(pose?.rayonCrochet) || null, rotationFleche: Number(pose?.rotationFleche) || 0 };
 }
 
 export default {

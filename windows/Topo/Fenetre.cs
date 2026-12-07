@@ -55,6 +55,10 @@ namespace Topo
             drive = new Drive(reglages, google.Length > 0 ? google[0] : "", google.Length > 1 ? google[1] : "");
             boutons = new BoutonsTablette(reglages, action => { try { if (!IsDisposed && IsHandleCreated) BeginInvoke(action); } catch (Exception) { /* fenêtre fermée */ } });
             boutons.QuandChange = json => Executer("window.__topoWindows&&window.__topoWindows.boutons&&window.__topoWindows.boutons(" + json + ")");
+            // 0.448.0 (n° 122) : bouton appris pour « Enreg. » : comme Vol − sur Topo Android, seulement quand la page l'attend et
+            // que Topo est devant (sinon le bouton reste normal, ex. Entrée dans un autre programme).
+            boutons.PeutEnregistrer = () => toucheEnregAttendue && Form.ActiveForm == this;
+            boutons.QuandEnreg = () => Executer("window.toucheVolumeBas&&window.toucheVolumeBas()");
 
             Text = Edition.Nom + " " + Version();
             Icon = Ressources.Icone();
@@ -395,6 +399,7 @@ namespace Topo
                     case "montrerClavier": Clavier(true); break;
                     case "cacherClavier": Clavier(false); break;
                     case "apprendreBouton": boutons.Apprendre(Texte(args, 0)); break;
+                    case "activerToucheVolume": toucheEnregAttendue = args.Count > 0 && args[0] is bool && (bool)args[0]; break;
                 }
             }
             catch (Exception erreur)
@@ -403,6 +408,7 @@ namespace Topo
             }
         }
 
+        bool toucheEnregAttendue; // la page attend la touche « Enreg. » (bouton appris de la tablette)
         bool erreurClavierDite;
 
         // Clavier tactile (0.256.4) : sorti quand un champ de texte est touché du doigt, rangé quand plus aucun champ n'a la main.
@@ -680,8 +686,9 @@ namespace Topo
             string[] choisis;
             using (var fenetre = new OpenFileDialog())
             {
-                fenetre.Title = "Plan DWG ou DXF (et ses xrefs : Ctrl + clic)";
-                fenetre.Filter = "Plans DWG / DXF|*.dwg;*.dxf|Tous les fichiers|*.*";
+                // 0.447.0 (n° 126) : un PDF aussi (Calage de plans : un seul bouton pour le plan reçu).
+                fenetre.Title = "Plan PDF, DWG ou DXF (et ses xrefs : Ctrl + clic)";
+                fenetre.Filter = "Plans PDF / DWG / DXF|*.pdf;*.dwg;*.dxf|Tous les fichiers|*.*";
                 fenetre.Multiselect = true;
                 string dernier = reglages.Texte("dossier_plans");
                 if (!string.IsNullOrEmpty(dernier) && Directory.Exists(dernier)) fenetre.InitialDirectory = dernier;
@@ -692,6 +699,33 @@ namespace Topo
                 }
                 choisis = fenetre.FileNames;
                 reglages.Ecrire("dossier_plans", Path.GetDirectoryName(choisis[0]));
+            }
+            // Un PDF : pas de conversion, le fichier est servi tel quel (lu par l'appli web).
+            string pdf = Array.Find(choisis, c => string.Equals(Path.GetExtension(c), ".pdf", StringComparison.OrdinalIgnoreCase));
+            if (pdf != null)
+            {
+                var reponsePdf = new Dictionary<string, object>();
+                try
+                {
+                    string nomPdf = Path.GetFileName(pdf);
+                    lock (conversions)
+                    {
+                        conversions.Clear();
+                        conversions[numero + "/" + nomPdf] = File.ReadAllBytes(pdf);
+                    }
+                    reponsePdf["fichiers"] = new List<object> { new Dictionary<string, object> {
+                        { "nom", nomPdf },
+                        { "adresse", ServeurAppli.ADRESSE_ACCUEIL + DOSSIER_CONVERSIONS + numero + "/" + Uri.EscapeDataString(nomPdf) },
+                        { "xrefTrouve", false },
+                    } };
+                }
+                catch (Exception erreur)
+                {
+                    reponsePdf.Clear();
+                    reponsePdf["erreur"] = "PDF illisible : " + erreur.Message;
+                }
+                Executer("window.recevoirConversionDwg && window.recevoirConversionDwg(" + numero + "," + Json.Ecrire(reponsePdf) + ")");
+                return;
             }
             Message("Conversion du plan en DXF…");
             string oda = ConversionDwg.TrouverOda(reglages.Texte("oda_chemin"), new[] {

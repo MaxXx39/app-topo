@@ -2,6 +2,161 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.455.0 — Réseaux : aperçu avant le clic (n° 128, 1re partie)
+
+- Réseaux › Créer, à la souris (PC) : croix de visée et, en orange, ce que le clic prendrait : la polyligne (« Clic sur le DXF »), toutes les lignes du calque (« Par calque », lues une fois par calque visé), ou le point accroché et le côté depuis le dernier point (« Point par point »). Même dessin que la visée de Mesure rapide (`marque-survol`, nouveau trait `trait-survol` dans `plan/plan.js`) ; `reseaux.viser()`.
+- Plans de chantier (n° 124, réponse « Ne pas suivre ») : le plan de chantier garde ses cases quand le dossier change (déjà le cas, vérifié dans l'essai d'écran).
+- Essai d'écran `reseaux-visee.ecran.js`.
+
+## 0.454.0 — Plans de chantier : style de cote en tuiles et fenêtre « Lignes du texte » (n° 129)
+
+- Cote (outil et cote choisie) : les listes « Position », « Style », « Coins », « Sans cadre », « Bouts » sont remplacées par trois rangées de tuiles dessinées : **Valeur** (au-dessus, en dessous, sur la ligne, ligne coupée), **Cadre de la valeur** (aucun, carré, arrondi) et **Bouts** (flèche, point, tiret), plus la taille des bouts et « Plus » (côté de la valeur d'une cote courte). Rien ne change dans les fichiers : `topo/style-cote.js` traduit les deux choix dans les réglages existants (`cotePos`, `styleCote`, `nu`, `arrondi`), test `style-cote.test.js`. La cote d'angle garde ses réglages.
+- Texte : le réglage « Par ligne » du bandeau devient un bouton **« Lignes du texte (n) »** qui ouvre une fenêtre (aperçu + une ligne par ligne du texte : gras, souligné, alignement, hauteur, couleur). PC : fenêtre flottante à côté du bandeau, déplaçable, place retenue (`topo-fenetre-lignes-texte`) ; tablette : en bas de l'écran.
+- Essai d'écran `texte-cote-chantier.ecran.js`.
+
+## 0.453.0 — Métré : barre commune du plan (n° 124, 3e partie)
+
+- Métré : pastilles Fond · Plan · Points · **Seul** (pas de 3D ni de Coupe dans Métré) ; menu « Plan » de Lever (types, Geler / Isoler / ↺, couleur, Trans., calques, dossiers), réglages propres à Métré (`fondMetre`) ; Seul cache plans et points ; les plans suivent le dossier choisi (📁 du bandeau ou en-tête).
+- Module commun `plan/menu-plan-page.js` (menu Plan, Seul, Geler / Isoler, réglettes) utilisé par Plateformes et Métré ; test `menu-plan-page.test.js` ; essai d'écran `barre-commune-plateformes.ecran.js` (3e essai).
+
+## 0.452.0 — Plans de chantier : barre commune du plan et 📁 (n° 124, 2e partie)
+
+- Pastilles dans l'ordre de Lever : Fond · Plan · Points · **Seul** · **3D** · **Coupe** (3D et Coupe font comme les boutons du haut et du ruban ; Seul cache plans et points à l'écran seulement, la feuille ne change pas).
+- Menu « Plan » commun (fait en 0.451.0) : plans rangés par type avec case « tout » (décocher = cacher tous les plans du type), dossiers de chaque plan.
+- Pastille « 📁 » du sous-dossier dans l'en-tête de Plans de chantier (à côté de l'affaire), même menu que l'en-tête de Topo.
+- Les plans de Plans de chantier ne suivent pas encore le dossier (question posée dans l'Atelier : la feuille / le PDF changerait avec le dossier choisi).
+- Essai `barre-commune-plateformes.ecran.js` (2e essai).
+
+## 0.451.0 — Barre commune du plan : Plateformes comme Lever, 📁 dans les applis plein écran (n° 124, 1re partie)
+
+- Demande n° 124 (« Go » du 07.12, maquette « Barre commune ») : Plateformes reprend les pastilles du plan de Lever, dans le même ordre : Fond · Plan · Points · Seul · 3D · Coupe. Le ruban perd ses doublons (Plans, Calques, Points, Photo, Carte, Cadastre, 3D).
+- Menu « Plan » commun (`htmlMenuPlan`, `plans-chantier/pastilles.js`, aussi dans Plans de chantier) : Geler / Isoler / ↺ Tout réafficher, plans rangés par type (Plans importés, PDF, IFC, Cadastre, Bâtiments) avec case « tout », et pour chaque plan : case, nom, ses dossiers, couleur (↺ d'origine), réglette Trans., Calques ▾. Réglages propres à Plateformes (`fondPlateformes`), le plan du projet ne change pas.
+- Plateformes : Geler / Isoler (toucher des éléments, Valider) ; « Seul » = plans et points cachés, le fond reste (comme Lever) ; réglettes Trans. de la photo et de la carte.
+- Pastille « 📁 » du sous-dossier dans le bandeau des applis plein écran (Plateformes, Calage, Comparer, Métré ; pas Matériel) : même menu que l'en-tête, ouvert sous le bouton ; les plans de Plateformes suivent le dossier (`topo-dossier-change`). Plans de chantier et Métré : prochaines versions.
+- Essai `barre-commune-plateformes.ecran.js`.
+
+## 0.450.0 — Matériel « Prévu + vu » en deux bandes (n° 123) ; plus de « ✕ Fini » (n° 90)
+
+- n° 123 (maquette B choisie le 07.12) : Matériel › Planning : « Réel » et « Comparer » remplacés par « Prévu + vu » : deux bandes par article, en haut le prévu, en bas ce que les tablettes ont vu, chacune de la couleur du chantier (`couleurChantier`, `PALETTE_CHANTIERS`) ; jour à vérifier encadré en rouge ; prévu pas vu = pointillé orange. Légende, « À vérifier » et « Préremplir » inchangés. Essai `materiel-prevu-vu.ecran.js`.
+- n° 90 (« Enlève ») : Topo Tablette Windows, Implanter : plus de « ✕ Fini » sur le plan agrandi (il remettait l'écran 50 / 50).
+
+## 0.449.0 — Mesure rapide : accroche objet pour le point d'arc (n° 99)
+
+- Essai 0.429.0 pas OK du 07.12 : « Ajoute l'accroche objet pour le point d'arc ».
+- Le point de passage d'un arc (« + » tenu puis glissé, ou poignée ronde) s'accroche d'abord selon l'accroche choisie ; si elle ne trouve rien (ou en GNSS, Manuel, Centre pts), il prend tout seul l'objet sous le doigt : sommet, croisement, centre de cercle, milieu, point du projet, puis sur une ligne. La croix de visée le montre pendant le glissé (PC).
+- Code : `pointAccrocheArc` (main.js), `quandSurvol(…, { arc })` (plan.js). Essai d'écran `mesure-rapide-arc.ecran.js`.
+
+## 0.448.0 — Boutons de la tablette Windows : n'importe quel bouton, action au choix (n° 122)
+
+- Demande du 07.12 (réponse « Oui, expert ») : remplacer « Apprendre + / Apprendre − » par un seul « Apprendre un bouton de la tablette » qui retient n'importe quel bouton pour une action au choix (Entrée = Enreg., etc.).
+- Réglages (Topo Tablette Windows, Expert) : « Boutons de la tablette » = liste des boutons appris (nom de la touche, action modifiable, ✕ pour l'oublier) + choix de l'action et « ＋ Apprendre un bouton ».
+- Actions : « Enreg. (point) » (comme Vol − de Topo Android : prendre le point en Lever, enregistrer l'implantation / le contrôle, point GNSS de Mesure rapide ; seulement quand Topo est devant et que la page attend la touche, sinon le bouton reste normal, ex. Entrée), « Programme suivant » (Alt+Tab), « Programme précédent » (Alt+Maj+Tab).
+- C# `BoutonsTablette.cs` : liste code → action (réglage `boutons_tablette`, les anciens boutons + / − sont repris) ; `Fenetre.cs` : `activerToucheVolume` reçu de la page, `window.toucheVolumeBas()` appelé. Pont : `ACTIONS_BOUTON_TABLETTE`, `nomToucheWindows`.
+- Jamais essayé sur la vraie tablette (pas de Windows ici).
+
+## 0.447.0 — Calage de plans réorganisé (n° 126) ; Import › Plan PDF passe par le Calage (n° 125)
+
+- Demandes du 07.12 : « un seul + Caler un nouveau ; enlever le choix d'un plan déjà dans le projet (il est forcément calé) ; ne pas demander PDF ou DXF/DWG, traiter selon la nature du fichier ; choisir la référence à l'étape d'après » ; « Importer PDF en traits : passer par Calage ».
+- Liste : seulement « ＋ Caler un nouveau plan » (plus « Importer un plan déjà calé »).
+- 1 Le plan : un seul bouton « Choisir le plan : PDF, DWG ou DXF (et ses xrefs)… » (sans Topo Bureau : PDF ou DXF) ; plus de « Un plan déjà dans le projet ». Plan déjà en MN95 : « ✓ Ce plan est déjà en MN95 » + « Ranger tel quel (déjà calé) → » (puis Nettoyer) ; sinon « Référence → ».
+- Nouvelle étape « 2 Référence » (version complète) : choix de la référence et « ＋ Ajouter une référence » ; puis 3 Caler, 4 Nettoyer, 5 Terminé. Version simple (Intermédiaire) et nouvel indice : inchangés.
+- Projet › Import (Topo Web, Topo Bureau, Topo Tablette Windows) : un seul bouton « Plan PDF / DXF (/ DWG) » qui ouvre le Calage (« nouveau plan »). Topo Android : inchangé.
+- Topo Bureau : la fenêtre Windows de choix accepte aussi un PDF (servi tel quel, sans ODA) — `Fenetre.cs`.
+- Mode : même mode que le Calage de plans. Essais d'écran `calage-un-bouton.ecran.js` (2), `zone-calage.ecran.js` adapté.
+
+## 0.446.0 — Topo Tablette Windows / Topo Bureau : accroche Manuel dans une petite fenêtre (n° 90)
+
+- Retour du 07.12 (captures) : avec le plan agrandi d'Implanter, les réglages de l'accroche « Manuel » (flèches, zoom, retour « Accroches ») étaient coupés dans la bande étroite : « il faut ouvrir un popup quand on se sert de l'accroche manuel ».
+- Maintenant : une petite fenêtre flottante (bord orange) en haut à gauche du plan, sous la barre Fond / Plan…, avec « ‹ Accroches », les 4 flèches et Zoom ×2 / ×4 / ×8, tout lisible.
+- Les mêmes captures montraient le plan agrandi par-dessus la page Applications : déjà corrigé en 0.445.0.
+- Code : `style.css` (`.barre-accroche-manuel` dans le plan agrandi). Essai d'écran `plan-agrandi-windows.ecran.js` (4e essai).
+
+## 0.445.0 — Topo Tablette Windows / Topo Bureau : Implanter, le plan reste en grand après le choix (n° 90)
+
+- Retours du 07.12 : « quand j'ai cliqué un point, ne pas revenir à l'affichage 50/50, mettre les coordonnées dans le gros bouton Implanter, pareil ligne » (maquettes validées) et « quand je démarre l'appli, il met le plan en grand et le menu tout petit à gauche alors que je n'en veux qu'en Implanter ».
+- Point ou ligne choisi : le plan reste en grand (bande d'accroches à gauche) jusqu'à « Implanter ». Petite carte flottante en haut à gauche du plan : point = nom, « ‹ Retour », « ✎ Nom, altitude… » (remet le panneau) ; ligne = nom et longueur, « ‹ Retour », « Décaler… » (Intermédiaire), sens ⇄.
+- Gros bouton de la bande du bas : « Implanter I-1 » + E / N (et H si tapée) ; « Implanter la ligne » + longueur + début (E / N, dans le sens choisi).
+- Défaut corrigé : le plan agrandi ne vient plus que dans Implanter affiché (plus sur la page Applications, au démarrage, ni dans les autres applis). Topo Android et Topo Web ne changent pas.
+- Code : `carteChoixPlan` (`leve/ecran.js`), bande Implanter (`main.js`), `style.css` (`.carte-choix-plan`, `:not(.page-applis-ouverte)`, `.panneau.actif`). Essais d'écran `plan-agrandi-windows.ecran.js` (3 essais).
+
+## 0.444.0 — Calage de plans : supprimer un plan calé depuis la liste (n° 120)
+
+- Demande du 07.12 : pouvoir supprimer un plan dans la liste des plans calés.
+- Menu « ⋮ » d'une ligne : nouveau bouton « Supprimer… », puis confirmation (« Garder » / « Supprimer »). Le plan est retiré du projet avec ses anciens indices cachés (une ligne = un plan avec tous ses indices) ; les indices rangés dans les Archives ne bougent pas.
+- Même mode que la liste (Intermédiaire version simple, Expert complet) ; refusé en lecture seule.
+- Code : `supprimerPlanListe` (`calage/appli.js`). Essai d'écran `supprimer-plan-cale.ecran.js`.
+
+## 0.443.0 — Plans de chantier : en 3D, « Rotation flèche » ne tourne plus toute la grue (n° 121)
+
+- Retour du 07.12 : « quand je tourne une grue, juste la flèche, pas la base, la 3D me tourne toute la grue ».
+- Cause : la rotation de la flèche était ajoutée à la rotation de toute la grue en 3D (et le modèle réaliste de la grue à tour la tournait une 2e fois).
+- Correction : la grue garde la rotation du plan ; « Rotation flèche » ne tourne que la partie haute : grue à tour = tout ce qui est au-dessus du mât (flèche, contre-flèche, cabine) ; automontante = tout sauf le châssis (plate-forme, mât, flèche). Modèles simples et réalistes. Les grues mobiles (tourelle) ne changent pas.
+- Au passage : deux grues identiques avec des flèches tournées différemment ne se mélangent plus en 3D (`rotationFleche` dans la clé de `modeleDePose`).
+- Code : `chantier-3d.js`, `chantier-scene.js`, `grueTour` (`vue3d/modeles/engins.js`), `realiste/modeles/grue-automontante.js`.
+- Tests `rotation-fleche-3d.test.js`, `chantier-3d.test.js` ; essai d'écran `grue-fleche-3d.ecran.js`.
+
+## 0.442.0 — Plans de chantier : ligne « Voie ferrée » (rails, traverses, ballast) en 2D et en 3D (n° 118)
+
+- **n° 118 (même mode que Plans de chantier)** : nouveau genre de ligne « Voie ferrée (rails, traverses, ballast) » : on dessine l'axe de la voie, l'appli dessine le ballast, les traverses et les deux rails, à leurs vraies dimensions (voie simple).
+- Mesures de la voie normale validées le 07.12 (texte v30 de l'Atelier) : écartement 1,435 m (faces intérieures des champignons) ; rail 60 E2 (hauteur 172 mm, champignon 72 mm, patin 150 mm) ; traverses béton 2,60 × 0,30 m tous les 0,60 m ; ballast 0,30 m sous les traverses, banquette 0,50 m, talus 3/2. Largeur vue de dessus : 4,50 m (pied du ballast). Épaisseur des traverses en 3D : 0,20 m, valeur de dessin (pas dans v30).
+- 2D : ballast (pied plus foncé, crête plus claire), traverses, deux rails (couleur de la ligne) ; aperçu dans la liste des genres. 3D : ballast en trapèze, traverses, rails (patin + champignon) ; même modèle en « Réalistes ». DXF : axe, deux rails, crête et pied du ballast des deux côtés (7 polylignes).
+- Code : `topo/voie-ferree.js` (`VOIE_NORMALE`, `profilVoie`, `largeurVoie`) ; style `rail` (`STYLES_LIGNE`) ; `dessinerBande` (`plans-chantier/dessin.js`), `apercu.js`, `LIGNES_3D.rail` (`vue3d/modeles/lignes-modeles.js`), `plan-chantier-dxf.js`.
+- Tests `voie-ferree.test.js` ; essai d'écran `voie-ferree.ecran.js` (Topo Android, 2D + 3D).
+
+## 0.441.0 — Plans de chantier : une zone sans matériau se voit toujours en 3D (n° 119)
+
+- Retour du 07.12 : « avec un matériau c'est OK, mais avec un matériau réglé sur couleur du genre on ne voit rien » en 3D.
+- Cause : une zone sans matériau est une nappe transparente qui n'écrit pas dans la profondeur ; le terrain (lui aussi « transparent » pour sa glissière Trans.) pouvait être dessiné après elle et la recouvrir, selon la place de la caméra (zone loin du milieu du terrain, vers le fond de la vue).
+- Correction : les zones (nappe et volume « Bâtiment ») sont toujours dessinées après le terrain (`APRES_LE_TERRAIN`, `vue3d/chantier-scene.js`). Même mode qu'avant (celui de la 3D des Plans de chantier).
+- Essai d'écran `zone-drapee.ecran.js` : nouveau cas, zone sans matériau au fond d'un terrain plat, comptage des pixels de sa couleur (échouait avant la correction).
+
+## 0.440.0 — Nom de l'appareil = son article du parc (n° 117) ; plans DXF dans la 3D : couleurs, calques, sous-dossiers (n° 116)
+
+- **n° 117 (tous les modes)** : un appareil relié à un article du parc s'appelle partout « Appareil » + son n° (ex. « Appareil 9534 », aussi dans « Ouvert sur … » des projets), à la place du nom d'avant (ex. « Appareil 748d » donné tout seul à la connexion Drive, ou un nom tapé). Corrigé tout seul à la 1re ouverture. Sans article : rien ne change. `appareil()`, `nomAvecArticle` (`partage/memoire.js`) ; le nom automatique avec article devient « Appareil n° » (avant « Article n° »).
+- **n° 116 (Intermédiaire, comme la 3D)** : plans DXF dans la 3D avec leurs couleurs (comme sur le plan : couleur choisie du plan, sinon celle du trait, sinon du calque) ; sous chaque plan, « Calques n / m » : cases pour montrer / cacher un calque dans la 3D seulement (au départ comme sur le plan ; « Comme le plan » remet) ; plans rangés par sous-dossier (📁 + case = montrer / cacher tout le sous-dossier). Réglage gardé sur l'appareil (`topo-vue3d`, `calques3d`).
+- Correction au passage : les catégories dépliées de la fenêtre 3D sont de nouveau retenues quand le panneau se refait (`data-categorie-3d` mal lu).
+- Code : `lignesDesPlans(plans, { couleursDxf, tousCalques })` (`topo/drapage.js`) ; plans de la 3D avec `calques` et `sousDossiers` (`main.js`) ; `htmlCalques3d`, `refaireLaScene`, champs `calque-3d` et `dossier-3d` (`vue3d/fenetre.js`) ; bulles `articleTablette` et 3D.
+- Tests `nom-appareil-article.test.js`, `drapage.test.js` ; essai d'écran `calques-3d.ecran.js` (Topo Web sur PC).
+
+## 0.439.0 — Coupe : zoom à la molette, « En bas » sous le plan seulement, croix et repères d'accroche (n° 112, essai pas OK)
+
+- Retour d'essai de la 0.438.0 : « Pouvoir zoomer molette sur la coupe ; En bas la met sous l'appli totale, je veux que sous le plan ; pour cliquer la coupe : accroches objet et une croix plutôt que la main ».
+- **Zoom** : la molette de la souris sur le dessin d'une coupe zoome autour de la souris (jusqu'à ×20) ; coupe zoomée : tirer avec la souris (bouton gauche hors Mesurer, ou bouton du milieu) pour se déplacer ; « ⤢ Tout voir (zoom ×n) » sous le dessin, ou un double-clic, revient au dessin entier. Le zoom reste quand la coupe se redessine.
+- **« En bas »** : la fenêtre se pose sur le bas du plan seulement (sur PC, à droite de la page Projet, pas sous les applications ; dans une appli plein écran, sur son plan) ; elle suit la taille de la fenêtre ; la poignée règle la hauteur à partir du bas du plan.
+- **Croix et accroches** : sur la coupe, le pointeur est une croix (plus la main) ; le curseur a aussi un trait horizontal (croix) ; repère d'accroche montré avant de toucher, comme en DAO : carré = sommet, croix rouge = croisement de deux profils, rond bleu = sur un trait. Taille des repères constante au zoom.
+- Code : `zooms`, `zoomerMolette`, `tirerDessin`, `poserZoom`, `poserEnBas` (`coupes/fenetre.js`, nouvelle option `zonePlan`) ; `zonePlan` dans `main.js` (le `.plan-cadre` visible) ; `style.css` (fin) ; bulle `fenetreCoupe`.
+- Essai d'écran `coupe-curseur.ecran.js` : croix, carré d'accroche, curseur « crosshair », fenêtre posée sur le plan (Topo Android), molette + « Tout voir », nouveau cas Topo Bureau sur PC (fenêtre à droite, sous le plan seulement).
+
+## 0.438.0 — Coupe : curseur, plan ↔ coupe, Mesurer accroché, fenêtre « En bas » (demande n° 112)
+
+- Fenêtre Coupe (Intermédiaire, comme la fenêtre Coupe ; toutes les applis) :
+  - **Curseur** : la souris (ou un toucher hors de « Mesurer ») sur la coupe montre un trait vertical, la distance depuis A, l'altitude de chaque surface à cet endroit, et l'écart entre les deux premières (« 15.000 m · Tas 404.000 · Terrain 400.000 · écart 4.000 m »). Le même endroit est montré sur le plan (rond de la couleur de la coupe).
+  - **Plan → coupe** : la souris sur le trait de la coupe du plan (ou un toucher sur le trait sans glisser) montre cet endroit sur la coupe (à la perpendiculaire du trait).
+  - **Mesurer accroché** : les points de la mesure s'accrochent aux sommets des profils, aux croisements de deux profils, sinon à la ligne la plus proche.
+  - **« En bas »** : la fenêtre se range en bas du plan, toute la largeur (aussi sur Topo Android en portrait) ; la poignée du haut change sa hauteur (retenue sur l'appareil, réglage `topo-coupe-en-bas`) ; le plan se cadre sur la coupe dans la partie restée visible ; « Détacher » la remet comme avant.
+- Code : `projeterSurCoupe`, `positionSurCoupe`, `altitudeDuProfil` (`topo/coupe.js`) ; `accrocheDansDessin` (`coupes/dessin.js`) ; curseur, « En bas », poignée (`coupes/fenetre.js`, options `montrerSurPlan`, `cadrerPlan`) ; `montrerPointCoupe`, `cadrerAuDessus`, `quandSurvolCoupe`, `quandToucherCoupe` (`plan/plan.js`) ; bulle `fenetreCoupe`.
+- Tests `coupe-curseur.test.js` ; essai d'écran `coupe-curseur.ecran.js` (Topo Android en portrait).
+
+## 0.437.0 — Flèches qui déplient plus visibles (demande n° 113)
+
+- Plan (tous les modes, toutes les applis) : dans les menus « Plan » et « Points », les flèches qui déplient un type de plans (Importés, PDF, IFC, Cadastre…) ou un levé sont des ronds foncés avec la flèche blanche ; la petite flèche des calques d'un plan (DXF, PDF, maquette IFC) devient le bouton « Calques ▾ » (foncé, vert quand il est ouvert).
+- Code : `plan/plan.js` (bouton `fleche-calques-dxf` avec le mot « Calques ») ; `style.css` (fin du fichier) ; bulle d'aide du plan.
+- Essai d'écran `fleches-plans.ecran.js` (Topo Android en portrait et téléphone).
+
+## 0.436.0 — Bouton Réduire plus petit (demande n° 105)
+
+- Page Applications, en bas (Topo Android et Topo Tablette Windows, tous les modes) : « Réduire » n'est plus que le logo (flèche vers le bas, 64 px de large, 48 px sur téléphone) ; Réglages prend la plus grande place ; « Fermer l'appli » reste à droite. Choix de l'utilisateur après les maquettes A / B / C : « Réglages la majorité de la place, Réduire le minimum, Fermer à droite ».
+- Code : `navigation/bande.js` (bouton sans texte, `aria-label` « Réduire ») ; `style.css` (pied des applis).
+- Essais d'écran `nouvel-utilisateur.ecran.js` : Topo Tablette Windows et nouveau cas Topo Android en portrait (logo seul, Réglages plus large que Fermer, ordre Réglages · Réduire · Fermer).
+
+## 0.435.0 — Mesure rapide : « Enreg. » dans la bande du bas (n° 103) ; Matériel dans Topo Android et sur téléphone (n° 106)
+
+- Mesure rapide (Intermédiaire) : « Enreg. » est maintenant dans la bande du bas (dès 2 points), entre « Export » et le bouton GNSS ; le bouton du panneau est retiré. Le bouton GNSS s'appelle « ＋ Point (Vol −) » (« ＋ Point » sur Topo Tablette Windows) pour ne plus le confondre avec « Enreg. ».
+- Une NOUVELLE mesure demande à l'enregistrement son nom (« Mesure N » proposé) et sa couleur (palette des mesures, la suivante proposée) ; « Annuler » ne l'enregistre pas. Une mesure reprise par « ✎ Modifier » garde son nom et sa couleur, sans fenêtre (son nom est écrit en petit sous « Enreg. »).
+- Matériel (Expert) : plus « site seulement » : la tuile est aussi dans Topo Android (tablette en portrait) et sur téléphone. Planning : sur un écran étroit (< 600 px), la colonne des articles fait 130 px au lieu de 300 ; glisser le doigt sur la ligne des jours fait défiler le mois de côté.
+- Code : `enregistrerMesure(…, { nom, couleur })`, `couleurProchaineMesure` (`topo/mesures-enregistrees.js`) ; `demanderDossier({ quoi })` (`outils/choix.js`) ; `mesureRapideBande`, `enregistrerMesureDansProjet` (`main.js`) ; `siteSeulement` retiré de Matériel (`navigation/applis.js`).
+- Tests `mesures-enregistrees.test.js`, `navigation-applis.test.js` ; essais d'écran `mesure-rapide-poignees.ecran.js` (fenêtre nom + couleur, mesure reprise sans fenêtre), `chef-equipe.ecran.js` (« ＋ Point », « Enreg. » dans la bande), `materiel-android.ecran.js` (nouveau : tablette 800 × 1280 et téléphone 390 px, rien ne dépasse), `demarrage.ecran.js`.
+
 ## 0.434.0 — Réseaux : implanter les bords de la tranchée commune (demande n° 76)
 
 - Réseaux › Implanter (Expert) : pour un réseau qui fait partie d'une tranchée commune, un 2e groupe « Tranchée commune « TC-n » » : Bord G du fond, Bord D du fond, Haut du talus G, Haut du talus D (gauche / droite dans le sens du 1er réseau de la tranchée). L'altitude visée est celle du bord, point par point : le fond de la marche du bord (FE − lit du tuyau du bord), ou le terrain en haut du talus (surface de référence du 1er réseau). « Implanter » ouvre Implanter › Ligne, comme pour un réseau.

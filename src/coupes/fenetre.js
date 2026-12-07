@@ -8,16 +8,21 @@
 //  - Site PC / Topo Bureau / Topo Tablette : fenêtre flottante (déplacée par sa barre de titre, taille réglable),
 //    le plan reste utilisable dessous. Tablette Android et téléphone : plein écran, panneau en tiroir (« ⚙ Réglages »).
 //  - « ▾ » réduit la fenêtre en une barre en bas de l'écran (le plan se voit en entier) ; la barre la rouvre.
+//  - 0.438.0 (demande n° 112, Intermédiaire comme la fenêtre) : curseur : en glissant le doigt (ou la souris) sur une coupe,
+//    un trait vertical donne la distance, l'altitude de chaque surface et leur écart ; le même endroit est montré sur le
+//    plan (montrerSurPlan). Dans l'autre sens, la souris sur le trait de coupe du plan (ou un toucher) le ramène à la
+//    perpendiculaire sur la coupe (montrerDepuisPlan). Mesurer s'accroche aux sommets, croisements et traits.
+//    « En bas » accroche la fenêtre en bas de l'écran (plan au-dessus), hauteur réglée par la poignée du haut.
 // Coordonnées : Est, Nord (m, MN95).
 import { formaterNombre } from '../topo/format.js';
 import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
-import { longueurCoupe, pointsPresDeCoupe, croisementsAvecLignes, lignesDeProfondeur, mesureDansCoupe } from '../topo/coupe.js';
+import { longueurCoupe, pointsPresDeCoupe, croisementsAvecLignes, lignesDeProfondeur, mesureDansCoupe, projeterSurCoupe, positionSurCoupe, altitudeDuProfil } from '../topo/coupe.js';
 import { coupeVerticale } from '../topo/ifc.js';
 import { tuyauxSurCoupe, couleurDuReseau } from '../topo/reseau.js';
 import { nouvelleCoupe, DISTANCES_POINTS, DISTANCE_POINTS_DEPART, PROFONDEURS } from './donnees.js';
 import { altitudeAUtiliser } from '../topo/altitude-reference.js';
-import { preparerDessinCoupe, coupeEnSvg, texteEchellesCoupe, couleurCoupe, EXAGERATIONS_COUPE } from './dessin.js';
+import { preparerDessinCoupe, coupeEnSvg, texteEchellesCoupe, couleurCoupe, EXAGERATIONS_COUPE, accrocheDansDessin } from './dessin.js';
 import { fenetreEnPleinEcran, installerFenetreFlottante } from '../outils/fenetre-flottante.js';
 import { genererDxfCoupes } from './dxf-coupe.js';
 
@@ -42,6 +47,24 @@ const STYLE_IMAGE = `
 // Taille du dessin d'une coupe (mm de la viewBox, mis à la largeur de la fenêtre).
 const DESSIN = { largeur: 170, hauteur: 70 };
 const CLE_POSITION = 'topo-fenetre-coupe'; // position et taille de la fenêtre flottante (par appareil)
+const CLE_EN_BAS = 'topo-coupe-en-bas'; // 0.438.0 : { actif, hauteur (px) } : fenêtre accrochée en bas (par appareil)
+
+function lireEnBas() {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLE_EN_BAS) ?? 'null');
+    return { actif: Boolean(v?.actif), hauteur: Number(v?.hauteur) > 0 ? Number(v.hauteur) : null };
+  } catch {
+    return { actif: false, hauteur: null };
+  }
+}
+
+function ecrireEnBas(valeur) {
+  try {
+    localStorage.setItem(CLE_EN_BAS, JSON.stringify(valeur));
+  } catch {
+    // rien : la fenêtre reprendra sa place de départ
+  }
+}
 
 /**
  * Crée la fenêtre (cachée tant qu'on ne l'ouvre pas). Options :
@@ -59,7 +82,7 @@ const CLE_POSITION = 'topo-fenetre-coupe'; // position et taille de la fenêtre 
  * Renvoie { ouvrir(idCoupe?), fermer(), rafraichir(), estOuverte(), reduire(), restaurer() }.
  */
 export function creerFenetreCoupes(options) {
-  const { obtenirCartouche, message, obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, obtenirMaquettes = () => [], obtenirReseaux = () => [], obtenirLimites = () => [], commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange, obtenirParent = () => document.body, ouvrirExporter = null } = options;
+  const { obtenirCartouche, message, obtenirProjet, obtenirSurfaces, obtenirProfil, obtenirPoints, altitudeReference, obtenirMaquettes = () => [], obtenirReseaux = () => [], obtenirLimites = () => [], commencerTrace, arreterTrace, traceEnCours, lectureSeule, quandChange, obtenirParent = () => document.body, ouvrirExporter = null, montrerSurPlan = () => {}, cadrerPlan = () => {}, zonePlan = () => null } = options;
   let fenetre = null;
   let choisie = null; // id de la coupe réglée dans le panneau
   let reduite = false;
@@ -69,6 +92,13 @@ export function creerFenetreCoupes(options) {
   let placeFlottante = null; // style de la fenêtre flottante pendant qu'elle est réduite
   let mesure = null; // outil Mesurer : { id (coupe), a: { distance, altitude } ou null }
   const dessins = new Map(); // dernier dessin de chaque coupe (pour l'outil Mesurer)
+  const profilsVus = new Map(); // 0.438.0 : profils de chaque coupe (pour les altitudes du curseur)
+  let curseur = null; // 0.438.0 : { id (coupe), distance (m), y (mm du dessin, si accroché), sorte } ou null
+  const enBas = lireEnBas(); // 0.438.0 : fenêtre accrochée en bas de l'écran
+  let place = 'libre'; // place de la fenêtre au dernier affichage : 'libre', 'reduite' ou 'bas'
+  let prisePoignee = null; // poignée de hauteur tenue (fenêtre en bas)
+  const zooms = new Map(); // 0.439.0 : zoom de chaque coupe : id → { x, y, l, h } (boîte vue, mm du dessin)
+  let glisse = null; // 0.439.0 : coupe zoomée tirée à la souris : { id, x, y (écran), boite, bouge }
 
   const coupes = () => obtenirProjet()?.coupes ?? [];
   const coupeChoisie = () => coupes().find((c) => c.id === choisie) ?? coupes()[0] ?? null;
@@ -84,8 +114,18 @@ export function creerFenetreCoupes(options) {
     });
     fenetre.addEventListener('click', cliquer);
     fenetre.addEventListener('pointerdown', toucherDessin);
+    fenetre.addEventListener('pointermove', survolerDessin);
+    fenetre.addEventListener('pointerleave', (evenement) => { if (evenement.pointerType === 'mouse' && curseur) effacerCurseur(); });
+    fenetre.addEventListener('pointerup', lacherPoignee);
+    fenetre.addEventListener('pointercancel', lacherPoignee);
     fenetre.addEventListener('change', changer);
-    if (fenetre.classList.contains('flottante')) installerFenetreFlottante(fenetre, { cle: CLE_POSITION, selecteurBarre: '.barre-coupe', actif: () => !reduite });
+    fenetre.addEventListener('wheel', zoomerMolette, { passive: false });
+    fenetre.addEventListener('dblclick', (evenement) => {
+      const bloc = evenement.target.closest?.('.bloc-coupe svg.dessin-coupe')?.closest('[data-coupe]');
+      if (bloc && zooms.has(bloc.dataset.coupe)) remettreZoom(bloc.dataset.coupe);
+    });
+    window.addEventListener('resize', () => { if (fenetre?.open && place === 'bas') poserEnBas(); });
+    if (fenetre.classList.contains('flottante')) installerFenetreFlottante(fenetre, { cle: CLE_POSITION, selecteurBarre: '.barre-coupe', actif: () => !reduite && !enBas.actif });
   }
 
   function ouvrir(idCoupe) {
@@ -100,18 +140,30 @@ export function creerFenetreCoupes(options) {
     }
     if (!fenetre.open) fenetre.show(); // pas modale : le plan reste utilisable (tracé, glisser les bouts)
     afficher();
+    if (enBas.actif) cadrerSurCoupe();
     // Aucune coupe : on commence la première tout de suite.
     if (coupes().length === 0 && !lectureSeule()) ajouter();
   }
 
+  /** 0.438.0 (n° 112) : fenêtre en bas : le plan montre la coupe choisie dans la partie restée visible au-dessus. */
+  function cadrerSurCoupe() {
+    const coupe = coupeChoisie();
+    if (!coupe?.debut || !coupe?.fin || reduite) return;
+    const zone = zonePlan()?.getBoundingClientRect();
+    const haut = fenetre.getBoundingClientRect().top;
+    cadrerPlan([coupe.debut, coupe.fin], zone?.height > 0 ? zone.bottom - haut : window.innerHeight - haut);
+  }
+
   function fermer() {
     if (traceEnCours()) arreterTrace();
+    effacerCurseur();
     fenetre?.close();
   }
 
   function reduire() {
     if (!fenetre?.open) return;
     reduite = true;
+    effacerCurseur();
     afficher();
   }
 
@@ -173,6 +225,18 @@ export function creerFenetreCoupes(options) {
     if (action === 'tiroir') {
       tiroirOuvert = !tiroirOuvert;
       return afficher();
+    }
+    if (action === 'tout-voir-coupe') {
+      const bloc = cible.closest('[data-coupe]');
+      if (bloc) remettreZoom(bloc.dataset.coupe);
+      return;
+    }
+    if (action === 'en-bas') {
+      enBas.actif = !enBas.actif;
+      ecrireEnBas(enBas);
+      afficher();
+      if (enBas.actif) cadrerSurCoupe();
+      return;
     }
     if (action === 'replier') {
       panneauReplie = !panneauReplie;
@@ -269,6 +333,7 @@ export function creerFenetreCoupes(options) {
     });
     const surfaces = obtenirSurfaces().filter((s) => !masques.has(s.id));
     const profils = surfaces.map((s) => ({ nom: s.nom, nature: s.nature, couleur: s.couleur ?? null, lignes: obtenirProfil(s.id, coupe) }));
+    profilsVus.set(coupe.id, profils);
     const points = coupe.points === false
       ? []
       : pointsPresDeCoupe(obtenirPoints(), coupe.debut, coupe.fin, coupe.distancePoints ?? DISTANCE_POINTS_DEPART).map((p) => {
@@ -347,39 +412,46 @@ export function creerFenetreCoupes(options) {
     return new Promise((resoudre) => toile.toBlob(resoudre, 'image/png'));
   }
 
-  /**
-   * Outil Mesurer : 1er toucher sur le dessin de la coupe = début, 2e = fin ; la mesure (horizontale, Δh, pente) est
-   * gardée dans la coupe. Le point s'accroche au sommet dessiné le plus proche (2,5 mm de la feuille au plus).
-   */
-  function toucherDessin(evenement) {
-    if (!mesure) return;
-    const svg = evenement.target.closest('.bloc-coupe svg.dessin-coupe');
-    const bloc = evenement.target.closest('[data-coupe]');
-    if (!svg || bloc?.dataset.coupe !== mesure.id) return;
-    const coupe = coupes().find((c) => c.id === mesure.id);
-    const dessin = dessins.get(mesure.id);
-    if (!coupe || !dessin || lectureSeule()) return;
-    evenement.preventDefault();
+  /** Point du dessin de la coupe sous le doigt / la souris : { svg, bloc, coupe, dessin, ici (mm) } ou null. */
+  function pointSousPointeur(evenement) {
+    const svg = evenement.target.closest?.('.bloc-coupe svg.dessin-coupe');
+    const bloc = svg?.closest('[data-coupe]');
+    const coupe = bloc && coupes().find((c) => c.id === bloc.dataset.coupe);
+    const dessin = coupe && dessins.get(coupe.id);
+    if (!dessin) return null;
     const pt = svg.createSVGPoint();
     [pt.x, pt.y] = [evenement.clientX, evenement.clientY];
-    const ici = pt.matrixTransform(svg.getScreenCTM().inverse());
-    const sommets = [
-      ...dessin.courbes.flatMap((c) => c.lignes.flat()),
-      ...dessin.points,
-      ...dessin.objets.filter((o) => !o.pale).flatMap((o) => o.points),
-      ...dessin.tuyaux.map((t) => ({ x: t.cx, y: t.cy + t.ry })),
-      ...dessin.limites,
-    ];
-    let proche = null;
-    let meilleur = 2.5;
-    for (const p of sommets) {
-      const d = Math.hypot(p.x - ici.x, p.y - ici.y);
-      if (d < meilleur) [meilleur, proche] = [d, p];
+    return { svg, bloc, coupe, dessin, ici: pt.matrixTransform(svg.getScreenCTM().inverse()) };
+  }
+
+  /**
+   * Outil Mesurer : 1er toucher sur le dessin de la coupe = début, 2e = fin ; la mesure (horizontale, Δh, pente) est
+   * gardée dans la coupe. 0.438.0 : le point s'accroche à un sommet ou un croisement (2,5 mm de la feuille au plus),
+   * sinon sur un trait (2 mm), voir accrocheDansDessin. Sans Mesurer, un toucher place le curseur.
+   */
+  function toucherDessin(evenement) {
+    if (poigneeTouchee(evenement)) return;
+    const sous = pointSousPointeur(evenement);
+    if (!sous) return;
+    const { coupe, dessin, ici } = sous;
+    // 0.439.0 : coupe zoomée : bouton du milieu de la souris (ou gauche hors Mesurer) = tirer le dessin.
+    if (evenement.pointerType === 'mouse' && zooms.has(coupe.id) && (evenement.button === 1 || (evenement.button === 0 && mesure?.id !== coupe.id))) {
+      evenement.preventDefault();
+      glisse = { id: coupe.id, x: evenement.clientX, y: evenement.clientY, boite: { ...zooms.get(coupe.id) }, bouge: false };
+      sous.svg.setPointerCapture?.(evenement.pointerId);
+      if (evenement.button === 1) return;
     }
-    const cible = proche ?? ici;
+    const cible = accrocheDansDessin(dessin, ici);
+    if (mesure?.id !== coupe.id) {
+      placerCurseur(coupe.id, dessin.versDistance(cible.sorte === 'libre' ? ici.x : cible.x), cible, ici.y);
+      return;
+    }
+    if (lectureSeule()) return;
+    evenement.preventDefault();
     const point = { distance: Math.min(dessin.longueur, Math.max(0, dessin.versDistance(cible.x))), altitude: dessin.versAltitude(cible.y) };
     point.distance = Math.round(point.distance * 1000) / 1000;
     point.altitude = Math.round(point.altitude * 1000) / 1000;
+    curseur = null;
     if (!mesure.a) {
       mesure.a = point;
       afficher();
@@ -389,6 +461,206 @@ export function creerFenetreCoupes(options) {
     mesure = { id: coupe.id, a: null }; // on peut enchaîner une autre mesure
     quandChange();
     afficher();
+  }
+
+  /** 0.438.0 : le doigt (appuyé) ou la souris bouge sur une coupe : le curseur suit (accroché comme Mesurer). */
+  function survolerDessin(evenement) {
+    if (prisePoignee) return deplacerPoignee(evenement);
+    if (glisse && evenement.buttons) return tirerDessin(evenement);
+    if (evenement.pointerType !== 'mouse' && !evenement.buttons) return;
+    const sous = pointSousPointeur(evenement);
+    if (!sous) {
+      if (evenement.pointerType === 'mouse' && curseur) effacerCurseur();
+      return;
+    }
+    const cible = accrocheDansDessin(sous.dessin, sous.ici);
+    placerCurseur(sous.coupe.id, sous.dessin.versDistance(cible.sorte === 'libre' ? sous.ici.x : cible.x), cible, sous.ici.y);
+  }
+
+  function placerCurseur(id, distance, cible = null, yPointeur = null) {
+    const dessin = dessins.get(id);
+    if (!dessin) return;
+    const accroche = cible && cible.sorte !== 'libre';
+    curseur = { id, distance: Math.min(dessin.longueur, Math.max(0, distance)), y: accroche ? cible.y : null, sorte: cible?.sorte ?? 'libre', yCroix: accroche ? cible.y : yPointeur };
+    dessinerCurseur();
+  }
+
+  function effacerCurseur() {
+    curseur = null;
+    dessinerCurseur();
+  }
+
+  /**
+   * Curseur sur le dessin (trait vertical, rond sur chaque profil, accroche de Mesurer) et sa ligne de texte :
+   * distance, altitude de chaque surface, écart entre les deux premières ; le même endroit sur le plan.
+   */
+  function dessinerCurseur() {
+    for (const g of fenetre?.querySelectorAll('.curseur-coupe') ?? []) g.remove();
+    for (const p of fenetre?.querySelectorAll('.info-curseur') ?? []) p.textContent = '';
+    const coupe = curseur && coupes().find((c) => c.id === curseur.id);
+    const dessin = coupe && dessins.get(coupe.id);
+    const svg = dessin && fenetre?.querySelector(`.bloc-coupe[data-coupe="${CSS.escape(coupe.id)}"] svg.dessin-coupe`);
+    if (!svg || !coupe.debut || !coupe.fin) {
+      montrerSurPlan(null);
+      return;
+    }
+    const d = curseur.distance;
+    const x = dessin.versX(d).toFixed(2);
+    const ns = 'http://www.w3.org/2000/svg';
+    const groupe = document.createElementNS(ns, 'g');
+    groupe.setAttribute('class', 'curseur-coupe');
+    const element = (nom, attributs) => {
+      const e = document.createElementNS(ns, nom);
+      for (const [k, v] of Object.entries(attributs)) e.setAttribute(k, v);
+      groupe.append(e);
+    };
+    element('line', { x1: x, y1: dessin.cadre.y, x2: x, y2: dessin.cadre.y + dessin.cadre.hauteur, class: 'trait-curseur' });
+    // 0.439.0 : croix : trait horizontal à la hauteur du pointeur (ou de l'accroche).
+    if (curseur.yCroix != null && curseur.yCroix >= dessin.cadre.y && curseur.yCroix <= dessin.cadre.y + dessin.cadre.hauteur) {
+      element('line', { x1: dessin.cadre.x, y1: curseur.yCroix.toFixed(2), x2: dessin.cadre.x + dessin.cadre.largeur, y2: curseur.yCroix.toFixed(2), class: 'trait-curseur horizontal' });
+    }
+    const altitudes = [];
+    for (const p of (profilsVus.get(coupe.id) ?? []).filter((x) => x.lignes.length > 0)) {
+      const z = altitudeDuProfil(p.lignes, d);
+      if (z == null) continue;
+      altitudes.push({ nom: p.nom, z });
+      element('circle', { cx: x, cy: dessin.versY(z).toFixed(2), r: (0.9 * echelleZoom(coupe.id)).toFixed(2), class: 'rond-curseur' });
+    }
+    // Repère d'accroche (comme en DAO) : carré = sommet, croix = croisement, rond = sur la ligne. Taille constante au zoom.
+    if (curseur.y != null) {
+      const r = 1.4 * echelleZoom(coupe.id);
+      const [cx, cy] = [Number(x), curseur.y];
+      const classe = `accroche-curseur ${curseur.sorte}`;
+      if (curseur.sorte === 'sommet') element('rect', { x: (cx - r).toFixed(2), y: (cy - r).toFixed(2), width: (2 * r).toFixed(2), height: (2 * r).toFixed(2), class: classe });
+      else if (curseur.sorte === 'croisement') element('path', { d: `M${cx - r} ${cy - r}L${cx + r} ${cy + r}M${cx - r} ${cy + r}L${cx + r} ${cy - r}`, class: classe });
+      else element('circle', { cx, cy: cy.toFixed(2), r: r.toFixed(2), class: classe });
+    }
+    svg.append(groupe);
+    const morceaux = [`${formaterNombre(d)} m`, ...altitudes.map((a) => `${a.nom} ${formaterNombre(a.z)}`)];
+    if (altitudes.length >= 2) morceaux.push(`écart ${formaterNombre(altitudes[1].z - altitudes[0].z)} m`);
+    if (curseur.y != null && altitudes.length === 0) morceaux.push(`Z ${formaterNombre(dessin.versAltitude(curseur.y))}`);
+    const info = svg.closest('.bloc-coupe')?.querySelector('.info-curseur');
+    if (info) info.textContent = morceaux.join(' · ');
+    montrerSurPlan({ ...positionSurCoupe(coupe.debut, coupe.fin, d), couleur: coupe.couleur ?? '#f97316' });
+  }
+
+  /**
+   * 0.438.0 : la souris (ou un toucher) sur le trait d'une coupe du plan : l'endroit, ramené à la perpendiculaire, est
+   * montré sur la coupe. id null : la souris a quitté le trait.
+   */
+  function montrerDepuisPlan(id, position) {
+    if (!fenetre?.open || reduite) return;
+    const coupe = id && coupes().find((c) => c.id === id);
+    if (!coupe?.debut || !coupe.fin || !position) {
+      if (curseur) effacerCurseur();
+      return;
+    }
+    const pied = projeterSurCoupe(position, coupe.debut, coupe.fin);
+    if (!pied) return;
+    if (!dessins.get(id)) return;
+    placerCurseur(id, pied.distance);
+    fenetre.querySelector(`.bloc-coupe[data-coupe="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  /** 0.439.0 : boîte d'origine du dessin d'une coupe (mm). */
+  function boiteOrigine(svg) {
+    const [x, y, l, h] = (svg.dataset.origine ?? svg.getAttribute('viewBox')).split(/\s+/).map(Number);
+    return { x, y, l, h };
+  }
+
+  /** 0.439.0 : rapport du zoom (1 = tout le dessin, 0.5 = zoomé 2 fois). */
+  function echelleZoom(id) {
+    const z = zooms.get(id);
+    return z ? z.l / DESSIN.largeur : 1;
+  }
+
+  /** 0.439.0 : met la boîte vue (zoom) sur le dessin d'une coupe et montre « Tout voir ». */
+  function poserZoom(id) {
+    const svg = fenetre?.querySelector(`.bloc-coupe[data-coupe="${CSS.escape(id)}"] svg.dessin-coupe`);
+    if (!svg) return;
+    if (!svg.dataset.origine) svg.dataset.origine = svg.getAttribute('viewBox');
+    const z = zooms.get(id);
+    svg.setAttribute('viewBox', z ? `${z.x} ${z.y} ${z.l} ${z.h}` : svg.dataset.origine);
+    const bouton = svg.closest('.bloc-coupe')?.querySelector('.tout-voir-coupe');
+    if (bouton) {
+      bouton.hidden = !z;
+      bouton.textContent = z ? `⤢ Tout voir (zoom ×${(1 / echelleZoom(id)).toFixed(1)})` : '';
+    }
+  }
+
+  /** 0.439.0 : molette sur la coupe : zoome autour de la souris (jusqu'à ×20). */
+  function zoomerMolette(evenement) {
+    const sous = pointSousPointeur(evenement);
+    if (!sous) return;
+    evenement.preventDefault();
+    const origine = boiteOrigine(sous.svg);
+    const z = zooms.get(sous.coupe.id) ?? origine;
+    const facteur = evenement.deltaY > 0 ? 1.25 : 1 / 1.25;
+    const l = Math.min(origine.l, Math.max(origine.l / 20, z.l * facteur));
+    if (l >= origine.l - 1e-6) zooms.delete(sous.coupe.id);
+    else {
+      const k = l / z.l;
+      const h = origine.h * (l / origine.l);
+      zooms.set(sous.coupe.id, borner({ x: sous.ici.x - (sous.ici.x - z.x) * k, y: sous.ici.y - (sous.ici.y - z.y) * k, l, h }, origine));
+    }
+    poserZoom(sous.coupe.id);
+    if (curseur) dessinerCurseur();
+  }
+
+  /** Garde la boîte vue dans le dessin. */
+  function borner(z, origine) {
+    return { ...z, x: Math.min(origine.x + origine.l - z.l, Math.max(origine.x, z.x)), y: Math.min(origine.y + origine.h - z.h, Math.max(origine.y, z.y)) };
+  }
+
+  /** 0.439.0 : coupe zoomée tirée à la souris. */
+  function tirerDessin(evenement) {
+    const svg = fenetre.querySelector(`.bloc-coupe[data-coupe="${CSS.escape(glisse.id)}"] svg.dessin-coupe`);
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const mmParPixel = Math.max(glisse.boite.l / rect.width, glisse.boite.h / rect.height);
+    const [dx, dy] = [evenement.clientX - glisse.x, evenement.clientY - glisse.y];
+    if (Math.hypot(dx, dy) > 3) glisse.bouge = true;
+    zooms.set(glisse.id, borner({ ...glisse.boite, x: glisse.boite.x - dx * mmParPixel, y: glisse.boite.y - dy * mmParPixel }, boiteOrigine(svg)));
+    poserZoom(glisse.id);
+  }
+
+  function remettreZoom(id) {
+    zooms.delete(id);
+    poserZoom(id);
+    if (curseur) dessinerCurseur();
+  }
+
+  /** 0.439.0 : fenêtre « En bas » : posée sur le bas du plan seulement (pas sur la bande ni les panneaux à côté). */
+  function poserEnBas() {
+    const zone = zonePlan()?.getBoundingClientRect();
+    const r = zone && zone.width > 0 && zone.height > 0 ? zone : { left: 0, width: window.innerWidth, bottom: window.innerHeight, height: window.innerHeight };
+    const hauteur = Math.round(Math.min(r.height * 0.85, Math.max(Math.min(160, r.height * 0.85), enBas.hauteur ?? r.height * 0.45)));
+    Object.assign(fenetre.style, { left: `${Math.round(r.left)}px`, right: 'auto', width: `${Math.round(r.width)}px`, top: 'auto', bottom: `${Math.round(window.innerHeight - r.bottom)}px`, height: `${hauteur}px` });
+  }
+
+  /** Poignée de hauteur (fenêtre en bas) : la glisser change la hauteur, gardée sur l'appareil. */
+  function poigneeTouchee(evenement) {
+    const poignee = evenement.target.closest?.('.poignee-hauteur-coupe');
+    if (!poignee) return false;
+    evenement.preventDefault();
+    prisePoignee = { id: evenement.pointerId };
+    poignee.setPointerCapture?.(evenement.pointerId);
+    return true;
+  }
+
+  function deplacerPoignee(evenement) {
+    if (evenement.pointerId !== prisePoignee.id) return;
+    const zone = zonePlan()?.getBoundingClientRect();
+    const bas = zone?.height > 0 ? zone.bottom : window.innerHeight;
+    enBas.hauteur = Math.round(bas - evenement.clientY);
+    poserEnBas();
+  }
+
+  function lacherPoignee(evenement) {
+    glisse = null;
+    if (!prisePoignee || evenement.pointerId !== prisePoignee.id) return;
+    prisePoignee = null;
+    ecrireEnBas(enBas);
   }
 
   function htmlBlocCoupe(coupe, trace) {
@@ -408,6 +680,7 @@ export function creerFenetreCoupes(options) {
       ${enMesure ? `<p class="consigne-mesure">${mesure.a ? 'Touche le 2e point' : 'Touche le 1er point'} <button type="button" class="bouton-lien" data-action="mesurer">Terminer</button></p>` : ''}
       <h3><span class="nom-coupe">${nom} – ${nom}'</span> <span class="aide">${formaterNombre(longueurCoupe(coupe.debut, coupe.fin))} m${dessin ? ` · ${texteEchellesCoupe(dessin)}` : ''}</span></h3>
       ${dessin ? coupeEnSvg(dessin, DESSIN.largeur) : '<p class="avertissement">La coupe ne traverse aucune surface cochée ni aucun point proche.</p>'}
+      ${dessin ? '<p class="info-curseur" aria-live="polite"></p><button type="button" class="bouton-lien tout-voir-coupe" data-action="tout-voir-coupe" hidden></button>' : ''}
       ${dessin ? `<ul class="legende-coupe">${dessin.courbes.map(({ nom: n, couleur }) => `<li><span style="background: rgb(${couleur.join(',')})"></span>${echapper(n)}</li>`).join('')}${dessin.points.length ? `<li><span class="rond-legende"></span>${dessin.points.length} point${dessin.points.length > 1 ? 's' : ''}</li>` : ''}</ul>` : ''}
     </section>`;
   }
@@ -471,14 +744,21 @@ export function creerFenetreCoupes(options) {
     const coupe = coupeChoisie();
     const trace = traceEnCours();
     // Réduite : la barre se met en bas au milieu ; la place et la taille de la fenêtre flottante sont gardées à part.
-    if (reduite && !fenetre.classList.contains('reduite')) {
-      placeFlottante = fenetre.getAttribute('style');
-      fenetre.removeAttribute('style');
-    } else if (!reduite && fenetre.classList.contains('reduite') && placeFlottante) {
-      fenetre.setAttribute('style', placeFlottante);
+    // 0.438.0 : « En bas » : toute la largeur, en bas de l'écran, à la hauteur choisie.
+    const nouvellePlace = reduite ? 'reduite' : enBas.actif ? 'bas' : 'libre';
+    if (place === 'libre' && nouvellePlace !== 'libre') placeFlottante = fenetre.getAttribute('style');
+    if (nouvellePlace === 'libre' && place !== 'libre') {
+      if (placeFlottante) fenetre.setAttribute('style', placeFlottante);
+      else fenetre.removeAttribute('style');
       placeFlottante = null;
+    } else if (nouvellePlace === 'reduite') fenetre.removeAttribute('style');
+    else if (nouvellePlace === 'bas') {
+      fenetre.removeAttribute('style');
+      poserEnBas();
     }
+    place = nouvellePlace;
     fenetre.classList.toggle('reduite', reduite);
+    fenetre.classList.toggle('en-bas', nouvellePlace === 'bas');
     if (reduite) {
       const enTrace = trace ? liste.find((c) => c.id === trace.id) : null;
       fenetre.innerHTML = `<div class="barre-coupe barre-reduite">
@@ -492,10 +772,12 @@ export function creerFenetreCoupes(options) {
     const pleinEcran = fenetre.classList.contains('plein-ecran');
     const defilement = fenetre.querySelector('.vues-coupes')?.scrollTop ?? 0;
     fenetre.innerHTML = `
+      ${enBas.actif ? '<div class="poignee-hauteur-coupe" role="separator" aria-label="Glisser pour changer la hauteur" title="Glisser pour changer la hauteur"><span></span></div>' : ''}
       <div class="barre-coupe">
         <strong>✂ Coupe</strong> ${bulle('fenetreCoupe')}
         <span class="espace"></span>
         ${pleinEcran ? `<button type="button" class="bouton-secondaire" data-action="tiroir" aria-expanded="${tiroirOuvert}">⚙ Réglages</button>` : ''}
+        <button type="button" class="bouton-barre bouton-en-bas" data-action="en-bas" aria-pressed="${enBas.actif}" title="${enBas.actif ? 'Détacher du bas de l\'écran' : 'Accrocher en bas du plan'}">${enBas.actif ? 'Détacher' : 'En bas'}</button>
         <button type="button" class="bouton-barre" data-action="reduire" aria-label="Réduire (voir le plan)" title="Réduire (voir le plan)">▾</button>
         <button type="button" class="bouton-barre" data-action="fermer" aria-label="Fermer les coupes" title="Fermer">✕</button>
       </div>
@@ -510,7 +792,9 @@ export function creerFenetreCoupes(options) {
       </div>`;
     const vues = fenetre.querySelector('.vues-coupes');
     if (vues) vues.scrollTop = defilement;
+    for (const id of zooms.keys()) poserZoom(id);
+    if (curseur) dessinerCurseur();
   }
 
-  return { ouvrir, fermer, reduire, restaurer, rafraichir, apresTrace, pourPdf, dxfCoupes, imagePng, estOuverte: () => Boolean(fenetre?.open) };
+  return { ouvrir, fermer, reduire, restaurer, rafraichir, apresTrace, pourPdf, dxfCoupes, imagePng, montrerDepuisPlan, estOuverte: () => Boolean(fenetre?.open) };
 }

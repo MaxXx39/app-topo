@@ -14,7 +14,7 @@
 //   les appareils (voir listes-partagees.js) ;
 // - « Fermer l'appli » (appli Android seulement), en rouge tout en haut.
 import { echapper } from '../outils/echapper.js';
-import { anydeskDisponible, ouvrirAnydesk, estDansAppliWindows, estDansAppliBureau, installerMiseAJourWindows, boutonsTabletteDisponibles, apprendreBoutonTablette, etatBoutonsTablette, ecouterBoutonsTablette } from '../android/pont.js';
+import { anydeskDisponible, ouvrirAnydesk, estDansAppliWindows, estDansAppliBureau, installerMiseAJourWindows, boutonsTabletteDisponibles, apprendreBoutonTablette, etatBoutonsTablette, ecouterBoutonsTablette, ACTIONS_BOUTON_TABLETTE, nomToucheWindows } from '../android/pont.js';
 import { demanderCode } from '../outils/code.js';
 import { bulle } from '../aide/bulles.js';
 import { clavierTopoDisponible } from '../outils/clavier-tablette.js';
@@ -271,13 +271,9 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
       ${recepteur ? `<div class="page-reglages" data-page="recepteur">
         <button type="button" class="bouton-secondaire bouton-large" data-action="recepteur">Récepteur GNSS, corrections, hauteur de canne…</button>
       </div>` : ''}
-      ${boutonsTabletteDisponibles() ? `<div class="case-reglage listes-reglages seulement-expert boutons-tablette-reglages">
-        <span><strong>Boutons + / − de la tablette</strong><span class="aide" data-zone="boutons-tablette"></span></span>
-        <span class="boutons-libelles">
-          <button type="button" class="bouton-secondaire" data-action="apprendre-bouton" data-valeur="plus">Apprendre +</button>
-          <button type="button" class="bouton-secondaire" data-action="apprendre-bouton" data-valeur="moins">Apprendre −</button>
-          <button type="button" class="bouton-lien bouton-lien-neutre" data-action="apprendre-bouton" data-valeur="oublier">oublier</button>
-        </span>
+      ${boutonsTabletteDisponibles() ? `<div class="case-reglage seulement-expert boutons-tablette-reglages">
+        <span><strong>Boutons de la tablette</strong> ${bulle('boutonsTablette')}</span>
+        <div class="liste-boutons-tablette" data-zone="boutons-tablette"></div>
       </div>` : ''}
       <p class="aide version-reglages">Version de l'appli : ${__VERSION_APPLI__}${estDansAppliBureau() ? ' (Topo Bureau)' : estDansAppliWindows() ? ' (Topo Tablette Windows)' : recepteur ? ' (Topo Android)' : ' (Topo Web)'}</p>
       ${recepteur || estDansAppliBureau() ? `<div class="mise-a-jour-reglages">
@@ -303,6 +299,8 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
     zonePartage.innerHTML = partage.html(optionsPartage());
   };
   fenetre.addEventListener('change', (evenement) => {
+    if (evenement.target.dataset.champ === 'action-nouveau-bouton') actionNouveauBouton = evenement.target.value;
+    if (evenement.target.dataset.champ === 'action-bouton-tablette') apprendreBoutonTablette(`action:${evenement.target.dataset.code}:${evenement.target.value}`);
     const champ = evenement.target.dataset.reglage;
     if (champ === 'mode') changerModeProtege(evenement.target);
     else if (champ === 'clavierTopo') {
@@ -362,14 +360,25 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
     const titre = fenetre.querySelector('[data-titre-page]');
     if (titre) titre.textContent = PAGES_REGLAGES.find(([c]) => c === cle)?.[1] ?? '';
   }
-  /** Boutons + / − de la tablette Windows (0.266.0) : ce qui est appris, ou « appuie sur le bouton… ». */
+  /** Boutons de la tablette Windows (0.266.0 ; 0.448.0, n° 122) : boutons appris et leur action, « ＋ Apprendre un bouton ». */
+  let actionNouveauBouton = 'enreg';
   function montrerBoutonsTablette(etat = etatBoutonsTablette()) {
     const zone = fenetre.querySelector('[data-zone="boutons-tablette"]');
     if (!zone) return;
-    if (etat.erreur) zone.textContent = `⚠ ${etat.erreur}`;
-    else if (etat.apprend) zone.textContent = `Appuie maintenant sur le bouton ${etat.apprend === 'plus' ? '+' : '−'} de la tablette…`;
-    else if (etat.plus || etat.moins) zone.textContent = `+ ${etat.plus ? `appris (code ${etat.plus})` : 'pas appris'} · − ${etat.moins ? `appris (code ${etat.moins})` : 'pas appris'} : changer de programme`;
-    else zone.textContent = 'pas encore appris (luminosité normale)';
+    const options = (choisie) => ACTIONS_BOUTON_TABLETTE.map(([cle, nom]) => `<option value="${cle}"${cle === choisie ? ' selected' : ''}>${nom}</option>`).join('');
+    const lignes = (etat.boutons || []).map((b) => `<div class="ligne-bouton-tablette">
+        <span class="nom-bouton-tablette">${echapper(nomToucheWindows(b.code))}</span>
+        <select data-champ="action-bouton-tablette" data-code="${Number(b.code)}" aria-label="Action du bouton">${options(b.action)}</select>
+        <button type="button" class="bouton-lien bouton-lien-neutre" data-action="retirer-bouton-tablette" data-code="${Number(b.code)}" aria-label="Oublier ce bouton">✕</button>
+      </div>`).join('');
+    const apprend = etat.apprend
+      ? `<div class="ligne-bouton-tablette apprend-bouton-tablette"><span role="status">Appuie maintenant sur le bouton de la tablette…</span>
+          <button type="button" class="bouton-lien bouton-lien-neutre" data-action="annuler-bouton-tablette">annuler</button></div>`
+      : `<div class="ligne-bouton-tablette">
+          <select data-champ="action-nouveau-bouton" aria-label="Action du bouton à apprendre">${options(actionNouveauBouton)}</select>
+          <button type="button" class="bouton-secondaire" data-action="apprendre-bouton-tablette">＋ Apprendre un bouton</button>
+        </div>`;
+    zone.innerHTML = `${etat.erreur ? `<p class="aide">⚠ ${echapper(etat.erreur)}</p>` : ''}${lignes}${apprend}`;
   }
   if (boutonsTabletteDisponibles()) {
     montrerBoutonsTablette();
@@ -408,11 +417,20 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
       modifierEntreprise();
       return;
     }
-    // 0.266.0 (appli Windows) : apprendre les boutons + / − de la tablette (le prochain bouton appuyé est retenu).
-    const apprendre = evenement.target.closest('[data-action="apprendre-bouton"]');
-    if (apprendre) {
-      apprendreBoutonTablette(apprendre.dataset.valeur);
-      montrerBoutonsTablette({ ...etatBoutonsTablette(), apprend: ['plus', 'moins'].includes(apprendre.dataset.valeur) ? apprendre.dataset.valeur : '' });
+    // 0.448.0 (n° 122, appli Windows) : apprendre un bouton de la tablette pour une action (le prochain bouton appuyé est retenu).
+    if (evenement.target.closest('[data-action="apprendre-bouton-tablette"]')) {
+      apprendreBoutonTablette(`nouveau:${actionNouveauBouton}`);
+      montrerBoutonsTablette({ ...etatBoutonsTablette(), apprend: actionNouveauBouton });
+      return;
+    }
+    if (evenement.target.closest('[data-action="annuler-bouton-tablette"]')) {
+      apprendreBoutonTablette('annuler');
+      montrerBoutonsTablette({ ...etatBoutonsTablette(), apprend: '' });
+      return;
+    }
+    const oublierBouton = evenement.target.closest('[data-action="retirer-bouton-tablette"]');
+    if (oublierBouton) {
+      apprendreBoutonTablette(`retirer:${oublierBouton.dataset.code}`);
       return;
     }
     const libelles = evenement.target.closest('[data-action="libelles"]');

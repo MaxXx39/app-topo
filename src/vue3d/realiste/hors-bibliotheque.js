@@ -20,6 +20,7 @@ const DETAIL = {
   palplanches: 'profils en U de 60 cm, 3 m visibles', berlinoise: 'poteaux H de 24 cm tous les 2,00 m, madriers de 8 × 20 cm, 3 m', pieux: 'pieux de 80 cm tous les 60 cm, 3 m visibles',
   haie: 'largeur 1,00 m, hauteur 1,50 m', pieton: 'bande verte de 1,20 m, pictogramme tous les 5 m', flecheSimple: 'trait de 12 cm, flèche tous les 6 m', flecheDouble: 'trait de 12 cm, flèche double tous les 6 m',
   signalisation: 'tirets de 1,50 m, largeur 15 cm', libre: 'trait de 8 cm', conduite: 'tuyau PE de 16 cm sur cales en bois',
+  rail: 'voie normale 1,435 m, rails 60 E2, traverses béton 2,60 m tous les 60 cm, ballast 30 cm, talus 3/2',
 };
 const AUTRES_RESEAUX = ['elec', 'gaz', 'eu', 'ec', 'swisscom']; // même modèle que « Eau », à la couleur et au nom du réseau : une seule planche
 export const LIGNES_PLANCHES = STYLES_LIGNE.filter((s) => LIGNES_REALISTES[s.cle] && !AUTRES_RESEAUX.includes(s.cle)).map((s) => ({ cle: `ligne:${s.cle}`, nom: `Ligne « ${s.nom.replace(/\s+[<>].*$/, '')} »`, categorie: 'Lignes', machine: DETAIL[s.cle] ?? 'réseau enterré repéré au sol : trait de peinture, piquets à plaquette tous les 8 m', ligne: s.cle, points: LIGNE, vue2D: 'dessus', creer: () => LIGNES_REALISTES[s.cle](LIGNE, {}) }));

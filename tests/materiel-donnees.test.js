@@ -258,3 +258,19 @@ describe('désignation en 3 champs (0.324.0)', () => {
     expect(modelesDuParc(parc, 'Hilti')[0]).toBe('PLT400');
   });
 });
+
+// 0.450.0 (n° 123) : couleur d'un chantier pour « Prévu + vu ».
+import { couleurChantier, PALETTE_CHANTIERS } from '../src/materiel/donnees.js';
+describe('couleurChantier', () => {
+  const parc = { chantiers: [
+    { id: 'b', numero: '10311', nom: 'Nyon', cle: '10311', archive: false },
+    { id: 'a', numero: '10203', nom: 'Gland', cle: '10203', archive: false },
+  ] };
+  it('donne une couleur par chantier, dans l\'ordre des chantiers', () => {
+    expect(couleurChantier(parc, 'a')).toBe(PALETTE_CHANTIERS[0]);
+    expect(couleurChantier(parc, 'b')).toBe(PALETTE_CHANTIERS[1]);
+  });
+  it('chantier inconnu : gris', () => {
+    expect(couleurChantier(parc, 'zz')).toBe('#9CA3AF');
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { prochainNomMesure, enregistrerMesure, COULEURS_MESURES } from '../src/topo/mesures-enregistrees.js';
+import { prochainNomMesure, enregistrerMesure, COULEURS_MESURES, couleurProchaineMesure } from '../src/topo/mesures-enregistrees.js';
 
 const pts = [{ nom: '1', est: 0, nord: 0, altitude: 400 }, { est: 10, nord: 0 }];
 
@@ -19,6 +19,16 @@ describe('mesures rapides enregistrées (0.416.0, demande n° 77)', () => {
     expect(liste).toHaveLength(1);
     expect(liste[0]).toMatchObject({ id: 'a', nom: 'Bord', couleur: '#000000' });
     expect(liste[0].points).toHaveLength(3);
+  });
+  it('prend le nom et la couleur choisis pour une nouvelle mesure (0.435.0)', () => {
+    const { mesure } = enregistrerMesure([], { points: pts, nom: ' Talus nord ', couleur: '#16a34a' }, () => 'b');
+    expect(mesure).toMatchObject({ nom: 'Talus nord', couleur: '#16a34a' });
+    const vide = enregistrerMesure([{ id: 'x', nom: 'Mesure 2' }], { points: pts, nom: '  ', couleur: 'rouge' }, () => 'c').mesure;
+    expect(vide).toMatchObject({ nom: 'Mesure 3', couleur: couleurProchaineMesure([{}]) });
+  });
+  it('garde nom et couleur d\'une mesure modifiée même si on en donne d\'autres', () => {
+    const avant = [{ id: 'a', nom: 'Bord', couleur: '#000000', fermee: true, points: pts }];
+    expect(enregistrerMesure(avant, { id: 'a', points: pts, nom: 'Autre', couleur: '#ffffff' }).mesure).toMatchObject({ nom: 'Bord', couleur: '#000000' });
   });
   it('refuse moins de 2 points', () => {
     expect(enregistrerMesure([], { points: [pts[0]] }).erreur).toMatch(/2 points/);

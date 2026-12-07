@@ -190,7 +190,7 @@ import { peutConvertirDwg } from './android/pont.js';
 import { recepteur2Disponible, ecouterRecepteur2, choisirRecepteur2, deconnecterRecepteur2, choisirModeCorrections2, lireReglagesCorrections2, demarrerCorrections2, arreterCorrections2 } from './android/pont.js';
 import { creerNavigation } from './navigation/bande.js';
 import { mesureRapide } from './topo/mesure-rapide.js';
-import { enregistrerMesure } from './topo/mesures-enregistrees.js';
+import { enregistrerMesure, prochainNomMesure, couleurProchaineMesure, COULEURS_MESURES } from './topo/mesures-enregistrees.js';
 import { gpsDeLaPhoto } from './import/exif-gps.js';
 import { positionPhotoMn95 } from './topo/position-photo.js';
 import { rangerMesureRapide } from './topo/mesure-rapide-levee.js';
@@ -697,10 +697,25 @@ function contenuBande() {
   }
   if (cle === 'implanter') {
     if (trouver('implanter')) {
-      if (implanter.ligneAValider && implanter.ligne) return boutonDeBande('implanter', 'Implanter', implanter.ligne.nom);
+      // 0.445.0 (n° 90) : Topo Tablette Windows / Topo Bureau : le plan reste en grand, le gros bouton donne les coordonnées.
+      const windows = estDansAppliWindows();
+      if (implanter.ligneAValider && implanter.ligne) {
+        if (!windows) return boutonDeBande('implanter', 'Implanter', implanter.ligne.nom);
+        const sommets = sommetsDeLaLigne();
+        let longueur = 0;
+        for (let i = 1; i < sommets.length; i++) longueur += Math.hypot(sommets[i].est - sommets[i - 1].est, sommets[i].nord - sommets[i - 1].nord);
+        const debut = sommets[0];
+        const detail = [`${formaterNombre(longueur)} m`, debut ? `Début E ${formaterNombre(debut.est)} · N ${formaterNombre(debut.nord)}` : ''].filter(Boolean).join(' · ');
+        return boutonDeBande('implanter', 'Implanter la ligne', detail);
+      }
       if (!implanter.ligne && implanter.pointsLigne.length >= 2) return boutonDeBande('implanter', 'Implanter', `${implanter.pointsLigne.length} points`);
       const nom = document.querySelector('#leve-direct [data-champ="nom-implantation"]')?.value.trim() || implanter.choix?.nom || '';
       const altitude = document.querySelector('#leve-direct [data-champ="altitude-implantation"]')?.value.trim() ?? '';
+      if (windows && implanter.choix) {
+        const c = implanter.choix;
+        const detail = [`E ${formaterNombre(c.est)}`, `N ${formaterNombre(c.nord)}`, altitude ? `H ${altitude}` : ''].filter(Boolean).join(' · ');
+        return boutonDeBande('implanter', nom ? `Implanter ${nom}` : 'Implanter', detail);
+      }
       return boutonDeBande('implanter', 'Implanter', [nom, altitude ? `H ${altitude}` : ''].filter(Boolean).join(' · '));
     }
     // 0.167.0 : Surface : la surface choisie ; Altitude : le champ « altitude voulue » et « Alti ici ».
@@ -797,7 +812,7 @@ function raisonBoutonGrise(cle) {
 const ACCROCHES_MESURE_EN_PLUS = {
   libre: ['Libre', 'Libre : l\'endroit touché, sans altitude', '<path d="M12 3v6M12 15v6M3 12h6M15 12h6" /><circle class="repere" cx="12" cy="12" r="2.5" />'],
   perpendiculaire: ['Perp.', 'Perpendiculaire (Expert) : touche une ligne, le point est le pied de la perpendiculaire depuis le dernier point', '<path d="M3 19h18M8 19V6" /><path d="M8 14h5v5" /><circle class="repere" cx="8" cy="5" r="2" />'],
-  gnss: ['GNSS', 'Lever au récepteur : « + Point GNSS » en bas', '<path d="M8.5 3.2a5 5 0 0 1 7 0" /><ellipse class="repere" cx="12" cy="9" rx="6" ry="2.6" /><path d="M6 9v1.4a6 2.6 0 0 0 12 0V9M12 13v9" />'],
+  gnss: ['GNSS', 'Lever au récepteur : « ＋ Point » en bas', '<path d="M8.5 3.2a5 5 0 0 1 7 0" /><ellipse class="repere" cx="12" cy="9" rx="6" ry="2.6" /><path d="M6 9v1.4a6 2.6 0 0 0 12 0V9M12 13v9" />'],
 };
 const accrochesMesure = () => [
   ...MODES_ACCROCHE.map((cle) => [cle, ...ACCROCHES[cle]]),
@@ -893,7 +908,7 @@ function ajouterPointMesure(point) {
 function toucherPourMesureRapide(position, tolerance) {
   const accroche = mesureRapideEtat.accroche;
   if (accroche === 'gnss') {
-    afficherMessage('Accroche GNSS : touche « + Point GNSS » en bas', 3000);
+    afficherMessage('Accroche GNSS : touche « ＋ Point » en bas', 3000);
     return;
   }
   // 0.214.0 : centre de 2 ou 3 points ; « ✓ Ajouter le centre » l'ajoute à la mesure.
@@ -938,9 +953,36 @@ function pointAccrocheMesure(position, tolerance, avant = mesureRapideEtat.point
   return { point: { nom, est: trouve.est, nord: trouve.nord, altitude: trouve.altitude ?? null }, texte };
 }
 
-/** 0.415.0 (demande n° 70) : visée à la souris en Mesure rapide (undefined ailleurs : pas de croix). */
-function survolMesureRapide(position, tolerance) {
-  if (!mesureRapideActive() || mesureRapideEtat.accroche === 'gnss') return undefined;
+/**
+ * 0.449.0 (n° 99, essai pas OK : « ajoute l'accroche objet pour le point d'arc ») : le point de passage d'un arc s'accroche
+ * d'abord selon l'accroche choisie ; si elle ne trouve rien (ou si c'est GNSS, Libre, Manuel, Centre pts), il prend tout seul
+ * l'objet le plus utile sous le doigt : sommet, croisement, centre de cercle, milieu, point du projet, puis sur une ligne.
+ */
+function pointAccrocheArc(position, tolerance, avant) {
+  const r = pointAccrocheMesure(position, tolerance, avant);
+  if (r.point) return r;
+  const sources = sourcesDesPlans(plansAccrochables(), position, tolerance);
+  for (const sorte of ['sommet', 'croisement', 'centre', 'milieu', 'point', 'ligne']) {
+    const source = sorte === 'point' ? { lignes: [], cercles: [], points: pointsDuProjet() } : avecToutesLesLignes(sorte, sources);
+    const trouve = accrocher(sorte, position, tolerance, source);
+    if (trouve) {
+      const nom = sorte === 'point' ? trouve.nom : '';
+      const texte = nom || { sommet: 'Sommet', milieu: 'Milieu', ligne: 'Sur ligne', croisement: 'Croisement', centre: 'Centre' }[sorte];
+      return { point: { nom, est: trouve.est, nord: trouve.nord, altitude: trouve.altitude ?? null }, texte };
+    }
+  }
+  return { message: '' };
+}
+
+/** 0.415.0 (demande n° 70) : visée à la souris en Mesure rapide (undefined ailleurs : pas de croix). 0.449.0 : arc = accroche objet. */
+function survolMesureRapide(position, tolerance, options = {}) {
+  if (reseauxActif() && !options.arc) return reseaux.viser(position, tolerance); // 0.455.0 (n° 128)
+  if (!mesureRapideActive()) return undefined;
+  if (options.arc) {
+    const r = pointAccrocheArc(position, tolerance, null);
+    return r.point ? { est: r.point.est, nord: r.point.nord, texte: r.texte } : null;
+  }
+  if (mesureRapideEtat.accroche === 'gnss') return undefined;
   const r = pointAccrocheMesure(position, tolerance);
   return r.point ? { est: r.point.est, nord: r.point.nord, texte: r.texte } : null;
 }
@@ -978,7 +1020,8 @@ function poigneesMesureRapide() {
       const a = pts[i];
       const b = pts[(i + 1) % pts.length];
       if (!a || !b) return;
-      const p = placer(ici, tolerance, a);
+      const r = tolerance != null ? pointAccrocheArc(ici, tolerance, a) : {}; // 0.449.0 : accroche objet
+      const p = r.point ?? { nom: '', est: ici.est, nord: ici.nord, altitude: null };
       const corde = Math.hypot(b.est - a.est, b.nord - a.nord);
       const ecartDroite = corde > 0 ? Math.abs((b.est - a.est) * (p.nord - a.nord) - (b.nord - a.nord) * (p.est - a.est)) / corde : 0;
       const droit = corde === 0 || ecartDroite < corde * 0.01;
@@ -999,7 +1042,7 @@ function poigneesMesureRapide() {
 }
 
 /**
- * Bande du bas de la Mesure rapide (appli Android, accroche GNSS) : « + Point GNSS », prêt en RTK fixe
+ * Bande du bas de la Mesure rapide (appli Android, accroche GNSS) : « ＋ Point », prêt en RTK fixe
  * avec l'inclinaison prête (validé le 08.11 : seulement le fixe).
  */
 function mesureRapideBande() {
@@ -1008,14 +1051,17 @@ function mesureRapideBande() {
   const gnss = recepteurDisponible() && mesureRapideEtat.accroche === 'gnss';
   const pret = Boolean(etatRecepteur?.connecte && etatRecepteur.recu && etatRecepteur.position && etatRecepteur.qualite === 4 && etatRecepteur.inclinaisonPrete);
   // 0.171.0 : Retirer (nom du dernier point ; « Annuler » avant la 0.408.0), Tout effacer (« RAZ » avant la 0.408.0), Export (qui propose aussi d'enregistrer dans le levé), puis tout à droite
-  // « Enreg. (Vol −) » = le point GNSS.
+  // « ＋ Point (Vol −) » = le point GNSS. 0.435.0 (n° 103) : « Enreg. » (enregistrer la mesure, dès 2 points) est
+  // dans la bande ; son petit texte = le nom de la mesure enregistrée qu'on modifie.
+  const enCours = mesureRapideEtat.enCoursId ? (projet.mesuresRapides ?? []).find((m) => m.id === mesureRapideEtat.enCoursId) : null;
   const bouton = (cle, classe, titre, detail = '', desactive = false, court = null) => `<button type="button" class="bouton-bande-mesure ${classe}" data-nav="action" data-cle="${cle}" ${desactive ? 'disabled' : ''}>
       <span>${court ? `<span class="t-long">${echapper(titre)}</span><span class="t-court">${echapper(court)}</span>` : echapper(titre)}</span>${detail ? `<small>${echapper(detail)}</small>` : ''}</button>`;
   return `<div class="boutons-bande-mesure">
     ${bouton('mesure-annuler', 'annuler', '↶ Retirer', dernier ? (dernier.nom || `point ${n}`) : '', n === 0)}
     ${bouton('mesure-raz', 'raz', 'Tout effacer', '', n === 0)}
     ${bouton('mesure-export', 'export', 'Export', '', n === 0)}
-    ${gnss ? bouton('mesure-gnss', 'relais-mesure-gnss', (estDansAppliWindows() ? 'Enreg.' : 'Enreg. (Vol −)'), pret ? '' : causeCourteRefusGnss(etatRecepteur), !pret, 'Enreg.') : ''}
+    ${bouton('mesure-enreg', 'enreg-mesure', 'Enreg.', enCours ? enCours.nom : '', n < 2)}
+    ${gnss ? bouton('mesure-gnss', 'relais-mesure-gnss', (estDansAppliWindows() ? '＋ Point' : '＋ Point (Vol −)'), pret ? '' : causeCourteRefusGnss(etatRecepteur), !pret, '＋ Point') : ''}
   </div>`;
 }
 
@@ -1048,6 +1094,7 @@ function agirMesureRapide(cle) {
   if (cle === 'mesure-annuler') return annulerDernierPointMesure();
   if (cle === 'mesure-raz') return remettreMesureAZero();
   if (cle === 'mesure-export') return exporterMesureRapide();
+  if (cle === 'mesure-enreg') return enregistrerMesureDansProjet();
   if (cle !== 'mesure-gnss') return undefined;
   // 0.214.0 : point moyen d'une mesure de durée (déjà vérifié à chaque lecture), sinon la position en direct.
   const moyen = consommerPointMoyen();
@@ -1752,6 +1799,9 @@ const reseaux = creerReseaux({
     const sources = mode === 'point' ? { points: pointsDuProjet(), lignes: [], cercles: [] } : sourcesDesPlans(plansAccrochables(), position, tolerance);
     return accrocher(mode, position, tolerance, avecToutesLesLignes(mode, sources));
   },
+  // 0.455.0 (n° 128) : visée à la souris : calque sous la souris, puis ses lignes (lues une fois par calque visé).
+  calqueSous: (position, tolerance) => calqueSousLeDoigt(plansAccrochables(), position, tolerance),
+  lignesDe: (planId, calque) => lignesDuCalque(plansAccrochables().find((p) => p.id === planId), calque),
   lignesDuCalqueSous: (position, tolerance) => {
     const plans = plansAccrochables();
     const trouve = calqueSousLeDoigt(plans, position, tolerance);
@@ -1802,7 +1852,7 @@ document.querySelector('#mesure-rapide').addEventListener('click', (evenement) =
   } else if (action === 'page-mesure') {
     mesureRapideEtat.pages[bouton.dataset.tableau] += Number(bouton.dataset.sens);
     afficherMesureRapide();
-  } else if (action === 'enregistrer-mesure') enregistrerMesureDansProjet();
+  } else if (action === 'enregistrer-mesure') enregistrerMesureDansProjet(); // (ancien bouton du panneau, 0.435.0 : dans la bande)
   else if (action === 'ouvrir-mesure-enregistree') {
     mesureRapideEtat.ouverteId = mesureRapideEtat.ouverteId === bouton.dataset.id ? null : bouton.dataset.id;
     afficherMesureRapide();
@@ -1828,9 +1878,19 @@ document.querySelector('#mesure-rapide').addEventListener('change', (evenement) 
  * 0.416.0 (demande n° 77) : « Enreg. » : la mesure en cours va dans le projet (« Mesure N », ou remplace celle qu'on
  * modifie) ; elle se voit ensuite dans Mesure rapide (plan + liste) et dans Exporter. La mesure en cours est vidée.
  */
-function enregistrerMesureDansProjet() {
+async function enregistrerMesureDansProjet() {
   if (refuserEnLectureSeule()) return;
-  const r = enregistrerMesure(projet.mesuresRapides ?? [], { id: mesureRapideEtat.enCoursId, points: mesureRapideEtat.points, fermee: mesureRapideEtat.fermee });
+  if (mesureRapideEtat.points.length < 2) { afficherMessage('Mesure non enregistrée : il faut au moins 2 points', 3500); return; }
+  // 0.435.0 (n° 103) : une nouvelle mesure demande son nom et sa couleur (proposés : « Mesure N » et la couleur suivante) ;
+  // une mesure enregistrée qu'on a reprise (« ✎ Modifier ») garde les siens.
+  const liste = projet.mesuresRapides ?? [];
+  let choix = {};
+  if (!liste.some((m) => m.id === mesureRapideEtat.enCoursId)) {
+    const reponse = await demanderDossier({ titre: 'Enregistrer la mesure', nom: prochainNomMesure(liste), couleur: couleurProchaineMesure(liste), couleurs: COULEURS_MESURES, quoi: 'de la mesure' });
+    if (!reponse) return;
+    choix = { nom: reponse.nom, couleur: reponse.couleur };
+  }
+  const r = enregistrerMesure(projet.mesuresRapides ?? [], { id: mesureRapideEtat.enCoursId, points: mesureRapideEtat.points, fermee: mesureRapideEtat.fermee, ...choix });
   if (r.erreur) { afficherMessage(`Mesure non enregistrée : ${r.erreur}`, 3500); return; }
   projet.mesuresRapides = r.liste;
   modifie();
@@ -2862,7 +2922,8 @@ const ecranImport = creerEcranImport(document.querySelector('#importer'), docume
   // (DXF / DWG par ODA, nettoyage, indices, contrôles) ; les tablettes Android gardent l'import simple ci-dessous.
   importPlanCaleDisponible: () => !(estDansAppliAndroid() && !estDansAppliBureau() && !estDansAppliWindows()),
   dwgDisponible: () => peutConvertirDwg(),
-  importerPlanCale: () => ouvrirCalage({ depart: 'deja-cale' }),
+  // 0.447.0 (n° 125, 126) : PDF, DXF ou DWG : Calage de plans, « nouveau plan » (un plan déjà en MN95 est reconnu).
+  importerPlanCale: () => ouvrirCalage({ depart: 'nouveau' }),
   importerPlanDxf: async (fichier) => {
     afficherMessage(`Lecture du plan « ${fichier.name} »…`, null);
     // On laisse le message s'afficher avant la lecture (quelques secondes pour un gros plan).
@@ -8051,7 +8112,7 @@ function mettreAJourToucheVolume() {
   const dansTerrain = document.body.dataset.onglet === 'terrain';
   const lever = dansTerrain && terrain.mode === 'lever' && Boolean(stockEnCours());
   const implanterAvecTouche = dansTerrain && ((enImplantationDePoint() && Boolean(implanter.cible)) || (enImplantationDeLigne() && Boolean(implanter.ligne)) || (enAutocontrole() && Boolean(autocontrole.cible)));
-  // 0.171.0 : Mesure rapide avec l'accroche GNSS : la touche prend le point (bouton « Enreg. (Vol −) » de la bande).
+  // 0.171.0 : Mesure rapide avec l'accroche GNSS : la touche prend le point (bouton « ＋ Point (Vol −) » de la bande).
   const mesureGnss = () => ongletContexte === 'mesure-rapide' && recepteurDisponible() && mesureRapideEtat.accroche === 'gnss';
   const actif = lever || implanterAvecTouche || mesureGnss();
   if (actif === toucheVolumeActive) return;
@@ -8788,7 +8849,7 @@ if (recepteurDisponible()) {
       vibrer(fixMaintenant ? 60 : [200, 100, 200]);
     }
     etatRecepteur = etat;
-    // Mesure rapide : « + Point GNSS » de la bande suit l'état du récepteur (prêt ou non).
+    // Mesure rapide : « ＋ Point » de la bande suit l'état du récepteur (prêt ou non).
     if (ongletContexte === 'mesure-rapide' || ongletContexte === 'annotation') navigation?.mettreAJour();
     if (vientDeSeConnecter) proposerControleApresDelai();
     mettreAJourBandeaux(etat, etat.connecte ? null : positionTablette, terrain.hauteurCanne ?? null);
@@ -9169,7 +9230,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const plan = creerPlan(document.querySelector('#plan'), {
-  quandSurvol: (position, tolerance) => survolMesureRapide(position, tolerance), // 0.415.0 (n° 70)
+  quandSurvol: (position, tolerance, options) => survolMesureRapide(position, tolerance, options), // 0.415.0 (n° 70)
   lirePoignees: () => poigneesMesureRapide(), // 0.415.0 (n° 70)
   quandMessage: (texte) => afficherMessage(texte, 3500), // 0.408.0 (n° 53) : appui long sur Plan, Points, Surface
   dossiersDuProjet: () => lireSousDossiers(projet),
@@ -9188,6 +9249,9 @@ const plan = creerPlan(document.querySelector('#plan'), {
     modifie();
   },
   quandGlisserCoupe: () => fenetreCoupes?.rafraichir(), // 0.368.0 : la fenêtre Coupe suit le doigt
+  // 0.438.0 (n° 112) : souris sur le trait d'une coupe, ou toucher sans glisser : la fenêtre Coupe montre cet endroit.
+  quandSurvolCoupe: (id, position) => fenetreCoupes?.montrerDepuisPlan(id, position),
+  quandToucherCoupe: (id, position) => fenetreCoupes?.montrerDepuisPlan(id, position),
   // 0.371.0 : bouton « 3D » : nouvelle fenêtre (three.js) ; sans WebGL, l'ancienne vue 3D (plan.js).
   quandOuvrir3d: () => {
     if (!webglDisponible()) {
@@ -9580,6 +9644,12 @@ fenetreCoupes = creerFenetreCoupes({
   lectureSeule: () => refuserEnLectureSeule(),
   quandChange: () => modifie(),
   ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.404.0 : la fenêtre Exporter commune
+  // 0.438.0 (n° 112) : endroit du curseur de la coupe montré sur le plan (celui de la page ouverte, Plateformes…).
+  // 0.439.0 : la fenêtre « En bas » se pose sur le bas du plan visible (celui de la page ouverte, sinon le plan principal).
+  zonePlan: () => [...(contexteOutils?.parent ?? document).querySelectorAll('.plan-cadre'), document.querySelector('#plan .plan-cadre')]
+    .find((e) => e && e.getBoundingClientRect().height > 0) ?? null,
+  cadrerPlan: (coins, cachee) => (contexteOutils ? contexteOutils.cadrerAuDessus?.(coins, cachee) : plan.cadrerAuDessus(coins, cachee)),
+  montrerSurPlan: (point) => (contexteOutils ? contexteOutils.montrerPointCoupe?.(point) : plan.montrerPointCoupe(point)),
 });
 
 // 0.371.0 : fenêtre 3D (bouton « 3D » du plan) : ce qui est montré sur le plan, en vraie 3D.
@@ -9590,7 +9660,12 @@ fenetre3d = creerFenetre3d({
     surfaces: surfacesDesOutils().filter((s) => surfacesIds?.has(s.id) || contexteOutils?.idsSurfaces || estMontre(projet, s, 'surface') || s.type === 'swisstopo') /* 0.414.0 (n° 67) : terrain Swisstopo toujours dans la 3D */.map((s) => ({ id: s.id, nom: s.nom, nature: s.nature, type: s.type, etape: s.etape ?? null, triangles: trianglesDeSurface(s.id) })),
     maquettes: maquettesPourCoupe(projet.plansDxf),
     points: pointsAffiches ?? [],
-    plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({ id: p.id, nom: p.nom, lignes: lignesDesPlans([p]) })),
+    // 0.440.0 (n° 116) : couleurs du DXF, tous les calques (la 3D choisit les siens, voir vue3d/fenetre.js) et sous-dossiers.
+    plans: (projet.plansDxf ?? []).filter((p) => !p.ifc && p.visible !== false && p.contenu?.traits).map((p) => ({
+      id: p.id, nom: p.nom, lignes: lignesDesPlans([p], { couleursDxf: true, tousCalques: true }),
+      calques: (p.calques ?? []).map((c) => ({ nom: c.nom, couleur: c.couleur ?? null, visible: c.visible !== false })),
+      sousDossiers: sousDossiersEffectifs(projet, p),
+    })),
     reseaux: projet.canalisations ?? [],
     coupes: projet.coupes ?? [],
     // 0.383.0 : plans de chantier : celui de la page Plans de chantier (contexteOutils.chantier), sinon ceux montrés sur le plan
@@ -10438,6 +10513,8 @@ function choisirSousDossier(nom) {
   recalculer({ recadrer: false }); // 0.268.0 : changer de dossier ne bouge ni la position ni le zoom du plan
   enregistrerBientot(); // les cases cochées par le dossier sont retenues par la tablette
   navigation?.mettreAJour?.();
+  mettreAJourPastilleDossier();
+  document.dispatchEvent(new CustomEvent('topo-dossier-change')); // 0.451.0 : les applis plein écran se remettent à jour
 }
 
 function enregistrerBientot() {
@@ -10502,7 +10579,7 @@ function mettreAJourPastilleDossier() {
 }
 
 /** Menu sous la pastille de l'en-tête (0.252.0) : choisir un autre dossier sans passer par la page Applications. */
-function ouvrirMenuDossiers() {
+function ouvrirMenuDossiers(ancre = null) {
   const existant = document.querySelector('#menu-dossiers');
   if (existant) {
     existant.remove();
@@ -10516,16 +10593,25 @@ function ouvrirMenuDossiers() {
   menu.id = 'menu-dossiers';
   menu.setAttribute('role', 'menu');
   menu.innerHTML = [ligne('', 'Tout'), ...remplis.map((d) => ligne(d.nom, echappe(d.nom), d.couleur))].join('');
-  const entete = document.querySelector('.entete')?.getBoundingClientRect();
-  menu.style.top = `${Math.round(entete?.bottom ?? 56) + 4}px`;
-  document.body.append(menu);
+  // 0.451.0 (n° 124) : ouvert depuis le bandeau d'une appli plein écran : le menu va dans la page (au-dessus d'elle), sous le bouton.
+  const page = ancre?.closest('dialog');
+  if (ancre) {
+    const r = ancre.getBoundingClientRect();
+    menu.style.top = `${Math.round(r.bottom) + 4}px`;
+    menu.style.right = 'auto';
+    menu.style.left = `${Math.max(8, Math.min(Math.round(r.left), window.innerWidth - 240))}px`;
+  } else {
+    const entete = document.querySelector('.entete')?.getBoundingClientRect();
+    menu.style.top = `${Math.round(entete?.bottom ?? 56) + 4}px`;
+  }
+  (page ?? document.body).append(menu);
   const fermer = () => {
     menu.remove();
     document.removeEventListener('pointerdown', dehors, true);
     document.removeEventListener('keydown', touche, true);
   };
   const dehors = (evenement) => {
-    if (!menu.contains(evenement.target) && !evenement.target.closest('#pastille-dossier')) fermer();
+    if (!menu.contains(evenement.target) && !evenement.target.closest('#pastille-dossier, .pastille-dossier-page')) fermer();
   };
   const touche = (evenement) => {
     if (evenement.key === 'Escape') fermer();
@@ -10629,6 +10715,7 @@ document.querySelector('#pastille-dossier')?.addEventListener('click', (evenemen
   evenement.stopPropagation();
   ouvrirMenuDossiers();
 });
+document.addEventListener('topo-menu-dossiers', (evenement) => ouvrirMenuDossiers(evenement.detail?.ancre ?? null));
 document.querySelector('#pastille-verrou').addEventListener('click', async () => {
   // 0.419.0 (n° 94) : la même personne sur l'autre appareil peut prendre la main ici, dans tous les modes.
   if (partage?.etat.repris?.projetId === projet.id && memeUtilisateur(partage.etat.repris, appareilDuJournal().utilisateur)) {

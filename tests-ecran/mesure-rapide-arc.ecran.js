@@ -39,3 +39,27 @@ test('Mesure rapide : « + » maintenu puis glissé = arc', async ({ page }) => 
   await expect(ecran).toContainText('40.000');
   expect(erreurs).toEqual([]);
 });
+
+// 0.449.0 (n° 99, essai pas OK : « ajoute l'accroche objet pour le point d'arc ») : même avec l'accroche « Manuel », le point
+// de passage de l'arc s'accroche tout seul à l'objet sous le doigt (ici le point 4 du projet, lâché un peu à côté).
+test('Mesure rapide : le point d\'arc s\'accroche à l\'objet même en « Manuel »', async ({ page }) => {
+  const erreurs = await ouvrirTopo(page, { mode: 'expert', appli: 'bureau' });
+  const txt = ['1\t2500000.000\t1117000.000\t400.000', '2\t2500020.000\t1117000.000\t399.800', '3\t2500040.000\t1117000.000\t399.600', '4\t2500020.000\t1117010.000\t401.000'].join('\r\n');
+  await page.locator('input[data-champ="fichier-points"]').setInputFiles({ name: 'cana.txt', mimeType: 'text/plain', buffer: Buffer.from(txt) });
+  await page.locator('dialog[open] button', { hasText: 'Liste de points' }).click();
+  await page.keyboard.press('Escape');
+  await page.locator('.tuile-appli[data-appli="mesure"]').click();
+  const ecran = page.locator('#mesure-rapide');
+  for (const x of [574, 1234]) await cliquer(page, x, 560);
+  await expect(ecran).toContainText('Points (2)');
+  await page.evaluate(() => document.querySelector('[data-action="accroche-mesure"][data-valeur="manuel"]').click());
+  await page.mouse.move(904, 560, { steps: 2 });
+  await page.mouse.down();
+  await expect(page.getByText('Arc : glisse pour courber le côté')).toBeVisible();
+  await page.mouse.move(905, 450, { steps: 5 });
+  await page.mouse.move(909, 403, { steps: 5 });
+  await page.mouse.up();
+  await expect(ecran).toContainText('1 → 2 (arc)');
+  await expect(ecran).toContainText('46.365');
+  expect(erreurs).toEqual([]);
+});

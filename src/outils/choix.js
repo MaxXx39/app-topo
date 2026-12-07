@@ -181,15 +181,15 @@ export function demanderCases({ titre, options }) {
  * et « Supprimer ce dossier » si `suppression` est vrai. couleurs : liste de « #rrggbb ».
  * Renvoie { nom, couleur } avec OK, { supprimer: true } avec Supprimer, ou null si annulé.
  */
-export function demanderDossier({ titre, nom = null, couleur, couleurs, suppression = false }) {
+export function demanderDossier({ titre, nom = null, couleur, couleurs, suppression = false, quoi = 'du dossier' }) {
   return new Promise((resoudre) => {
     let choisie = couleur ?? couleurs[0];
     const fenetre = document.createElement('dialog');
     fenetre.className = 'fenetre-choix';
     fenetre.innerHTML = `
       <h2>${echapper(titre)}</h2>
-      ${nom === null ? '' : `<div class="champ-prefixe"><input type="text" data-champ="texte" value="${echapper(nom)}" aria-label="Nom du dossier" /></div>`}
-      <div class="palette-dossier" role="radiogroup" aria-label="Couleur du dossier">
+      ${nom === null ? '' : `<div class="champ-prefixe"><input type="text" data-champ="texte" value="${echapper(nom)}" aria-label="Nom ${echapper(quoi)}" /></div>`}
+      <div class="palette-dossier" role="radiogroup" aria-label="Couleur ${echapper(quoi)}">
         ${couleurs.map((c) => `<button type="button" class="pastille-couleur ${c === choisie ? 'actif' : ''}" data-couleur="${echapper(c)}" role="radio" aria-checked="${c === choisie}" aria-label="Couleur ${echapper(c)}" style="background: ${echapper(c)}"></button>`).join('')}
       </div>
       <div class="boutons-choix">

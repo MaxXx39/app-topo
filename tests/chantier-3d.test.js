@@ -24,7 +24,7 @@ describe('Plans de chantier dans la 3D (0.383.0)', () => {
     expect(groupe('engins').poses[0]).toMatchObject({ genre: 'bloc', est: 2500000, nord: 1120000, altitude: 400, rotation: 30 });
     expect(groupe('engins').poses[1].altitude).toBeCloseTo(400.1, 6);
     const grue = groupe('grues').poses[0];
-    expect(grue).toMatchObject({ genre: 'grue', cle: 'grue:tour', rotation: 30 });
+    expect(grue).toMatchObject({ genre: 'grue', cle: 'grue:tour', rotation: 10, pose: { rotationFleche: 20 } }); // 0.443.0 (n° 121) : la flèche tourne seule, le pied garde la rotation du plan
     expect(grue.pose.fleche).toBeGreaterThan(0);
     // segment de longueur nulle retiré
     expect(groupe('lignes').poses[0].segments).toHaveLength(1);

@@ -9427,6 +9427,38 @@ body[data-onglet='terrain'][data-mode-terrain='lever'] .panneau[data-onglet='ter
   min-height: 44px;
 }
 
+/* Boutons de la tablette Windows (0.448.0, n° 122) : un bouton appris par ligne (nom, action, ✕), puis « ＋ Apprendre un bouton ». */
+.boutons-tablette-reglages {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.liste-boutons-tablette {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ligne-bouton-tablette {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ligne-bouton-tablette select {
+  flex: 1;
+  min-height: 40px;
+}
+.ligne-bouton-tablette .nom-bouton-tablette {
+  flex: 1;
+  font-weight: 600;
+}
+.ligne-bouton-tablette .bouton-secondaire {
+  min-height: 40px;
+}
+.apprend-bouton-tablette {
+  color: var(--accent, #b36b00);
+  font-weight: 600;
+}
+
 /* --- Projet (0.114.0) : « + Nouveau projet » et « Ouvrir projet » plus discrets ; en Base, « Ouvrir projet » prend toute la largeur --- */
 .actions-projets .bouton-projet {
   min-height: 44px;
@@ -12064,10 +12096,11 @@ body.mode-telephone .tuile-appli .sous-tuile button { min-height: 26px; padding:
 body.mode-telephone .bouton-pied-applis { min-height: 42px; font-size: 13px; }
 /* 0.208.0 : pied de la page Applications : « Fermer l'appli » = 1/3 de la largeur, « Réglages » = 2/3 */
 .pied-applis .bouton-pied-applis.fermer { flex: 1 1 0; }
-.pied-applis .bouton-pied-applis.reduire { flex: 1 1 0; } /* 0.415.0 (n° 74) */
-/* Avec « Réduire » : Réglages moins large, « Fermer l'appli » sur une ligne. */
-.pied-applis:has(.reduire) .bouton-pied-applis[data-pied="reglages"] { flex: 1 1 0; }
-.pied-applis:has(.reduire) .bouton-pied-applis.fermer { flex: 1.3 1 0; white-space: nowrap; }
+/* 0.436.0 (n° 105) : « Réduire » = logo seul, le plus petit possible ; Réglages prend la plus grande place, Fermer à droite. */
+.pied-applis .bouton-pied-applis.reduire { flex: 0 0 64px; gap: 0; padding: 0; }
+.pied-applis .bouton-pied-applis.reduire svg { width: 30px; height: 30px; }
+body.mode-telephone .pied-applis .bouton-pied-applis.reduire { flex-basis: 48px; }
+.pied-applis:has(.reduire) .bouton-pied-applis.fermer { white-space: nowrap; }
 .pied-applis .bouton-pied-applis[data-pied="reglages"] { flex: 2 1 0; }
 
 /* Pages du projet : une seule partie de l'onglet Projet à la fois (liste des projets, Import, Exporter, Contenu). */
@@ -12179,6 +12212,7 @@ body.levee-en-bande .levee-en-cours { justify-content: flex-end; }
 .bande-appli .bouton-bande-mesure.raz { background: #dc2626; }
 .bande-appli .bouton-bande-mesure.enreg { background: var(--ambre); color: #1b2b36; }
 .bande-appli .bouton-bande-mesure.export { background: #7c3aed; }
+.bande-appli .bouton-bande-mesure.enreg-mesure { background: var(--ambre); color: #1b2b36; } /* 0.435.0 (n° 103) */
 .bande-appli .bouton-bande-mesure.relais-mesure-gnss { background: #0d9488; flex-grow: 1.4; }
 .bande-appli .bouton-bande-mesure:disabled { background: #475569; color: rgba(255, 255, 255, 0.5); }
 body.mode-telephone .bande-appli .bouton-bande-mesure { font-size: 12px; }
@@ -14499,6 +14533,10 @@ dialog.page-materiel[open] {
   touch-action: pan-y;
 }
 .ligne-pl > * { grid-row: 1; }
+/* 0.435.0 (n° 106, Topo Android et téléphone) : glisser le doigt sur la ligne des jours fait défiler le mois de côté ;
+   sur un écran étroit, la colonne des articles est plus étroite. */
+.ligne-pl.entete-pl { touch-action: auto; }
+@media (max-width: 600px) { .grille-planning { --l-nom: 130px; } }
 .ligne-pl.pale .nom-pl, .ligne-pl.pale .barre-pl, .barre-pl.pale { opacity: 0.25; }
 .ligne-pl.inactif .nom-pl { opacity: 0.6; font-style: italic; }
 .entete-pl { position: sticky; top: 0; z-index: 3; background: var(--surface); grid-template-rows: 38px; border-bottom: 2px solid var(--encre); }
@@ -14564,6 +14602,18 @@ dialog.page-materiel[open] {
 .grille-planning.lecture .barre-pl { pointer-events: none; cursor: default; }
 .grille-planning.comparer .barre-pl { opacity: 0.45; }
 .chiffres-vu { font-size: 0.68rem; font-weight: 700; }
+/* 0.450.0 (n° 123, maquette B) : « Prévu + vu » : deux bandes par article, en haut le prévu (barre fine, couleur du chantier),
+   en bas ce que les tablettes ont vu (couleur du chantier vu) ; cadre rouge = jour à vérifier. */
+.grille-planning.deux-bandes .ligne-pl:not(.entete-pl) { grid-template-rows: 42px; }
+.grille-planning.deux-bandes .barre-pl { align-self: start; height: 17px; margin-top: 3px; font-size: 0.7rem; opacity: 1; }
+.grille-planning.deux-bandes .barre-pl .texte-pl i { display: none; }
+.grille-planning.deux-bandes .jour-pl.avec-vu { position: relative; }
+.vu-bas { position: absolute; left: 2px; right: 2px; bottom: 3px; height: 15px; border-radius: 4px; pointer-events: none; }
+.vu-bas-manque { border: 2px dashed #e88a10; background: transparent; }
+.cadre-a-verifier { position: absolute; inset: 1px; border: 2.5px solid #d6332a; border-radius: 6px; z-index: 3; pointer-events: none; }
+.legende-recap .legende-bandes { display: inline-block; width: 16px; height: 14px; margin-right: 6px; vertical-align: -2px; background: linear-gradient(#2f6fd6 0 45%, transparent 45% 55%, #0f9488 55%); border-radius: 3px; }
+.legende-recap .legende-cadre { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border: 2.5px solid #d6332a; border-radius: 4px; }
+.legende-recap .legende-manque { display: inline-block; width: 16px; height: 8px; margin-right: 6px; border: 2px dashed #e88a10; border-radius: 3px; }
 .legende-recap { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--gris); font-size: 0.85rem; }
 .legende-recap span { display: inline-flex; gap: 6px; align-items: center; }
 .liste .vu { vertical-align: middle; }
@@ -15480,6 +15530,9 @@ dialog.popup-feuille { position: fixed; inset: 130px 340px auto auto; width: 330
 /* 0.344.0 : pastille d'affaire dans le bandeau des applis plein écran */
 .bandeau-projet-page .pastille-affaire-page { margin-left: 10px; border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 999px; background: #1d4ed8; color: #fff; font: inherit; font-size: 0.9rem; padding: 2px 12px; cursor: pointer; }
 .bandeau-projet-page .pastille-affaire-page[hidden] { display: none; }
+/* 0.451.0 (n° 124) : sous-dossier choisi, comme dans l'en-tête */
+.bandeau-projet-page .pastille-dossier-page { margin-left: 8px; border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 999px; background: #334155; color: #fff; font: inherit; font-size: 0.9rem; padding: 2px 12px; cursor: pointer; white-space: nowrap; }
+.bandeau-projet-page .pastille-dossier-page[hidden] { display: none; }
 
 /* 0.344.0 : longues listes (fusion de projets) : la fenêtre défile ; pastille d'affaire plus petite sur téléphone */
 .fenetre-choix { max-height: 90vh; overflow-y: auto; }
@@ -16150,11 +16203,11 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 .poignees-plan .trait-poignee { stroke: #7c3aed; stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
 .poignees-plan .marque-survol circle { fill: none; stroke: #f97316; stroke-width: 2.5; }
 .poignees-plan .marque-survol path { stroke: #f97316; stroke-width: 2; }
+.poignees-plan .marque-survol path.trait-survol { fill: none; stroke: #f97316; stroke-width: 4; stroke-opacity: 0.75; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .poignees-plan .marque-survol text { fill: #f97316; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #ffffff; stroke-width: 3px; }
 .poignees-plan { pointer-events: none; }
 
 /* 0.416.0 (demande n° 77) : mesures rapides enregistrées. */
-.bouton-enregistrer-mesure { margin: 8px 0; }
 .mesures-enregistrees { margin-top: 14px; }
 .mesures-enregistrees h3 { font-size: 0.95rem; margin: 0 0 6px; }
 .ligne-mesure-enregistree { border-top: 1px solid var(--bord, #e2e8f0); padding: 4px 0; }
@@ -16209,13 +16262,16 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 
 /* 0.425.0 (demande n° 90, variante A de la planche n° 90) : Topo Tablette Windows (paysage), Implanter : pendant qu'on touche
    un point ou une ligne sur le plan, le plan prend presque tout l'écran ; les accroches passent dans une bande verte à gauche ;
-   le bandeau « Touche … » et « ✕ Fini » flottent en haut du plan. Revient tout seul dès que le point ou la ligne est choisi. */
+   le bandeau « Touche … » et « ✕ Fini » flottent en haut du plan.
+   0.445.0 : seulement dans Implanter affiché (panneau actif, page Applications fermée) ; reste en grand une fois le point ou la
+   ligne choisi (carte flottante .carte-choix-plan) jusqu'au guidage. */
 .bouton-fini-selection { display: none; }
+.carte-choix-plan { display: none; }
 @media (min-width: 900px) {
-  body.appli-windows:has(.colonne-gauche .invite-selection-plan) { --largeur-panneau: 108px; }
-  body.appli-windows:has(.colonne-gauche .invite-selection-plan) .onglets { display: none; }
-  body.appli-windows:has(.colonne-gauche .invite-selection-plan) .colonne-gauche { visibility: hidden; overflow: hidden; }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche {
+  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) { --largeur-panneau: 108px; }
+  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .onglets { display: none; }
+  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .colonne-gauche { visibility: hidden; overflow: hidden; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche {
     visibility: visible;
     position: fixed;
     z-index: 20;
@@ -16228,12 +16284,12 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
     background: #0f766e;
     overflow-y: auto;
   }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .accroches { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; background: transparent; padding: 0; }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .bouton-accroche { width: 100%; min-width: 0; height: 60px; flex: none; }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .mot-accroche { display: block; }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche :is(.bouton-deplier-accroches, .separateur-accroche) { display: none; }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .bouton-outil-accroche { width: 100%; min-width: 0; }
-  body.appli-windows .colonne-gauche .invite-selection-plan {
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .accroches { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; background: transparent; padding: 0; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-accroche { width: 100%; min-width: 0; height: 60px; flex: none; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .mot-accroche { display: block; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche :is(.bouton-deplier-accroches, .separateur-accroche) { display: none; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-outil-accroche { width: 100%; min-width: 0; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .invite-selection-plan {
     visibility: visible;
     position: fixed;
     z-index: 20;
@@ -16244,7 +16300,43 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
     max-width: 60vw;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
   }
-  body.appli-windows .colonne-gauche .invite-selection-plan .bouton-fini-selection {
+  /* 0.446.0 (n° 90, retour du 07.12) : accroche « Manuel » : ses réglages (flèches, zoom) dans une petite fenêtre flottante
+     au lieu de la bande étroite (qui coupait les boutons). */
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel {
+    width: 236px;
+    top: calc(var(--hauteur-entete) + 84px);
+    bottom: auto;
+    padding: 10px;
+    border: 2px solid #f59e0b;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    overflow: visible;
+  }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .bouton-retour-grand { width: 100%; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .reglage-loupe { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 10px; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .fleches-loupe { display: grid; grid-template-columns: repeat(3, 56px); gap: 6px; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .bouton-fleche-loupe { width: 56px; height: 52px; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .zooms-loupe { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #fff; font-weight: 700; }
+  /* 0.445.0 (n° 90) : point ou ligne choisi : le plan reste en grand, petite carte flottante en haut à gauche du plan. */
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .panneau.actif .carte-choix-plan {
+    visibility: visible;
+    position: fixed;
+    z-index: 20;
+    top: calc(var(--hauteur-entete) + 72px);
+    left: 128px;
+    max-width: 420px;
+    padding: 10px 12px;
+    border: 2px solid #ea580c;
+    border-radius: 10px;
+    display: block;
+    background: #fff;
+    color: #1c2b36;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  }
+  body.appli-windows.theme-sombre:not(.page-applis-ouverte) .colonne-gauche .panneau.actif .carte-choix-plan { background: #1f2937; color: #f3f4f6; }
+  body.appli-windows:not(.page-applis-ouverte) .carte-choix-plan p { margin: 0 0 8px; overflow-wrap: anywhere; }
+  body.appli-windows:not(.page-applis-ouverte) .carte-choix-plan .boutons-carte-choix { display: flex; flex-wrap: wrap; gap: 8px; }
+  body.appli-windows:not(.page-applis-ouverte) .carte-choix-plan .boutons-carte-choix svg { width: 18px; height: 18px; vertical-align: middle; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .invite-selection-plan .bouton-fini-selection {
     display: inline-flex;
     margin-left: 12px;
     padding: 4px 12px;
@@ -16274,3 +16366,91 @@ body.theme-sombre .ligne-suivie-surface.choisie { background: #431407; color: #f
 .actions-commune { margin: 4px 0 8px; }
 .svg-coupe-reseau .tranchee-commune-coupe { fill: rgba(180, 83, 9, 0.22); stroke-dasharray: none; }
 .svg-coupe-reseau .fond-commune-coupe { stroke-dasharray: none; stroke-width: 2.5; }
+
+/* 0.437.0 (demande n° 113) : flèches qui déplient (types de plans, calques d'un plan, levés de « Points ») bien visibles :
+   rond foncé avec la flèche blanche ; le bouton des calques d'un plan dit « Calques ». */
+.menu-listes-points .categorie-affichage > summary::after, .menu-listes-points .liste-depliable > summary::after,
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage > summary::after {
+  flex: none; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  background: #334155; color: #ffffff; font-size: 1rem; line-height: 1;
+}
+.fleche-calques-dxf, .ligne-trans-calques .fleche-calques-dxf {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; min-height: 32px; padding: 0 10px 0 12px;
+  border-radius: 16px; background: #334155; color: #ffffff; font-size: 0.82rem; font-weight: 700;
+}
+.fleche-calques-dxf b { font-size: 1rem; line-height: 1; }
+.fleche-calques-dxf[aria-expanded="true"] { background: #0f766e; }
+
+/* 0.438.0 (demande n° 112) : curseur de la coupe (trait vertical, ronds sur les profils, accroche de Mesurer),
+   sa ligne de texte, le même endroit sur le plan, et la fenêtre Coupe accrochée en bas de l'écran. */
+.bloc-coupe svg.dessin-coupe { touch-action: pan-y; }
+.dessin-coupe .trait-curseur { stroke: var(--couleur-coupe, var(--sombre)); stroke-width: 0.35; stroke-dasharray: 1 0.5; }
+.dessin-coupe .rond-curseur { fill: #ffffff; stroke: var(--sombre); stroke-width: 0.35; }
+.dessin-coupe .accroche-curseur { fill: none; stroke: var(--ambre-fonce, #b45309); stroke-width: 0.45; }
+.dessin-coupe .accroche-curseur.croisement { stroke: #dc2626; }
+.info-curseur { min-height: 1.3em; margin: 2px 0 0; font-size: 0.82rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sombre); }
+.plan .coupes .curseur-coupe-plan { pointer-events: none; }
+.plan .coupes .curseur-coupe-plan .anneau { fill: rgba(255, 255, 255, 0.85); stroke: var(--couleur-coupe, var(--sombre)); stroke-width: 3; }
+.plan .coupes .curseur-coupe-plan .centre { fill: var(--couleur-coupe, var(--sombre)); }
+.fenetre-coupe.en-bas, .fenetre-coupe.plein-ecran.en-bas {
+  inset: auto 0 0 0; width: 100%; max-width: none; min-width: 0; min-height: 0; max-height: 85vh;
+  border-radius: 14px 14px 0 0; border: 0; border-top: 1px solid var(--bordure); resize: none; transform: none;
+  box-shadow: 0 -8px 24px rgba(16, 24, 20, 0.25);
+}
+.fenetre-coupe.en-bas .barre-coupe { cursor: default; }
+.poignee-hauteur-coupe { flex: none; display: grid; place-items: center; height: 18px; background: var(--sombre); cursor: ns-resize; touch-action: none; }
+.poignee-hauteur-coupe span { width: 48px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.6); }
+.barre-coupe .bouton-en-bas { padding: 0 10px; font-weight: 700; }
+.barre-coupe .bouton-en-bas[aria-pressed="true"] { background: var(--ambre); color: var(--sombre); }
+
+/* 0.439.0 (n° 112) : croix sur la coupe (pas la main), repères d'accroche, zoom à la molette */
+.bloc-coupe svg.dessin-coupe { cursor: crosshair; }
+.dessin-coupe .trait-curseur.horizontal { stroke-dasharray: 0.6 0.6; opacity: 0.7; }
+.dessin-coupe .accroche-curseur { vector-effect: non-scaling-stroke; stroke-width: 2px; }
+.dessin-coupe .accroche-curseur.ligne { stroke: #2563eb; }
+.dessin-coupe .trait-curseur { vector-effect: non-scaling-stroke; stroke-width: 1px; }
+.tout-voir-coupe { margin: 0 0 2px; font-weight: 700; }
+.tout-voir-coupe[hidden] { display: none; }
+
+/* 0.440.0 (n° 116) : calques des plans DXF dans la 3D, sous-dossiers */
+.calques-3d { font-size: 0.85rem; }
+.calques-3d > summary { cursor: pointer; color: var(--gris); font-weight: 700; padding: 2px 0; }
+.calques-3d .case { min-height: 28px; padding-left: 8px; }
+.dossier-3d { font-weight: 800; }
+
+/* 0.454.0 (demande n° 129, maquette A) : style de cote en images, et fenêtre « Lignes du texte » de Plans de chantier */
+.style-cote-tuiles { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 12px; max-width: 100%; }
+.groupe-tuiles-cote { display: flex; flex-direction: column; gap: 1px; }
+.titre-tuiles-cote { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--texte-doux, #64748b); margin-top: 2px; }
+.tuiles-cote { display: grid; grid-template-columns: repeat(3, 58px); gap: 3px; }
+.tuiles-cote.quatre { grid-template-columns: repeat(4, 58px); }
+.tuile-cote { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 2px 1px; white-space: nowrap; overflow: hidden; border: 1px solid var(--bordure, #cbd5e1); border-radius: 8px; background: var(--surface, #fff); color: var(--encre, #1b2b36); font: inherit; font-size: 0.66rem; line-height: 1.1; cursor: pointer; min-width: 0; }
+.tuile-cote svg { width: 100%; height: 16px; stroke: currentColor; fill: none; }
+.tuile-cote.actif { border: 2px solid #ea580c; padding: 2px 1px 1px; background: #ffedd5; color: #7c2d12; }
+.tuile-cote[aria-disabled="true"] { opacity: 0.45; }
+.deux-champs-cote { display: flex; gap: 8px; flex-wrap: wrap; }
+.deux-champs-cote .champ-calage { flex: 1 1 110px; }
+.plus-cote > summary { cursor: pointer; font-size: 0.72rem; font-weight: 700; color: var(--texte-doux, #64748b); }
+.bouton-lignes-texte { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 190px; }
+.bouton-lignes-texte[aria-expanded="true"] { border-color: #ea580c; background: #ffedd5; }
+dialog.fenetre-lignes-texte { position: fixed; z-index: 70; margin: 0; padding: 0; right: auto; bottom: auto; left: max(24px, calc(100vw - 760px)); top: 300px; width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 200px); overflow: auto; border: 1px solid var(--bordure, #cbd5e1); border-radius: 12px; background: var(--surface, #fff); color: var(--encre, #1b2b36); box-shadow: 0 10px 30px rgba(16, 24, 20, 0.28); }
+dialog.fenetre-lignes-texte.plein-ecran { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100% !important; max-height: 60vh; border-radius: 16px 16px 0 0; }
+.barre-lignes-texte { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; background: #1b2733; color: #fff; cursor: move; position: sticky; top: 0; z-index: 1; }
+.fenetre-lignes-texte.plein-ecran .barre-lignes-texte { cursor: default; }
+.barre-lignes-texte .bouton-retour { color: #fff; background: transparent; border: 0; font-size: 1rem; cursor: pointer; }
+.corps-lignes-texte { padding: 10px; }
+.apercu-lignes-texte { border: 1px dashed var(--bordure, #cbd5e1); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: #fff; color: #1b2b36; line-height: 1.25; overflow-wrap: anywhere; }
+.table-lignes-texte { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.table-lignes-texte td { padding: 2px 3px; vertical-align: middle; }
+.table-lignes-texte .nom-ligne-texte { padding-top: 7px; font-weight: 600; overflow-wrap: anywhere; }
+.table-lignes-texte .reglages-ligne-texte td { border-bottom: 1px solid var(--bordure, #cbd5e1); padding-bottom: 6px; }
+.num-ligne-texte { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--bordure, #cbd5e1); font-size: 0.72rem; font-weight: 800; }
+.groupe-boutons-ligne { display: inline-flex; }
+.groupe-boutons-ligne button { min-width: 30px; min-height: 28px; padding: 0 6px; border: 1px solid #94a3b8; margin-left: -1px; background: #fff; color: #1b2b36; font: inherit; cursor: pointer; }
+.groupe-boutons-ligne button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.groupe-boutons-ligne button:last-child { border-radius: 0 6px 6px 0; }
+.groupe-boutons-ligne button.actif { background: #ea580c; border-color: #ea580c; color: #fff; }
+.hauteur-ligne-texte { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.hauteur-ligne-texte input { width: 4.2em; }
+.table-lignes-texte input[type="color"] { width: 34px; height: 28px; padding: 1px; }
+.pied-lignes-texte { display: flex; justify-content: flex-end; margin-top: 8px; }

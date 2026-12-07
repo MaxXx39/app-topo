@@ -88,6 +88,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
   let reglages = lireReglages();
   let onglet = 'elements';
   const categoriesOuvertes = new Map(); // `${onglet}:${catégorie}` → dépliée ?
+  const calquesOuverts = new Set(); // 0.440.0 : listes « Calques » dépliées (id des éléments)
   let tiroirOuvert = false;
   let panneauReplie = false;
   let prevu = false;
@@ -153,8 +154,10 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     fenetre.addEventListener('input', changer);
     // 0.374.0 : catégories dépliées / repliées, gardées quand le panneau est refait.
     fenetre.addEventListener('toggle', (evenement) => {
-      const cle = evenement.target.dataset?.categorie3d;
+      const cle = evenement.target.getAttribute?.('data-categorie-3d'); // (« dataset.categorie3d » ne lisait rien : chiffre après le tiret)
       if (cle) categoriesOuvertes.set(cle, evenement.target.open);
+      const plan = evenement.target.getAttribute?.('data-calques-3d');
+      if (plan) (evenement.target.open ? calquesOuverts.add(plan) : calquesOuverts.delete(plan));
     }, true);
     if (fenetre.classList.contains('flottante')) installerFenetreFlottante(fenetre, { cle: CLE_POSITION, selecteurBarre: '.barre-coupe' });
     // 0.384.0 : poser une étiquette = un toucher (sans glisser) sur la 3D quand « ＋ Poser une étiquette » est allumé.
@@ -376,8 +379,12 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     const plans = (d.plans ?? []).filter((p) => p.lignes?.length);
     const cadre = cadreDesSommets(sommets.length ? sommets : plans.flatMap((p) => p.lignes.flatMap((l) => l.points)));
     for (const p of plans) {
-      const lignes = lignesPosees(p.lignes, altitudeReference, { pas: Math.max(0.5, (cadre?.taille ?? 100) / 400), altitudeAPlat: cadre?.altMin ?? 0 });
-      if (lignes.length) elements.push({ id: `p:${p.id}`, nom: p.nom, sorte: 'lignes', couleur: '#1f2937', lignes });
+      // 0.440.0 (n° 116) : calques montrés dans la 3D : comme sur le plan, sauf ceux changés ici (reglages.calques3d).
+      const choix = reglages.calques3d?.[p.id] ?? {};
+      const calques = (p.calques ?? []).map((c) => ({ ...c, couleur: p.lignes.find((l) => l.calque === c.nom)?.couleur || c.couleur || null, montre: choix[c.nom] ?? c.visible }));
+      const caches = new Set(calques.filter((c) => !c.montre).map((c) => c.nom));
+      const lignes = lignesPosees(p.lignes.filter((l) => !caches.has(l.calque)), altitudeReference, { pas: Math.max(0.5, (cadre?.taille ?? 100) / 400), altitudeAPlat: cadre?.altMin ?? 0 });
+      elements.push({ id: `p:${p.id}`, nom: p.nom, sorte: 'lignes', couleur: '#1f2937', lignes, calques, dossier: (p.sousDossiers ?? [])[0] ?? null });
     }
     elements.cadre = cadre;
   }
@@ -485,6 +492,13 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     else if (action === 'zoom-moins') moteur.zoomer(1 / 0.7);
     else if (action === 'image') exporter();
     else if (action === 'vue-enregistrer') enregistrerVue();
+    else if (action === 'calques-comme-plan') {
+      const choix = { ...(reglages.calques3d ?? {}) };
+      delete choix[cible.dataset.plan];
+      reglages.calques3d = choix;
+      ecrireReglages(reglages);
+      refaireLaScene();
+    }
     else if (action === 'vue-aller') allerALaVue(cible.dataset.id);
     else if (action === 'vue-renommer') renommerVue(cible.dataset.id);
     else if (action === 'vue-supprimer') supprimerVue(cible);
@@ -577,6 +591,22 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
       return;
     }
     if (evenement.type === 'input') return; // le reste : seulement au « change »
+    if (champ === 'dossier-3d') {
+      const cachees = new Set(reglages.cachees);
+      for (const id of c.dataset.ids.split('|')) (c.checked ? cachees.delete(id) : cachees.add(id));
+      reglages.cachees = [...cachees];
+      appliquerReglages();
+      return afficherPanneau();
+    }
+    if (champ === 'calque-3d') {
+      if (evenement.type === 'input') return; // une case envoie « input » puis « change » : une seule fois
+      // 0.440.0 (n° 116) : calque d'un plan montré / caché dans la 3D seulement (le plan ne change pas).
+      const choix = { ...(reglages.calques3d ?? {}) };
+      choix[c.dataset.plan] = { ...(choix[c.dataset.plan] ?? {}), [c.dataset.calque]: c.checked };
+      reglages.calques3d = choix;
+      ecrireReglages(reglages);
+      return refaireLaScene();
+    }
     if (champ === 'categorie') {
       const cachees = new Set(reglages.cachees);
       for (const id of idsDeCategorie(c.dataset.cle)) (c.checked ? cachees.delete(id) : cachees.add(id));
@@ -634,6 +664,27 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
    * 0.374.0 : éléments rangés en catégories repliables (case « tout », nombre, réglage de toute la catégorie en tête),
    * plateformes regroupées par étape. ligne(e) : html d'un élément ; tete(c) : html en tête de la catégorie.
    */
+  /** 0.440.0 (n° 116) : calques d'un plan DXF dans la 3D (cases ; « Comme le plan » remet ceux du plan). */
+  function htmlCalques3d(e) {
+    if (e.sorte !== 'lignes' || (e.calques?.length ?? 0) < 2) return '';
+    const planId = e.id.slice(2);
+    const montres = e.calques.filter((c) => c.montre).length;
+    const ouvert = calquesOuverts.has(e.id);
+    return `<details class="calques-3d" data-calques-3d="${echapper(e.id)}" ${ouvert ? 'open' : ''}>
+        <summary>Calques <span class="nombre-categorie">${montres} / ${e.calques.length}</span></summary>
+        ${e.calques.map((c) => `<label class="case"><input type="checkbox" data-champ="calque-3d" data-plan="${echapper(planId)}" data-calque="${echapper(c.nom)}" ${c.montre ? 'checked' : ''} />
+          <span class="carre-legende" style="background: ${echapper(c.couleur || '#1f2937')}"></span>${echapper(c.nom)}</label>`).join('')}
+        ${reglages.calques3d?.[planId] ? `<button type="button" class="bouton-lien" data-action="calques-comme-plan" data-plan="${echapper(planId)}">Comme le plan</button>` : ''}
+      </details>`;
+  }
+
+  /** Refait les éléments et la scène (calques changés), sans bouger la vue. */
+  function refaireLaScene() {
+    preparerElements();
+    afficherPanneau();
+    mettreDansLaScene();
+  }
+
   function htmlCategories(liste, ligne, tete) {
     const cachees = new Set(reglages.cachees);
     return rangerParCategorie(liste).map((c) => {
@@ -643,8 +694,16 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
       const caseTout = onglet === 'elements'
         ? `<input type="checkbox" data-champ="categorie" data-cle="${c.cle}" ${montres === c.elements.length ? 'checked' : ''} ${montres > 0 && montres < c.elements.length ? 'data-partiel="oui"' : ''} aria-label="Tout montrer ou cacher : ${echapper(c.titre)}" />`
         : '';
-      const groupes = c.cle === 'plateformes' ? parEtape(c.elements) : [{ etape: null, elements: c.elements }];
-      const corps = groupes.map((g) => `${g.etape ? `<p class="etape-3d">${echapper(g.etape)}</p>` : ''}${g.elements.map(ligne).join('')}`).join('');
+      // 0.440.0 (n° 116) : les plans sont rangés par sous-dossier, avec une case pour montrer / cacher tout le sous-dossier.
+      const groupes = c.cle === 'plateformes' ? parEtape(c.elements)
+        : c.cle === 'plans' && c.elements.some((e) => e.dossier) ? parEtape(c.elements.map((e) => ({ ...e, etape: e.dossier ?? 'Sans sous-dossier' }))).map((g) => ({ ...g, dossier: true }))
+        : [{ etape: null, elements: c.elements }];
+      const titreGroupe = (g) => {
+        if (!g.dossier || onglet !== 'elements') return `<p class="etape-3d">${echapper(g.etape)}</p>`;
+        const montres = g.elements.filter((e) => !cachees.has(e.id)).length;
+        return `<label class="case etape-3d dossier-3d"><input type="checkbox" data-champ="dossier-3d" data-ids="${echapper(g.elements.map((e) => e.id).join('|'))}" ${montres === g.elements.length ? 'checked' : ''} ${montres > 0 && montres < g.elements.length ? 'data-partiel="oui"' : ''} />📁 ${echapper(g.etape)}</label>`;
+      };
+      const corps = groupes.map((g) => `${g.etape ? titreGroupe(g) : ''}${g.elements.map(ligne).join('')}`).join('');
       return `<details class="categorie-3d" data-categorie-3d="${cle}" ${ouverte ? 'open' : ''}>
           <summary class="titre-categorie-3d">${caseTout}<span>${echapper(c.titre)}</span><span class="nombre-categorie">${c.elements.length}</span></summary>
           ${c.elements.length > 1 ? tete(c) : ''}${corps}
@@ -697,6 +756,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
           <label class="case"><input type="checkbox" data-champ="element" data-id="${echapper(e.id)}" ${cachees.has(e.id) ? '' : 'checked'} />
             <span class="carre-legende" style="background: ${echapper(e.couleur)}"></span>${echapper(e.nom)}</label>
           <label class="reglette-3d"><span>Trans.</span><input type="range" min="0" max="90" step="5" value="${trans}" data-champ="opacite" data-id="${echapper(e.id)}" aria-label="Transparence de ${echapper(e.nom)}" /><span data-vivant-opacite="${echapper(e.id)}">${trans} %</span></label>
+          ${htmlCalques3d(e)}
         </div>`;
       }, (c) => {
         // Transparence de toute la catégorie : celle du premier élément (les autres suivent quand on la change).

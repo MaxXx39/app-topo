@@ -640,7 +640,7 @@ function benneBeton() { // benne à béton pour grue : cône, cadre, levier de v
 }
 // ------------------------------------------------------------------ Grues : à tour (flat-top, d'après la 172 EC-B), automontante, mobile
 // 0.386.0 : crochet = { visible, rayon } (case « Crochet » du bandeau) : décoché = ni chariot, ni câbles, ni moufle.
-function grueTour({ fleche = 40, hauteur = 30, contreFleche = 13.4, mat = 1.68, automontante = false, crochet = null } = {}) {
+function grueTour({ fleche = 40, hauteur = 30, contreFleche = 13.4, mat = 1.68, automontante = false, crochet = null, rotationFleche = 0 } = {}) {
   const g = new THREE.Group(), JA = peinture(BASE, { rugosite: 0.45, metal: 0.35 }), BETON = peinture('#9c9d98', { rugosite: 0.95, vernis: 0 });
   const W = mat, Hm = hauteur + 2.5;
   if (automontante) { boite(g, 4.5, 0.6, 4.5, JA, 0, 0.3, 0, 0.05); for (const [x, z] of [[1.6, 1.6], [-1.6, 1.6], [1.6, -1.6], [-1.6, -1.6]]) boite(g, 1.2, 1.1, 1.2, BETON, x, 1.15, z, 0.04); }
@@ -648,7 +648,7 @@ function grueTour({ fleche = 40, hauteur = 30, contreFleche = 13.4, mat = 1.68, 
   const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [(u * W) / 2, (v * W) / 2]);
   for (const [x, z] of c) barre(g, [x, 0.3, z], [x, Hm, z], 0.13, JA);
   for (let y = 0.3; y < Hm - 0.5; y += 3.9) for (let s2 = 0; s2 < 4; s2++) { const [x1, z1] = c[s2], [x2, z2] = c[(s2 + 1) % 4], mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; barre(g, [x1, y, z1], [x2, y, z2], 0.07, JA); barre(g, [x1, y, z1], [mx, y + 1.95, mz], 0.06, JA); barre(g, [mx, y + 1.95, mz], [x2, y + 3.9, z2], 0.06, JA); barre(g, [x2, y, z2], [mx, y + 1.95, mz], 0.06, JA); barre(g, [mx, y + 1.95, mz], [x1, y + 3.9, z1], 0.06, JA); }
-  const t = new THREE.Group(); t.position.y = Hm; g.add(t);
+  const t = new THREE.Group(); t.position.y = Hm; t.rotation.y = ((Number(rotationFleche) || 0) * Math.PI) / 180; g.add(t); // 0.443.0 (n° 121) : seul le haut suit « Rotation flèche »
   cylindre(t, 1.2, 0.5, JA, 'y', 0, 0.25, 0, 28); boite(t, 5.5, 0.4, 2.3, JA, 0.4, 0.7, 0, 0.03);
   if (!automontante) { boite(t, 2.4, 2.3, 2.09, peinture('#f4f5f2', { rugosite: 0.4 }), 1.4, -0.65, 1.95, 0.05); vitre(t, 1.95, 1.5, 2.62, -0.45, 1.95, 'x+'); }
   boite(t, 2.3, 1.2, 2.0, peinture('#d9dcd8'), -2.2, 1.5, 0, 0.04); cylindre(t, 0.45, 1.6, M.acierSombre, 'z', -4.5, 1.45, 0, 20);
@@ -1120,9 +1120,9 @@ export const MODELES_3D = {
   'base:Voiture Rouge': { creer: avecCouleur(voitureCompacte), couleurDefaut: '#c23a48' },
   'base:Voiture Verte': { creer: avecCouleur(voitureCompacte), couleurDefaut: '#3f7f6e' }, // les vitres bleues couvrent plus que la carrosserie dans le 2D
   'base:Benne à béton (grue)': { creer: avecCouleur(benneBeton) },
-  'grue:tour': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: 30, crochet: p.crochet })) },
-  'grue:auto': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 28, hauteur: 20, contreFleche: 6, mat: 1.2, automontante: true, crochet: p.crochet })) },
+  'grue:tour': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: 30, crochet: p.crochet, rotationFleche: p.rotationFleche })) },
+  'grue:auto': { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 28, hauteur: 20, contreFleche: 6, mat: 1.2, automontante: true, crochet: p.crochet, rotationFleche: p.rotationFleche })) },
   'grue:mobile': { creer: avecCouleur(grueMobile) },
 };
 // Grues d'après fiche (Liebherr, Condecta…) : même grue à tour, avec la flèche et la hauteur de la pose
-for (const id of ['liebherr-172-ecb', 'condecta-euro-4513', 'liebherr-81k1']) MODELES_3D[`grue:fiche:${id}`] = { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: Number(p.hauteur) || 30, contreFleche: id === 'liebherr-81k1' ? 6 : 13.4, automontante: id === 'liebherr-81k1', crochet: p.crochet })) };
+for (const id of ['liebherr-172-ecb', 'condecta-euro-4513', 'liebherr-81k1']) MODELES_3D[`grue:fiche:${id}`] = { creer: avecCouleur((p) => grueTour({ fleche: Number(p.fleche) || 40, hauteur: Number(p.hauteur) || 30, contreFleche: id === 'liebherr-81k1' ? 6 : 13.4, automontante: id === 'liebherr-81k1', crochet: p.crochet, rotationFleche: p.rotationFleche })) };
