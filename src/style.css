@@ -16279,3 +16279,17 @@ body.theme-sombre .ligne-suivie-surface.choisie { background: #431407; color: #f
 .actions-commune { margin: 4px 0 8px; }
 .svg-coupe-reseau .tranchee-commune-coupe { fill: rgba(180, 83, 9, 0.22); stroke-dasharray: none; }
 .svg-coupe-reseau .fond-commune-coupe { stroke-dasharray: none; stroke-width: 2.5; }
+
+/* 0.437.0 (demande n° 113) : flèches qui déplient (types de plans, calques d'un plan, levés de « Points ») bien visibles :
+   rond foncé avec la flèche blanche ; le bouton des calques d'un plan dit « Calques ». */
+.menu-listes-points .categorie-affichage > summary::after, .menu-listes-points .liste-depliable > summary::after,
+.menu-plans-dxf:not(.menu-listes-points) .categorie-affichage > summary::after {
+  flex: none; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  background: #334155; color: #ffffff; font-size: 1rem; line-height: 1;
+}
+.fleche-calques-dxf, .ligne-trans-calques .fleche-calques-dxf {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; min-height: 32px; padding: 0 10px 0 12px;
+  border-radius: 16px; background: #334155; color: #ffffff; font-size: 0.82rem; font-weight: 700;
+}
+.fleche-calques-dxf b { font-size: 1rem; line-height: 1; }
+.fleche-calques-dxf[aria-expanded="true"] { background: #0f766e; }

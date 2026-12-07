@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.437.0 — Flèches qui déplient plus visibles (demande n° 113)
+
+- Plan (tous les modes, toutes les applis) : dans les menus « Plan » et « Points », les flèches qui déplient un type de plans (Importés, PDF, IFC, Cadastre…) ou un levé sont des ronds foncés avec la flèche blanche ; la petite flèche des calques d'un plan (DXF, PDF, maquette IFC) devient le bouton « Calques ▾ » (foncé, vert quand il est ouvert).
+- Code : `plan/plan.js` (bouton `fleche-calques-dxf` avec le mot « Calques ») ; `style.css` (fin du fichier) ; bulle d'aide du plan.
+- Essai d'écran `fleches-plans.ecran.js` (Topo Android en portrait et téléphone).
+
 ## 0.436.0 — Bouton Réduire plus petit (demande n° 105)
 
 - Page Applications, en bas (Topo Android et Topo Tablette Windows, tous les modes) : « Réduire » n'est plus que le logo (flèche vers le bas, 64 px de large, 48 px sur téléphone) ; Réglages prend la plus grande place ; « Fermer l'appli » reste à droite. Choix de l'utilisateur après les maquettes A / B / C : « Réglages la majorité de la place, Réduire le minimum, Fermer à droite ».

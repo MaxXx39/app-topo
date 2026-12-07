@@ -2668,7 +2668,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         ${paletteCouleur({ couleur: plan.couleur, options: COULEURS_PLANS, attributs: `data-champ-couleur="plan-couleur" data-id="${plan.id}"`, nom: `Couleur de ${plan.nom}` })}
         <div class="ligne-trans-calques"><label class="reglette-transparence reglette-plan"><b>Trans.</b>
           <input type="range" min="0" max="100" step="5" value="${plan.transparence ?? 0}" data-plan="${plan.id}" data-reglage="transparence" /><span>${plan.transparence ?? 0} %</span></label>
-        ${(plan.calques ?? []).length > 0 ? `<button type="button" class="fleche-calques-dxf" data-deplier-plan="${plan.id}" aria-expanded="${plansDeplies.has(plan.id)}" title="Calques" aria-label="Calques de ${echapper(plan.nom)}">${plansDeplies.has(plan.id) ? '▴' : '▾'}</button>` : ''}</div>
+        ${(plan.calques ?? []).length > 0 ? `<button type="button" class="fleche-calques-dxf" data-deplier-plan="${plan.id}" aria-expanded="${plansDeplies.has(plan.id)}" title="Calques" aria-label="Calques de ${echapper(plan.nom)}"><span>Calques</span><b>${plansDeplies.has(plan.id) ? '▴' : '▾'}</b></button>` : ''}</div>
       </div>
       ${plansDeplies.has(plan.id) ? `<div class="calques-dxf-menu">${plan.ifc && coupeIfc ? htmlCoupeIfc(coupeIfc) : ''}${plan.calques.map((c, numero) => `<label class="case"><input type="checkbox" data-plan="${plan.id}" data-calque-dxf="${numero}" ${c.visible !== false ? 'checked' : ''} /> ${echapper(c.nom)}</label>`).join('')}</div>` : ''}`;
     // Plan de chantier : case et phase (une à la fois) ; seuls les éléments dessinés dans Plans de chantier sont montrés.
