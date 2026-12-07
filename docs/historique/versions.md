@@ -2,6 +2,15 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.443.0 — Plans de chantier : en 3D, « Rotation flèche » ne tourne plus toute la grue (n° 121)
+
+- Retour du 07.12 : « quand je tourne une grue, juste la flèche, pas la base, la 3D me tourne toute la grue ».
+- Cause : la rotation de la flèche était ajoutée à la rotation de toute la grue en 3D (et le modèle réaliste de la grue à tour la tournait une 2e fois).
+- Correction : la grue garde la rotation du plan ; « Rotation flèche » ne tourne que la partie haute : grue à tour = tout ce qui est au-dessus du mât (flèche, contre-flèche, cabine) ; automontante = tout sauf le châssis (plate-forme, mât, flèche). Modèles simples et réalistes. Les grues mobiles (tourelle) ne changent pas.
+- Au passage : deux grues identiques avec des flèches tournées différemment ne se mélangent plus en 3D (`rotationFleche` dans la clé de `modeleDePose`).
+- Code : `chantier-3d.js`, `chantier-scene.js`, `grueTour` (`vue3d/modeles/engins.js`), `realiste/modeles/grue-automontante.js`.
+- Tests `rotation-fleche-3d.test.js`, `chantier-3d.test.js` ; essai d'écran `grue-fleche-3d.ecran.js`.
+
 ## 0.442.0 — Plans de chantier : ligne « Voie ferrée » (rails, traverses, ballast) en 2D et en 3D (n° 118)
 
 - **n° 118 (même mode que Plans de chantier)** : nouveau genre de ligne « Voie ferrée (rails, traverses, ballast) » : on dessine l'axe de la voie, l'appli dessine le ballast, les traverses et les deux rails, à leurs vraies dimensions (voie simple).

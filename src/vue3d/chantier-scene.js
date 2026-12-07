@@ -59,7 +59,7 @@ function zoneRealiste(p, centre, realiste) {
 /** Modèle d'un bloc ou d'une grue (gardé pendant la construction d'une scène : les copies partagent les formes). */
 function modeleDePose(p, memoire, realiste) {
   const entree = p.genre === 'grue' ? { cle: p.cle, nom: '', categorie: 'Grues', symbole: null, pose: p.pose } : p.entree;
-  const cle = JSON.stringify([entree.cle, p.couleur, p.genre === 'grue' ? [p.pose.fleche, p.pose.hauteur, p.pose.tonnes, p.pose.tourelle, p.pose.crochet] : entree.pose]);
+  const cle = JSON.stringify([entree.cle, p.couleur, p.genre === 'grue' ? [p.pose.fleche, p.pose.hauteur, p.pose.tonnes, p.pose.tourelle, p.pose.crochet, p.pose.rotationFleche] : entree.pose]);
   if (!memoire.has(cle)) {
     let objet = secours(() => realiste?.bloc(entree, p.couleur)); // 0.417.0 : modèle réaliste s'il est choisi et s'il existe
     if (!objet) {
