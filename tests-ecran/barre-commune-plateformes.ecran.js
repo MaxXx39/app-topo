@@ -110,6 +110,10 @@ test('Plans de chantier : pastilles comme Lever, menu Plan par type, 📁 dans l
   await dossier.click();
   await pc.locator('#menu-dossiers [data-dossier-choix="Projet"]').click();
   await expect(dossier).toContainText('Projet');
+  // n° 124 (réponse du 07.12 « Ne pas suivre ») : le plan de chantier garde ses cases, les deux plans restent dans le menu.
+  await pc.locator('[data-pastille="plan"]').click();
+  await expect(menu).toContainText('Existant rue');
+  await expect(menu).toContainText('Projet route');
   if (process.env.IMAGES) await page.screenshot({ path: 'tests-ecran/tmp/chantier-barre.png' });
   expect(erreurs).toEqual([]);
 });
