@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.454.0 — Plans de chantier : style de cote en tuiles et fenêtre « Lignes du texte » (n° 129)
+
+- Cote (outil et cote choisie) : les listes « Position », « Style », « Coins », « Sans cadre », « Bouts » sont remplacées par trois rangées de tuiles dessinées : **Valeur** (au-dessus, en dessous, sur la ligne, ligne coupée), **Cadre de la valeur** (aucun, carré, arrondi) et **Bouts** (flèche, point, tiret), plus la taille des bouts et « Plus » (côté de la valeur d'une cote courte). Rien ne change dans les fichiers : `topo/style-cote.js` traduit les deux choix dans les réglages existants (`cotePos`, `styleCote`, `nu`, `arrondi`), test `style-cote.test.js`. La cote d'angle garde ses réglages.
+- Texte : le réglage « Par ligne » du bandeau devient un bouton **« Lignes du texte (n) »** qui ouvre une fenêtre (aperçu + une ligne par ligne du texte : gras, souligné, alignement, hauteur, couleur). PC : fenêtre flottante à côté du bandeau, déplaçable, place retenue (`topo-fenetre-lignes-texte`) ; tablette : en bas de l'écran.
+- Essai d'écran `texte-cote-chantier.ecran.js`.
+
 ## 0.453.0 — Métré : barre commune du plan (n° 124, 3e partie)
 
 - Métré : pastilles Fond · Plan · Points · **Seul** (pas de 3D ni de Coupe dans Métré) ; menu « Plan » de Lever (types, Geler / Isoler / ↺, couleur, Trans., calques, dossiers), réglages propres à Métré (`fondMetre`) ; Seul cache plans et points ; les plans suivent le dossier choisi (📁 du bandeau ou en-tête).

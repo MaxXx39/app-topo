@@ -16416,3 +16416,40 @@ body.theme-sombre .ligne-suivie-surface.choisie { background: #431407; color: #f
 .calques-3d > summary { cursor: pointer; color: var(--gris); font-weight: 700; padding: 2px 0; }
 .calques-3d .case { min-height: 28px; padding-left: 8px; }
 .dossier-3d { font-weight: 800; }
+
+/* 0.454.0 (demande n° 129, maquette A) : style de cote en images, et fenêtre « Lignes du texte » de Plans de chantier */
+.style-cote-tuiles { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 12px; max-width: 100%; }
+.groupe-tuiles-cote { display: flex; flex-direction: column; gap: 1px; }
+.titre-tuiles-cote { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--texte-doux, #64748b); margin-top: 2px; }
+.tuiles-cote { display: grid; grid-template-columns: repeat(3, 58px); gap: 3px; }
+.tuiles-cote.quatre { grid-template-columns: repeat(4, 58px); }
+.tuile-cote { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 2px 1px; white-space: nowrap; overflow: hidden; border: 1px solid var(--bordure, #cbd5e1); border-radius: 8px; background: var(--surface, #fff); color: var(--encre, #1b2b36); font: inherit; font-size: 0.66rem; line-height: 1.1; cursor: pointer; min-width: 0; }
+.tuile-cote svg { width: 100%; height: 16px; stroke: currentColor; fill: none; }
+.tuile-cote.actif { border: 2px solid #ea580c; padding: 2px 1px 1px; background: #ffedd5; color: #7c2d12; }
+.tuile-cote[aria-disabled="true"] { opacity: 0.45; }
+.deux-champs-cote { display: flex; gap: 8px; flex-wrap: wrap; }
+.deux-champs-cote .champ-calage { flex: 1 1 110px; }
+.plus-cote > summary { cursor: pointer; font-size: 0.72rem; font-weight: 700; color: var(--texte-doux, #64748b); }
+.bouton-lignes-texte { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 190px; }
+.bouton-lignes-texte[aria-expanded="true"] { border-color: #ea580c; background: #ffedd5; }
+dialog.fenetre-lignes-texte { position: fixed; z-index: 70; margin: 0; padding: 0; right: auto; bottom: auto; left: max(24px, calc(100vw - 760px)); top: 300px; width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 200px); overflow: auto; border: 1px solid var(--bordure, #cbd5e1); border-radius: 12px; background: var(--surface, #fff); color: var(--encre, #1b2b36); box-shadow: 0 10px 30px rgba(16, 24, 20, 0.28); }
+dialog.fenetre-lignes-texte.plein-ecran { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100% !important; max-height: 60vh; border-radius: 16px 16px 0 0; }
+.barre-lignes-texte { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; background: #1b2733; color: #fff; cursor: move; position: sticky; top: 0; z-index: 1; }
+.fenetre-lignes-texte.plein-ecran .barre-lignes-texte { cursor: default; }
+.barre-lignes-texte .bouton-retour { color: #fff; background: transparent; border: 0; font-size: 1rem; cursor: pointer; }
+.corps-lignes-texte { padding: 10px; }
+.apercu-lignes-texte { border: 1px dashed var(--bordure, #cbd5e1); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: #fff; color: #1b2b36; line-height: 1.25; overflow-wrap: anywhere; }
+.table-lignes-texte { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.table-lignes-texte td { padding: 2px 3px; vertical-align: middle; }
+.table-lignes-texte .nom-ligne-texte { padding-top: 7px; font-weight: 600; overflow-wrap: anywhere; }
+.table-lignes-texte .reglages-ligne-texte td { border-bottom: 1px solid var(--bordure, #cbd5e1); padding-bottom: 6px; }
+.num-ligne-texte { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--bordure, #cbd5e1); font-size: 0.72rem; font-weight: 800; }
+.groupe-boutons-ligne { display: inline-flex; }
+.groupe-boutons-ligne button { min-width: 30px; min-height: 28px; padding: 0 6px; border: 1px solid #94a3b8; margin-left: -1px; background: #fff; color: #1b2b36; font: inherit; cursor: pointer; }
+.groupe-boutons-ligne button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.groupe-boutons-ligne button:last-child { border-radius: 0 6px 6px 0; }
+.groupe-boutons-ligne button.actif { background: #ea580c; border-color: #ea580c; color: #fff; }
+.hauteur-ligne-texte { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.hauteur-ligne-texte input { width: 4.2em; }
+.table-lignes-texte input[type="color"] { width: 34px; height: 28px; padding: 1px; }
+.pied-lignes-texte { display: flex; justify-content: flex-end; margin-top: 8px; }
