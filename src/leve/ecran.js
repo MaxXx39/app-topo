@@ -602,20 +602,20 @@ export function creerEcranLeve(conteneur, actions) {
     const choixImplantation = bandeauImplantation();
     // Rien de choisi : on le rappelle bien en vue (après « ← », on ne savait plus quoi faire).
     const imp = donnees.implanter;
-    // Un point ou une ligne est choisi : le prochain choix agrandira de nouveau le plan (n° 90).
-    if ((reglages.implantation === 'point' && imp.choix) || (['ligne', 'talus'].includes(reglages.implantation) && (imp.pointsLigne.length > 0 || imp.ligneAValider))) planAgrandiFerme = false;
+    // Le guidage a commencé (ou la ligne suivie est choisie) : le prochain choix agrandira de nouveau le plan (n° 90).
+    if ((reglages.implantation === 'point' && imp.cible) || (['ligne', 'talus'].includes(reglages.implantation) && imp.ligne && !imp.ligneAValider)) planAgrandiFerme = false;
     if (reglages.implantation === 'surface' && donnees.ligneSuivie?.nom) planAgrandiFerme = false;
     if (reglages.implantation === 'point') {
       const invite = imp.choix ? '' : invitation('Touche un point sur le plan', true);
-      return choixImplantation + barreAccroche() + invite + implanterPoint();
+      return choixImplantation + barreAccroche() + invite + carteChoixPlan() + implanterPoint();
     }
     if (reglages.implantation === 'ligne') {
       const invite = imp.pointsLigne.length > 0 || imp.ligneAValider ? '' : invitation('Touche une ligne sur le plan', true);
-      return choixImplantation + barreAccroche() + invite + implanterLigne();
+      return choixImplantation + barreAccroche() + invite + carteChoixPlan() + implanterLigne();
     }
     if (reglages.implantation === 'talus') {
       const invite = imp.pointsLigne.length > 0 || imp.ligneAValider ? '' : invitation('Touche la ligne du talus sur le plan', true);
-      return choixImplantation + barreAccroche() + invite + implanterLigne() + mesTalus() + talusDesSurfaces();
+      return choixImplantation + barreAccroche() + invite + carteChoixPlan() + implanterLigne() + mesTalus() + talusDesSurfaces();
     }
     if (reglages.implantation === 'altitude') {
       return `${choixImplantation}
@@ -688,6 +688,28 @@ export function creerEcranLeve(conteneur, actions) {
   function boutonBip() {
     const actif = donnees.controle.bip !== false;
     return `<button type="button" class="bouton-bip ${actif ? '' : 'coupe'}" data-action="basculerBip" aria-pressed="${actif}" title="${actif ? 'Couper le bip' : 'Remettre le bip'}" aria-label="${actif ? 'Couper le bip' : 'Remettre le bip'}">${actif ? ICONES_LIGNE.cloche : ICONES_LIGNE.clocheBarree}</button>`;
+  }
+
+  /**
+   * 0.445.0 (n° 90, maquettes du 07.12) : Topo Tablette Windows et Topo Bureau : point ou ligne choisi sur le plan, le plan
+   * reste en grand ; petite carte flottante en haut à gauche du plan (Retour, Nom et altitude… / Décaler…, Inverser).
+   * Les coordonnées sont dans le gros bouton « Implanter » de la bande du bas (main.js).
+   */
+  function carteChoixPlan() {
+    if (!estDansAppliWindows() || planAgrandiFerme) return '';
+    const imp = donnees.implanter;
+    const retour = (action) => `<button type="button" class="bouton-secondaire" data-action="${action}">‹ Retour</button>`;
+    if (donnees.controle.implantation === 'point' && imp.choix && !imp.cible) {
+      return `<div class="carte-choix-plan" role="status"><p><strong>${echapper(imp.choix.nom || imp.nomPropose || 'Point choisi')}</strong></p>
+        <div class="boutons-carte-choix">${retour('changerPoint')}<button type="button" class="bouton-secondaire" data-action="finiPlanAgrandi" title="Revoir le nom et l'altitude dans le panneau">✎ Nom, altitude…</button></div></div>`;
+    }
+    if (['ligne', 'talus'].includes(donnees.controle.implantation) && imp.ligneAValider && imp.ligne) {
+      return `<div class="carte-choix-plan" role="status"><p><strong>${echapper(imp.ligne.nom)}</strong> <span class="aide">· ${formaterNombre(imp.ligne.longueur)} m</span></p>
+        <div class="boutons-carte-choix">${retour('changerLigne')}
+          <button type="button" class="bouton-secondaire seulement-intermediaire" data-action="decalerLigneChoisie">Décaler…</button>
+          <button type="button" class="bouton-secondaire" data-action="inverserLigne" title="Inverser le sens : le début devient la fin">${iconeDrapeau('debut')} ⇄ ${iconeDrapeau('fin')}</button></div></div>`;
+    }
+    return '';
   }
 
   /** Bandeau sarcelle : ce qu'il faut faire maintenant (flèche vers le plan) ; 0.152.0 : une seule ligne courte. */

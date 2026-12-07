@@ -16214,13 +16214,16 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 
 /* 0.425.0 (demande n° 90, variante A de la planche n° 90) : Topo Tablette Windows (paysage), Implanter : pendant qu'on touche
    un point ou une ligne sur le plan, le plan prend presque tout l'écran ; les accroches passent dans une bande verte à gauche ;
-   le bandeau « Touche … » et « ✕ Fini » flottent en haut du plan. Revient tout seul dès que le point ou la ligne est choisi. */
+   le bandeau « Touche … » et « ✕ Fini » flottent en haut du plan.
+   0.445.0 : seulement dans Implanter affiché (panneau actif, page Applications fermée) ; reste en grand une fois le point ou la
+   ligne choisi (carte flottante .carte-choix-plan) jusqu'au guidage. */
 .bouton-fini-selection { display: none; }
+.carte-choix-plan { display: none; }
 @media (min-width: 900px) {
-  body.appli-windows:has(.colonne-gauche .invite-selection-plan) { --largeur-panneau: 108px; }
-  body.appli-windows:has(.colonne-gauche .invite-selection-plan) .onglets { display: none; }
-  body.appli-windows:has(.colonne-gauche .invite-selection-plan) .colonne-gauche { visibility: hidden; overflow: hidden; }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche {
+  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) { --largeur-panneau: 108px; }
+  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .onglets { display: none; }
+  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .colonne-gauche { visibility: hidden; overflow: hidden; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche {
     visibility: visible;
     position: fixed;
     z-index: 20;
@@ -16233,12 +16236,12 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
     background: #0f766e;
     overflow-y: auto;
   }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .accroches { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; background: transparent; padding: 0; }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .bouton-accroche { width: 100%; min-width: 0; height: 60px; flex: none; }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .mot-accroche { display: block; }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche :is(.bouton-deplier-accroches, .separateur-accroche) { display: none; }
-  body.appli-windows .colonne-gauche:has(.invite-selection-plan) .barre-accroche .bouton-outil-accroche { width: 100%; min-width: 0; }
-  body.appli-windows .colonne-gauche .invite-selection-plan {
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .accroches { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; background: transparent; padding: 0; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-accroche { width: 100%; min-width: 0; height: 60px; flex: none; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .mot-accroche { display: block; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche :is(.bouton-deplier-accroches, .separateur-accroche) { display: none; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-outil-accroche { width: 100%; min-width: 0; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .invite-selection-plan {
     visibility: visible;
     position: fixed;
     z-index: 20;
@@ -16249,7 +16252,27 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
     max-width: 60vw;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
   }
-  body.appli-windows .colonne-gauche .invite-selection-plan .bouton-fini-selection {
+  /* 0.445.0 (n° 90) : point ou ligne choisi : le plan reste en grand, petite carte flottante en haut à gauche du plan. */
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .panneau.actif .carte-choix-plan {
+    visibility: visible;
+    position: fixed;
+    z-index: 20;
+    top: calc(var(--hauteur-entete) + 72px);
+    left: 128px;
+    max-width: 420px;
+    padding: 10px 12px;
+    border: 2px solid #ea580c;
+    border-radius: 10px;
+    display: block;
+    background: #fff;
+    color: #1c2b36;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  }
+  body.appli-windows.theme-sombre:not(.page-applis-ouverte) .colonne-gauche .panneau.actif .carte-choix-plan { background: #1f2937; color: #f3f4f6; }
+  body.appli-windows:not(.page-applis-ouverte) .carte-choix-plan p { margin: 0 0 8px; overflow-wrap: anywhere; }
+  body.appli-windows:not(.page-applis-ouverte) .carte-choix-plan .boutons-carte-choix { display: flex; flex-wrap: wrap; gap: 8px; }
+  body.appli-windows:not(.page-applis-ouverte) .carte-choix-plan .boutons-carte-choix svg { width: 18px; height: 18px; vertical-align: middle; }
+  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .invite-selection-plan .bouton-fini-selection {
     display: inline-flex;
     margin-left: 12px;
     padding: 4px 12px;

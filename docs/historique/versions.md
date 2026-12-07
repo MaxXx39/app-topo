@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.445.0 — Topo Tablette Windows / Topo Bureau : Implanter, le plan reste en grand après le choix (n° 90)
+
+- Retours du 07.12 : « quand j'ai cliqué un point, ne pas revenir à l'affichage 50/50, mettre les coordonnées dans le gros bouton Implanter, pareil ligne » (maquettes validées) et « quand je démarre l'appli, il met le plan en grand et le menu tout petit à gauche alors que je n'en veux qu'en Implanter ».
+- Point ou ligne choisi : le plan reste en grand (bande d'accroches à gauche) jusqu'à « Implanter ». Petite carte flottante en haut à gauche du plan : point = nom, « ‹ Retour », « ✎ Nom, altitude… » (remet le panneau) ; ligne = nom et longueur, « ‹ Retour », « Décaler… » (Intermédiaire), sens ⇄.
+- Gros bouton de la bande du bas : « Implanter I-1 » + E / N (et H si tapée) ; « Implanter la ligne » + longueur + début (E / N, dans le sens choisi).
+- Défaut corrigé : le plan agrandi ne vient plus que dans Implanter affiché (plus sur la page Applications, au démarrage, ni dans les autres applis). Topo Android et Topo Web ne changent pas.
+- Code : `carteChoixPlan` (`leve/ecran.js`), bande Implanter (`main.js`), `style.css` (`.carte-choix-plan`, `:not(.page-applis-ouverte)`, `.panneau.actif`). Essais d'écran `plan-agrandi-windows.ecran.js` (3 essais).
+
 ## 0.444.0 — Calage de plans : supprimer un plan calé depuis la liste (n° 120)
 
 - Demande du 07.12 : pouvoir supprimer un plan dans la liste des plans calés.

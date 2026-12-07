@@ -697,10 +697,25 @@ function contenuBande() {
   }
   if (cle === 'implanter') {
     if (trouver('implanter')) {
-      if (implanter.ligneAValider && implanter.ligne) return boutonDeBande('implanter', 'Implanter', implanter.ligne.nom);
+      // 0.445.0 (n° 90) : Topo Tablette Windows / Topo Bureau : le plan reste en grand, le gros bouton donne les coordonnées.
+      const windows = estDansAppliWindows();
+      if (implanter.ligneAValider && implanter.ligne) {
+        if (!windows) return boutonDeBande('implanter', 'Implanter', implanter.ligne.nom);
+        const sommets = sommetsDeLaLigne();
+        let longueur = 0;
+        for (let i = 1; i < sommets.length; i++) longueur += Math.hypot(sommets[i].est - sommets[i - 1].est, sommets[i].nord - sommets[i - 1].nord);
+        const debut = sommets[0];
+        const detail = [`${formaterNombre(longueur)} m`, debut ? `Début E ${formaterNombre(debut.est)} · N ${formaterNombre(debut.nord)}` : ''].filter(Boolean).join(' · ');
+        return boutonDeBande('implanter', 'Implanter la ligne', detail);
+      }
       if (!implanter.ligne && implanter.pointsLigne.length >= 2) return boutonDeBande('implanter', 'Implanter', `${implanter.pointsLigne.length} points`);
       const nom = document.querySelector('#leve-direct [data-champ="nom-implantation"]')?.value.trim() || implanter.choix?.nom || '';
       const altitude = document.querySelector('#leve-direct [data-champ="altitude-implantation"]')?.value.trim() ?? '';
+      if (windows && implanter.choix) {
+        const c = implanter.choix;
+        const detail = [`E ${formaterNombre(c.est)}`, `N ${formaterNombre(c.nord)}`, altitude ? `H ${altitude}` : ''].filter(Boolean).join(' · ');
+        return boutonDeBande('implanter', nom ? `Implanter ${nom}` : 'Implanter', detail);
+      }
       return boutonDeBande('implanter', 'Implanter', [nom, altitude ? `H ${altitude}` : ''].filter(Boolean).join(' · '));
     }
     // 0.167.0 : Surface : la surface choisie ; Altitude : le champ « altitude voulue » et « Alti ici ».
