@@ -814,6 +814,12 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     if (survol) {
       const e = versEcran(survol.est, survol.nord, vue);
       const marque = creerElement('g', { class: 'marque-survol' });
+      // 0.455.0 (n° 128) : lignes que le clic prendrait (polyligne, calque, côté vers le point visé), en orange.
+      const traits = (survol.traits ?? []).filter((t) => t.length >= 2).slice(0, 3000);
+      if (traits.length) {
+        const d = traits.map((t) => t.map((q, k) => { const v = versEcran(q.est, q.nord, vue); return `${k ? 'L' : 'M'}${v.x.toFixed(1)} ${v.y.toFixed(1)}`; }).join('')).join('');
+        marque.append(creerElement('path', { d, class: 'trait-survol' }));
+      }
       marque.append(creerElement('circle', { cx: e.x, cy: e.y, r: 9 }), creerElement('path', { d: `M${e.x - 14} ${e.y}H${e.x - 5}M${e.x + 5} ${e.y}H${e.x + 14}M${e.x} ${e.y - 14}V${e.y - 5}M${e.x} ${e.y + 5}V${e.y + 14}` }));
       if (survol.texte) {
         const texte = creerElement('text', { x: e.x + 12, y: e.y - 12 });

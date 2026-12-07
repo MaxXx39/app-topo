@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.455.0 — Réseaux : aperçu avant le clic (n° 128, 1re partie)
+
+- Réseaux › Créer, à la souris (PC) : croix de visée et, en orange, ce que le clic prendrait : la polyligne (« Clic sur le DXF »), toutes les lignes du calque (« Par calque », lues une fois par calque visé), ou le point accroché et le côté depuis le dernier point (« Point par point »). Même dessin que la visée de Mesure rapide (`marque-survol`, nouveau trait `trait-survol` dans `plan/plan.js`) ; `reseaux.viser()`.
+- Plans de chantier (n° 124, réponse « Ne pas suivre ») : le plan de chantier garde ses cases quand le dossier change (déjà le cas, vérifié dans l'essai d'écran).
+- Essai d'écran `reseaux-visee.ecran.js`.
+
 ## 0.454.0 — Plans de chantier : style de cote en tuiles et fenêtre « Lignes du texte » (n° 129)
 
 - Cote (outil et cote choisie) : les listes « Position », « Style », « Coins », « Sans cadre », « Bouts » sont remplacées par trois rangées de tuiles dessinées : **Valeur** (au-dessus, en dessous, sur la ligne, ligne coupée), **Cadre de la valeur** (aucun, carré, arrondi) et **Bouts** (flèche, point, tiret), plus la taille des bouts et « Plus » (côté de la valeur d'une cote courte). Rien ne change dans les fichiers : `topo/style-cote.js` traduit les deux choix dans les réglages existants (`cotePos`, `styleCote`, `nu`, `arrondi`), test `style-cote.test.js`. La cote d'angle garde ses réglages.

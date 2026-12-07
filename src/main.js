@@ -976,6 +976,7 @@ function pointAccrocheArc(position, tolerance, avant) {
 
 /** 0.415.0 (demande n° 70) : visée à la souris en Mesure rapide (undefined ailleurs : pas de croix). 0.449.0 : arc = accroche objet. */
 function survolMesureRapide(position, tolerance, options = {}) {
+  if (reseauxActif() && !options.arc) return reseaux.viser(position, tolerance); // 0.455.0 (n° 128)
   if (!mesureRapideActive()) return undefined;
   if (options.arc) {
     const r = pointAccrocheArc(position, tolerance, null);
@@ -1798,6 +1799,9 @@ const reseaux = creerReseaux({
     const sources = mode === 'point' ? { points: pointsDuProjet(), lignes: [], cercles: [] } : sourcesDesPlans(plansAccrochables(), position, tolerance);
     return accrocher(mode, position, tolerance, avecToutesLesLignes(mode, sources));
   },
+  // 0.455.0 (n° 128) : visée à la souris : calque sous la souris, puis ses lignes (lues une fois par calque visé).
+  calqueSous: (position, tolerance) => calqueSousLeDoigt(plansAccrochables(), position, tolerance),
+  lignesDe: (planId, calque) => lignesDuCalque(plansAccrochables().find((p) => p.id === planId), calque),
   lignesDuCalqueSous: (position, tolerance) => {
     const plans = plansAccrochables();
     const trouve = calqueSousLeDoigt(plans, position, tolerance);

@@ -16203,6 +16203,7 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 .poignees-plan .trait-poignee { stroke: #7c3aed; stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
 .poignees-plan .marque-survol circle { fill: none; stroke: #f97316; stroke-width: 2.5; }
 .poignees-plan .marque-survol path { stroke: #f97316; stroke-width: 2; }
+.poignees-plan .marque-survol path.trait-survol { fill: none; stroke: #f97316; stroke-width: 4; stroke-opacity: 0.75; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .poignees-plan .marque-survol text { fill: #f97316; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #ffffff; stroke-width: 3px; }
 .poignees-plan { pointer-events: none; }
 

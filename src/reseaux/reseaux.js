@@ -251,6 +251,32 @@ export function creerReseaux(deps) {
     afficher();
   }
 
+  /**
+   * 0.455.0 (n° 128) : visée à la souris (PC) avant le clic, comme Plans de chantier : ce que le clic prendrait.
+   * Renvoie { est, nord, texte, traits } (traits = lignes montrées en orange), null (rien sous la souris) ou undefined
+   * (pas de visée : Réseaux n'est pas sur la page « Créer »).
+   */
+  let calqueVise = null; // { cle, lignes } : les lignes du dernier calque visé (pour ne pas les relire à chaque mouvement)
+  function viser(position, tolerance) {
+    if (etat.vue !== 'creer') return undefined;
+    const b = etat.brouillon;
+    if (b.mode === 'dxf') {
+      const sommets = deps.ligneSousLeDoigt(position, tolerance);
+      return sommets ? { est: position.est, nord: position.nord, texte: `Polyligne · ${sommets.length} sommets`, traits: [sommets] } : null;
+    }
+    if (b.mode === 'calque') {
+      const trouve = deps.calqueSous?.(position, tolerance);
+      if (!trouve) return null;
+      const cle = `${trouve.planId}:${trouve.calque}`;
+      if (calqueVise?.cle !== cle) calqueVise = { cle, lignes: deps.lignesDe(trouve.planId, trouve.calque) };
+      return { est: position.est, nord: position.nord, texte: `Calque « ${trouve.calqueNom || 'sans nom'} »`, traits: calqueVise.lignes };
+    }
+    const point = deps.accrocherSous ? deps.accrocherSous(b.accroche, position, tolerance) : deps.pointSousLeDoigt(position, tolerance);
+    if (!point) return null;
+    const dernier = b.sommets.at(-1);
+    return { est: point.est, nord: point.nord, texte: point.nom || '', traits: dernier ? [[dernier, point]] : [] };
+  }
+
   /** Sommets avec leur FE : tapé, calculé par la pente tapée (0.267.0), sinon interpolé entre deux FE (0.266.0, marqué « interpole »). */
   /** Z de la surface de référence du brouillon (0.428.0, n° 102 : profondeur seule), ou null sans surface. */
   function terrainDuBrouillon() {
@@ -652,5 +678,5 @@ export function creerReseaux(deps) {
     else if (champ === 'abscisse-reseau') afficher(); // le curseur est lâché : le texte à côté se met à jour
   });
 
-  return { afficher, toucher, donneesPlan };
+  return { afficher, toucher, viser, donneesPlan };
 }
