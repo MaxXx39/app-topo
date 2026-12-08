@@ -53,6 +53,6 @@ test('Topo Android, Intermédiaire : implanter un coin et un côté du plan de c
   await page.locator('.partie-sous').click();
   await page.getByRole('button', { name: 'Ligne', exact: true }).click();
   await page.mouse.click(400, 233);
-  await expect(page.getByText(/Ligne DXF \(4 segments\)/).first()).toBeVisible(); // le contour fermé du rectangle
+  await expect(page.getByText(/Ligne DXF.*\(4 segments\)/).first()).toBeVisible(); // le contour fermé du rectangle
   expect(erreurs).toEqual([]);
 });

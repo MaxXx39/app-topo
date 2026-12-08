@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.469.0 — DXF 3D : implanter la ligne en 3D même sous un trait 2D superposé
+
+- Contrôle demandé le 08.12 avec un vrai DXF 3D de collecteurs : import par Calage › « Ranger tel quel (déjà calé) » juste (MN95 reconnu, altitudes des polylignes 3D gardées). Mais en Implanter › Ligne (accroche « Ligne »), un trait 2D d'un autre calque posé exactement sur le tuyau 3D était pris à sa place : « pas d'altitude ». Maintenant, entre deux traits superposés (à 1 cm près), celui dont le segment touché a ses altitudes passe devant (`accrocherTrait`, topo/accroche.js) ; un trait nettement plus proche reste choisi. Le nom de la ligne dit son calque (« Ligne DXF PERRIN - PRV FE 3D (61 segments) »). Vérifié sur le fichier : Δh juste (altitude interpolée), pente et profil en long. Test `trait-superpose-3d.test.js`.
+
 ## 0.468.0 — PDF des plans de chantier en vrais traits (n° 139) ; couleur d'un calque pour tous ses objets (n° 141)
 
 - **n° 139 (« Go »)** : la page PDF d'un plan de chantier n'est plus une image JPEG : elle est dessinée par le crayon PDF (`export/crayon-pdf.js`), nette au zoom et à l'impression (`creerPdfChantier`, feuille.js : `crayon.scale(1 / s)` puis `dessinerPage`). Le fond swisstopo et les plans DXF / PDF importés restent une image (JPEG) posée sous les traits (`enImage`, aussi pour la carte de situation). Le crayon sait maintenant : découpe (clip avec save / restore du PDF), tirets, bouts et angles, remplissage pair-impair, dégradés (une couleur : milieu ou bord), roundRect, ellipse, strokeText (halo des étiquettes), filtre gris (phases assombries), `alphaGroupe` (phases estompées, sans toile à part : `dessinerObjets`, dessin.js) ; l'ombre floue des engins n'est pas dessinée, les dégradés sont unis. La page « Vue de côté » reste une image. Fichier plus léger (`floatPrecision: 3`). Essai `pdf-chantier-traits.ecran.js` (aucune image dans un PDF sans fond), rendu vérifié avec pdftoppm à 400 dpi.

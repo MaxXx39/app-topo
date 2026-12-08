@@ -127,15 +127,23 @@ export function croisementProche(position, tolerance, lignes = []) {
 /**
  * Implantation d'une ligne : le trait du plan DXF le plus proche du doigt (à moins de "tolerance"
  * m), en entier (une polyligne fermée revient à son premier sommet), et le n° du segment touché.
+ * 0.469.0 : deux traits superposés (à 1 cm près, ex. un trait 2D posé sur un tuyau 3D) : celui dont
+ * le segment touché a ses deux altitudes passe devant.
  * Renvoie { sommets: [{ est, nord, altitude }], segment, ligne (celle des lignes données) } ou null.
  */
 export function accrocherTrait(position, tolerance, lignes = []) {
+  const SUPERPOSES = 0.01;
+  const en3D = (a, b) => a.altitude != null && b.altitude != null;
   let meilleur = null;
   for (const ligne of lignes) {
     const sommets = ligne.ferme && ligne.points.length >= 3 ? [...ligne.points, ligne.points[0]] : ligne.points;
     for (let i = 0; i + 1 < sommets.length; i++) {
       const { d } = projeterSurSegment(position, sommets[i], sommets[i + 1]);
-      if (d <= tolerance && (!meilleur || d < meilleur.d)) meilleur = { d, sommets, segment: i, ligne };
+      if (d > tolerance) continue;
+      const z = en3D(sommets[i], sommets[i + 1]);
+      const mieux = !meilleur
+        || (Math.abs(d - meilleur.d) <= SUPERPOSES ? (z && !meilleur.z) || (z === meilleur.z && d < meilleur.d) : d < meilleur.d);
+      if (mieux) meilleur = { d, z, sommets, segment: i, ligne };
     }
   }
   return meilleur ? { sommets: meilleur.sommets, segment: meilleur.segment, ligne: meilleur.ligne } : null;
