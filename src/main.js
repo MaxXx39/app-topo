@@ -1462,6 +1462,7 @@ function choisirCalques(mode) {
   boite.addEventListener('click', (evenement) => {
     const bouton = evenement.target.closest('[data-action]');
     if (!bouton) return;
+    if (selectionCalques.mode === 'touche' && actionCalqueTouche(bouton)) return;
     if (bouton.dataset.action === 'valider-calques' && selectionCalques.elements.length > 0) {
       const caches = appliquerGelIsolement(projet.plansDxf ?? [], selectionCalques.elements, selectionCalques.mode);
       const texte = selectionCalques.mode === 'geler' ? 'gelé' : 'isolé';
@@ -1470,12 +1471,85 @@ function choisirCalques(mode) {
       afficherMessage(`Calques ${texte}s (${caches} masqué${caches > 1 ? 's' : ''}) · Plan › ↺ Tout réafficher pour les remettre`, 5000);
     } else if (bouton.dataset.action === 'annuler-calques') fermerBarreSelectionCalques();
   });
+  // 0.473.0 (n° 141) : « Autre… » = choix libre de la couleur du calque touché.
+  boite.addEventListener('change', (evenement) => {
+    const champ = evenement.target.closest('[data-couleur-libre]');
+    if (champ && selectionCalques.mode === 'touche') colorerCalqueTouche(champ.value);
+  });
   document.body.append(boite);
   majBarreSelectionCalques();
+}
+
+// 0.473.0 (n° 141, maquette A1) : Plan › « Calque touché » : on touche un trait d'un plan, une petite fenêtre montre son calque :
+// couleur du calque (tous ses objets), Isoler, Geler, Masquer. Réglages d'affichage seulement (le fichier DXF ne change pas).
+const COULEURS_CALQUE_TOUCHE = ['#f2a20c', '#dc2626', '#2563eb', '#16a34a', '#111827', '#a21caf'];
+/** Calque du projet (projet.plansDxf) de l'élément touché, ou null. */
+function calqueDuToucher(trouve) {
+  return projet.plansDxf?.find((p) => p.id === trouve?.planId)?.calques?.[trouve.calque] ?? null;
+}
+/** Couleur choisie pour le calque touché : pour tous ses objets (forcee, voir dxf-canvas.js). */
+function colorerCalqueTouche(couleur) {
+  const calque = calqueDuToucher(selectionCalques.elements[0]);
+  if (!calque || !/^#[0-9a-f]{6}$/i.test(couleur)) return;
+  calque.couleur = couleur;
+  calque.forcee = true;
+  modifie();
+  majBarreSelectionCalques();
+}
+/** Un bouton de la fenêtre du calque touché ; vrai s'il a été traité. */
+function actionCalqueTouche(bouton) {
+  const action = bouton.dataset.action;
+  const trouve = selectionCalques.elements[0];
+  if (action === 'annuler-calques') {
+    fermerBarreSelectionCalques();
+    return true;
+  }
+  if (action === 'couleur-calque') {
+    colorerCalqueTouche(bouton.dataset.couleur);
+    return true;
+  }
+  if (!trouve || !['isoler-calque', 'geler-calque', 'masquer-calque'].includes(action)) return false;
+  const nom = trouve.calqueNom || 'Calque sans nom';
+  if (action === 'masquer-calque') {
+    const calque = calqueDuToucher(trouve);
+    if (calque) calque.visible = false;
+  } else appliquerGelIsolement(projet.plansDxf ?? [], [trouve], action === 'isoler-calque' ? 'isoler' : 'geler');
+  fermerBarreSelectionCalques();
+  affichageModifie();
+  const mots = { 'isoler-calque': 'isolé', 'geler-calque': 'gelé', 'masquer-calque': 'masqué' };
+  afficherMessage(`${nom} ${mots[action]} · Plan › ↺ Tout réafficher pour le remettre`, 4000);
+  return true;
+}
+/** Contenu de la fenêtre « Calque touché » : la consigne, ou le calque touché (fenêtre A1). */
+function htmlCalqueTouche() {
+  const trouve = selectionCalques.elements[0];
+  if (!trouve) {
+    return `<div class="encadre-annotation fiche-point" role="dialog" aria-label="Calque touché">
+      <div class="entete-encadre-annotation"><strong>Calque touché</strong><span></span>
+        <button type="button" class="fermer-encadre-annotation" data-action="annuler-calques" aria-label="Fermer">×</button></div>
+      <div>Touchez un trait d'un plan</div>
+    </div>`;
+  }
+  const actuelle = (calqueDuToucher(trouve)?.couleur ?? '').toLowerCase();
+  const pastilles = COULEURS_CALQUE_TOUCHE.map((c) => `<button type="button" class="pastille-calque${c === actuelle ? ' choisie' : ''}" data-action="couleur-calque" data-couleur="${c}" style="background:${c}" aria-label="Couleur ${c}"></button>`).join('');
+  const libre = /^#[0-9a-f]{6}$/.test(actuelle) ? actuelle : '#f2a20c';
+  return `<div class="encadre-annotation fiche-point fiche-calque-touche" role="dialog" aria-label="Calque ${echapper(trouve.calqueNom || 'sans nom')}">
+      <div class="entete-encadre-annotation"><strong>${echapper(trouve.calqueNom || 'Calque sans nom')}</strong><span>${echapper(trouve.planNom ?? '')}</span>
+        <button type="button" class="fermer-encadre-annotation" data-action="annuler-calques" aria-label="Fermer">×</button></div>
+      <div class="ligne-calque-touche"><span class="libelle-calque-touche">Couleur du calque (tous ses objets)</span>${pastilles}
+        <label class="bouton secondaire autre-couleur-calque">Autre…<input type="color" data-couleur-libre value="${libre}"></label></div>
+      <div class="ligne-calque-touche"><button type="button" class="bouton bouton-isoler-calque" data-action="isoler-calque">Isoler</button>
+        <button type="button" class="bouton secondaire" data-action="geler-calque">Geler</button>
+        <button type="button" class="bouton secondaire" data-action="masquer-calque">Masquer</button></div>
+    </div>`;
 }
 function majBarreSelectionCalques() {
   const boite = document.querySelector('#barre-selection-calques');
   if (!boite) return;
+  if (selectionCalques.mode === 'touche') {
+    boite.innerHTML = htmlCalqueTouche();
+    return;
+  }
   const n = selectionCalques.elements.length;
   const noms = [...new Set(selectionCalques.elements.map((e) => e.calqueNom || 'Calque sans nom'))];
   boite.innerHTML = `<div class="encadre-annotation fiche-point" role="dialog" aria-label="Choix des calques">
@@ -1489,6 +1563,13 @@ function majBarreSelectionCalques() {
 function toucherSelectionCalques(position, tolerance) {
   const trouve = calqueSousLeDoigt(plansDuProjet(), position, tolerance);
   if (!trouve) return;
+  // 0.473.0 (n° 141) : « Calque touché » = un seul élément à la fois ; toucher un autre trait change de calque.
+  if (selectionCalques.mode === 'touche') {
+    selectionCalques.elements = [trouve];
+    plan.definirSelectionCalques(true, [trouve.forme]);
+    majBarreSelectionCalques();
+    return;
+  }
   const deja = selectionCalques.elements.findIndex((e) => e.cle === trouve.cle);
   if (deja >= 0) selectionCalques.elements.splice(deja, 1);
   else selectionCalques.elements.push(trouve);

@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.473.0 — Plan › « Calque touché » (n° 141, maquette A1)
+
+- Menu Plan, première ligne (Intermédiaire) : bouton **« Calque touché »**. Le menu se ferme, on touche un trait d'un plan : une petite fenêtre montre le nom du calque et du plan, la **couleur du calque pour tous ses objets** (6 pastilles + « Autre… », `forcee` comme en 0.468.0), **Isoler** (orange), **Geler**, **Masquer** ; toucher un autre trait change de calque, × ferme. Réglages d'affichage seulement (le fichier DXF ne change pas). Lever, Implanter et les autres onglets du plan principal (`htmlCalqueTouche`, `actionCalqueTouche`, main.js). Pas encore dans les applis plein écran (Plans de chantier, Plateformes, Métré). Essai `calque-touche.ecran.js`.
+
 ## 0.472.0 — Implanter › Ligne garde le zoom (n° 144), pas de suivi pendant le choix (n° 146), sous-dossier EXISTANT (n° 145), toupie blanche à bande bleue (n° 148)
 
 - **n° 144** : en Implanter › Ligne (et Talus), « Implanter » ne dézoome plus sur toute la ligne : le zoom choisi reste et le plan se centre sur la canne (à moins de 300 m), sinon sur le point de la ligne le plus proche du centre (`cadrerSurImplantation`, main.js ; `plan.centreActuel()`).

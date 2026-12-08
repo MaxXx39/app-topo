@@ -2676,6 +2676,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     const enteteCalques = `<div class="ligne-menu-plan ligne-gel-calques seulement-intermediaire">
         <button type="button" class="bouton-gel" data-gel-calques="geler" title="Geler : cacher le calque des éléments touchés">Geler</button>
         <button type="button" class="bouton-gel" data-gel-calques="isoler" title="Isoler : ne garder que le calque des éléments touchés">Isoler</button>
+        <button type="button" class="bouton-gel" data-gel-calques="touche" title="Calque touché : toucher un trait pour régler son calque (couleur, Isoler, Geler, Masquer)">Calque touché</button>
         <button type="button" class="bouton-gel" data-gel-calques="reafficher" title="Tout réafficher : tous les calques de tous les plans">↺ Tout réafficher</button>
       </div>`;
     // 0.374.0 : plans rangés par type (Importés, PDF, IFC, Cadastre, Bâtiments, Plans de chantier), chaque type repliable avec sa case « tout ».
