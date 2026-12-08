@@ -3053,7 +3053,13 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         if (photo) quandToucherPhoto?.(photo.id);
         else if (quandToucherAnnotation?.(versTerrain(toucher.x, toucher.y, vue), RAYON_TOUCHER / vue.echelle)) {
           // fiche ouverte
-        } else if (quandToucherFichePoint?.(pointLePlusProche(toucher))) {
+        } else if (quandToucherFichePoint?.(pointLePlusProche(toucher), {
+          // 0.475.0 (n° 149) : tout ce qui est sous le doigt, pour proposer un choix quand il y a plusieurs éléments.
+          tous: pointsSousLeDoigt(toucher),
+          terrain: versTerrain(toucher.x, toucher.y, vue),
+          tolerance: RAYON_TOUCHER / vue.echelle,
+          ecran: { x: cadre.getBoundingClientRect().left + toucher.x, y: cadre.getBoundingClientRect().top + toucher.y },
+        })) {
           // 0.220.0 : fiche du point touché ouverte (toucher le plan ailleurs la ferme)
         } else if (quandToucherCalque?.(versTerrain(toucher.x, toucher.y, vue), RAYON_TOUCHER / vue.echelle)) {
           // 0.222.0 : un élément d'un plan touché : son calque est proposé (« Masquer ce calque »)
@@ -3112,6 +3118,15 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       }
     }
     return meilleur;
+  }
+
+  /** 0.475.0 (n° 149) : tous les points à moins de RAYON_TOUCHER pixels du toucher, du plus proche au plus loin. */
+  function pointsSousLeDoigt(position) {
+    return points
+      .map((point) => ({ point, d: distance(position, versEcran(point.est, point.nord, vue)) }))
+      .filter((x) => x.d < RAYON_TOUCHER)
+      .sort((a, b) => a.d - b.d)
+      .map((x) => x.point);
   }
 
   /** Numéro du stock dont le contour contient la position touchée, ou -1. */

@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.475.0 — Plusieurs éléments sous le doigt : petite liste près du doigt (n° 149, maquette B1)
+
+- Sur le plan, quand on touche un endroit où il y a plusieurs éléments (points très proches, point posé sur un trait d'un plan DXF), une petite liste s'ouvre **près du doigt** (« N éléments ici ») : chaque ligne = un point (nom + sa liste) ou le calque du trait (nom du calque + du plan). Toucher une ligne ouvre la fiche du point, ou la fenêtre « Calque touché » (0.473.0) sur ce calque. Survoler une ligne (PC) la surligne en orange sur le plan. Toucher ailleurs ou × la ferme. Un seul élément : sa fiche s'ouvre tout de suite, comme avant.
+- Mode : tous ; la ligne du calque dès Intermédiaire (comme la fenêtre du calque). Essai d'écran `tests-ecran/choix-sous-doigt.ecran.js`.
+
 ## 0.474.0 — DXF avec la photo aérienne : un seul ZIP (DXF avec photo liée + JPG + JGW) (n° 147)
 
 - Essai : « j'exporte le DXF avec la photo ortho, je n'ai que le DXF ». Avant, la photo (GeoTIFF) se fabriquait à part, seulement après la fermeture de la fenêtre et seulement autour des **points** exportés (un plan sans points = pas de photo). Maintenant, Exporter › DXF › réglages › « Avec la photo aérienne swisstopo (ZIP : DXF + JPG + JGW) » donne **un seul fichier ZIP** autour de **tout le dessin** (marge et taille du pixel au choix) : le **DXF en R2000 avec une IMAGE liée** à la photo (AutoCAD l'affiche si le JPG reste dans le même dossier), la **photo en JPG** et son **fichier de position .jgw** (QGIS, AutoCAD Map, Mensura la placent en MN95). Les deux formes demandées (« Les deux »). Intermédiaire (comme les réglages d'export). Sans internet : message « Photo aérienne impossible (pas de connexion ?) ».

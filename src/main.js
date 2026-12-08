@@ -1580,6 +1580,93 @@ function toucherSelectionCalques(position, tolerance) {
 /** Ferme la fiche d'un point touché sur le plan (0.220.0). */
 function fermerFichePoint() {
   document.querySelector('#fiche-point-plan')?.remove();
+  fermerChoixSousLeDoigt();
+}
+
+// 0.475.0 (n° 149, maquette B1) : plusieurs éléments sous le doigt (points très proches, point posé sur un trait d'un plan) :
+// une petite liste près du doigt pour choisir ce qu'on ouvre (fiche du point, ou fenêtre du calque dès Intermédiaire).
+// Un seul élément : sa fiche s'ouvre tout de suite, comme avant. Rien n'est modifié.
+let surlignageChoix = false;
+function fermerChoixSousLeDoigt() {
+  document.querySelector('#choix-sous-doigt')?.remove();
+  if (surlignageChoix && !selectionCalques.mode) plan.definirSelectionCalques(false, []);
+  surlignageChoix = false;
+}
+// Toucher ailleurs que dans la liste la ferme.
+document.addEventListener('pointerdown', (ev) => {
+  const boite = document.querySelector('#choix-sous-doigt');
+  if (boite && !boite.contains(ev.target)) fermerChoixSousLeDoigt();
+}, true);
+/** Éléments sous le doigt : [{ genre: 'point' | 'calque', point?, trouve?, nom, detail, forme }] (points en double retirés). */
+function elementsSousLeDoigt(point, sousLeDoigt) {
+  const vus = new Set();
+  const elements = [];
+  for (const p of sousLeDoigt?.tous?.length ? sousLeDoigt.tous : point ? [point] : []) {
+    const cle = `${p.nom}|${p.est}|${p.nord}`;
+    if (vus.has(cle)) continue;
+    vus.add(cle);
+    const liste = projet.leves.find((l) => l.points.some((q) => q.nom === p.nom && q.est === p.est && q.nord === p.nord));
+    elements.push({ genre: 'point', point: p, nom: p.nom || 'Point sans nom', detail: liste?.nom ?? (p.annotation ? 'Annotation' : 'Point'), forme: { type: 'point', est: p.est, nord: p.nord } });
+  }
+  if (elements.length && sousLeDoigt?.terrain && aAcces('intermediaire')) {
+    const trouve = calqueSousLeDoigt(plansDuProjet(), sousLeDoigt.terrain, sousLeDoigt.tolerance);
+    if (trouve) elements.push({ genre: 'calque', trouve, nom: `Calque ${trouve.calqueNom || 'sans nom'}`, detail: trouve.planNom ?? '', forme: trouve.forme });
+  }
+  return elements;
+}
+/** Un point touché sur le plan : sa fiche, ou le choix s'il y a plusieurs éléments. Vrai si quelque chose s'est ouvert. */
+function toucherPointDuPlan(point, sousLeDoigt) {
+  fermerChoixSousLeDoigt();
+  const elements = elementsSousLeDoigt(point, sousLeDoigt);
+  if (elements.length < 2) return montrerFichePoint(point);
+  fermerFichePoint();
+  const couleur = { point: '#e8590c', calque: '#16a34a' };
+  const boite = document.createElement('div');
+  boite.id = 'choix-sous-doigt';
+  boite.className = 'choix-sous-doigt';
+  boite.setAttribute('role', 'dialog');
+  boite.setAttribute('aria-label', `${elements.length} éléments ici`);
+  boite.innerHTML = `<div class="entete-choix-sous-doigt"><strong>${elements.length} éléments ici</strong>
+      <button type="button" class="fermer-encadre-annotation" data-action="fermer-choix" aria-label="Fermer">×</button></div>
+    ${elements.map((e, i) => `<button type="button" class="ligne-choix-sous-doigt" data-choix="${i}">
+      <i class="ico-choix-sous-doigt" style="background:${couleur[e.genre]}">${e.genre === 'point' ? 'P' : 'C'}</i>
+      <span class="texte-choix-sous-doigt"><b>${echapper(e.nom)}</b><small>${echapper(e.detail)}</small></span><span class="fleche-choix-sous-doigt">›</span></button>`).join('')}`;
+  // Près du doigt (à droite et en dessous), sans sortir de l'écran.
+  const x = sousLeDoigt?.ecran?.x ?? window.innerWidth / 2;
+  const y = sousLeDoigt?.ecran?.y ?? window.innerHeight / 2;
+  boite.style.left = '0px';
+  boite.style.top = '0px';
+  document.body.append(boite);
+  const l = boite.offsetWidth;
+  const h = boite.offsetHeight;
+  boite.style.left = `${Math.max(8, Math.min(x + 14, window.innerWidth - l - 8))}px`;
+  boite.style.top = `${Math.max(8, Math.min(y + 14 + h > window.innerHeight - 8 ? y - 14 - h : y + 14, window.innerHeight - h - 8))}px`;
+  const surligner = (i) => {
+    surlignageChoix = true;
+    plan.definirSelectionCalques(false, [elements[i].forme]);
+  };
+  boite.addEventListener('pointerover', (ev) => {
+    const ligne = ev.target.closest('[data-choix]');
+    if (ligne) surligner(Number(ligne.dataset.choix));
+  });
+  boite.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-action="fermer-choix"]')) return fermerChoixSousLeDoigt();
+    const ligne = ev.target.closest('[data-choix]');
+    if (!ligne) return;
+    const e = elements[Number(ligne.dataset.choix)];
+    fermerChoixSousLeDoigt();
+    if (e.genre === 'point') {
+      montrerFichePoint(e.point);
+      surligner(Number(ligne.dataset.choix));
+      return;
+    }
+    // Le calque : la fenêtre « Calque touché » (0.473.0), déjà réglée sur ce trait.
+    choisirCalques('touche');
+    selectionCalques.elements = [e.trouve];
+    plan.definirSelectionCalques(true, [e.trouve.forme]);
+    majBarreSelectionCalques();
+  });
+  return true;
 }
 
 /**
@@ -9426,7 +9513,7 @@ const plan = creerPlan(document.querySelector('#plan'), {
     montrerEncadreAnnotation(point.nom);
     return true;
   },
-  quandToucherFichePoint: (point) => montrerFichePoint(point),
+  quandToucherFichePoint: (point, sousLeDoigt) => toucherPointDuPlan(point, sousLeDoigt),
   quandToucherSelectionCalques: (position, tolerance) => toucherSelectionCalques(position, tolerance),
   quandChoisirCalques: (mode) => choisirCalques(mode),
   quandChoisirDossiers: (id) => choisirDossiersDeLElement(id),

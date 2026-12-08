@@ -16660,3 +16660,17 @@ body.page-applis-ouverte .plan .lame-plan { display: none; }
 .applis-seules .options-export,
 .applis-seules [data-zone="feuille-prevue"],
 .applis-seules .ligne-mise-en-page { display: none !important; }
+
+/* 0.475.0 (n° 149, maquette B1) : plusieurs éléments sous le doigt : petite liste près du doigt. */
+.choix-sous-doigt { position: fixed; z-index: 45; width: min(280px, calc(100vw - 16px)); background: #fff; color: #14202a; border: 1px solid #c9d3da; border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2); overflow: hidden; font-size: 14px; }
+.entete-choix-sous-doigt { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 4px 10px; background: #1b2b36; color: #fff; }
+.entete-choix-sous-doigt .fermer-encadre-annotation { color: #fff; background: transparent; }
+.ligne-choix-sous-doigt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-top: 1px solid #e3e8ec; background: #fff; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ligne-choix-sous-doigt:hover, .ligne-choix-sous-doigt:focus-visible { background: #fff4ec; }
+.ico-choix-sous-doigt { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: #fff; font-style: normal; font-weight: 700; font-size: 12px; }
+.texte-choix-sous-doigt { display: flex; flex-direction: column; min-width: 0; }
+.texte-choix-sous-doigt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.texte-choix-sous-doigt small { color: #55636e; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fleche-choix-sous-doigt { margin-left: auto; color: #94a3b8; }
+body.theme-sombre .choix-sous-doigt, body.theme-sombre .ligne-choix-sous-doigt { background: #1a232b; color: #e6edf2; border-color: #2c3a45; }
+body.theme-sombre .texte-choix-sous-doigt small { color: #9fb0bc; }
