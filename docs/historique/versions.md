@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.462.0 — Topo Tablette Windows : retours de l'essai de la 0.459.0 (n° 134)
+
+- Bandeau replié d'Implanter › Ligne : plus de défilement gauche-droite (colonne élargie à 122 px, tout à 100 % de sa largeur).
+- Languettes ‹ / › (menu et bandeau) : sans bord jaune, flèche centrée.
+- Flèche retour d'Implanter : texte « Autre ligne » / « Autre point » (bandeau ouvert et colonne repliée, Topo Tablette Windows).
+- Colonne d'accroches (choix du point ou de la ligne) : toutes les accroches tiennent dans la hauteur, sans défilement (boutons qui se tassent, + Point / Liste / Proche compris). Essai `bandeau-replie-windows.ecran.js` (en Expert).
+
 ## 0.461.0 — Menu = plan seul (n° 133) ; la main n'est rendue qu'après un envoi réussi sur Drive (n° 135)
 
 - Menu (page Applications) : le plan est seul, sans rien de l'appli quittée (ligne ou point à implanter, cible, cotes et trait de la canne, points implantés, Mesure rapide, Réseaux, loupe, lame, « Voir toute la ligne ») ; tout revient en rouvrant l'appli (`envoyerImplantationAuPlan` et `afficherPosition` dans main.js, classe `page-applis-ouverte`). Essai `menu-plan-seul.ecran.js`.

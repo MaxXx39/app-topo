@@ -15,7 +15,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 test('Tablette Windows : menu rangé et bandeau d\'Implanter › Ligne replié', async ({ page }) => {
   test.setTimeout(60_000);
-  const erreurs = await ouvrirTopo(page, { appli: 'tablette-windows', mode: 'intermediaire' });
+  const erreurs = await ouvrirTopo(page, { appli: 'tablette-windows', mode: 'expert' });
   const { plan } = lirePlanDxf(DXF, 'Plan cana');
   const projet = creerProjet('Cana');
   projet.plansDxf = [{ id: 'p1', importeLe: '2026-12-04T10:00:00Z', ...plan, couleur: null, dejaCale: true }];
@@ -40,6 +40,10 @@ test('Tablette Windows : menu rangé et bandeau d\'Implanter › Ligne replié',
   // Implanter › Ligne : choisir la ligne, l'implanter.
   await page.locator('.tuile-appli[data-appli="implanter"]').click();
   await page.locator('.partie-sous').click();
+  // 0.462.0 : toutes les accroches tiennent dans la colonne, sans défilement.
+  const barre = page.locator('.barre-accroche');
+  await expect(barre).toBeVisible();
+  expect(await barre.evaluate((b) => b.scrollHeight - b.clientHeight)).toBeLessThanOrEqual(1);
   await page.getByRole('button', { name: 'Ligne', exact: true }).click();
   const cadre = await page.locator('#plan .plan-cadre').boundingBox();
   let choisie = false;
@@ -63,6 +67,10 @@ test('Tablette Windows : menu rangé et bandeau d\'Implanter › Ligne replié',
   await expect(languetteB).toHaveText('›');
   await expect.poll(largeurPlan).toBeGreaterThan(largeurAvant + 300);
   await expect(colonne.locator('[data-action="changerLigne"]')).toBeVisible();
+  // 0.462.0 : « Autre ligne » sous la flèche, pas de défilement gauche-droite, languette sans bord jaune.
+  await expect(colonne.locator('[data-action="changerLigne"]')).toContainText('Autre ligne');
+  expect(await colonne.evaluate((c) => c.scrollWidth - c.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await languetteB.evaluate((b) => getComputedStyle(b).borderTopWidth)).toBe('0px');
   await expect(colonne.locator('[data-action="inverserLigne"]')).toBeVisible();
   await colonne.locator('[data-action="choisirSegment"][data-valeur="segment"]').click();
   await expect(page.locator('.colonne-repliee [data-valeur="suivant"]')).toBeVisible();
