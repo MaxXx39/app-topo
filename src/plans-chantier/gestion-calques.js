@@ -13,7 +13,9 @@ export function plansAvecCalques(plans, fond) {
     const vu = memoire.get(p.id);
     if (vu && vu.origine === p && vu.signature === signature) return vu.copie;
     const champs = {};
-    if (reglages) champs.calques = p.calques.map((c, i) => ({ ...c, ...(reglages[i] ?? {}) }));
+    // 0.468.0 (n° 141) : une couleur de calque choisie est « forcée » : tous les objets du calque la prennent, même ceux
+    // qui avaient leur propre couleur dans le DXF.
+    if (reglages) champs.calques = p.calques.map((c, i) => ({ ...c, ...(reglages[i] ?? {}), ...(reglages[i]?.couleur ? { forcee: true } : {}) }));
     if (generaux?.transparence !== undefined) champs.transparence = generaux.transparence;
     if (generaux?.couleur) champs.couleur = generaux.couleur;
     const copie = Object.assign(Object.create(p), champs); // Object.create : garde ce qu'un plan recalé hérite

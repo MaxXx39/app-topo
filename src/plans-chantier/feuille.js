@@ -2,6 +2,7 @@
 // l'écran (dessin.js), à l'échelle de la feuille : fond swisstopo pâli, plans du projet, surfaces, points, éléments ;
 // puis cadre, nord, barre d'échelle, légende et cartouche avec logo. Dans le PDF (jsPDF), l'image de la feuille est
 // posée en entier et les textes de la légende et du cartouche sont écrits en vrai texte (nets à l'impression).
+import { crayonPdf } from '../export/crayon-pdf.js';
 import { cartoucheActif } from '../topo/affaires.js';
 import { dessinerPlansDxf } from '../plan/dxf-canvas.js';
 import { versEcran, versTerrain } from '../plan/vue.js';
@@ -83,14 +84,35 @@ export function preparerPage(donnees, page, pxParMm) {
  * Fond swisstopo, plans du projet, surfaces et points levés d'une vue (le cadre du plan, ou un cadre de détail), dans ctx déjà
  * placé à l'angle du cadre. fond : { ortho, carte, cadastre, paleur } ; plansPage : plans à montrer.
  */
+/**
+ * 0.468.0 (n° 139) : dans le PDF (crayon, traits), ce qui est déjà une image (fond swisstopo, plans DXF / PDF importés)
+ * est dessiné sur une toile de la taille de la vue, posée en une seule image sous les traits. Sur une toile : direct.
+ */
+function enImage(ctx, largeur, hauteur, dessiner) {
+  if (!ctx.estCrayon) return dessiner(ctx);
+  const toile = document.createElement('canvas');
+  toile.width = Math.max(1, Math.round(largeur));
+  toile.height = Math.max(1, Math.round(hauteur));
+  const t = toile.getContext('2d');
+  t.fillStyle = '#ffffff'; // JPEG : pas de transparence, le fond de la feuille est blanc
+  t.fillRect(0, 0, toile.width, toile.height);
+  const res = dessiner(t);
+  ctx.drawImage(toile, 0, 0, largeur, hauteur);
+  toile.width = 0;
+  return res;
+}
+
 function dessinerContenuDuPlan(ctx, vue, plan, donnees, plansPage, s, fond, quandTuile) {
-  dessinerFondSwisstopo(ctx, vue, fond, 1, quandTuile);
-  if (plansPage.length) {
-    const toile = document.createElement('canvas');
-    dessinerPlansDxf(toile, plansPage, vue, 1);
-    ctx.drawImage(toile, 0, 0);
-    toile.width = 0;
-  }
+  const fonds = (c) => {
+    dessinerFondSwisstopo(c, vue, fond, 1, quandTuile);
+    if (plansPage.length) {
+      const toile = document.createElement('canvas');
+      dessinerPlansDxf(toile, plansPage, vue, 1);
+      c.drawImage(toile, 0, 0);
+      toile.width = 0;
+    }
+  };
+  if (!ctx.estCrayon || fond?.carte || fond?.ortho || fond?.cadastre || plansPage.length) enImage(ctx, vue.largeur, vue.hauteur, fonds);
   if (plan.fond?.surfaces !== false) {
     ctx.strokeStyle = 'rgba(71,85,105,0.7)';
     ctx.lineWidth = Math.max(1, 0.18 * s);
@@ -408,9 +430,11 @@ function dessinerSituation(ctx, d, prep, s, quandTuile, texte) {
   ctx.rect(mm(B.x), mm(B.y), mm(B.l), mm(B.h));
   ctx.clip();
   ctx.translate(mm(B.x), mm(B.y));
-  ctx.globalAlpha = 1 - sit.transparence / 100; // 0.329.0 : transparence de la carte
-  dessinerFondSwisstopo(ctx, vueS, { carte: true }, 1, quandTuile);
-  ctx.globalAlpha = 1;
+  enImage(ctx, vueS.largeur, vueS.hauteur, (c) => {
+    c.globalAlpha = 1 - sit.transparence / 100; // 0.329.0 : transparence de la carte
+    dessinerFondSwisstopo(c, vueS, { carte: true }, 1, quandTuile);
+    c.globalAlpha = 1;
+  });
   const e = etendueDuCadre(d.pc, mise.cadre, centre);
   const a = versEcran(e.estMin, e.nordMax, vueS);
   const b = versEcran(e.estMax, e.nordMin, vueS);
@@ -799,28 +823,15 @@ export async function creerPdfChantier(donnees, avancement = () => {}) {
     }
     const { page } = prep.mise;
     derniere = prep.mise;
-    const toile = document.createElement('canvas');
-    toile.width = Math.round(page.largeur * s);
-    toile.height = Math.round(page.hauteur * s);
-    const ctx = toile.getContext('2d');
-    dessinerPage(ctx, donnees, prep, s, { avecTextes: false, logos });
     const orientation = page.largeur > page.hauteur ? 'landscape' : 'portrait';
-    if (!doc) doc = new jsPDF({ orientation, unit: 'mm', format: [page.largeur, page.hauteur], compress: true });
+    if (!doc) doc = new jsPDF({ orientation, unit: 'mm', format: [page.largeur, page.hauteur], compress: true, floatPrecision: 3 });
     else doc.addPage([page.largeur, page.hauteur], orientation);
-    let image;
-    try {
-      image = toile.toDataURL('image/jpeg', 0.9);
-    } catch {
-      // Une tuile du fond refuse d'être lue (CORS) : la page est refaite sans le fond swisstopo.
-      remarques.push('fond swisstopo refusé par le navigateur : page faite sans lui');
-      const sans = { ...donnees, plan: { ...donnees.plan, fond: { ...donnees.plan.fond, ortho: false, cadastre: false, carte: false } } };
-      const prepSans = { ...prep, r: { ...prep.r, situation: { ...prep.r.situation, actif: false } } };
-      const sans2 = { ...sans, plan: { ...sans.plan, fond: { ...sans.plan.fond, carte: false } } };
-      dessinerPage(ctx, sans2, prepSans, s, { avecTextes: false, logos });
-      image = toile.toDataURL('image/jpeg', 0.9);
-    }
-    doc.addImage(image, 'JPEG', 0, 0, page.largeur, page.hauteur, undefined, 'FAST');
-    toile.width = 0;
+    // 0.468.0 (n° 139) : la page est dessinée en vrais traits (crayon PDF, nets au zoom et à l'impression) ; seuls le fond
+    // swisstopo et les plans importés restent une image, posée sous les traits. Le dessin est fait en pixels (s par mm).
+    const crayon = crayonPdf(doc);
+    crayon.scale(1 / s, 1 / s);
+    dessinerPage(crayon, donnees, prep, s, { avecTextes: false, logos });
+    if (crayon.imagesRatees) remarques.push('fond swisstopo refusé par le navigateur : page faite sans lui');
     for (const t of prep.textes) {
       doc.setFont('helvetica', t.gras ? 'bold' : 'normal');
       doc.setFontSize(t.taille);

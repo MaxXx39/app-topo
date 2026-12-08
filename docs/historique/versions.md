@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.468.0 — PDF des plans de chantier en vrais traits (n° 139) ; couleur d'un calque pour tous ses objets (n° 141)
+
+- **n° 139 (« Go »)** : la page PDF d'un plan de chantier n'est plus une image JPEG : elle est dessinée par le crayon PDF (`export/crayon-pdf.js`), nette au zoom et à l'impression (`creerPdfChantier`, feuille.js : `crayon.scale(1 / s)` puis `dessinerPage`). Le fond swisstopo et les plans DXF / PDF importés restent une image (JPEG) posée sous les traits (`enImage`, aussi pour la carte de situation). Le crayon sait maintenant : découpe (clip avec save / restore du PDF), tirets, bouts et angles, remplissage pair-impair, dégradés (une couleur : milieu ou bord), roundRect, ellipse, strokeText (halo des étiquettes), filtre gris (phases assombries), `alphaGroupe` (phases estompées, sans toile à part : `dessinerObjets`, dessin.js) ; l'ombre floue des engins n'est pas dessinée, les dégradés sont unis. La page « Vue de côté » reste une image. Fichier plus léger (`floatPrecision: 3`). Essai `pdf-chantier-traits.ecran.js` (aucune image dans un PDF sans fond), rendu vérifié avec pdftoppm à 400 dpi.
+- **n° 141** : une couleur de calque choisie (Plans de chantier, Plateformes, Métré : menu Plan › calques) vaut pour **tous** les objets du calque, même ceux qui avaient leur propre couleur dans le DXF (`forcee` posé par `plansAvecCalques`, lu par `dxf-canvas.js`). Calage le faisait déjà. Maquette de la fenêtre du calque touché (couleur, Isoler, Geler) : https://claude.ai/artifact/3Z8ssdBLBmogoVRnigqwHA (A1 / A2, question posée). Test `couleur-calque-forcee.test.js`.
+
 ## 0.467.0 — Fenêtre Exporter : PDF d'un plan de chantier sans les réglages du PDF des levés (n° 139)
 
 - Seuls des éléments d'applis cochés (plan de chantier, qui sort avec sa Présentation) : la ligne « A4 auto · paysage · triangles… », les cases Plan / Tableaux, « PDF : rien à dessiner (coche un levé…) » et « ⚙ Mise en page » ne servent pas et sont cachés ; une ligne « PDF : tel que préparé dans son appli (Présentation) » les remplace (`marquerApplisSeules`, export/module.js, classe `.applis-seules`). Essai `export-chantier.ecran.js`.
