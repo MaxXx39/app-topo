@@ -39,8 +39,11 @@ test('Calage : un seul bouton, MN95 reconnu, référence à l\'étape 2', async 
   await cal.locator('input[data-action="fichier"]').setInputFiles({ name: 'mn95.dxf', mimeType: 'application/dxf', buffer: dxf(2600000, 1200000) });
   await expect(cal.locator('[data-action="passer-deja-cale"]')).toBeVisible();
   await page.screenshot({ path: 'tests-ecran/tmp/calage-mn95.png' });
+  // 0.457.0 (n° 131) : « Ranger tel quel » range le plan tout de suite (message, étape « Terminé », plan dans la liste).
   await cal.locator('[data-action="passer-deja-cale"]').click();
-  await expect(cal.locator('[data-action="nettoyer-deja-cale"]')).toBeVisible();
+  await expect(page.locator('#message-flottant')).toContainText('importé (déjà calé) et rangé');
+  await cal.locator('[data-aller="liste"]').first().click();
+  await expect(cal).toContainText('mn95');
   expect(erreurs).toEqual([]);
 });
 

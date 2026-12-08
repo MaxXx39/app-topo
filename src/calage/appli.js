@@ -292,7 +292,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         ${etat.lecturePdf ? `<p class="aide-calage">PDF, page ${etat.lecturePdf.page}, lu ${etat.lecturePdf.mode === 'traits' ? 'en traits' : 'en image'} (taille de la feuille : le calage trouve l'échelle).</p>${etat.lecturePdf.avertissements.map((a) => `<p class="aide-calage">⚠ ${echapper(a)}</p>`).join('')}` : ''}
         ${etat.dejaCale ? (estEnMn95(b) ? '<p class="note-calage ok">✓ En MN95 : importé tel quel, sans calage.</p>'
     : '<p class="note-calage alerte">⚠ Ce plan n\'est PAS en MN95 (coordonnées locales ou autres unités) : il faut le caler sur une référence. <button type="button" class="bouton-secondaire petit" data-action="vers-calage">Le caler sur une référence →</button></p>')
-    : estEnMn95(b) && !ni ? '<div class="note-calage ok choix-mn95"><p>✓ Ce plan est déjà en MN95 : pas besoin de le caler.</p><div class="barre-calage"><button type="button" class="bouton" data-action="passer-deja-cale">Ranger tel quel (déjà calé) →</button></div><p class="aide-calage">Sinon : « Référence → » en bas pour le caler quand même.</p></div>' : ''}`;
+    : estEnMn95(b) && !ni ? '<div class="note-calage ok choix-mn95"><p>✓ Ce plan est déjà en MN95 : pas besoin de le caler.</p><div class="barre-calage"><button type="button" class="bouton" data-action="passer-deja-cale">Ranger tel quel (déjà calé) →</button><button type="button" class="bouton-secondaire" data-action="passer-deja-cale-nettoyer">Nettoyer d\'abord →</button></div><p class="aide-calage">Sinon : « Référence → » en bas pour le caler quand même.</p></div>' : ''}`;
     }
     // 0.447.0 (n° 126) : un seul bouton pour le fichier reçu (PDF, DXF ou DWG sur Topo Bureau), reconnu tout seul ;
     // plus de choix d'un plan déjà dans le projet (un plan du projet est déjà calé). PDF : vectoriel = traits, scanné = image.
@@ -1780,9 +1780,16 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       controlerPlan?.(id);
     } else if (action === 'deja-cale') commencerDejaCale();
     else if (action === 'passer-deja-cale') {
+      // 0.457.0 (n° 131) : « Ranger tel quel » range le plan tout de suite (avant : il fallait encore « Nettoyer → » puis
+      // « Ranger », et le plan semblait ne pas être rangé). Le nettoyage reste possible après coup (liste ⋮ › Nettoyage…).
       etat.dejaCale = true;
       etat.referenceId = '';
-      dessiner();
+      nettoyerDejaCale().then(() => { if (etat.resultat && etat.enregistre === null) enregistrer(); });
+    } else if (action === 'passer-deja-cale-nettoyer') {
+      // Déjà en MN95, mais on veut d'abord écarter des calques ou une zone : étape « Nettoyer », puis « Ranger ».
+      etat.dejaCale = true;
+      etat.referenceId = '';
+      nettoyerDejaCale();
     } else if (action === 'vers-calage') {
       etat.dejaCale = false;
       if (!plansDeReference(projet.plansDxf).some((p) => p.id === etat.referenceId)) etat.referenceId = plansDeReference(projet.plansDxf)[0]?.id ?? '';

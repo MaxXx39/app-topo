@@ -114,6 +114,9 @@ export function creerNavigation(nav, actions) {
   for (const fin of ['pointerup', 'pointercancel', 'pointermove']) page.addEventListener(fin, () => clearTimeout(minuterieDossier));
   page.addEventListener('pointermove', suiteDeplacement);
   for (const fin of ['pointerup', 'pointercancel']) page.addEventListener(fin, finDeplacement);
+  // 0.457.0 (n° 132) : si la page est redessinée pendant l'appui long (récepteur, contrôle…), la tuile touchée est remplacée
+  // et le lâcher n'arrivait plus à la page : toutes les tuiles restaient pâles (« déplacement » jamais fini).
+  for (const fin of ['pointerup', 'pointercancel']) window.addEventListener(fin, finDeplacement);
   // Pendant un déplacement, le doigt ne fait pas défiler la page.
   page.addEventListener('touchmove', (evenement) => {
     if (deplacement?.actif) evenement.preventDefault();
@@ -384,6 +387,8 @@ export function creerNavigation(nav, actions) {
 
   function dessinerPage() {
     const favoris = lireFavoris();
+    // 0.457.0 (n° 132) : jamais de tuiles pâles en dehors d'un déplacement en cours.
+    if (!deplacement?.actif) page.classList.remove('deplacement');
     // 0.257.0 : la page est redessinée souvent ; la ligne des dossiers garde sa position (sinon elle revenait au début pendant le défilement).
     const defilementDossiers = page.querySelector('.puces-dossiers')?.scrollLeft ?? null;
     // 0.270.1 : la liste des tuiles garde aussi sa position quand la page est redessinée.

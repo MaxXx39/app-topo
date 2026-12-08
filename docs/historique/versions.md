@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.457.0 — Calage : « Ranger tel quel » range vraiment (n° 131) ; tuiles qui restaient pâles (n° 132)
+
+- Calage de plans, plan déjà en MN95 : « Ranger tel quel (déjà calé) » range le plan dans le projet tout de suite (message, étape « Terminé ») ; avant, il passait seulement en mode « déjà calé » et attendait « Nettoyer → » puis « Ranger », et le plan semblait perdu. Nouveau bouton « Nettoyer d'abord → » pour l'ancien chemin (calques, zone). Essais `calage-un-bouton` et `zone-calage` adaptés.
+- Page Applications : le mode « déplacer une tuile » (appui long, tuiles à 60 %) ne reste plus bloqué quand la page est redessinée pendant l'appui (récepteur, contrôle…) : le lâcher est aussi écouté sur la fenêtre, et un redessin hors déplacement enlève toujours ce mode. Essai `tuiles-pales.ecran.js`.
+- Le plan plus clair (n° 132) n'est pas un défaut : c'est la transparence de la photo (Fond › Photo › Trans., 60 % au départ) pour bien lire les traits.
+
 ## 0.456.0 — Topo Web : pastille « Mettre à jour » (n° 130, maquette B)
 
 - Topo Web seulement (pas Topo Android ni Topo Tablette Windows / Bureau, qui ont leur propre mise à jour), tous les modes : quand une nouvelle version a été téléchargée et a pris la main (service worker, `controllerchange`), une pastille bleue « ⟳ Mettre à jour · x.y.z » apparaît dans l'en-tête ; la toucher enregistre le projet puis recharge la page. Le numéro vient de `version.json` (fabriqué par `vite.config.js`). Recherche d'une nouvelle version toutes les 30 min et au retour sur l'onglet (avant : seulement à l'ouverture). Module `outils/maj-site.js`, test `maj-site.test.js`, essai d'écran `maj-site.ecran.js`.
