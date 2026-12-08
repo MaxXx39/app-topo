@@ -889,6 +889,7 @@ function afficherMesureRapide() {
     mesure, accroche: mesureRapideEtat.accroche, accroches: accrochesMesure(), pages: mesureRapideEtat.pages,
     centre: mesureRapideEtat.accroche === 'centrepts' ? { points: centrePts.points.length, pret: centrePtsCalcule() != null } : null, manuel: { candidat: Boolean(mesureRapideEtat.candidat), zoom: terrain.zoomLoupe ?? 4 }, fermee: mesureRapideEtat.fermee, afficherAngles: mesureRapideEtat.angles, accrochesOuvertes: Boolean(mesureRapideEtat.accrochesOuvertes),
     enregistrees: projet.mesuresRapides ?? [], ouverteId: mesureRapideEtat.ouverteId ?? null, enCoursId: mesureRapideEtat.enCoursId ?? null,
+    repliable: estDansAppliWindows(), replie: Boolean(mesureRapideEtat.replie), // 0.465.0 (n° 138)
   });
   envoyerImplantationAuPlan();
   plan.rafraichirImplantation();
@@ -1820,6 +1821,11 @@ document.querySelector('#mesure-rapide').addEventListener('click', (evenement) =
   if (action === 'basculer-accroches-mesure') {
     mesureRapideEtat.accrochesOuvertes = !mesureRapideEtat.accrochesOuvertes;
     afficherMesureRapide();
+  } else if (action === 'basculer-repli-mesure') {
+    // 0.465.0 (n° 138) : bandeau replié / déplié (Topo Tablette Windows) ; le plan reprend la place.
+    mesureRapideEtat.replie = !mesureRapideEtat.replie;
+    afficherMesureRapide();
+    window.dispatchEvent(new Event('resize'));
   } else if (action === 'ajouter-centre-mesure') {
     const centre = centrePtsCalcule();
     if (centre) {
@@ -2604,7 +2610,7 @@ function ouvrirFenetreReglages(page = null) {
             deconnecterDrive: () => partage.deconnecter(),
             envoyerDrive: () => partage.envoyerMaintenant(),
             reprendreLaMain: () => partage.prendreLaMain(),
-            rendreLaMain: () => partage.rendreLaMain('rendue à la main'),
+            rendreLaMain: () => rendreLaMainSure('rendue à la main'),
             reprendreApresRendu: () => partage.reprendreApresRendu(),
             // Recap des contrôles (0.119.0, Expert) : refait tout de suite (sinon une fois par jour).
             mettreAJourRecap: async () => {
@@ -2658,19 +2664,22 @@ function adapterAuMode() {
  */
 async function fermerAppli() {
   if (!confirm('Fermer l\'appli ?')) return;
+  if (!(await envoyerAvantFermeture())) return;
   afficherMessage('Fermeture…', null);
-  await Promise.race([partage?.avantDeChanger(), new Promise((fin) => setTimeout(fin, 5000))]);
   window.AppliAndroid.fermerAppli();
 }
 
 // 0.419.0 (demande n° 84) : croix de la fenêtre de Topo Bureau / Topo Tablette Windows : même fermeture que le bouton
 // « Fermer l'appli », sans la question (le projet part sur Drive et la main est rendue, 5 s au plus).
 window.__topoAvantFermeture = async () => {
-  afficherMessage('Fermeture…', null);
+  let fermer = true;
   try {
-    await Promise.race([partage?.avantDeChanger(), new Promise((fin) => setTimeout(fin, 5000))]);
+    fermer = await envoyerAvantFermeture(); // 0.461.0 (n° 135) : envoi réussi, ou « Fermer quand même »
   } finally {
-    window.AppliAndroid?.fermerAppli?.();
+    if (fermer) {
+      afficherMessage('Fermeture…', null);
+      window.AppliAndroid?.fermerAppli?.();
+    }
   }
 };
 
@@ -4536,8 +4545,11 @@ function gererLoupeImplantation() {
 }
 
 function envoyerImplantationAuPlan() {
+  // 0.461.0 (demande n° 133) : menu (page Applications) ouvert : le plan seul, sans rien de l'appli quittée (ligne ou point
+  // à implanter, cible, points implantés, mesure, réseau, loupe…) ; tout revient en rouvrant l'appli.
+  const menu = document.body.classList.contains('page-applis-ouverte');
   // Terrain › Contrôle (sans point choisi) : toucher le plan choisit un point de contrôle.
-  const accrocheActive = reseauxActif() || mesureRapideActive() || annotationActive() || choixLignesGuidageActif() || choixLigneSuivieActif() || ((enImplantationDePoint() || enImplantationDeLigne() || (enAutocontrole() && !autocontrole.cible)) && ongletContexte === 'terrain') || pointage.actif || demolition.actif || ajoutLevee.actif || Boolean(recalage.planId) || Boolean(controlePlan.planId);
+  const accrocheActive = !menu && (reseauxActif() || mesureRapideActive() || annotationActive() || choixLignesGuidageActif() || choixLigneSuivieActif() || ((enImplantationDePoint() || enImplantationDeLigne() || (enAutocontrole() && !autocontrole.cible)) && ongletContexte === 'terrain') || pointage.actif || demolition.actif || ajoutLevee.actif || Boolean(recalage.planId) || Boolean(controlePlan.planId));
   // 0.159.0 : les applications sont indépendantes : la Mesure rapide ne montre rien d'Implanter.
   const mesure = mesureRapideActive() || annotationActive() || reseauxActif();
   const enLigne = accrocheActive && !mesure && !pointage.actif && !ajoutLevee.actif && enImplantationDeLigne();
@@ -4548,10 +4560,10 @@ function envoyerImplantationAuPlan() {
   // Bouton « Seul » (0.94.0) : seulement les listes gardées (points de contrôle en mode Contrôle…).
   const gardees = listesDuTravail(listesDePoints(projet));
   // Lignes suivies en Guidage (0.154.0) : en violet.
-  const lignesSuivies = ongletContexte === 'terrain' && terrain.mode === 'lame' ? [...lignesGuidage.liste, ...(lignesGuidage.candidat ? [lignesGuidage.candidat] : [])].map((l) => ({ id: 'ligne-guidage', sommets: l.sommets, fermee: false, couleur: ['#7c3aed', '#ea580c'][l.place] })) : [];
+  const lignesSuivies = !menu && ongletContexte === 'terrain' && terrain.mode === 'lame' ? [...lignesGuidage.liste, ...(lignesGuidage.candidat ? [lignesGuidage.candidat] : [])].map((l) => ({ id: 'ligne-guidage', sommets: l.sommets, fermee: false, couleur: ['#7c3aed', '#ea580c'][l.place] })) : [];
   // 0.426.0 (n° 88) : Implanter › Surface : la ligne suivie, en orange, toujours nette.
-  const ligneSurface = ligneSuivieActive() ? [{ id: 'ligne-suivie', sommets: implanter.ligneSuivie.sommets, fermee: false, couleur: '#ea580c', epaisseur: 4, net: true }] : [];
-  const lignesAutres = [...(seul ? [] : lignesDesAutres().filter((l) => !gardees || gardees.has(l.id))), ...lignesSuivies, ...ligneSurface, ...lignesAxesRecalage()];
+  const ligneSurface = !menu && ligneSuivieActive() ? [{ id: 'ligne-suivie', sommets: implanter.ligneSuivie.sommets, fermee: false, couleur: '#ea580c', epaisseur: 4, net: true }] : [];
+  const lignesAutres = [...(seul ? [] : lignesDesAutres().filter((l) => !gardees || gardees.has(l.id))), ...lignesSuivies, ...ligneSurface, ...(menu ? [] : lignesAxesRecalage())];
   const chantiers = seul ? [] : formesDuChantier().filter((f) => !gardees || gardees.has(f.id));
   // Points de contrôle : dessinés si leur case « Points de contrôle » est cochée (menu Afficher).
   const pointsControle = seul || (gardees && !gardees.has(LISTE_CONTROLE)) || (projet.listesCachees ?? []).includes(LISTE_CONTROLE) ? [] : projet.pointsControle;
@@ -4562,20 +4574,20 @@ function envoyerImplantationAuPlan() {
   const cotesTalus = cotesTalusPourPlan();
   const aImplanter = seul || gardees ? [] : projet.aImplanter;
   // Points implantés (0.114.0, Implanter, dès Intermédiaire) : vert / orange / rouge selon les tolérances du Contrôle.
-  const implantes = ongletContexte === 'terrain' && terrain.mode === 'controler' && aAcces('intermediaire') && !seul
+  const implantes = !menu && ongletContexte === 'terrain' && terrain.mode === 'controler' && aAcces('intermediaire') && !seul
     ? projet.implantations.filter((i) => i.mesure).map((i) => ({ nom: i.nom, est: i.mesure.est, nord: i.mesure.nord, couleur: couleurImplantation(i, projet.tolerancesControle) }))
     : [];
   // Mode Contrôler : le point de contrôle vers lequel on guide est la cible du plan.
-  const cibleControle = enAutocontrole() && ongletContexte === 'terrain' ? autocontrole.cible : null;
+  const cibleControle = !menu && enAutocontrole() && ongletContexte === 'terrain' ? autocontrole.cible : null;
   // Dessins (Calculs › Dessin) : toujours sur le plan ; le dessin en cours avec son pilote.
-  const avecPilote = piloteActif();
+  const avecPilote = !menu && piloteActif();
   plan.palirAutour(null); // 0.460.0 : plus jamais pâli (voir plus haut)
   // Case « Voir toute la ligne » (0.118.0) : seulement pendant le guidage d'une ligne (pas d'un talus).
-  const guidageLigne = ongletContexte === 'terrain' && enImplantationDeLigne() && !enTalus() && Boolean(implanter.ligne) && !implanter.ligneAValider;
+  const guidageLigne = !menu && ongletContexte === 'terrain' && enImplantationDeLigne() && !enTalus() && Boolean(implanter.ligne) && !implanter.ligneAValider;
   // 0.137.0 : point ou ligne choisi mais pas encore « Implanter » : le plan reste où il est (pas de retour du suivi).
   // Annotation en mode Manuel (0.178.2) : le plan ne suit pas la position (on place la loupe où on veut).
   plan.suspendreSuivi((annotationActive() && annotationEtat.mode === 'loupe') || (ongletContexte === 'terrain' && ((enImplantationDePoint() && Boolean(implanter.choix) && !implanter.cible) || (enImplantationDeLigne() && Boolean(implanter.ligne) && implanter.ligneAValider))));
-  if (!guidageLigne) implanter.voirLigne = false;
+  if (!guidageLigne && !menu) implanter.voirLigne = false;
   plan.voirLigne({ visible: guidageLigne, sommets: guidageLigne && implanter.voirLigne ? implanter.ligne.sommets : null });
   plan.afficherImplantation(accrocheActive || avecPilote || choixCotes || aImplanter.length > 0 || implantes.length > 0 || lignesAutres.length > 0 || chantiers.length > 0 || pointsControle.length > 0 || cibleControle || dessins.length > 0 || talusSurfaces.length > 0
     ? {
@@ -4591,15 +4603,20 @@ function envoyerImplantationAuPlan() {
         pointsControle,
         lignesAutres,
         chantiers,
-        choix: controlePlan.planId ? controlePlan.pointPlan : recalage.planId ? choixDuRecalage() : pointage.actif ? pointage.choix : ajoutLevee.actif ? ajoutLevee.choix : mesureRapideActive() && mesureRapideEtat.accroche === 'centrepts' ? centrePtsCalcule() : accrocheActive && !mesure && !enLigne && !enAutocontrole() ? implanter.choix : null,
+        choix: menu ? null : controlePlan.planId ? controlePlan.pointPlan : recalage.planId ? choixDuRecalage() : pointage.actif ? pointage.choix : ajoutLevee.actif ? ajoutLevee.choix : mesureRapideActive() && mesureRapideEtat.accroche === 'centrepts' ? centrePtsCalcule() : accrocheActive && !mesure && !enLigne && !enAutocontrole() ? implanter.choix : null,
         cible: cibleControle ?? (accrocheActive && !mesure && !enLigne && !enAutocontrole() && !ajoutLevee.actif ? implanter.cible : null),
         // Ligne : la ligne choisie (début, fin), sa parallèle s'il y a un décalage, les points en préparation.
         ligne: sommets ? { sommets, parallele: implanter.ligne.decalage && !enTalus() ? ligneParallele(sommets, implanter.ligne.decalage) : null, talus: enTalus() ? { zone: zoneDuTalus(), cote: terrain.talus.cote, ligneEst: terrain.talus.ligneEst } : null } : null,
         pointsLigne: enLigne ? implanter.pointsLigne : centrePtsActif() ? centrePts.points : [],
-        mesureRapide: mesureRapideActive() ? { ...mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee }), afficherAngles: mesureRapideEtat.angles, enregistrees: (projet.mesuresRapides ?? []).filter((m) => m.id !== mesureRapideEtat.enCoursId) } : null,
-        reseaux: reseauxActif() ? reseaux.donneesPlan() : null,
+        mesureRapide: !menu && mesureRapideActive() ? { ...mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee }), afficherAngles: mesureRapideEtat.angles, enregistrees: (projet.mesuresRapides ?? []).filter((m) => m.id !== mesureRapideEtat.enCoursId) } : null,
+        reseaux: !menu && reseauxActif() ? reseaux.donneesPlan() : null,
       }
     : null);
+  if (menu) {
+    if (loupeImplantation) plan.loupe.cacher();
+    loupeImplantation = false;
+    return;
+  }
   gererLoupeImplantation();
 }
 
@@ -4890,6 +4907,7 @@ document.addEventListener('page-applis', () => {
     document.dispatchEvent(new CustomEvent('cible-en-haut'));
   }
   // À la fermeture, la cible revient au prochain état du récepteur (5 fois par seconde).
+  envoyerImplantationAuPlan(); // 0.461.0 (n° 133) : plan seul sur le menu, l'appli revient à sa fermeture
 });
 window.addEventListener('resize', demanderEncartPlan);
 new MutationObserver(demanderEncartPlan).observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -8888,7 +8906,9 @@ if (recepteurDisponible()) {
     const decale = position && ongletContexte === 'terrain' && terrain.mode === 'lever' && deltaActif(delta) ? pointAvecDelta(position, delta, orientation.azimut) : null;
     const tablette = !etat.connecte && positionTablette ? { est: positionTablette.est, nord: positionTablette.nord, prete: false, tablette: true, precision: positionTablette.precision, azimut: null } : null;
     suivreCoupeIfcAuRecepteur();
-    plan.afficherPosition(position ? { est: position.est, nord: position.nord, prete: Boolean(etat.inclinaisonPrete), azimut: orientation.azimut, coupes: traits, vers, cotesLigne: cotes, delta: decale } : tablette);
+    // 0.461.0 (n° 133) : sur le menu, seulement la canne (ni coupes, ni trait vers la ligne, ni cotes, ni delta).
+    const menu = document.body.classList.contains('page-applis-ouverte');
+    plan.afficherPosition(position ? { est: position.est, nord: position.nord, prete: Boolean(etat.inclinaisonPrete), azimut: orientation.azimut, coupes: menu ? [] : traits, vers: menu ? null : vers, cotesLigne: menu ? null : cotes, delta: menu ? null : decale } : tablette);
   });
   // GPS de la tablette : gardé ici, montré avec l'état suivant du RX2 (5 fois par seconde).
   ecouterPositionTablette((position) => {
@@ -10112,6 +10132,7 @@ let nombrePointsAffiches = 0;
 
 // --- Enregistrement automatique ---
 let minuterie = null;
+let enregistrementPrevu = false; // 0.461.0 : un enregistrement attend (minuterie de 400 ms)
 
 /** Après chaque modification : recalcule, retient l'étape (Annuler), puis enregistre un court instant plus tard. */
 function modifie(options) {
@@ -10534,7 +10555,53 @@ function choisirSousDossier(nom) {
 
 function enregistrerBientot() {
   clearTimeout(minuterie);
+  enregistrementPrevu = true;
   minuterie = setTimeout(enregistrer, 400);
+}
+
+/** 0.461.0 (n° 135) : un enregistrement encore en attente (400 ms) est fait tout de suite (avant un envoi sur Drive). */
+async function enregistrerSiPrevu() {
+  if (!enregistrementPrevu) return;
+  clearTimeout(minuterie);
+  await enregistrer();
+}
+
+/**
+ * 0.461.0 (n° 135) : rendre la main = enregistrer, envoyer sur Drive, puis rendre ; si l'envoi échoue, la main est gardée
+ * et on le dit (avant, elle était rendue quand même et les changements se perdaient).
+ */
+async function rendreLaMainSure(raison) {
+  await enregistrerSiPrevu();
+  afficherMessage('Envoi sur Drive…', null);
+  const resultat = await partage.rendreLaMain(raison);
+  if (resultat?.rendue) afficherMessage('Projet envoyé sur Drive : main rendue.', 3000, { ok: true });
+  else afficherMessage(`Main gardée : le projet n'est pas parti sur Drive (${resultat?.raison ?? 'raison inconnue'}). Réessaie quand le réseau revient.`, 8000);
+  return resultat;
+}
+
+/**
+ * 0.461.0 (n° 135) : avant de fermer l'appli : enregistrer, envoyer, rendre la main (60 s au plus, plus 5 s) ; si ça n'a
+ * pas marché, on demande avant de fermer (les changements resteraient seulement sur cet appareil).
+ */
+async function envoyerAvantFermeture() {
+  await enregistrerSiPrevu();
+  afficherMessage('Envoi sur Drive avant de fermer…', null);
+  const reussi = await Promise.race([partage ? partage.avantDeChanger() : Promise.resolve(true), new Promise((fin) => setTimeout(() => fin(false), 60_000))]);
+  if (reussi) return true;
+  const choix = await demanderChoix({
+    titre: 'Projet pas envoyé sur Drive',
+    texte: 'Les derniers changements sont enregistrés sur cet appareil, mais pas sur Drive : un autre appareil ne les verra pas.',
+    boutons: [
+      { cle: 'reessayer', texte: 'Réessayer', principal: true },
+      { cle: 'fermer', texte: 'Fermer quand même' },
+      { cle: 'rester', texte: 'Ne pas fermer' },
+    ],
+  });
+  if (choix === 'reessayer') return envoyerAvantFermeture();
+  if (choix === 'fermer') return true;
+  const zoneMessage = document.querySelector('#message-flottant');
+  if (zoneMessage) zoneMessage.hidden = true;
+  return false;
 }
 
 // --- Annuler / Rétablir ---
@@ -10749,7 +10816,7 @@ document.querySelector('#pastille-verrou').addEventListener('click', async () =>
         { cle: 'garder', texte: 'Garder la main' },
       ],
     });
-    if (choix === 'rendre') partage.rendreLaMain('rendue à la main');
+    if (choix === 'rendre') await rendreLaMainSure('rendue à la main');
   }
 });
 
@@ -10921,7 +10988,7 @@ setInterval(() => {
   if ((estDansAppliAndroid() && !estDansAppliBureau()) || !partage?.etat.connecte) return;
   if (Date.now() - derniereActivite < INACTIVITE) return;
   if (partage.etat.rendu?.projetId === projet.id || partage.etat.repris?.projetId === projet.id) return;
-  partage.rendreLaMain('rendue après 5 minutes sans activité').then(() => {
+  enregistrerSiPrevu().then(() => partage.rendreLaMain('rendue après 5 minutes sans activité')).then(() => {
     if (partage.etat.rendu?.projetId !== projet.id) return;
     renduParInactivite = true;
     montrerPopupLectureSeule();
@@ -10951,6 +11018,7 @@ function afficherMessage(texte, duree = 2000, { ok = false } = {}) {
 }
 
 async function enregistrer() {
+  enregistrementPrevu = false;
   noterAffichage(projet); // affichage gardé par appareil (0.128)
   projet.modifieLe = new Date().toISOString();
   try {

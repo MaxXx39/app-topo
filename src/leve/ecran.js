@@ -987,7 +987,7 @@ export function creerEcranLeve(conteneur, actions) {
       ${autocontrole ? '' : bandeauImplantation()}
       <div class="entete-guidage">
         <button type="button" class="bouton-retour" data-action="${ligne ? 'changerLigne' : autocontrole ? 'arreterControle' : 'arreterImplantation'}" title="Choisir ${ligne ? 'une autre ligne' : 'un autre point'}" aria-label="Choisir ${ligne ? 'une autre ligne' : 'un autre point'}">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg></button>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>${autocontrole ? '' : `<span class="mot-retour">${ligne ? 'Autre ligne' : 'Autre point'}</span>`}</button>
         ${!ligne && !autocontrole && imp.precedent && !imp.plusProche ? `<button type="button" class="bouton-suivant" data-action="implanterPrecedent" title="Implanter le point précédent : ${echapper(imp.precedent)}" aria-label="Point précédent : ${echapper(imp.precedent)}">◀ ${echapper(imp.precedent)}</button>` : ''}
         <p class="titre-vue-guidage">${titre}</p>
         ${ligne ? `<button type="button" class="bouton-retour bouton-inverser-ligne" data-action="inverserLigne" title="Inverser le sens : le début devient la fin" aria-label="Inverser le sens de la ligne">${iconeDrapeau('debut')}<span class="fleches-inverser">⇄</span>${iconeDrapeau('fin')}</button>` : ''}
@@ -1025,7 +1025,7 @@ export function creerEcranLeve(conteneur, actions) {
         </div>`
       : '';
     return `${languette}<div class="colonne-repliee entete-guidage">
-        <button type="button" class="bouton-retour" data-action="changerLigne" title="Choisir une autre ligne" aria-label="Choisir une autre ligne"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg></button>
+        <button type="button" class="bouton-retour" data-action="changerLigne" title="Choisir une autre ligne" aria-label="Choisir une autre ligne"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg><span class="mot-retour">Autre ligne</span></button>
         <button type="button" class="bouton-retour bouton-inverser-ligne" data-action="inverserLigne" title="Inverser le sens : le début devient la fin" aria-label="Inverser le sens de la ligne">${iconeDrapeau('debut')}<span class="fleches-inverser">⇄</span>${iconeDrapeau('fin')}</button>
         ${segments}
         <div class="replie-hauteur ligne-nette" data-vivant="hauteur-replie"></div>

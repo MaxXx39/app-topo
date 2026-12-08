@@ -1089,7 +1089,10 @@ export function ouvrirPlansChantier({
   /** Accroche pendant un dessin : points levés, puis sommets / milieux / bords des plans et de ce qui est dessiné. */
   function accrochage(position, tolerance) {
     if (etat.orienter?.mode === 'ligne') return null; // on touche la ligne elle-même
-    if (etat.outil === 'choisir' && !etat.orienter && etat.glisse?.type !== 'sommet' && !(etat.glisse?.type === 'objet' && etat.glisse.decal)) return null;
+    // 0.463.0 (n° 137) : en courbant un arc (glisser le milieu d'un côté ou la poignée ronde), le point s'accroche aussi :
+    // on voit l'accroche avant de lâcher.
+    const glisseArc = ['arc', 'recourber', 'milieu'].includes(etat.glisse?.type);
+    if (etat.outil === 'choisir' && !etat.orienter && etat.glisse?.type !== 'sommet' && !glisseArc && !(etat.glisse?.type === 'objet' && etat.glisse.decal)) return null;
     if (etat.outil === 'decaler') return null; // on touche la ligne elle-même, puis le côté : pas d'accroche
     if (etat.outil === 'prolonger' && etat.modifEtape !== 'cible') return null; // on touche la ligne elle-même : pas d'accroche
     if (etat.outil === 'copier' && etat.copieEtape === 'objets') return null; // 0.402.0 : on touche les objets eux-mêmes

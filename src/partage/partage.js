@@ -427,8 +427,16 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
   }
 
   /** Envoie le projet ouvert, ou "projet" (un seul envoi à la fois). */
+  /**
+   * Envoie le projet sur Drive. 0.461.0 (n° 135) : renvoie true seulement s'il est vraiment parti (sinon false, raison
+   * dans derniereErreurEnvoi) : rendre la main ou fermer l'appli n'a lieu qu'après un envoi réussi.
+   */
+  let derniereErreurEnvoi = '';
   async function envoyer(projet = obtenirProjet()) {
-    if (!etat.connecte || !synchro) return;
+    if (!etat.connecte || !synchro) {
+      derniereErreurEnvoi = 'Drive pas connecté';
+      return false;
+    }
     // La minuterie est celle du projet ouvert : l'envoi d'un projet qu'on quitte ne l'arrête pas.
     const ouvert = () => obtenirProjet().id === projet.id;
     if (ouvert()) clearTimeout(minuterie);
@@ -436,29 +444,40 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
       await envoiEnCours;
       return envoyer(projet);
     }
-    if (etat.repris?.projetId === projet.id) return; // ouvert ailleurs : on n'écrase rien
-    if (etat.rendu?.projetId === projet.id) return; // main rendue : rien ne part sans la reprendre
+    if (etat.repris?.projetId === projet.id) { // ouvert ailleurs : on n'écrase rien
+      derniereErreurEnvoi = 'un autre appareil a la main';
+      return false;
+    }
+    if (etat.rendu?.projetId === projet.id) { // main rendue : rien ne part sans la reprendre
+      derniereErreurEnvoi = 'main déjà rendue';
+      return false;
+    }
+    let parti = false;
     envoiEnCours = (async () => {
       changer('envoi', 'envoi…');
       try {
         const resultat = await synchro.envoyer(projet, memoireProjet(projet.id), titreDe(projet));
         if (resultat.repris) {
+          derniereErreurEnvoi = 'un autre appareil a pris la main';
           perdreLaMain(projet, resultat.repris);
           return;
         }
         if (resultat.changeAilleurs) {
           // Un autre appareil a envoyé une version pas reçue ici : on ne l'écrase pas, la version de
           // Drive l'emporte. Projet déjà quitté : il restera tel quel ici (comparé à sa prochaine ouverture).
+          derniereErreurEnvoi = 'une version plus récente est sur Drive';
           if (ouvert()) await prendreVersionDrive(projet, resultat.dossierId);
           return;
         }
         retenirProjet(projet.id, resultat.memoire);
         etat.derniereSynchro = new Date();
+        parti = true;
         mettreAJourRecap();
         // Premier envoi de ce projet : il apparaît maintenant sur Drive (☁ dans la liste).
         if (!etat.projetsDrive.some((p) => p.projetId === projet.id)) await rafraichirListe().catch(() => {});
         changer('a-jour');
       } catch (erreur) {
+        derniereErreurEnvoi = erreur.message;
         changer('attente', erreur.message);
         planifier(DELAI_NOUVEL_ESSAI);
       }
@@ -468,6 +487,7 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
     } finally {
       envoiEnCours = null;
     }
+    return parti;
   }
 
   /**
@@ -547,18 +567,23 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
     // est fait, c'est le projet ouvert maintenant qui sera comparé (apresOuverture).
     if (choixEnAttente) {
       choixEnAttente = false;
-      return Promise.resolve();
+      return Promise.resolve(true);
     }
-    if (!etat.connecte || !synchro) return Promise.resolve();
+    if (!etat.connecte || !synchro) return Promise.resolve(true);
     const projet = obtenirProjet();
-    if (etat.repris?.projetId === projet.id || etat.rendu?.projetId === projet.id) return Promise.resolve();
+    if (etat.repris?.projetId === projet.id || etat.rendu?.projetId === projet.id) return Promise.resolve(true);
+    // 0.461.0 (n° 135) : renvoie true si le projet est parti et la main rendue ; false sinon (la main est gardée, rien
+    // n'est perdu : l'autre appareil ne reprend pas une version plus ancienne sans le code).
     return (async () => {
       try {
-        await envoyer(projet);
+        if (!(await envoyer(projet))) return false;
         const memoire = memoireProjet(projet.id);
         if (memoire && etat.repris?.projetId !== projet.id) await synchro.rendreVerrou(memoire.dossierId);
-      } catch {
+        return true;
+      } catch (erreur) {
         // Pas de réseau : le verrou restera ; l'autre appareil pourra prendre la main.
+        derniereErreurEnvoi = erreur.message;
+        return false;
       }
     })();
   }
@@ -622,21 +647,28 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
    * Rend la main sur le projet ouvert : on envoie ce qui reste, puis le verrou est enlevé (un autre
    * appareil peut l'ouvrir sans rien demander). raison : texte affiché (ex. « 5 min sans activité »).
    */
+  /**
+   * Rend la main : le projet part sur Drive, PUIS le verrou est rendu. 0.461.0 (n° 135) : si l'envoi échoue, la main
+   * est gardée (avant, elle était rendue quand même et l'autre appareil reprenait l'ancienne version). Renvoie
+   * { rendue: true } ou { rendue: false, raison }.
+   */
   async function rendreLaMain(raison = '') {
-    if (!etat.connecte || !synchro) return;
+    if (!etat.connecte || !synchro) return { rendue: false, raison: 'Drive pas connecté' };
     const projet = obtenirProjet();
-    if (etat.repris?.projetId === projet.id || etat.rendu?.projetId === projet.id) return;
+    if (etat.repris?.projetId === projet.id || etat.rendu?.projetId === projet.id) return { rendue: false, raison: 'main déjà rendue ou prise' };
     try {
-      await envoyer(projet);
-      if (etat.repris?.projetId === projet.id) return;
+      if (!(await envoyer(projet))) return { rendue: false, raison: derniereErreurEnvoi || 'envoi impossible' };
+      if (etat.repris?.projetId === projet.id) return { rendue: false, raison: 'un autre appareil a pris la main' };
       const dossierId = memoireProjet(projet.id)?.dossierId;
-      if (!dossierId) return;
+      if (!dossierId) return { rendue: false, raison: 'projet pas encore sur Drive' };
       await synchro.rendreVerrou(dossierId);
       etat.rendu = { projetId: projet.id };
       await rafraichirListe().catch(() => {});
       changer('rendu', raison);
+      return { rendue: true };
     } catch (erreur) {
       changer('attente', erreur.message);
+      return { rendue: false, raison: erreur.message };
     }
   }
 

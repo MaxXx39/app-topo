@@ -2,6 +2,32 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.465.0 — Mesure rapide sur Topo Tablette Windows : accroches à gauche, bandeau repliable (n° 138, maquette E2)
+
+- Accroches en colonne à gauche sur toute la hauteur (comme Implanter), sans défilement ; l'accroche GNSS est bleue (partout) avec « point canne » sous son nom (Windows).
+- Languette ‹ / › au milieu : replié, il reste la colonne d'accroches et une colonne étroite des chiffres (`chiffresReplies` dans mesure-rapide/ecran.js : surface et périmètre 2D ou longueur 2D, dernier côté, Δh, nombre de points ; 1 ou 2 points : leurs valeurs), plus « + Ajouter » / « ✓ Centre » pour Manuel et Centre pts ; le plan prend la place. Mode : comme Mesure rapide (Intermédiaire). Tests `mesure-rapide-replie.test.js`, `mesure-repli-windows.ecran.js`.
+
+## 0.464.0 — Topo Tablette Windows : Réglages pleine largeur quand le bandeau est replié
+
+- Bandeau d'Implanter replié (ou colonne d'accroches du choix du point / de la ligne), puis menu › Réglages : Réglages s'ouvrait écrasé dans la colonne étroite (136 px). Les règles du repli ne s'appliquent plus pendant que Réglages est ouvert (`body.reglages-en-page`, style.css) ; au retour dans Implanter, le bandeau est toujours replié. Vérifié aussi : menu, menu rangé, Liste de points. Essai `bandeau-replie-windows.ecran.js`.
+
+## 0.463.0 — Plans de chantier : un arc glissé s'accroche (n° 137)
+
+- En courbant un côté en arc (garder le doigt sur le milieu puis glisser, ou glisser la poignée ronde d'un arc), le point s'accroche comme un sommet glissé : le carré orange de l'accroche se voit avant de lâcher, et l'arc passe exactement par le point accroché (`accrochage` dans plans-chantier/appli.js). Plateformes le faisait déjà. Essai `arc-accroche-chantier.ecran.js`.
+
+## 0.462.0 — Topo Tablette Windows : retours de l'essai de la 0.459.0 (n° 134)
+
+- Bandeau replié d'Implanter › Ligne : plus de défilement gauche-droite (colonne élargie à 122 px, tout à 100 % de sa largeur).
+- Languettes ‹ / › (menu et bandeau) : sans bord jaune, flèche centrée.
+- Flèche retour d'Implanter : texte « Autre ligne » / « Autre point » (bandeau ouvert et colonne repliée, Topo Tablette Windows).
+- Colonne d'accroches (choix du point ou de la ligne) : toutes les accroches tiennent dans la hauteur, sans défilement (boutons qui se tassent, + Point / Liste / Proche compris). Essai `bandeau-replie-windows.ecran.js` (en Expert).
+
+## 0.461.0 — Menu = plan seul (n° 133) ; la main n'est rendue qu'après un envoi réussi sur Drive (n° 135)
+
+- Menu (page Applications) : le plan est seul, sans rien de l'appli quittée (ligne ou point à implanter, cible, cotes et trait de la canne, points implantés, Mesure rapide, Réseaux, loupe, lame, « Voir toute la ligne ») ; tout revient en rouvrant l'appli (`envoyerImplantationAuPlan` et `afficherPosition` dans main.js, classe `page-applis-ouverte`). Essai `menu-plan-seul.ecran.js`.
+- Drive (n° 135, « j'ai rendu la main, ça n'a pas sauvegardé ») : avant, si l'envoi sur Drive échouait (réseau, envoi trop long), la main était rendue quand même et l'autre appareil reprenait l'ancienne version. Maintenant `envoyer` dit s'il a réussi ; « Rendre la main » enregistre d'abord, envoie, puis rend la main seulement si le projet est parti (sinon message « Main gardée : … ») ; fermer Topo Android / Tablette Windows / Bureau attend l'envoi (60 s au plus) et, s'il rate, demande « Réessayer / Fermer quand même / Ne pas fermer ». Test `partage-main.test.js`.
+- Essai d'écran `plan-pali-menu` retiré (plus de plan pâli) : il bloquait la publication du site.
+
 ## 0.460.0 — Plus de plan transparent autour de ce qu'on implante (demande du 08.12)
 
 - Lever / Implanter : le plan n'est plus pâli (DXF, points et levés à 50 %, 0.118.1) autour du levé, du point, de la ligne ou de la surface en cours : tout reste net. `plan.palirAutour(null)` dans main.js (`travailAGarder` gardée, plus appelée). Essai `bandeau-replie-windows.ecran.js` : pas de `.plan-palir` en Implanter.
