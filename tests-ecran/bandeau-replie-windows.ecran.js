@@ -85,6 +85,16 @@ test('Tablette Windows : menu rangé et bandeau d\'Implanter › Ligne replié',
   // Ni Gauche / Droite dans la colonne (déjà sur le plan).
   await expect(page.locator('.colonne-repliee')).not.toContainText(/Gauche|Droite/);
   if (process.env.IMAGES) await page.screenshot({ path: 'tests-ecran/tmp/bandeau-replie.png' });
+  // 0.464.0 : bandeau replié, puis menu › Réglages : Réglages garde toute sa largeur ; au retour, toujours replié.
+  await page.locator('.partie-appli').first().click();
+  await page.locator('.page-applis').getByText('Réglages').first().click();
+  const reglages = page.locator('dialog.fenetre-reglages[open]');
+  await expect(reglages).toBeVisible();
+  expect((await reglages.boundingBox()).width).toBeGreaterThan(500);
+  await expect(page.locator('.colonne-repliee')).toBeHidden();
+  await reglages.locator('[data-action="retour-reglages"]').click();
+  await page.locator('.tuile-appli[data-appli="implanter"]').click();
+  await expect(page.locator('.colonne-repliee')).toBeVisible();
   await page.locator('.languette-bandeau').click();
   await expect(page.locator('.colonne-repliee')).toHaveCount(0);
   await expect.poll(largeurPlan).toBeLessThan(largeurAvant + 50);

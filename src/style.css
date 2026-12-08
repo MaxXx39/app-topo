@@ -16268,10 +16268,10 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
 .bouton-fini-selection { display: none; }
 .carte-choix-plan { display: none; }
 @media (min-width: 900px) {
-  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) { --largeur-panneau: 108px; }
-  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .onglets { display: none; }
-  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .colonne-gauche { visibility: hidden; overflow: hidden; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche {
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) { --largeur-panneau: 108px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .onglets { display: none; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page):has(.colonne-gauche .panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .colonne-gauche { visibility: hidden; overflow: hidden; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche {
     visibility: visible;
     position: fixed;
     z-index: 20;
@@ -16284,12 +16284,12 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
     background: #0f766e;
     overflow-y: auto;
   }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .accroches { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; background: transparent; padding: 0; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-accroche { width: 100%; min-width: 0; height: 60px; flex: none; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .mot-accroche { display: block; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche :is(.bouton-deplier-accroches, .separateur-accroche) { display: none; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-outil-accroche { width: 100%; min-width: 0; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .invite-selection-plan {
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .accroches { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; background: transparent; padding: 0; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-accroche { width: 100%; min-width: 0; height: 60px; flex: none; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .mot-accroche { display: block; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche :is(.bouton-deplier-accroches, .separateur-accroche) { display: none; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-outil-accroche { width: 100%; min-width: 0; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .invite-selection-plan {
     visibility: visible;
     position: fixed;
     z-index: 20;
@@ -16302,7 +16302,7 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
   }
   /* 0.446.0 (n° 90, retour du 07.12) : accroche « Manuel » : ses réglages (flèches, zoom) dans une petite fenêtre flottante
      au lieu de la bande étroite (qui coupait les boutons). */
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel {
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel {
     width: 236px;
     top: calc(var(--hauteur-entete) + 84px);
     bottom: auto;
@@ -16311,13 +16311,13 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
     overflow: visible;
   }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .bouton-retour-grand { width: 100%; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .reglage-loupe { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 10px; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .fleches-loupe { display: grid; grid-template-columns: repeat(3, 56px); gap: 6px; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .bouton-fleche-loupe { width: 56px; height: 52px; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .zooms-loupe { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #fff; font-weight: 700; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .bouton-retour-grand { width: 100%; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .reglage-loupe { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 10px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .fleches-loupe { display: grid; grid-template-columns: repeat(3, 56px); gap: 6px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .bouton-fleche-loupe { width: 56px; height: 52px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche.barre-accroche-manuel .zooms-loupe { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #fff; font-weight: 700; }
   /* 0.445.0 (n° 90) : point ou ligne choisi : le plan reste en grand, petite carte flottante en haut à gauche du plan. */
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .panneau.actif .carte-choix-plan {
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif .carte-choix-plan {
     visibility: visible;
     position: fixed;
     z-index: 20;
@@ -16333,10 +16333,10 @@ input.champ-fige { background: transparent; border-color: transparent; box-shado
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   }
   body.appli-windows.theme-sombre:not(.page-applis-ouverte) .colonne-gauche .panneau.actif .carte-choix-plan { background: #1f2937; color: #f3f4f6; }
-  body.appli-windows:not(.page-applis-ouverte) .carte-choix-plan p { margin: 0 0 8px; overflow-wrap: anywhere; }
-  body.appli-windows:not(.page-applis-ouverte) .carte-choix-plan .boutons-carte-choix { display: flex; flex-wrap: wrap; gap: 8px; }
-  body.appli-windows:not(.page-applis-ouverte) .carte-choix-plan .boutons-carte-choix svg { width: 18px; height: 18px; vertical-align: middle; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .invite-selection-plan .bouton-fini-selection {
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .carte-choix-plan p { margin: 0 0 8px; overflow-wrap: anywhere; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .carte-choix-plan .boutons-carte-choix { display: flex; flex-wrap: wrap; gap: 8px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .carte-choix-plan .boutons-carte-choix svg { width: 18px; height: 18px; vertical-align: middle; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .invite-selection-plan .bouton-fini-selection {
     display: inline-flex;
     margin-left: 12px;
     padding: 4px 12px;
@@ -16473,7 +16473,7 @@ body.page-applis-ouverte .plan .pale { opacity: 1; }
 .languette-menu, .bouton-menu-range, .languette-bandeau, .colonne-repliee { display: none; }
 @media (min-width: 900px) {
   body.appli-windows.page-applis-ouverte:not(.menu-range) .languette-menu,
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .panneau.actif .languette-bandeau {
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif .languette-bandeau {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -16510,13 +16510,13 @@ body.page-applis-ouverte .plan .pale { opacity: 1; }
   }
   body.appli-windows.page-applis-ouverte.menu-range .bouton-menu-range svg { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
   body.appli-windows.page-applis-ouverte.menu-range .plan g.echelle { transform: translateX(150px); }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .panneau.actif .languette-bandeau { left: calc(var(--largeur-panneau) + 2px); }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif .languette-bandeau { left: calc(var(--largeur-panneau) + 2px); }
   /* Replié : colonne étroite, le reste du bandeau caché. */
-  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif .vue-guidage.replie) { --largeur-panneau: 136px; }
-  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif .vue-guidage.replie) .onglets { display: none; }
-  body.appli-windows:not(.page-applis-ouverte):has(.colonne-gauche .panneau.actif .vue-guidage.replie) .colonne-gauche { visibility: hidden; overflow: hidden; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .panneau.actif .vue-guidage.replie .languette-bandeau { visibility: visible; left: 130px; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche .panneau.actif .vue-guidage.replie .colonne-repliee {
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page):has(.colonne-gauche .panneau.actif .vue-guidage.replie) { --largeur-panneau: 136px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page):has(.colonne-gauche .panneau.actif .vue-guidage.replie) .onglets { display: none; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page):has(.colonne-gauche .panneau.actif .vue-guidage.replie) .colonne-gauche { visibility: hidden; overflow: hidden; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif .vue-guidage.replie .languette-bandeau { visibility: visible; left: 130px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif .vue-guidage.replie .colonne-repliee {
     visibility: visible;
     display: flex;
     flex-direction: column;
@@ -16564,8 +16564,8 @@ body.page-applis-ouverte .plan .lame-plan { display: none; }
   body.appli-windows .entete-guidage .bouton-retour .mot-retour { display: block; font-size: 14px; font-weight: 800; white-space: nowrap; }
   body.appli-windows .colonne-repliee .bouton-retour[data-action='changerLigne'] { width: 100%; padding: 4px; }
   body.appli-windows .colonne-repliee .bouton-retour .mot-retour { font-size: 13px; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche:not(.barre-accroche-manuel) { display: flex; flex-direction: column; overflow: hidden; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche:not(.barre-accroche-manuel) .accroches { display: flex; flex: 1 1 auto; min-height: 0; gap: 6px; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-accroche { flex: 1 1 0; height: auto; min-height: 34px; max-height: 60px; gap: 2px; padding: 2px; }
-  body.appli-windows:not(.page-applis-ouverte) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-outil-accroche { flex: 0 1 40px; min-height: 30px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche:not(.barre-accroche-manuel) { display: flex; flex-direction: column; overflow: hidden; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche:not(.barre-accroche-manuel) .accroches { display: flex; flex: 1 1 auto; min-height: 0; gap: 6px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-accroche { flex: 1 1 0; height: auto; min-height: 34px; max-height: 60px; gap: 2px; padding: 2px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-outil-accroche { flex: 0 1 40px; min-height: 30px; }
 }

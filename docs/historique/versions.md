@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.464.0 — Topo Tablette Windows : Réglages pleine largeur quand le bandeau est replié
+
+- Bandeau d'Implanter replié (ou colonne d'accroches du choix du point / de la ligne), puis menu › Réglages : Réglages s'ouvrait écrasé dans la colonne étroite (136 px). Les règles du repli ne s'appliquent plus pendant que Réglages est ouvert (`body.reglages-en-page`, style.css) ; au retour dans Implanter, le bandeau est toujours replié. Vérifié aussi : menu, menu rangé, Liste de points. Essai `bandeau-replie-windows.ecran.js`.
+
 ## 0.463.0 — Plans de chantier : un arc glissé s'accroche (n° 137)
 
 - En courbant un côté en arc (garder le doigt sur le milieu puis glisser, ou glisser la poignée ronde d'un arc), le point s'accroche comme un sommet glissé : le carré orange de l'accroche se voit avant de lâcher, et l'arc passe exactement par le point accroché (`accrochage` dans plans-chantier/appli.js). Plateformes le faisait déjà. Essai `arc-accroche-chantier.ecran.js`.
