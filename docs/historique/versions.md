@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.458.0 — Plan pâli d'Implanter normal sur la page Applications (n° 132, suite)
+
+- Dans Lever / Implanter, le plan est pâli autour du travail (DXF, points, levés à 50 % sauf ce qu'on implante, 0.118.1) ; ce pâli restait en revenant sur la page Applications (plan à droite sur tablette Windows et PC). Il disparaît maintenant sur la page Applications et revient dans Lever / Implanter (CSS `body.page-applis-ouverte`). Essai `plan-pali-menu.ecran.js`.
+
 ## 0.457.0 — Calage : « Ranger tel quel » range vraiment (n° 131) ; tuiles qui restaient pâles (n° 132)
 
 - Calage de plans, plan déjà en MN95 : « Ranger tel quel (déjà calé) » range le plan dans le projet tout de suite (message, étape « Terminé ») ; avant, il passait seulement en mode « déjà calé » et attendait « Nettoyer → » puis « Ranger », et le plan semblait perdu. Nouveau bouton « Nettoyer d'abord → » pour l'ancien chemin (calques, zone). Essais `calage-un-bouton` et `zone-calage` adaptés.

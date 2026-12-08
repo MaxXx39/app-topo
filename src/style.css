@@ -16460,3 +16460,7 @@ dialog.fenetre-lignes-texte.plein-ecran { left: 0 !important; right: 0; top: aut
 .pastille-maj-site svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 499px) { .pastille-maj-site span { display: none; } }
 .entete-pastilles .pastille-entete.pastille-maj-site[hidden] { display: none; }
+/* 0.458.0 (n° 132) : le plan pâli autour du travail (Lever, Implanter : tout à 50 % sauf ce qu'on implante) redevient normal
+   sur la page Applications ; il repâlit en revenant dans Lever / Implanter. */
+body.page-applis-ouverte .plan-cadre.plan-palir .plan-dxf-canvas,
+body.page-applis-ouverte .plan .pale { opacity: 1; }
