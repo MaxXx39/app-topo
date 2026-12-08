@@ -72,6 +72,7 @@ import { estPose, changerOrdre, angleDeLaLigne, volumeDuTas, MATERIAUX_TAS, TAS_
 import { accrocherBoite, positionDeBoite, rotationDeFeuille, rotationPourAligner, COINS_CARTOUCHE, plansDeLaFeuille, reglagesFeuille, nomChantierCartouche, pagesDeLaFeuille, centreDeDepart, FORMATS_FEUILLE, STYLES_NORD, STYLES_BARRE, COLONNES_LEGENDE, miseEnPageFeuille, COINS_SITUATION, CHAMPS_CARTOUCHE, COULEUR_TEXTE_CARTOUCHE, COULEURS_DEFAUT_CARTOUCHE, texteCartoucheDe, TAILLE_CARTOUCHE_MIN, TAILLE_CARTOUCHE_MAX, cartouchePersoDe, listeLogos, ELEMENTS_TITRE, STYLES_TITRE, ALIGNEMENTS_TITRE, titrePageDe } from '../topo/feuille-chantier.js';
 import { preparerPage, dessinerPage, creerPdfChantier, chargerImage, adresseLogo, chargerLogos, dessinerApercuCartouche, logosEntreprise, estImageChoisie } from './feuille.js';
 import { dxfPlanChantier } from '../topo/plan-chantier-dxf.js';
+import { zipDxfAvecPhoto } from '../export/dxf-photo.js';
 import { nomFichierExport } from '../outils/nom-fichier.js';
 import { PALEUR_ORTHO } from './tuiles.js';
 import { MODES_MESURE, POINTS_ANGLE, resultatMesure } from '../topo/mesure-plan.js';
@@ -2771,6 +2772,20 @@ export function ouvrirPlansChantier({
       const pages = pagesDeLaFeuille(p);
       const objets = pages.length > 1 ? p.objets : null; // une page par phase : toutes les phases, chacune sur ses calques
       const texte = dxfPlanChantier(p, bib(), objets);
+      // 0.474.0 (n° 147) : le plan montre la photo aérienne : elle part avec, dans un ZIP (DXF avec la photo liée + JPG + JGW).
+      if (p.fond?.ortho) {
+        b.disabled = true;
+        try {
+          const zip = await zipDxfAvecPhoto(texte, nomFichier(), { marge: 30, pixel: 0.25 }, (t) => message(t, null));
+          telecharger(zip.blob, zip.nom);
+          message('DXF + photo aérienne prêts (ZIP : garder le JPG dans le même dossier que le DXF).', 5000, { ok: true });
+        } catch (erreur) {
+          message(`${erreur?.message ?? erreur}`, 8000);
+        } finally {
+          b.disabled = false;
+        }
+        return;
+      }
       telecharger(new Blob([texte], { type: 'application/dxf' }), `${nomFichier()}.dxf`);
       message('DXF prêt (un calque par phase et par genre, symboles en blocs).', 4000, { ok: true });
       return;

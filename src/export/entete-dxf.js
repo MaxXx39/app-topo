@@ -85,14 +85,43 @@ export function tableVueR12(bornes) {
  * tete(type, calque, couleur, ...sousClasses) = début d'une entité (numéro, propriétaire, calque).
  * Renvoie le texte (CRLF).
  */
-export function r2000({ calques, entites, unites = 6 }) {
+export function r2000({ calques, entites, unites = 6, blocs = [], images = [] }) {
   let prochain = 0x100;
   const poignee = () => (prochain++).toString(16).toUpperCase();
   // Numéros fixes des objets auxquels les autres renvoient.
   const P = { dictionnaire: 'C', groupes: 'D', model: '1F', paper: '1B', vport: '8', ltype: '5', layer: '2', style: '3', view: '6', ucs: '7', appid: '9', dimstyle: 'A', blockRecord: '1' };
-  const tete = (type, calque, couleur = [], ...sousClasses) => ['0', type, '5', poignee(), '330', P.model, '100', 'AcDbEntity', '8', calque, ...couleur, ...sousClasses.flatMap((c) => ['100', c])];
-  const corps = entites(tete);
+  const teteDans = (proprio) => (type, calque, couleur = [], ...sousClasses) => ['0', type, '5', poignee(), '330', proprio, '100', 'AcDbEntity', '8', calque, ...couleur, ...sousClasses.flatMap((c) => ['100', c])];
+  const tete = teteDans(P.model);
+  // 0.474.0 : blocs [{ nom, x, y, entites(tete, outils) }] (symboles des plans de chantier) ; outils = { poignee, teteDans }.
+  const outils = { poignee, teteDans };
+  const corps = entites(tete, outils);
   const bornes = bornesDesPaires(corps);
+  const lesBlocs = blocs.map((b) => {
+    const enreg = poignee();
+    return { ...b, enreg, corps: b.entites(teteDans(enreg), outils) };
+  });
+  // 0.474.0 (n° 147) : images liées (photo aérienne) : IMAGE + IMAGEDEF (nom du fichier, à côté du DXF), comme ezdxf.
+  const lesImages = images.map((im) => ({ ...im, h: poignee(), def: poignee(), reacteur: poignee() }));
+  const dictImages = lesImages.length ? poignee() : null;
+  const variablesImages = lesImages.length ? poignee() : null;
+  for (const im of lesImages) {
+    corps.push('0', 'IMAGE', '5', im.h, '330', P.model, '100', 'AcDbEntity', '8', im.calque, '100', 'AcDbRasterImage', '90', '0',
+      '10', f(im.x), '20', f(im.y), '30', '0.0', '11', String(im.pixel), '21', '0.0', '31', '0.0', '12', '0.0', '22', String(im.pixel), '32', '0.0',
+      '13', String(im.largeurPx), '23', String(im.hauteurPx), '340', im.def, '70', '3', '280', '0', '281', '50', '282', '50', '283', '0', '360', im.reacteur,
+      '71', '1', '91', '2', '14', '-0.5', '24', '-0.5', '14', String(im.largeurPx - 0.5), '24', String(im.hauteurPx - 0.5));
+  }
+  const objetsImages = lesImages.length ? [
+    '0', 'RASTERVARIABLES', '5', variablesImages, '102', '{ACAD_REACTORS', '330', P.dictionnaire, '102', '}', '330', P.dictionnaire, '100', 'AcDbRasterVariables', '90', '0', '70', '0', '71', '1', '72', '3',
+    '0', 'DICTIONARY', '5', dictImages, '330', P.dictionnaire, '100', 'AcDbDictionary', '281', '1', ...lesImages.flatMap((im) => ['3', im.nom, '350', im.def]),
+    ...lesImages.flatMap((im) => [
+      '0', 'IMAGEDEF', '5', im.def, '102', '{ACAD_REACTORS', '330', dictImages, '330', im.reacteur, '102', '}', '330', dictImages, '100', 'AcDbRasterImageDef', '90', '0',
+      '1', im.fichier, '10', String(im.largeurPx), '20', String(im.hauteurPx), '11', '0.01', '21', '0.01', '280', '1', '281', '0',
+      '0', 'IMAGEDEF_REACTOR', '5', im.reacteur, '330', im.h, '100', 'AcDbRasterImageDefReactor', '90', '2', '330', im.h,
+    ]),
+  ] : [];
+  const classe = (nom, cpp, drapeaux, entite) => ['0', 'CLASS', '1', nom, '2', cpp, '3', 'ISM', '90', String(drapeaux), '280', '0', '281', entite ? '1' : '0'];
+  const classes = lesImages.length ? [...classe('IMAGE', 'AcDbRasterImage', 2175, true), ...classe('IMAGEDEF', 'AcDbRasterImageDef', 0, false),
+    ...classe('IMAGEDEF_REACTOR', 'AcDbRasterImageDefReactor', 1, false), ...classe('RASTERVARIABLES', 'AcDbRasterVariables', 0, false)] : [];
   const table = (nom, handle, enregistrements, ...extra) => ['0', 'TABLE', '2', nom, '5', handle, '330', '0', '100', 'AcDbSymbolTable', '70', String(enregistrements.length), ...extra, ...enregistrements.flat(), '0', 'ENDTAB'];
   const enreg = (type, proprio, sousClasse, ...paires) => ['0', type, '5', poignee(), '330', proprio, '100', 'AcDbSymbolTableRecord', '100', sousClasse, ...paires];
   const ltype = (nom, texte) => enreg('LTYPE', P.ltype, 'AcDbLinetypeTableRecord', '2', nom, '70', '0', '3', texte, '72', '65', '73', '0', '40', '0.0');
@@ -103,7 +132,7 @@ export function r2000({ calques, entites, unites = 6 }) {
     ...variablesEtendue(bornes),
     '9', '$HANDSEED', '5', 'FFFFFF',
     '0', 'ENDSEC',
-    '0', 'SECTION', '2', 'CLASSES', '0', 'ENDSEC',
+    '0', 'SECTION', '2', 'CLASSES', ...classes, '0', 'ENDSEC',
     '0', 'SECTION', '2', 'TABLES',
     ...table('VPORT', P.vport, [['0', 'VPORT', '5', poignee(), '330', P.vport, '100', 'AcDbSymbolTableRecord', '100', 'AcDbViewportTableRecord', '2', '*Active', ...valeursVue(bornes)]]),
     ...table('LTYPE', P.ltype, [ltype('ByBlock', ''), ltype('ByLayer', ''), ltype('Continuous', 'Solid line')]),
@@ -116,6 +145,7 @@ export function r2000({ calques, entites, unites = 6 }) {
     ...table('BLOCK_RECORD', P.blockRecord, [
       ['0', 'BLOCK_RECORD', '5', P.model, '330', P.blockRecord, '100', 'AcDbSymbolTableRecord', '100', 'AcDbBlockTableRecord', '2', '*Model_Space', '340', '0'],
       ['0', 'BLOCK_RECORD', '5', P.paper, '330', P.blockRecord, '100', 'AcDbSymbolTableRecord', '100', 'AcDbBlockTableRecord', '2', '*Paper_Space', '340', '0'],
+      ...lesBlocs.map((b) => ['0', 'BLOCK_RECORD', '5', b.enreg, '330', P.blockRecord, '100', 'AcDbSymbolTableRecord', '100', 'AcDbBlockTableRecord', '2', b.nom, '340', '0']),
     ]),
     '0', 'ENDSEC',
     '0', 'SECTION', '2', 'BLOCKS',
@@ -123,11 +153,18 @@ export function r2000({ calques, entites, unites = 6 }) {
       '0', 'BLOCK', '5', poignee(), '330', proprio, '100', 'AcDbEntity', '8', '0', '100', 'AcDbBlockBegin', '2', nom, '70', '0', '10', '0.0', '20', '0.0', '30', '0.0', '3', nom, '1', '',
       '0', 'ENDBLK', '5', poignee(), '330', proprio, '100', 'AcDbEntity', '8', '0', '100', 'AcDbBlockEnd',
     ]),
+    ...lesBlocs.flatMap((b) => [
+      '0', 'BLOCK', '5', poignee(), '330', b.enreg, '100', 'AcDbEntity', '8', '0', '100', 'AcDbBlockBegin', '2', b.nom, '70', '0', '10', f(b.x ?? 0), '20', f(b.y ?? 0), '30', '0.0', '3', b.nom, '1', '',
+      ...b.corps,
+      '0', 'ENDBLK', '5', poignee(), '330', b.enreg, '100', 'AcDbEntity', '8', '0', '100', 'AcDbBlockEnd',
+    ]),
     '0', 'ENDSEC',
     '0', 'SECTION', '2', 'ENTITIES', ...corps, '0', 'ENDSEC',
     '0', 'SECTION', '2', 'OBJECTS',
     '0', 'DICTIONARY', '5', P.dictionnaire, '330', '0', '100', 'AcDbDictionary', '281', '1', '3', 'ACAD_GROUP', '350', P.groupes,
+    ...(lesImages.length ? ['3', 'ACAD_IMAGE_DICT', '350', dictImages, '3', 'ACAD_IMAGE_VARS', '350', variablesImages] : []),
     '0', 'DICTIONARY', '5', P.groupes, '330', P.dictionnaire, '100', 'AcDbDictionary', '281', '1',
+    ...objetsImages,
     '0', 'ENDSEC',
     '0', 'EOF',
   ];

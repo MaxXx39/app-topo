@@ -190,3 +190,40 @@ export async function fabriquerGeotiff(emprise, resolution, progression = () => 
   morceaux.push(enveloppe.fin);
   return new Blob(morceaux, { type: 'image/tiff' });
 }
+
+// 0.474.0 (n° 147) : la même photo en JPG (avec son fichier de position .jgw et une IMAGE liée dans le DXF, voir
+// dxf-image.js). Un JPG trop grand ne se fabrique pas sur une tablette : côté de 10 000 pixels au plus.
+export const COTE_MAX_JPG = 10000;
+
+/**
+ * Fabrique la photo de cette emprise (voir emprisePhoto) en JPG : les morceaux du service WMS posés dans une seule toile.
+ * progression(fait, total) après chaque morceau. Renvoie un Blob « image/jpeg ».
+ */
+export async function fabriquerJpeg(emprise, resolution, progression = () => {}) {
+  const { largeur, hauteur, estMin, nordMax } = emprise;
+  if (largeur > COTE_MAX_JPG || hauteur > COTE_MAX_JPG) throw new Error(`photo trop grande (${largeur} × ${hauteur} pixels) : pixel plus grand ou marge plus petite`);
+  const toile = document.createElement('canvas');
+  toile.width = largeur;
+  toile.height = hauteur;
+  const contexte = toile.getContext('2d');
+  const colonnes = Math.ceil(largeur / MORCEAU);
+  const rangees = Math.ceil(hauteur / MORCEAU);
+  let fait = 0;
+  for (let ry = 0; ry < rangees; ry++) {
+    const h = Math.min(MORCEAU, hauteur - ry * MORCEAU);
+    for (let cx = 0; cx < colonnes; cx++) {
+      const x0 = cx * MORCEAU;
+      const l = Math.min(MORCEAU, largeur - x0);
+      const eMin = estMin + x0 * resolution;
+      const nMax = nordMax - ry * MORCEAU * resolution;
+      const image = await chargerMorceau(adresseMorceau(eMin, nMax - h * resolution, eMin + l * resolution, nMax, l, h));
+      contexte.drawImage(image, x0, ry * MORCEAU, l, h);
+      image.close?.();
+      fait += 1;
+      progression(fait, colonnes * rangees);
+    }
+  }
+  const blob = await new Promise((ok) => toile.toBlob(ok, 'image/jpeg', 0.9));
+  if (!blob) throw new Error('photo impossible à écrire en JPG (mémoire ?)');
+  return blob;
+}

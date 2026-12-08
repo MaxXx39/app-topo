@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.474.0 — DXF avec la photo aérienne : un seul ZIP (DXF avec photo liée + JPG + JGW) (n° 147)
+
+- Essai : « j'exporte le DXF avec la photo ortho, je n'ai que le DXF ». Avant, la photo (GeoTIFF) se fabriquait à part, seulement après la fermeture de la fenêtre et seulement autour des **points** exportés (un plan sans points = pas de photo). Maintenant, Exporter › DXF › réglages › « Avec la photo aérienne swisstopo (ZIP : DXF + JPG + JGW) » donne **un seul fichier ZIP** autour de **tout le dessin** (marge et taille du pixel au choix) : le **DXF en R2000 avec une IMAGE liée** à la photo (AutoCAD l'affiche si le JPG reste dans le même dossier), la **photo en JPG** et son **fichier de position .jgw** (QGIS, AutoCAD Map, Mensura la placent en MN95). Les deux formes demandées (« Les deux »). Intermédiaire (comme les réglages d'export). Sans internet : message « Photo aérienne impossible (pas de connexion ?) ».
+- Plans de chantier › Feuille › DXF sans la fenêtre Exporter : si le plan montre la photo aérienne, même ZIP.
+- Code : `export/dxf-image.js` (réécriture R12 → R2000 : calques, blocs, polylignes, textes, arcs ; IMAGE, IMAGEDEF, fichier de position), `export/dxf-photo.js` (ZIP), `fabriquerJpeg` (geotiff.js), `r2000` (entete-dxf.js) sait les blocs et les images. Contrôlé avec ezdxf (outil d'essai, pas dans l'appli) : 0 erreur, blocs et sommets identiques. Tests `dxf-image.test.js`, essai `dxf-photo.ecran.js` (service swisstopo simulé).
+
 ## 0.473.0 — Plan › « Calque touché » (n° 141, maquette A1)
 
 - Menu Plan, première ligne (Intermédiaire) : bouton **« Calque touché »**. Le menu se ferme, on touche un trait d'un plan : une petite fenêtre montre le nom du calque et du plan, la **couleur du calque pour tous ses objets** (6 pastilles + « Autre… », `forcee` comme en 0.468.0), **Isoler** (orange), **Geler**, **Masquer** ; toucher un autre trait change de calque, × ferme. Réglages d'affichage seulement (le fichier DXF ne change pas). Lever, Implanter et les autres onglets du plan principal (`htmlCalqueTouche`, `actionCalqueTouche`, main.js). Pas encore dans les applis plein écran (Plans de chantier, Plateformes, Métré). Essai `calque-touche.ecran.js`.

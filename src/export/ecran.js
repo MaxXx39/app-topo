@@ -7,7 +7,6 @@ import { champsCartouche } from './cartouche.js';
 import { PALIERS } from '../plan/ecarts.js';
 import { estDansAppliAndroid, enregistrerDansAndroid } from '../android/pont.js';
 import { ouvrirFenetreExport } from './fenetre-export.js';
-import { emprisePhoto, fabriquerGeotiff, PIXELS_MAX } from './geotiff.js';
 
 // Cases du PDF : [clé, texte, cochée au départ]. « Photos » (celles des surfaces) en dernier.
 // 0.403.0 : la photo aérienne et le cadastre sont dans « Fond du plan » de la liste « Quoi ? ».
@@ -70,9 +69,9 @@ export function htmlReglagesFormats() {
       <label class="case"><input type="checkbox" data-champ="landxml-contour" checked /> Avec le contour et les lignes de rupture du levé</label>
     </div>
     <div class="options-geotiff" data-pour="dxf">
-      <label class="case"><input type="checkbox" data-champ="geotiff" /> Avec le DXF : photo aérienne swisstopo (GeoTIFF)</label>
+      <label class="case"><input type="checkbox" data-champ="geotiff" /> Avec la photo aérienne swisstopo (ZIP : DXF + JPG + JGW)</label>
       <div class="champs-export">
-        <label>Marge autour des points (m)<input type="text" inputmode="decimal" data-champ="marge-geotiff" value="30" /></label>
+        <label>Marge autour du dessin (m)<input type="text" inputmode="decimal" data-champ="marge-geotiff" value="30" /></label>
         <label>Taille du pixel
           <select data-champ="resolution-geotiff">
             <option value="0.1">10 cm</option>
@@ -98,7 +97,7 @@ export function resumerReglages(conteneur, format) {
     const couleurs = COULEURS.find(([cle]) => conteneur.querySelector(`[data-couleurs="${cle}"]`)?.checked)?.[1] ?? '';
     return [miseEnPage, cases.join(', ') || 'sans options', `couleurs : ${couleurs.toLowerCase()}`].join(' · ');
   }
-  if (format === 'dxf') return champ('geotiff')?.checked ? 'avec la photo aérienne (GeoTIFF)' : 'sans photo aérienne';
+  if (format === 'dxf') return champ('geotiff')?.checked ? 'avec la photo aérienne (ZIP)' : 'sans photo aérienne';
   if (format === 'landxml') return champ('landxml-contour')?.checked ? 'avec contour et lignes de rupture' : 'triangles seulement';
   return '';
 }
@@ -116,24 +115,12 @@ export function lireCalquesPdf(conteneur) {
   return calques;
 }
 
-/**
- * GeoTIFF de la photo aérienne swisstopo autour de ces points (marge et taille du pixel du formulaire), puis la fenêtre
- * « Exporter » (voir geotiff.js). Internet nécessaire. dire(texte) : message ; nom : nom du fichier sans extension.
- */
-export async function exporterGeotiff(conteneur, points, nom, dire) {
-  const marge = Number(String(conteneur.querySelector('[data-champ="marge-geotiff"]').value).replace(',', '.'));
-  const resolution = Number(conteneur.querySelector('[data-champ="resolution-geotiff"]').value);
-  if (!Number.isFinite(marge) || marge < 0 || marge > 500) return dire('Photo aérienne : marge illisible (entre 0 et 500 m).');
-  const emprise = emprisePhoto(points, marge, resolution);
-  if (!emprise) return dire('Photo aérienne : aucun point à exporter.');
-  if (emprise.largeur * emprise.hauteur > PIXELS_MAX) return dire(`Photo aérienne trop grande (${emprise.largeur} × ${emprise.hauteur} pixels) : choisis un pixel plus grand ou une marge plus petite.`);
-  try {
-    const blob = await fabriquerGeotiff(emprise, resolution, (fait, total) => dire(`Photo aérienne : morceau ${fait} / ${total}…`));
-    dire(`Photo aérienne prête : ${Math.round(emprise.estMax - emprise.estMin)} × ${Math.round(emprise.nordMax - emprise.nordMin)} m, GeoTIFF MN95 (source : swisstopo).`);
-    telecharger(blob, `${nom}_swissimage.tif`);
-  } catch (erreur) {
-    dire(`Photo aérienne impossible (pas de connexion ?) : ${erreur.message}`);
-  }
+/** 0.474.0 : marge et taille du pixel de la photo aérienne lues dans le formulaire : { marge, pixel } ou { erreur }. */
+export function reglagesPhoto(conteneur) {
+  const marge = Number(String(conteneur.querySelector('[data-champ="marge-geotiff"]')?.value ?? '30').replace(',', '.'));
+  const pixel = Number(conteneur.querySelector('[data-champ="resolution-geotiff"]')?.value ?? '0.25');
+  if (!Number.isFinite(marge) || marge < 0 || marge > 500) return { erreur: 'Photo aérienne : marge illisible (entre 0 et 500 m).' };
+  return { marge, pixel };
 }
 
 /** '2026-05-20' -> '20.05.2026' */

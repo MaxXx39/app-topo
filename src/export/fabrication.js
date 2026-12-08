@@ -15,7 +15,8 @@ import { octetsDxf } from './dxf-recale.js';
 import { txtPoints } from './points.js';
 import { fusionnerDxf, csvListesReunies, assemblerCsv, fusionnerPdf, empilerImages, coupesACote } from './assemblage.js';
 import { contenuDuNom } from './categories-export.js';
-import { lireCalquesPdf, dateSuisse, exporterGeotiff } from './ecran.js';
+import { lireCalquesPdf, dateSuisse, reglagesPhoto } from './ecran.js';
+import { zipDxfAvecPhoto } from './dxf-photo.js';
 import { lireMiseEnPage, texteFeuille } from './mise-en-page.js';
 import { lireCartouche } from './cartouche.js';
 import { ecrireLandXML, geometrieDeSurface } from '../topo/landxml.js';
@@ -128,13 +129,11 @@ export async function fabriquerExport({ format, selection, categories, conteneur
 
   async function fabriquerDxf() {
     const morceaux = [];
-    const tousLesPoints = [];
     // Une liste = ses propres calques (« LV-STOCK_20.05-POINTS », « …-NOMS », Levé chantier compris).
     for (const id of coches('listes')) {
       const l = sources.liste(id);
       if (!l?.points?.length) continue;
       morceaux.push({ texte: genererDxf({ points: l.points, chantier: l.chantier }), prefixe: l.titre });
-      tousLesPoints.push(...l.points);
     }
     // Surfaces, dessins et numéros de parcelles : calques TRIANGLES_<nom>, SURFACE_<nom>, CONTOURS, DESSINS, PARCELLES.
     const d = sources.donneesPlan(selection);
@@ -148,7 +147,6 @@ export async function fabriquerExport({ format, selection, categories, conteneur
         texte: genererDxf({ points: pointsContours, stocks, resultats, surfaces, equidistance: plage ? equidistanceAuto(plage.min, plage.max) : null, dessins: d.dessins, parcelles }),
         sans: ['POINTS', 'NOMS', 'ALTITUDES'], // les points sont dans les calques de leur liste (si elle est cochée)
       });
-      tousLesPoints.push(...pointsContours, ...surfaces.flatMap((s) => (s.triangles ?? []).flat()), ...d.dessins.flatMap((x) => x.points ?? []));
     }
     // Plans du projet (DXF calés, dessin DAO, bâtiments) : leurs calques gardent leur nom.
     // 0.409.0 : et les plans calés (catégorie à part, n° 57).
@@ -175,12 +173,20 @@ export async function fabriquerExport({ format, selection, categories, conteneur
     const coupesSeules = !enMN95;
     if (!morceaux.length) throw new Error(avertissement() ?? 'Rien à mettre dans le DXF : coche une liste, une surface, un dessin, une mesure, un réseau, les parcelles, un plan ou une coupe.');
     const avecPhoto = conteneur.querySelector('[data-champ="geotiff"]')?.checked;
+    const texteDxf = fusionnerDxf(morceaux);
+    // 0.474.0 (n° 147) : avec la photo aérienne, un seul fichier ZIP : DXF (photo liée) + JPG + JGW, autour de TOUT le dessin
+    // (avant : GeoTIFF à part, seulement après la fermeture de la fenêtre et seulement autour des points : souvent rien).
+    if (avecPhoto && !coupesSeules) {
+      const reglages = reglagesPhoto(conteneur);
+      if (reglages.erreur) throw new Error(reglages.erreur);
+      const zip = await zipDxfAvecPhoto(texteDxf, nom, reglages, dire);
+      return { ...zip, avertissement: avertissement() };
+    }
     return {
-      blob: new Blob([octetsDxf(fusionnerDxf(morceaux))], { type: 'application/dxf' }),
+      blob: new Blob([octetsDxf(texteDxf)], { type: 'application/dxf' }),
       nom: `${nom}.dxf`,
       resume: coupesSeules ? 'coupes dessinées à plat : distance, altitude' : `coordonnées MN95, altitudes en Z, un calque par élément${coches('coupes').length ? ' ; coupes à plat, à droite du dessin' : ''}`,
       avertissement: avertissement(),
-      quandFerme: avecPhoto ? () => exporterGeotiff(conteneur, tousLesPoints, nom, dire) : null,
     };
   }
 
