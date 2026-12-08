@@ -16633,3 +16633,12 @@ body.page-applis-ouverte .plan .lame-plan { display: none; }
   .colonne-chiffres-mesure .chiffre-mesure strong { font-size: 15px; white-space: nowrap; }
   .colonne-chiffres-mesure .bouton { width: 100%; min-height: 44px; margin: 0; padding: 4px; }
 }
+
+/* 0.466.0 (n° 139) : fenêtre Exporter, PDF avec seulement des éléments d'applis (plan de chantier…) : les réglages du PDF
+   des levés ne servent pas, une ligne dit que le PDF sort tel que préparé dans l'appli. */
+.note-applis-seules { display: none; margin: 4px 0; color: #475569; font-size: 0.9em; }
+.applis-seules .note-applis-seules:not([hidden]) { display: block; }
+.applis-seules .liste-calques-pdf,
+.applis-seules .options-export,
+.applis-seules [data-zone="feuille-prevue"],
+.applis-seules .ligne-mise-en-page { display: none !important; }

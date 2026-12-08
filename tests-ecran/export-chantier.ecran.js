@@ -21,6 +21,10 @@ test('Plans de chantier : PDF et DXF par la fenêtre Exporter commune', async ({
   const chantier = fenetre.locator('.categorie-export[data-cle="chantier"]');
   await expect(chantier.locator('[data-element-export]')).toBeChecked();
   await expect(chantier).toContainText('avec sa Présentation');
+  // 0.466.0 (n° 139) : seul le plan de chantier coché = pas de réglages du PDF des levés ni de « rien à dessiner »
+  await expect(fenetre.locator('.note-applis-seules')).toBeVisible();
+  await expect(fenetre.locator('[data-zone="feuille-prevue"]')).toBeHidden();
+  await expect(fenetre.locator('.options-export')).toBeHidden();
 
   /** Exporter puis Enregistrer : rend le fichier téléchargé (nom, octets). */
   const exporter = async () => {

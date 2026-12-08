@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.467.0 — Fenêtre Exporter : PDF d'un plan de chantier sans les réglages du PDF des levés (n° 139)
+
+- Seuls des éléments d'applis cochés (plan de chantier, qui sort avec sa Présentation) : la ligne « A4 auto · paysage · triangles… », les cases Plan / Tableaux, « PDF : rien à dessiner (coche un levé…) » et « ⚙ Mise en page » ne servent pas et sont cachés ; une ligne « PDF : tel que préparé dans son appli (Présentation) » les remplace (`marquerApplisSeules`, export/module.js, classe `.applis-seules`). Essai `export-chantier.ecran.js`.
+- Constat (n° 139, question posée) : le PDF d'un plan de chantier est encore une image (JPEG) avec les textes en vrai texte ; les autres PDF sont en traits (crayon PDF, 0.377.0).
+
 ## 0.466.0 — Export DXF d'un plan de chantier par la fenêtre Exporter : les blocs manquaient (AutoCAD refusait le fichier)
 
 - AutoCAD : « le bloc PC_GRUE_… n'était pas défini, dessin ignoré ». La fenêtre Exporter réunit les morceaux en un seul DXF (`fusionnerDxf`, export/assemblage.js) et ne gardait que les calques et les entités : la section BLOCKS (grues, base de vie, arbres, portail…) partait. Elle est maintenant gardée (`blocsDeDxf`, un même bloc écrit une seule fois, calque 0 ajouté à la table ; `ecrireDxf` accepte des blocs). Le bouton DXF de la Présentation n'était pas touché. Test `fusion-dxf-blocs.test.js`.
