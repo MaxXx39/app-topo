@@ -16569,3 +16569,67 @@ body.page-applis-ouverte .plan .lame-plan { display: none; }
   body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-accroche { flex: 1 1 0; height: auto; min-height: 34px; max-height: 60px; gap: 2px; padding: 2px; }
   body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche:has(.panneau.actif :is(.invite-selection-plan, .carte-choix-plan)) .barre-accroche .bouton-outil-accroche { flex: 0 1 40px; min-height: 30px; }
 }
+
+/* 0.465.0 (demande n° 138, maquette E2) : Mesure rapide sur Topo Tablette Windows : accroches en colonne à gauche (comme
+   Implanter), languette ‹ / › au milieu ; replié : colonne d'accroches + colonne étroite des chiffres, le plan prend la place.
+   L'accroche GNSS est bleue partout ; « point canne » sous son nom sur Windows. */
+.colonne-chiffres-mesure, .mot-gnss-canne { display: none; }
+.barre-accroche .bouton-accroche.accroche-gnss { background: #2563eb; border-color: #1d4ed8; color: #ffffff; }
+.barre-accroche .bouton-accroche.accroche-gnss.actif { background: #1e3a8a; box-shadow: 0 0 0 3px #93c5fd; }
+.barre-accroche .bouton-accroche.accroche-gnss svg { stroke: #ffffff; }
+@media (min-width: 900px) {
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page):has(.colonne-gauche .panneau.actif[data-onglet='mesure-rapide']) .colonne-gauche { padding-left: 96px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif[data-onglet='mesure-rapide'] .barre-accroche-mesure {
+    visibility: visible;
+    position: fixed;
+    z-index: 20;
+    left: 8px;
+    top: calc(var(--hauteur-entete) + 16px);
+    bottom: calc(var(--hauteur-bande, 0px) + 16px);
+    width: 96px;
+    margin: 0;
+    padding: 8px;
+    border-radius: 12px;
+    background: #0f766e;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: hidden;
+  }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif[data-onglet='mesure-rapide'] .barre-accroche-mesure .accroches { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; flex: 1 1 auto; min-height: 0; gap: 6px; background: transparent; padding: 0; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif[data-onglet='mesure-rapide'] .barre-accroche-mesure .bouton-accroche { width: 100%; min-width: 0; flex: 1 1 0; height: auto; min-height: 34px; max-height: 60px; gap: 2px; padding: 2px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif[data-onglet='mesure-rapide'] .barre-accroche-mesure .bouton-accroche.accroche-gnss { flex-grow: 1.5; max-height: 80px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif[data-onglet='mesure-rapide'] .barre-accroche-mesure .mot-accroche { display: block; text-align: center; line-height: 1.15; }
+  body.appli-windows .barre-accroche-mesure .mot-gnss-canne { display: block; font-size: 11px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif[data-onglet='mesure-rapide'] .barre-accroche-mesure .bouton-deplier-accroches { display: none; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif[data-onglet='mesure-rapide'] .barre-accroche-mesure > :not(.accroches) { flex: none; align-self: center; }
+  /* Replié. */
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page):has(.colonne-gauche .panneau.actif .ecran-mesure-rapide.replie) { --largeur-panneau: 220px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page):has(.colonne-gauche .panneau.actif .ecran-mesure-rapide.replie) .onglets { display: none; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page):has(.colonne-gauche .panneau.actif .ecran-mesure-rapide.replie) .colonne-gauche { visibility: hidden; overflow: hidden; padding-left: 0; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif .ecran-mesure-rapide.replie .languette-bandeau { visibility: visible; left: 234px; }
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif .ecran-mesure-rapide.replie .colonne-chiffres-mesure {
+    visibility: visible;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: fixed;
+    z-index: 20;
+    left: 110px;
+    top: calc(var(--hauteur-entete) + 16px);
+    bottom: calc(var(--hauteur-bande, 0px) + 16px);
+    width: 122px;
+    padding: 10px 8px;
+    box-sizing: border-box;
+    border-top: 4px solid #7c3aed;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: var(--ombre);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .colonne-chiffres-mesure .chiffre-mesure { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border-radius: 10px; background: #f3eefe; text-align: center; }
+  .colonne-chiffres-mesure .chiffre-mesure small { font-size: 11px; color: #555; }
+  .colonne-chiffres-mesure .chiffre-mesure strong { font-size: 15px; white-space: nowrap; }
+  .colonne-chiffres-mesure .bouton { width: 100%; min-height: 44px; margin: 0; padding: 4px; }
+}

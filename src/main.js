@@ -889,6 +889,7 @@ function afficherMesureRapide() {
     mesure, accroche: mesureRapideEtat.accroche, accroches: accrochesMesure(), pages: mesureRapideEtat.pages,
     centre: mesureRapideEtat.accroche === 'centrepts' ? { points: centrePts.points.length, pret: centrePtsCalcule() != null } : null, manuel: { candidat: Boolean(mesureRapideEtat.candidat), zoom: terrain.zoomLoupe ?? 4 }, fermee: mesureRapideEtat.fermee, afficherAngles: mesureRapideEtat.angles, accrochesOuvertes: Boolean(mesureRapideEtat.accrochesOuvertes),
     enregistrees: projet.mesuresRapides ?? [], ouverteId: mesureRapideEtat.ouverteId ?? null, enCoursId: mesureRapideEtat.enCoursId ?? null,
+    repliable: estDansAppliWindows(), replie: Boolean(mesureRapideEtat.replie), // 0.465.0 (n° 138)
   });
   envoyerImplantationAuPlan();
   plan.rafraichirImplantation();
@@ -1820,6 +1821,11 @@ document.querySelector('#mesure-rapide').addEventListener('click', (evenement) =
   if (action === 'basculer-accroches-mesure') {
     mesureRapideEtat.accrochesOuvertes = !mesureRapideEtat.accrochesOuvertes;
     afficherMesureRapide();
+  } else if (action === 'basculer-repli-mesure') {
+    // 0.465.0 (n° 138) : bandeau replié / déplié (Topo Tablette Windows) ; le plan reprend la place.
+    mesureRapideEtat.replie = !mesureRapideEtat.replie;
+    afficherMesureRapide();
+    window.dispatchEvent(new Event('resize'));
   } else if (action === 'ajouter-centre-mesure') {
     const centre = centrePtsCalcule();
     if (centre) {

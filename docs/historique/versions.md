@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.465.0 — Mesure rapide sur Topo Tablette Windows : accroches à gauche, bandeau repliable (n° 138, maquette E2)
+
+- Accroches en colonne à gauche sur toute la hauteur (comme Implanter), sans défilement ; l'accroche GNSS est bleue (partout) avec « point canne » sous son nom (Windows).
+- Languette ‹ / › au milieu : replié, il reste la colonne d'accroches et une colonne étroite des chiffres (`chiffresReplies` dans mesure-rapide/ecran.js : surface et périmètre 2D ou longueur 2D, dernier côté, Δh, nombre de points ; 1 ou 2 points : leurs valeurs), plus « + Ajouter » / « ✓ Centre » pour Manuel et Centre pts ; le plan prend la place. Mode : comme Mesure rapide (Intermédiaire). Tests `mesure-rapide-replie.test.js`, `mesure-repli-windows.ecran.js`.
+
 ## 0.464.0 — Topo Tablette Windows : Réglages pleine largeur quand le bandeau est replié
 
 - Bandeau d'Implanter replié (ou colonne d'accroches du choix du point / de la ligne), puis menu › Réglages : Réglages s'ouvrait écrasé dans la colonne étroite (136 px). Les règles du repli ne s'appliquent plus pendant que Réglages est ouvert (`body.reglages-en-page`, style.css) ; au retour dans Implanter, le bandeau est toujours replié. Vérifié aussi : menu, menu rangé, Liste de points. Essai `bandeau-replie-windows.ecran.js`.

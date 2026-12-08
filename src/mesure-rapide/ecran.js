@@ -72,10 +72,30 @@ function blocEnregistrees(enregistrees, ouverteId, enCoursId) {
     }).join('')}</div>`;
 }
 
-export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = { candidat: false, zoom: 4 }, centre = null, accrochesOuvertes = false, fermee = true, afficherAngles = true, enregistrees = [], ouverteId = null, enCoursId = null }) {
+/**
+ * 0.465.0 (n° 138, maquette E2) : chiffres de la colonne étroite quand le bandeau est replié (Topo Tablette Windows) :
+ * [[libellé court, valeur]]. 1 point : Est, Nord, H ; 2 points : longueur 2D, Δh, pente ; 3 points et plus : surface et
+ * périmètre 2D (figure fermée) ou longueur 2D, puis le dernier côté et son Δh, et le nombre de points.
+ */
+export function chiffresReplies(mesure) {
+  const { points, cotes, ferme } = mesure;
+  const n = points.length;
+  if (n === 0) return [['Points', '0']];
+  if (n === 1) return [['Est', nombre(points[0].est)], ['Nord', nombre(points[0].nord)], ['H', nombre(points[0].altitude)]];
+  if (n === 2) return [['L 2D', `${nombre(cotes[0]?.longueur2d)} m`], ['Δh', nombre(cotes[0]?.deltaH)], ['Pente', pente(cotes[0]?.pente)]];
+  // Dernier côté posé : celui qui finit au dernier point (pas la fermeture vers le 1er point).
+  const dernier = cotes[n - 2] ?? cotes.at(-1);
+  return [
+    ...(ferme ? [['Surface 2D', `${nombre(ferme.surface2d)} m²`], ['Périm. 2D', `${nombre(ferme.perimetre2d)} m`]] : [['Long. 2D', `${nombre(mesure.longueur2d)} m`]]),
+    ['Dernier côté', `${nombre(dernier?.longueur2d)} m`], ['Δh', nombre(dernier?.deltaH)], ['Points', String(n)],
+  ];
+}
+
+export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = { candidat: false, zoom: 4 }, centre = null, accrochesOuvertes = false, fermee = true, afficherAngles = true, enregistrees = [], ouverteId = null, enCoursId = null, repliable = false, replie = false }) {
   const n = mesure.points.length;
-  const boutons = accroches.map(([cle, mot, nom, dessin]) => `<button type="button" class="bouton-accroche ${accroche === cle ? 'actif' : ''}" data-action="accroche-mesure" data-valeur="${cle}" title="${nom}" aria-label="${nom}" aria-pressed="${accroche === cle}">
-      <svg viewBox="0 0 24 24" aria-hidden="true">${dessin}</svg><span class="mot-accroche">${mot}</span></button>`).join('');
+  // 0.465.0 (n° 138) : l'accroche GNSS a sa couleur (bleu) et, sur Topo Tablette Windows, « point canne » sous son nom.
+  const boutons = accroches.map(([cle, mot, nom, dessin]) => `<button type="button" class="bouton-accroche ${cle === 'gnss' ? 'accroche-gnss' : ''} ${accroche === cle ? 'actif' : ''}" data-action="accroche-mesure" data-valeur="${cle}" title="${nom}" aria-label="${nom}" aria-pressed="${accroche === cle}">
+      <svg viewBox="0 0 24 24" aria-hidden="true">${dessin}</svg><span class="mot-accroche">${mot}${cle === 'gnss' ? '<span class="mot-gnss-canne"> point canne</span>' : ''}</span></button>`).join('');
   const resume = n > 0
     ? `<div class="resume-mesure-rapide">${lignesResume(mesure).map(([libelle, valeur]) => `<div><span>${echapper(libelle)}</span><strong>${echapper(valeur)}</strong></div>`).join('')}</div>`
     : `<p class="invite-mesure-rapide"><strong>${accroche === 'gnss' ? 'Touche « ＋ Point » en bas' : 'Touche un point sur le plan'}</strong></p>`;
@@ -85,7 +105,16 @@ export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = 
     mesure.points.map((p, i) => [String(i + 1), p.nom || '—', nombre(p.est), nombre(p.nord), nombre(p.altitude), ...(avecAngles ? [degres(mesure.angles?.[i])] : [])]), pages.points);
   const cotes = tableauPagine('cotes', `Côtés (${mesure.cotes.length})`, ['Côté', 'L 2D', 'L 3D', 'Δh', 'Pente'],
     mesure.cotes.map((c) => [`${c.de} → ${c.a}${c.arc ? " (arc)" : ""}`, nombre(c.longueur2d), nombre(c.longueur3d), nombre(c.deltaH), pente(c.pente)]), pages.cotes);
-  return `<div class="ecran-mesure-rapide">
+  // 0.465.0 (n° 138) : Topo Tablette Windows : languette ‹ / › ; replié, une colonne étroite avec les chiffres principaux
+  // (et le bouton qui ajoute le point de l'accroche Manuel ou Centre pts).
+  const languette = repliable ? `<button type="button" class="languette-bandeau languette-mesure" data-action="basculer-repli-mesure" aria-expanded="${!replie}" title="${replie ? 'Déplier le bandeau' : 'Replier le bandeau : plan plus grand'}" aria-label="${replie ? 'Déplier le bandeau' : 'Replier le bandeau'}">${replie ? '›' : '‹'}</button>` : '';
+  const colonne = repliable && replie ? `<div class="colonne-chiffres-mesure">
+      ${chiffresReplies(mesure).map(([libelle, valeur]) => `<div class="chiffre-mesure"><small>${echapper(libelle)}</small><strong>${echapper(valeur)}</strong></div>`).join('')}
+      ${accroche === 'manuel' ? `<button type="button" class="bouton ajouter-manuel-mesure" data-action="ajouter-manuel-mesure" ${manuel.candidat ? '' : 'disabled'}>+ Ajouter</button>` : ''}
+      ${centre ? `<button type="button" class="bouton ajouter-centre-mesure" data-action="ajouter-centre-mesure" ${centre.pret ? '' : 'disabled'}>✓ Centre</button>` : ''}
+    </div>` : '';
+  return `<div class="ecran-mesure-rapide ${repliable && replie ? 'replie' : ''}">
+      ${languette}${colonne}
       <div class="barre-accroche barre-accroche-mesure ${accrochesOuvertes ? 'ouverte' : ''}">
         <div class="accroches" role="group" aria-label="Accroche : ce que l'on prend">${boutons}
           <button type="button" class="bouton-deplier-accroches" data-action="basculer-accroches-mesure" title="${accrochesOuvertes ? 'Cacher' : 'Voir'} les noms" aria-label="${accrochesOuvertes ? 'Cacher' : 'Voir'} les noms des accroches" aria-expanded="${accrochesOuvertes}">
