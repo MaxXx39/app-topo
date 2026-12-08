@@ -149,6 +149,8 @@ export function creerEcranLeve(conteneur, actions) {
   let bandeCouloir = 0; // échelle du couloir de la ligne (n° dans BANDES_COULOIR)
   let capBoussole = null; // dernier cap de la boussole de la tablette (°), ou null
   let reglagesGuidageOuverts = false; // roue ⚙ de l'écran de guidage
+  // 0.459.0 (n° 134) : Topo Tablette Windows, Implanter › Ligne : bandeau de gauche replié en colonne étroite (plan plus grand).
+  let bandeauReplie = false;
   let reglagesCoupesOuverts = false; // roue ⚙ des coupes d'Implanter › Surface (0.144.0)
   const elementsOuverts = new Set(); // lignes du levé dépliées en bas de Lever ('contour', 'ligne-2', 'isoles')
   let accrochesChoisies = false; // flèche de la barre d'accroche : les noms sous les dessins
@@ -259,6 +261,12 @@ export function creerEcranLeve(conteneur, actions) {
     if (action === 'basculerReglagesCoupes') {
       reglagesCoupesOuverts = !reglagesCoupesOuverts;
       dessiner();
+      return;
+    }
+    if (action === 'basculerBandeauReplie') {
+      bandeauReplie = !bandeauReplie;
+      dessiner();
+      window.dispatchEvent(new Event('resize'));
       return;
     }
     if (action === 'basculerReglagesGuidage') {
@@ -877,6 +885,8 @@ export function creerEcranLeve(conteneur, actions) {
     const degres = g.virage != null ? Math.round(Math.abs(g.virage)) : null;
     const virage = degres == null || degres <= 5 ? ''
       : `<span class="virage-couloir" title="Tourne-toi de ${degres}° vers la ${g.virage > 0 ? 'droite' : 'gauche'}">${iconeVirage(g.virage > 0 ? 'droite' : 'gauche')}<strong>${degres}°</strong></span>`;
+    const zoneReplie = conteneur.querySelector('[data-vivant="hauteur-replie"]');
+    if (zoneReplie) zoneReplie.innerHTML = hauteur;
     zone.className = 'guidage-direct ligne-nette';
     zone.innerHTML = `
       <div class="colonne-ecarts">
@@ -971,7 +981,9 @@ export function creerEcranLeve(conteneur, actions) {
           <div class="guidage-direct attente" data-vivant="guidage"></div>
           ${reglages.guidage === 'nseo' ? boussole() : ''}
         </div>`;
-    return `<div class="vue-guidage">
+    const repliable = ligne && !talus && estDansAppliWindows();
+    return `<div class="vue-guidage ${repliable && bandeauReplie ? 'replie' : ''}">
+      ${repliable ? colonneRepliee() : ''}
       ${autocontrole ? '' : bandeauImplantation()}
       <div class="entete-guidage">
         <button type="button" class="bouton-retour" data-action="${ligne ? 'changerLigne' : autocontrole ? 'arreterControle' : 'arreterImplantation'}" title="Choisir ${ligne ? 'une autre ligne' : 'un autre point'}" aria-label="Choisir ${ligne ? 'une autre ligne' : 'un autre point'}">
@@ -993,6 +1005,31 @@ export function creerEcranLeve(conteneur, actions) {
       ${ligne && imp.ligne && !talus ? `${!imp.ligne.reseauId && aAcces('intermediaire') && donnees.nbReseaux > 0 ? `<div class="ligne-choix"><button type="button" class="puce-choix ${donnees.controle.cana ? 'actif' : ''}" data-action="basculerCana" role="switch" aria-checked="${Boolean(donnees.controle.cana)}" title="Montrer les réseaux qui croisent la ligne dans le profil en long">${donnees.controle.cana ? '☑' : '☐'} Cana</button></div>` : ''}<div class="profil-reseau" data-vivant="profil-reseau"></div>` : ''}
       <p class="raison-leve" data-vivant="raison" hidden></p>
     </div>`;
+  }
+
+  /**
+   * 0.459.0 (n° 134, maquettes C0 / C1 du 08.12) : Topo Tablette Windows, Implanter › Ligne : languette ‹ / › au milieu du bord
+   * du bandeau pour le replier ou le déplier ; replié, une colonne étroite garde Retour, Inverser, Toute / Segment, le segment
+   * (◀ n / N ▶) et Monter / Descendre (gauche / droite est déjà sur le plan). Le reste est caché par style.css.
+   */
+  function colonneRepliee() {
+    const l = donnees.implanter.ligne;
+    const languette = `<button type="button" class="languette-bandeau" data-action="basculerBandeauReplie" aria-expanded="${!bandeauReplie}" title="${bandeauReplie ? 'Déplier le bandeau' : 'Replier le bandeau : plan plus grand'}" aria-label="${bandeauReplie ? 'Déplier le bandeau' : 'Replier le bandeau'}">${bandeauReplie ? '›' : '‹'}</button>`;
+    if (!bandeauReplie || !l) return languette;
+    const segments = l.nbSegments > 1
+      ? `<div class="replie-segments">
+          ${boutonsChoix('choisirSegment', [['tout', 'Toute'], ['segment', 'Seg.']], l.segment == null ? 'tout' : 'segment')}
+          ${l.segment == null ? '' : `<button type="button" class="bouton-secondaire" data-action="choisirSegment" data-valeur="precedent" ${l.segment === 0 ? 'disabled' : ''} aria-label="Segment précédent">◀</button>
+          <span class="numero-segment"><strong>${l.segment + 1}</strong> / ${l.nbSegments}</span>
+          <button type="button" class="bouton-secondaire" data-action="choisirSegment" data-valeur="suivant" ${l.segment === l.nbSegments - 1 ? 'disabled' : ''} aria-label="Segment suivant">▶</button>`}
+        </div>`
+      : '';
+    return `${languette}<div class="colonne-repliee entete-guidage">
+        <button type="button" class="bouton-retour" data-action="changerLigne" title="Choisir une autre ligne" aria-label="Choisir une autre ligne"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg></button>
+        <button type="button" class="bouton-retour bouton-inverser-ligne" data-action="inverserLigne" title="Inverser le sens : le début devient la fin" aria-label="Inverser le sens de la ligne">${iconeDrapeau('debut')}<span class="fleches-inverser">⇄</span>${iconeDrapeau('fin')}</button>
+        ${segments}
+        <div class="replie-hauteur ligne-nette" data-vivant="hauteur-replie"></div>
+      </div>`;
   }
 
   /**

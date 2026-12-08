@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.459.0 — Topo Tablette Windows : menu rangé, bandeau d'Implanter › Ligne repliable (n° 134)
+
+- Page Applications (Topo Tablette Windows) : languette ‹ au milieu du bord du menu pour le ranger ; le plan prend tout l'écran et le bouton « ☰ Menu » (même forme que celui des applis, fond = couleur du bandeau des PDF du fichier entreprise, vert foncé sans fichier) le rouvre. Le menu se rouvre toujours déplié (`navigation/bande.js`, classe `menu-range`).
+- Implanter › Ligne, pendant le guidage : languette ‹ / › au milieu du bord du bandeau ; replié, colonne étroite de 104 px (`colonneRepliee`, leve/ecran.js) : ← autre ligne, ⇄ inverser, Toute / Seg., ◀ n / N ▶, Monter / Descendre (gauche / droite reste sur le plan). Maquettes C0 / C1 du 08.12. Essai `bandeau-replie-windows.ecran.js`.
+
 ## 0.458.0 — Plan pâli d'Implanter normal sur la page Applications (n° 132, suite)
 
 - Dans Lever / Implanter, le plan est pâli autour du travail (DXF, points, levés à 50 % sauf ce qu'on implante, 0.118.1) ; ce pâli restait en revenant sur la page Applications (plan à droite sur tablette Windows et PC). Il disparaît maintenant sur la page Applications et revient dans Lever / Implanter (CSS `body.page-applis-ouverte`). Essai `plan-pali-menu.ecran.js`.
