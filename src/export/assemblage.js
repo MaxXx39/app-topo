@@ -26,16 +26,48 @@ export function calquesDeDxf(texte) {
 }
 
 /**
+ * Blocs d'un texte DXF R12 (section BLOCKS) : Map nom → lignes de « 0 BLOCK » à « 0 ENDBLK » compris (0.466.0).
+ * Sans eux, les INSERT (grues, symboles des plans de chantier) renvoient à un bloc inconnu et AutoCAD refuse le fichier.
+ * Les blocs spéciaux (« *MODEL_SPACE »…) et les fichiers plus récents que R12 sont laissés de côté.
+ */
+export function blocsDeDxf(texte) {
+  const blocs = new Map();
+  const lignes = texte.split(/\r?\n/).map((l) => l.trim());
+  const version = lignes[lignes.indexOf('$ACADVER') + 2];
+  if (version && version !== 'AC1009') return blocs;
+  const debut = lignes.indexOf('BLOCKS');
+  if (debut < 1 || lignes[debut - 1] !== '2') return blocs;
+  let bloc = null;
+  for (let i = debut + 1; i < lignes.length - 1; i += 2) {
+    const [code, valeur] = [lignes[i], lignes[i + 1]];
+    if (code === '0' && valeur === 'ENDSEC') break;
+    if (code === '0' && valeur === 'BLOCK') bloc = { nom: null, paires: [] };
+    if (!bloc) continue;
+    if (code === '2' && bloc.nom === null) bloc.nom = valeur;
+    bloc.paires.push(code, valeur);
+    if (code === '0' && valeur === 'ENDBLK') {
+      // le calque de « ENDBLK » (code 8) suit
+      if (lignes[i + 2] === '8') bloc.paires.push('8', lignes[i + 3]);
+      if (bloc.nom && !bloc.nom.startsWith('*')) blocs.set(bloc.nom, bloc.paires);
+      bloc = null;
+    }
+  }
+  return blocs;
+}
+
+/**
  * Un seul DXF R12 à partir de morceaux [{ texte, prefixe (facultatif), sans (calques à laisser de côté) }].
  * Avec un préfixe, chaque calque du morceau devient « PREFIXE-CALQUE » (noms R12 de 31 caractères au plus, jamais deux
  * fois le même). Les entités suivent leur calque. Renvoie le texte du DXF.
  */
 export function fusionnerDxf(morceaux) {
-  const calques = new Map();
+  let calques = new Map();
   const entites = [];
   const pris = new Set();
+  const blocs = new Map(); // 0.466.0 : nom → lignes (un même nom n'est écrit qu'une fois)
   for (const { texte, prefixe = '', sans = [] } of morceaux) {
     if (!texte) continue;
+    for (const [nom, paires] of blocsDeDxf(texte)) if (!blocs.has(nom)) blocs.set(nom, paires);
     const propres = calquesDeDxf(texte).filter((c) => !sans.includes(c.nom));
     // Noms nouveaux, sans doublon avec ceux des morceaux d'avant.
     const voulus = propres.map((c) => (prefixe ? `${prefixe}-${c.nom}` : c.nom));
@@ -70,7 +102,9 @@ export function fusionnerDxf(morceaux) {
     }
     finir();
   }
-  return ecrireDxf(calques, entites);
+  // Les entités des blocs sont sur le calque 0 : il doit être dans la table.
+  if (blocs.size && !calques.has('0')) calques = new Map([['0', 7], ...calques]);
+  return ecrireDxf(calques, entites, [...blocs.values()]);
 }
 
 /** Un champ CSV (point-virgule, comme les autres exports). */
