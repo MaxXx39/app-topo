@@ -4586,7 +4586,8 @@ function envoyerImplantationAuPlan() {
   const guidageLigne = !menu && ongletContexte === 'terrain' && enImplantationDeLigne() && !enTalus() && Boolean(implanter.ligne) && !implanter.ligneAValider;
   // 0.137.0 : point ou ligne choisi mais pas encore « Implanter » : le plan reste où il est (pas de retour du suivi).
   // Annotation en mode Manuel (0.178.2) : le plan ne suit pas la position (on place la loupe où on veut).
-  plan.suspendreSuivi((annotationActive() && annotationEtat.mode === 'loupe') || (ongletContexte === 'terrain' && ((enImplantationDePoint() && Boolean(implanter.choix) && !implanter.cible) || (enImplantationDeLigne() && Boolean(implanter.ligne) && implanter.ligneAValider))));
+  // 0.472.0 (n° 146) : pendant tout le choix (rien de choisi ou pas encore « Implanter »), le plan ne suit jamais la canne.
+  plan.suspendreSuivi((annotationActive() && annotationEtat.mode === 'loupe') || (ongletContexte === 'terrain' && !enAutocontrole() && ((enImplantationDePoint() && !implanter.cible) || (enImplantationDeLigne() && (!implanter.ligne || implanter.ligneAValider)))));
   if (!guidageLigne && !menu) implanter.voirLigne = false;
   plan.voirLigne({ visible: guidageLigne, sommets: guidageLigne && implanter.voirLigne ? implanter.ligne.sommets : null });
   plan.afficherImplantation(accrocheActive || avecPilote || choixCotes || aImplanter.length > 0 || implantes.length > 0 || lignesAutres.length > 0 || chantiers.length > 0 || pointsControle.length > 0 || cibleControle || dessins.length > 0 || talusSurfaces.length > 0
@@ -4949,12 +4950,40 @@ function cadrerSurImplantation() {
     echelleImplantation = plan.echelleActuelle();
     return;
   }
-  let coins = implanter.ligne && ['ligne', 'talus'].includes(terrain.implantation) ? [...implanter.ligne.sommets] : implanter.cible ? [implanter.cible] : [];
-  if (enAutocontrole()) coins = autocontrole.cible ? [autocontrole.cible] : [];
   const position = etatRecepteur?.connecte && etatRecepteur.recu ? etatRecepteur.position : null;
+  // 0.472.0 (n° 144) : Implanter › Ligne garde le zoom et centre sur la canne (plus de dézoom sur toute la ligne).
+  // Sans canne (ou canne à plus de 300 m), le plan garde le zoom et va au point de la ligne le plus proche du centre.
+  const ligneChoisie = !enAutocontrole() && implanter.ligne && ['ligne', 'talus'].includes(terrain.implantation);
+  const echelle = plan.echelleActuelle();
+  if (ligneChoisie && echelle) {
+    const sommets = implanter.ligne.sommets;
+    const proche = position && sommets.some((p) => Math.hypot(position.est - p.est, position.nord - p.nord) < 300);
+    plan.centrerAvecEchelle(proche ? position : pointDeLaLigneLePlusProche(sommets, plan.centreActuel() ?? sommets[0]), echelle);
+    return;
+  }
+  let coins = ligneChoisie ? [...implanter.ligne.sommets] : implanter.cible ? [implanter.cible] : [];
+  if (enAutocontrole()) coins = autocontrole.cible ? [autocontrole.cible] : [];
   // La canne aussi, si elle est assez près (sinon le point serait tout petit à l'écran).
   if (position && coins.length > 0 && Math.hypot(position.est - coins[0].est, position.nord - coins[0].nord) < 300) coins.push(position);
   plan.cadrerSur(coins, 10);
+}
+
+/** Point de la ligne (sommets { est, nord }) le plus proche de ce point { est, nord }. */
+function pointDeLaLigneLePlusProche(sommets, point) {
+  let meilleur = sommets[0];
+  let dMin = Infinity;
+  for (let i = 0; i < sommets.length - 1; i += 1) {
+    const a = sommets[i];
+    const b = sommets[i + 1];
+    const dx = b.est - a.est;
+    const dy = b.nord - a.nord;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((point.est - a.est) * dx + (point.nord - a.nord) * dy) / l2)) : 0;
+    const p = { est: a.est + t * dx, nord: a.nord + t * dy };
+    const d = Math.hypot(p.est - point.est, p.nord - point.nord);
+    if (d < dMin) { dMin = d; meilleur = p; }
+  }
+  return meilleur;
 }
 
 /**

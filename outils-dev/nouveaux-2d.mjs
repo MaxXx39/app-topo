@@ -44,7 +44,9 @@ for (const m of MODELES_REALISTES) {
   if (i < 0) { console.log(`pas dans la bibliothèque : ${m.cle}`); continue; }
   const s = base.symboles[i];
   const engin = ['Engins', 'Véhicules'].includes(s.categorie); // les bennes gardent leur orange (comme sur les planches)
-  const objet = m.creer(engin ? { couleur: JAUNE } : {});
+  // 0.472.0 (n° 148) : les toupies restent blanches à bande bleue (décision du 01.12), jamais en jaune de l'entreprise.
+  const couleurPropre = /toupie/i.test(s.nom);
+  const objet = m.creer(engin && !couleurPropre ? { couleur: JAUNE } : {});
   let aTourelle = false, centre = null;
   objet.updateMatrixWorld(true);
   objet.traverse((o) => { if (o.userData?.tourelle) { aTourelle = true; const v = o.getWorldPosition(o.position.clone()); centre = [Math.round(v.x * 1000) / 1000, Math.round(-v.z * 1000) / 1000]; } });

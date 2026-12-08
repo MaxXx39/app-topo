@@ -149,8 +149,8 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
  */
 // Retour automatique du suivi (0.126.0) : 5 s sans toucher le plan. 0.208.0 : on ne revient plus parce
 // qu'on a marché de 2 m (on cherche un point à pied, le plan ne doit pas repartir sous le doigt) ;
-// chaque geste sur le plan (poser, bouger, relâcher, molette) remet le délai de 5 s à zéro.
-const DELAI_RETOUR_SUIVI = 5000;
+// chaque geste sur le plan (poser, bouger, relâcher, molette) remet le délai à zéro. 0.472.0 (n° 146) : 15 s.
+const DELAI_RETOUR_SUIVI = 15000;
 
 export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandSurvolCoupe, quandToucherCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire, quandMessage, quandSurvol, lirePoignees } = {}) {
   // Réglage d'une liste : son choix, sinon celui de départ (en dessous d'Expert, les réglages d'Expert gardent leur valeur de départ).
@@ -3397,6 +3397,10 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       plansChantierDessin = dessin;
       remplirMenuPlans();
       if (vue) dessinerPlansChantier(); // 0.377.0 : pas de vue encore (plan pas affiché) = rien à dessiner (erreur avant)
+    },
+    /** 0.472.0 : point { est, nord } au centre du plan, ou null sans vue. */
+    centreActuel() {
+      return vue ? { est: vue.estCentre, nord: vue.nordCentre } : null;
     },
     /** 0.374.0 : zoom actuel du plan (pixels par mètre), ou null sans vue. */
     echelleActuelle() {

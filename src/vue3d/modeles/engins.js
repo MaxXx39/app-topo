@@ -317,8 +317,9 @@ function camionBenne({ plein = true, contenu = '#8d8173' } = {}) {
 function camionToupie() {
   const g = new THREE.Group(), L = 8.49;
   const avant = chassisCamion(g, L);
-  cabineCamion(g, '#f1f2f0', avant); // toupies blanches, bande de la couleur de l'entreprise (Perrin : bleu, demande du 01.12)
-  const TOUPIE = couleursEntreprise().toupie;
+  cabineCamion(g, '#f1f2f0', avant); // toupies blanches à bande bleue (décision du 01.12)
+  // 0.472.0 (n° 148) : bande toujours bleue, comme le modèle réaliste (plus la couleur du fichier entreprise).
+  const TOUPIE = '#3a62b0';
   const BL = peinture('#f3f4f2', { rugosite: 0.25, vernis: 0.7, metal: 0.2 }), BLEU = peinture(TOUPIE, { rugosite: 0.3, vernis: 0.6 });
   // tambour : profil tourné (lathe) incliné vers l'arrière, bandes et galets
   const pts = [[0.25, -2.4], [0.72, -2.25], [1.12, -1.4], [1.18, -0.6], [1.15, 0.3], [0.9, 1.4], [0.55, 2.1], [0.4, 2.25]].map(([r, y]) => new THREE.Vector2(r, y));

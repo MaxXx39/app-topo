@@ -13,16 +13,18 @@ import { nettoyerEntreprise } from './entreprise.js';
 // Liste de départ réorganisée le 17.11 (TER., CANA, TS, AMEX, BAT, SITU, PIC, PERRIN1, PERRIN2, GEOOFF, GEOPERRIN, OLD, Autre), une couleur différente chacune.
 // 0.257.0 : + PIC (plan d'installation de chantier). Les levés et les annotations n'ont PAS de dossier de base (0.260.0) : ils restent dans leurs catégories.
 // 0.406.0 (demande n° 42) : sans les dossiers propres à Perrin (PERRIN1, PERRIN2, GEOPERRIN), qui viennent du fichier entreprise.
-export const SOUS_DOSSIERS_DEPART = ['TER.', 'CANA', 'TS', 'AMEX', 'BAT', 'SITU', 'PIC', 'GEOOFF', 'OLD', 'BORDURE', 'Autre'];
+// 0.472.0 (demande n° 145) : + EXISTANT, juste avant OLD.
+export const SOUS_DOSSIERS_DEPART = ['TER.', 'CANA', 'TS', 'AMEX', 'BAT', 'SITU', 'PIC', 'GEOOFF', 'EXISTANT', 'OLD', 'BORDURE', 'Autre'];
 /** Liste de départ d'avant le fichier entreprise (mise dans le fichier Perrin : outils-dev/fichier-entreprise-perrin.mjs). */
-export const SOUS_DOSSIERS_PERRIN = ['TER.', 'CANA', 'TS', 'AMEX', 'BAT', 'SITU', 'PIC', 'PERRIN1', 'PERRIN2', 'GEOOFF', 'GEOPERRIN', 'OLD', 'BORDURE', 'Autre'];
+export const SOUS_DOSSIERS_PERRIN = ['TER.', 'CANA', 'TS', 'AMEX', 'BAT', 'SITU', 'PIC', 'PERRIN1', 'PERRIN2', 'GEOOFF', 'GEOPERRIN', 'EXISTANT', 'OLD', 'BORDURE', 'Autre'];
 /** Dossier « Autre » (0.261.0) : toujours le dernier de la liste (remplace la puce « Sans dossier »). */
 export const DOSSIER_AUTRE = 'Autre';
 // 15 couleurs distinctes (0.271.0 : choix de l'utilisateur pour les 13 premiers), dans l'ordre de la liste (les dossiers ajoutés ensuite reprennent la 1re, etc.).
 const COULEURS = ['#a0480d', '#5347f5', '#eb9c2d', '#03ab24', '#ff5900', '#84cc16', '#0ea5e9', '#ffcf24', '#fee567', '#ec3636', '#0a008f', '#dedede', '#666666', '#0369a1', '#65a30d'];
 
 /** Couleurs qui ne dépendent pas de la place dans la liste (BORDURE : marron foncé, demande du 26.11 ; Autre garde son gris). */
-const COULEURS_FIXES = { BORDURE: '#5c3a1e', Autre: '#666666' };
+// 0.472.0 : EXISTANT a sa couleur à lui (vert-bleu foncé) et ne décale pas les couleurs des autres dossiers.
+const COULEURS_FIXES = { BORDURE: '#5c3a1e', Autre: '#666666', EXISTANT: '#0f766e' };
 
 /** Anciens types de plans (avant les dossiers) → nom du dossier de départ qui les remplace (comparaison sans tenir compte des majuscules). */
 const ANCIENS_NOMS = { ter: 'TER.', 'bât': 'BAT', 'bat': 'BAT', 'bât radier': 'BAT-Rad.', 'bât/ss': 'BAT-SS', 'bât/rez': 'BAT-REZ' };
@@ -63,6 +65,15 @@ export function lireSousDossiers(projet = null, listes = lireListesPartagees()) 
   // 0.406.0 : sans liste partagée, ceux de départ du fichier entreprise (Perrin : avec PERRIN1, PERRIN2, GEOPERRIN), sinon les neutres.
   const depart = nettoyerSousDossiers(nettoyerEntreprise(listes?.entreprise).sousDossiers);
   const noms = propres.length > 0 ? propres : depart.length > 0 ? depart : [...SOUS_DOSSIERS_DEPART];
+  // 0.472.0 : un dossier « Existant » déjà utilisé dans le projet (autre écriture) garde son écriture : ses éléments restent dedans.
+  const existantDuProjet = [...nettoyerSousDossiers(projet?.sousDossiersPropres ?? []), ...sousDossiersUtilises(projet)].find((n) => n.toLowerCase() === 'existant');
+  if (existantDuProjet) noms.forEach((n, i) => { if (n.toLowerCase() === 'existant') noms[i] = existantDuProjet; });
+  // 0.472.0 (n° 145) : EXISTANT toujours proposé, juste avant OLD (sinon avant BORDURE, sinon à la fin).
+  if (!noms.some((n) => n.toLowerCase() === 'existant')) {
+    const old = noms.findIndex((n) => n.toLowerCase() === 'old');
+    const bordure = noms.findIndex((n) => n.toLowerCase() === 'bordure');
+    noms.splice(old >= 0 ? old : bordure >= 0 ? bordure : noms.length, 0, existantDuProjet ?? 'EXISTANT');
+  }
   // 0.272.1 : dossiers créés dans CE projet (jamais envoyés aux autres projets) ; puis ceux déjà utilisés par des éléments.
   for (const nom of [...nettoyerSousDossiers(projet?.sousDossiersPropres ?? []), ...sousDossiersUtilises(projet)]) if (!noms.some((n) => n.toLowerCase() === nom.toLowerCase())) noms.push(nom);
   // 0.420.0 (demande n° 96) : avec un fichier entreprise, ses dossiers « NOM1 », « NOM2 », « GEONOM » (1er mot du nom) sont
@@ -79,7 +90,10 @@ export function lireSousDossiers(projet = null, listes = lireListesPartagees()) 
   noms.splice(0, noms.length, ...sansAutre, DOSSIER_AUTRE);
   // 0.272.3 : couleur choisie pour un dossier réservé à ce projet (projet.couleursDossiers), sinon celle de la palette.
   const choisies = projet?.couleursDossiers ?? {};
-  return noms.map((nom, i) => ({ nom, couleur: choisies[nom] ?? COULEURS_FIXES[nom] ?? COULEURS[i % COULEURS.length] }));
+  // La place dans la palette ne compte pas EXISTANT (ajouté le 08.12) : les autres dossiers gardent leur couleur.
+  const estExistant = (n) => n.toLowerCase() === 'existant';
+  const place = (i) => noms.slice(0, i).filter((n) => !estExistant(n)).length;
+  return noms.map((nom, i) => ({ nom, couleur: choisies[nom] ?? COULEURS_FIXES[estExistant(nom) ? 'EXISTANT' : nom] ?? COULEURS[place(i) % COULEURS.length] }));
 }
 
 /** Couleurs proposées pour un dossier réservé au projet (les 13 de départ + 2 de rechange). */

@@ -31,13 +31,13 @@ const projet = () => ({
 describe('liste des sous-dossiers', () => {
   it('départ : les 12 dossiers du 16.11 + PIC + Autre (en bas), chacun avec une couleur différente', () => {
     const liste = lireSousDossiers(null, {});
-    expect(liste.map((d) => d.nom)).toEqual(['TER.', 'CANA', 'TS', 'AMEX', 'BAT', 'SITU', 'PIC', 'GEOOFF', 'OLD', 'BORDURE', 'Autre']);
+    expect(liste.map((d) => d.nom)).toEqual(['TER.', 'CANA', 'TS', 'AMEX', 'BAT', 'SITU', 'PIC', 'GEOOFF', 'EXISTANT', 'OLD', 'BORDURE', 'Autre']);
     expect(liste.map((d) => d.nom)).toEqual(SOUS_DOSSIERS_DEPART);
-    expect(new Set(liste.map((d) => d.couleur)).size).toBe(11);
+    expect(new Set(liste.map((d) => d.couleur)).size).toBe(12);
   });
   it('on peut en ajouter ; la liste partagée remplace celle de départ ; un nom inconnu est gris', () => {
     const liste = lireSousDossiers(null, { sousDossiers: ['Voirie', 'Eaux'] });
-    expect(liste.map((d) => d.nom)).toEqual(['Voirie', 'Eaux', 'BORDURE', 'Autre']); // BORDURE toujours proposé, « Autre » toujours en bas
+    expect(liste.map((d) => d.nom)).toEqual(['Voirie', 'Eaux', 'EXISTANT', 'BORDURE', 'Autre']); // BORDURE toujours proposé, « Autre » toujours en bas
     expect(couleurDuSousDossier('Inconnu', liste)).toBe('#6b7280');
   });
   it('un dossier déjà utilisé par un élément du projet est toujours proposé', () => {
@@ -253,5 +253,25 @@ describe('dossiers de l\'entreprise (0.420.0, n° 96)', () => {
     const perrin = lireSousDossiers(null, { entreprise: { nom: 'Perrin', sousDossiers: ['TER.', 'PIC', 'PERRIN1', 'PERRIN2', 'GEOPERRIN'] } }).map((d) => d.nom);
     expect(perrin.filter((n) => n === 'PERRIN1')).toHaveLength(1);
     expect(lireSousDossiers(null, {}).map((d) => d.nom).some((n) => n.startsWith('GEO') && n !== 'GEOOFF')).toBe(false);
+  });
+});
+
+// 0.472.0 (demande n° 145) : EXISTANT juste avant OLD, même avec une ancienne liste partagée, sans changer les couleurs des autres.
+
+describe('EXISTANT (n° 145)', () => {
+  it('ajouté avant OLD dans une liste partagée qui ne l\'a pas, couleurs des autres inchangées', () => {
+    const sans = ['TER.', 'CANA', 'OLD', 'Autre'];
+    const liste = lireSousDossiers(null, { sousDossiers: sans });
+    expect(liste.map((d) => d.nom)).toEqual(['TER.', 'CANA', 'EXISTANT', 'OLD', 'BORDURE', 'Autre']);
+    const old = liste.find((d) => d.nom === 'OLD').couleur;
+    const avant = lireSousDossiers(null, { sousDossiers: ['TER.', 'CANA', 'OLD', 'EXISTANT', 'Autre'] }).find((d) => d.nom === 'OLD').couleur;
+    expect(old).toBe(avant);
+    expect(liste.find((d) => d.nom === 'EXISTANT').couleur).toBe('#0f766e');
+  });
+  it('un dossier « Existant » déjà utilisé dans le projet garde son écriture (pas de doublon)', () => {
+    const projet = { plansDxf: [{ id: 'p1', sousDossiers: ['Existant'] }] };
+    const noms = lireSousDossiers(projet, { sousDossiers: ['TER.', 'OLD', 'Autre'] }).map((d) => d.nom);
+    expect(noms.filter((n) => n.toLowerCase() === 'existant')).toEqual(['Existant']);
+    expect(noms.indexOf('Existant')).toBe(noms.indexOf('OLD') - 1);
   });
 });

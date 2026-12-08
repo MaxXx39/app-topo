@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.472.0 — Implanter › Ligne garde le zoom (n° 144), pas de suivi pendant le choix (n° 146), sous-dossier EXISTANT (n° 145), toupie blanche à bande bleue (n° 148)
+
+- **n° 144** : en Implanter › Ligne (et Talus), « Implanter » ne dézoome plus sur toute la ligne : le zoom choisi reste et le plan se centre sur la canne (à moins de 300 m), sinon sur le point de la ligne le plus proche du centre (`cadrerSurImplantation`, main.js ; `plan.centreActuel()`).
+- **n° 146** : pendant tout le choix d'Implanter (point ou ligne, rien de choisi ou pas encore « Implanter »), le plan ne suit jamais la canne. Le retour automatique du suivi après un déplacement du plan au doigt passe de 5 s à **15 s** (`DELAI_RETOUR_SUIVI`, plan.js). Essai `implanter-ligne-zoom.ecran.js`.
+- **n° 145** : sous-dossier **EXISTANT** (couleur fixe vert-bleu foncé), toujours placé avant OLD (ajouté tout seul aux listes déjà réglées ; un dossier « Existant » déjà utilisé dans un projet garde son écriture) (`topo/sous-dossiers.js`).
+- **n° 148** : la toupie reste blanche à bande bleue (#3a62b0) en 2D et en 3D, jamais à la couleur de l'entreprise : le nouveau 2D refait sans jaune (`outils-dev/nouveaux-2d.mjs`), la 3D simple en bleu fixe ; le champ « Bande des toupies » du fichier entreprise est retiré.
+
 ## 0.471.0 — PDF des plans de chantier : textes tournés dans leur cadre, plus d'erreur « createPattern » (n° 139)
 
 - Essai 0.468.0 pas OK : (1) « e.createPattern is not a function » à l'export d'un plan de chantier avec une zone en matériau (texture) : le crayon PDF sait maintenant `createPattern` (style transparent : la zone garde sa couleur unie de matériau, la texture n'est pas dans le PDF). (2) Textes tournés (rayons de grue, « Flèche 40m », cotes) décalés hors de leur cadre : jsPDF centrait le texte comme s'il était droit ; l'alignement et la ligne de base sont calculés par le crayon dans le repère de la toile (`ecrire`, export/crayon-pdf.js). Essai `pdf-chantier-traits.ecran.js` (zone gravier, cote verticale), rendu vérifié avec pdftoppm.

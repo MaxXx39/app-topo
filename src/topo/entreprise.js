@@ -9,16 +9,16 @@
 // retrouvent).
 
 /** Couleurs sans fichier entreprise : gris (engins), bandeau gris clair. */
-export const COULEURS_NEUTRES = { pdf: '#cbd5e1', engins: '#9aa1a8', jaune: '#a9afb5', orange: '#8b9299', toupie: '#5f6b78' };
+export const COULEURS_NEUTRES = { pdf: '#cbd5e1', engins: '#9aa1a8', jaune: '#a9afb5', orange: '#8b9299' };
 /** Couleurs d'avant le fichier entreprise (Perrin) : ce sont aussi les couleurs dessinées dans la bibliothèque des blocs. */
-export const COULEURS_PERRIN = { pdf: '#f5c518', engins: '#f4b000', jaune: '#f5c518', orange: '#f2a20c', toupie: '#2a55a8' };
+export const COULEURS_PERRIN = { pdf: '#f5c518', engins: '#f4b000', jaune: '#f5c518', orange: '#f2a20c' };
 /** Couleurs réglables, dans l'ordre de la fenêtre : [clé, titre]. */
 export const CHAMPS_COULEURS = [
   ['pdf', 'Bandeau de titre des PDF'],
   ['engins', 'Engins et camions (3D)'],
   ['jaune', 'Engins et cabines (plan)'],
   ['orange', 'Bennes (plan)'],
-  ['toupie', 'Bande des toupies (3D)'],
+  // 0.472.0 (n° 148) : plus de « Bande des toupies » : les toupies restent blanches à bande bleue.
 ];
 /** Nature du fichier .json (pour reconnaître un fichier entreprise à l'import). */
 export const TYPE_FICHIER = 'topo-entreprise';
