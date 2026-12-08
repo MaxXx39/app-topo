@@ -16548,3 +16548,6 @@ body.page-applis-ouverte .plan .pale { opacity: 1; }
   body.appli-windows .colonne-repliee .replie-hauteur .bloc-hauteur strong { font-size: 18px; }
   body.appli-windows .colonne-repliee .replie-hauteur .bloc-hauteur :is(svg, .icone-fleche) { width: 22px; height: 22px; }
 }
+
+/* 0.461.0 (demande n° 133) : sur le menu, le plan est seul : la lame du Guidage n'y est pas (le reste : main.js). */
+body.page-applis-ouverte .plan .lame-plan { display: none; }

@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.461.0 — Menu = plan seul (n° 133) ; la main n'est rendue qu'après un envoi réussi sur Drive (n° 135)
+
+- Menu (page Applications) : le plan est seul, sans rien de l'appli quittée (ligne ou point à implanter, cible, cotes et trait de la canne, points implantés, Mesure rapide, Réseaux, loupe, lame, « Voir toute la ligne ») ; tout revient en rouvrant l'appli (`envoyerImplantationAuPlan` et `afficherPosition` dans main.js, classe `page-applis-ouverte`). Essai `menu-plan-seul.ecran.js`.
+- Drive (n° 135, « j'ai rendu la main, ça n'a pas sauvegardé ») : avant, si l'envoi sur Drive échouait (réseau, envoi trop long), la main était rendue quand même et l'autre appareil reprenait l'ancienne version. Maintenant `envoyer` dit s'il a réussi ; « Rendre la main » enregistre d'abord, envoie, puis rend la main seulement si le projet est parti (sinon message « Main gardée : … ») ; fermer Topo Android / Tablette Windows / Bureau attend l'envoi (60 s au plus) et, s'il rate, demande « Réessayer / Fermer quand même / Ne pas fermer ». Test `partage-main.test.js`.
+- Essai d'écran `plan-pali-menu` retiré (plus de plan pâli) : il bloquait la publication du site.
+
 ## 0.460.0 — Plus de plan transparent autour de ce qu'on implante (demande du 08.12)
 
 - Lever / Implanter : le plan n'est plus pâli (DXF, points et levés à 50 %, 0.118.1) autour du levé, du point, de la ligne ou de la surface en cours : tout reste net. `plan.palirAutour(null)` dans main.js (`travailAGarder` gardée, plus appelée). Essai `bandeau-replie-windows.ecran.js` : pas de `.plan-palir` en Implanter.
