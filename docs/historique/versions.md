@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.463.0 — Plans de chantier : un arc glissé s'accroche (n° 137)
+
+- En courbant un côté en arc (garder le doigt sur le milieu puis glisser, ou glisser la poignée ronde d'un arc), le point s'accroche comme un sommet glissé : le carré orange de l'accroche se voit avant de lâcher, et l'arc passe exactement par le point accroché (`accrochage` dans plans-chantier/appli.js). Plateformes le faisait déjà. Essai `arc-accroche-chantier.ecran.js`.
+
 ## 0.462.0 — Topo Tablette Windows : retours de l'essai de la 0.459.0 (n° 134)
 
 - Bandeau replié d'Implanter › Ligne : plus de défilement gauche-droite (colonne élargie à 122 px, tout à 100 % de sa largeur).
