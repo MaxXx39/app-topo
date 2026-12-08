@@ -50,6 +50,8 @@ test('Tablette Windows : menu rangé et bandeau d\'Implanter › Ligne replié',
   expect(choisie).toBe(true);
   await page.locator('.relais-implanter').first().click();
   await page.evaluate((e) => window.recevoirEtatRecepteur(e), etat(E0 + 20, N0 + 3));
+  // 0.460.0 : plus de plan pâli autour de ce qu'on implante.
+  await expect(page.locator('#plan .plan-cadre.plan-palir')).toHaveCount(0);
   const languetteB = page.locator('.languette-bandeau');
   await expect(languetteB).toBeVisible();
   await expect(languetteB).toHaveText('‹');

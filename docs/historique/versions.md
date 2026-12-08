@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.460.0 — Plus de plan transparent autour de ce qu'on implante (demande du 08.12)
+
+- Lever / Implanter : le plan n'est plus pâli (DXF, points et levés à 50 %, 0.118.1) autour du levé, du point, de la ligne ou de la surface en cours : tout reste net. `plan.palirAutour(null)` dans main.js (`travailAGarder` gardée, plus appelée). Essai `bandeau-replie-windows.ecran.js` : pas de `.plan-palir` en Implanter.
+
 ## 0.459.0 — Topo Tablette Windows : menu rangé, bandeau d'Implanter › Ligne repliable (n° 134)
 
 - Page Applications (Topo Tablette Windows) : languette ‹ au milieu du bord du menu pour le ranger ; le plan prend tout l'écran et le bouton « ☰ Menu » (même forme que celui des applis, fond = couleur du bandeau des PDF du fichier entreprise, vert foncé sans fichier) le rouvre. Le menu se rouvre toujours déplié (`navigation/bande.js`, classe `menu-range`).
