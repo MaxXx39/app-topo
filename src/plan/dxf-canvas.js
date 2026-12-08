@@ -41,14 +41,18 @@ const preparations = new WeakMap();
  */
 function preparer(plan) {
   // revision (0.147.0) : un plan DAO change de contenu ; elle force une nouvelle préparation.
-  const cle = `${plan.couleur || ''}|${plan.revision ?? 0}|${plan.calques.map((c) => `${c.visible ? 1 : 0}${c.couleur ?? ''}`).join('')}`;
+  const cle = `${plan.couleur || ''}|${plan.revision ?? 0}|${plan.calques.map((c) => `${c.visible ? 1 : 0}${c.couleur ?? ''}${c.forcee ? '!' : ''}`).join('')}`;
   // 0.319.1 : une copie réglée (opacité de la feuille) garde la préparation du plan d'origine (pas de recalcul)
   const racine = plan.sourcePlan ?? plan;
   const enCache = preparations.get(racine);
   if (enCache?.cle === cle) return enCache;
   const visible = (objet) => plan.calques[objet.c]?.visible !== false;
   // Couleur unique du plan (choisie dans la liste des plans), sinon celle d'AutoCAD.
-  const couleur = (objet) => plan.couleur || objet.k || plan.calques[objet.c]?.couleur || '#000000';
+  // 0.468.0 (n° 141) : couleur de calque choisie par l'utilisateur (forcee) = pour tous les objets du calque.
+  const couleur = (objet) => {
+    const calque = plan.calques[objet.c];
+    return plan.couleur || (calque?.forcee ? calque.couleur : objet.k || calque?.couleur) || '#000000';
+  };
   const ranger = (liste, objet, extra) => {
     const teinte = couleur(objet);
     if (!liste.has(teinte)) liste.set(teinte, []);

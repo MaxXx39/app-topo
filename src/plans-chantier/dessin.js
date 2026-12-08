@@ -231,6 +231,17 @@ export function dessinerObjets(d, objets) {
   }
   for (const liste of groupes.values()) {
     const { mode, opacite, estompe } = liste[0].rendu;
+    const alphaGroupe = mode === 'estompe' || (mode === 'couleur' && estompe) ? opacite : mode === 'assombri' ? 0.8 : 1;
+    if (d.ctx.estCrayon) {
+      // 0.468.0 (n° 139) : PDF en traits : pas de toile à part, les objets sont dessinés transparents (et gris si assombris).
+      d.ctx.save();
+      d.ctx.alphaGroupe = alphaGroupe;
+      if (mode === 'assombri') d.ctx.filter = 'grayscale(1) brightness(0.7)';
+      for (const o of liste) dessinerObjet(d, o);
+      d.ctx.alphaGroupe = 1;
+      d.ctx.restore();
+      continue;
+    }
     const toile = document.createElement('canvas');
     toile.width = d.ctx.canvas.width;
     toile.height = d.ctx.canvas.height;
@@ -239,7 +250,7 @@ export function dessinerObjets(d, objets) {
     for (const o of liste) dessinerObjet({ ...d, ctx: tctx }, o);
     d.ctx.save();
     d.ctx.setTransform(1, 0, 0, 1, 0, 0);
-    d.ctx.globalAlpha = mode === 'estompe' || (mode === 'couleur' && estompe) ? opacite : mode === 'assombri' ? 0.8 : 1; // « couleur estompée » (phases précédentes, 0.353.0)
+    d.ctx.globalAlpha = alphaGroupe; // « couleur estompée » (phases précédentes, 0.353.0)
     if (mode === 'assombri') d.ctx.filter = 'grayscale(1) brightness(0.7)';
     d.ctx.drawImage(toile, 0, 0);
     d.ctx.restore();

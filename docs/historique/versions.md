@@ -2,6 +2,28 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.470.0 — Implanter › Ligne : « Z ligne » dans la tuile Monter / Descendre
+
+- Demande du 08.12 : la tuile de l'altitude montre en petit, sous « Monter / Descendre », le **Z de la ligne** en face de la canne (interpolé entre les sommets, ou entre les altitudes tapées des bouts) : « Z ligne 400.250 ». Sans écart possible (position pas fiable), la tuile montre seulement le Z ligne au lieu de « pas d'altitude ». Aussi dans la colonne repliée de Topo Tablette Windows (texte plus petit). Tous les modes (comme la tuile). `leve/ecran.js` (`.z-ligne`). Essai `z-ligne-3d.ecran.js` (DXF 3D sous un trait 2D, aussi pour la 0.469.0).
+
+## 0.469.0 — DXF 3D : implanter la ligne en 3D même sous un trait 2D superposé
+
+- Contrôle demandé le 08.12 avec un vrai DXF 3D de collecteurs : import par Calage › « Ranger tel quel (déjà calé) » juste (MN95 reconnu, altitudes des polylignes 3D gardées). Mais en Implanter › Ligne (accroche « Ligne »), un trait 2D d'un autre calque posé exactement sur le tuyau 3D était pris à sa place : « pas d'altitude ». Maintenant, entre deux traits superposés (à 1 cm près), celui dont le segment touché a ses altitudes passe devant (`accrocherTrait`, topo/accroche.js) ; un trait nettement plus proche reste choisi. Le nom de la ligne dit son calque (« Ligne DXF PERRIN - PRV FE 3D (61 segments) »). Vérifié sur le fichier : Δh juste (altitude interpolée), pente et profil en long. Test `trait-superpose-3d.test.js`.
+
+## 0.468.0 — PDF des plans de chantier en vrais traits (n° 139) ; couleur d'un calque pour tous ses objets (n° 141)
+
+- **n° 139 (« Go »)** : la page PDF d'un plan de chantier n'est plus une image JPEG : elle est dessinée par le crayon PDF (`export/crayon-pdf.js`), nette au zoom et à l'impression (`creerPdfChantier`, feuille.js : `crayon.scale(1 / s)` puis `dessinerPage`). Le fond swisstopo et les plans DXF / PDF importés restent une image (JPEG) posée sous les traits (`enImage`, aussi pour la carte de situation). Le crayon sait maintenant : découpe (clip avec save / restore du PDF), tirets, bouts et angles, remplissage pair-impair, dégradés (une couleur : milieu ou bord), roundRect, ellipse, strokeText (halo des étiquettes), filtre gris (phases assombries), `alphaGroupe` (phases estompées, sans toile à part : `dessinerObjets`, dessin.js) ; l'ombre floue des engins n'est pas dessinée, les dégradés sont unis. La page « Vue de côté » reste une image. Fichier plus léger (`floatPrecision: 3`). Essai `pdf-chantier-traits.ecran.js` (aucune image dans un PDF sans fond), rendu vérifié avec pdftoppm à 400 dpi.
+- **n° 141** : une couleur de calque choisie (Plans de chantier, Plateformes, Métré : menu Plan › calques) vaut pour **tous** les objets du calque, même ceux qui avaient leur propre couleur dans le DXF (`forcee` posé par `plansAvecCalques`, lu par `dxf-canvas.js`). Calage le faisait déjà. Maquette de la fenêtre du calque touché (couleur, Isoler, Geler) : https://claude.ai/artifact/3Z8ssdBLBmogoVRnigqwHA (A1 / A2, question posée). Test `couleur-calque-forcee.test.js`.
+
+## 0.467.0 — Fenêtre Exporter : PDF d'un plan de chantier sans les réglages du PDF des levés (n° 139)
+
+- Seuls des éléments d'applis cochés (plan de chantier, qui sort avec sa Présentation) : la ligne « A4 auto · paysage · triangles… », les cases Plan / Tableaux, « PDF : rien à dessiner (coche un levé…) » et « ⚙ Mise en page » ne servent pas et sont cachés ; une ligne « PDF : tel que préparé dans son appli (Présentation) » les remplace (`marquerApplisSeules`, export/module.js, classe `.applis-seules`). Essai `export-chantier.ecran.js`.
+- Constat (n° 139, question posée) : le PDF d'un plan de chantier est encore une image (JPEG) avec les textes en vrai texte ; les autres PDF sont en traits (crayon PDF, 0.377.0).
+
+## 0.466.0 — Export DXF d'un plan de chantier par la fenêtre Exporter : les blocs manquaient (AutoCAD refusait le fichier)
+
+- AutoCAD : « le bloc PC_GRUE_… n'était pas défini, dessin ignoré ». La fenêtre Exporter réunit les morceaux en un seul DXF (`fusionnerDxf`, export/assemblage.js) et ne gardait que les calques et les entités : la section BLOCKS (grues, base de vie, arbres, portail…) partait. Elle est maintenant gardée (`blocsDeDxf`, un même bloc écrit une seule fois, calque 0 ajouté à la table ; `ecrireDxf` accepte des blocs). Le bouton DXF de la Présentation n'était pas touché. Test `fusion-dxf-blocs.test.js`.
+
 ## 0.465.0 — Mesure rapide sur Topo Tablette Windows : accroches à gauche, bandeau repliable (n° 138, maquette E2)
 
 - Accroches en colonne à gauche sur toute la hauteur (comme Implanter), sans défilement ; l'accroche GNSS est bleue (partout) avec « point canne » sous son nom (Windows).

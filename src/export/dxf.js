@@ -201,7 +201,7 @@ function ecrireChantierDxf({ points, chantier, calques, entites }) {
 }
 
 /** Texte complet du fichier DXF : en-tête, calques (nom -> couleur), puis les entités. */
-export function ecrireDxf(calques, entites) {
+export function ecrireDxf(calques, entites, blocs = []) {
   // 0.395.0 : étendue et vue de départ centrée sur le dessin (sinon AutoCAD ouvre sur 0 / 0).
   const plat = entites.flat();
   const bornes = bornesDesPaires(plat);
@@ -210,6 +210,8 @@ export function ecrireDxf(calques, entites) {
     '0', 'SECTION', '2', 'TABLES', ...tableVueR12(bornes), '0', 'TABLE', '2', 'LAYER', '70', String(calques.size),
     ...[...calques].flatMap(([nom, couleur]) => ['0', 'LAYER', '2', nom, '70', '0', '62', String(couleur), '6', 'CONTINUOUS']),
     '0', 'ENDTAB', '0', 'ENDSEC',
+    // 0.466.0 : définitions des blocs (symboles des plans de chantier) gardées quand des DXF sont réunis.
+    ...(blocs.length ? ['0', 'SECTION', '2', 'BLOCKS', ...blocs.flat(), '0', 'ENDSEC'] : []),
     '0', 'SECTION', '2', 'ENTITIES',
     ...plat,
     '0', 'ENDSEC', '0', 'EOF',

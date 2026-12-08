@@ -124,8 +124,19 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
     dessinerNom();
   }
 
+  /**
+   * 0.466.0 (n° 139) : seuls des éléments d'applis cochés (plan de chantier…) = ils sortent avec leur propre mise en page :
+   * les réglages du PDF des levés (cases, « A4 auto… », feuille prévue, Mise en page) sont cachés.
+   */
+  function marquerApplisSeules() {
+    const sel = selection();
+    const elements = categories().flatMap((c) => c.elements).filter((e) => sel.has(e.id));
+    zone('reglages').classList.toggle('applis-seules', format === 'pdf' && elements.length > 0 && elements.every((e) => typeof e.fabriquer?.pdf === 'function'));
+  }
+
   function dessinerNom() {
     if (!FORMATS_AVEC_LISTE.includes(format)) return;
+    marquerApplisSeules();
     if (format === 'transfert') {
       zone('nom-fichier').innerHTML = selection().size ? '<span class="aide">Copie : le projet ouvert ne change pas</span>' : '<span class="aide">Rien de coché</span>';
       return;

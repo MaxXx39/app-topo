@@ -6678,7 +6678,9 @@ function toucherPourLigne(position, tolerance) {
     }
     const sommets = trouve.sommets.map(mm);
     const nombre = sommets.length - 1;
-    implanter.ligne = nouvelleLigneAImplanter(`Ligne DXF (${nombre} segment${nombre > 1 ? 's' : ''})`, sommets, trouve.segment);
+    // 0.469.0 : le nom du calque dit quelle ligne a été prise (traits superposés).
+    const calque = trouve.ligne?.calque ? ` ${trouve.ligne.calque}` : '';
+    implanter.ligne = nouvelleLigneAImplanter(`Ligne DXF${calque} (${nombre} segment${nombre > 1 ? 's' : ''})`, sommets, trouve.segment);
     implanter.ligneAValider = true;
     implanter.talusId = null;
     implanter.pointsLigne = [];

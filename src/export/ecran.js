@@ -85,6 +85,7 @@ export function htmlReglagesFormats() {
     </div>
     </details>
     <p class="feuille-prevue seulement-intermediaire" data-pour="pdf" data-zone="feuille-prevue"></p>
+    <p class="note-applis-seules" data-pour="pdf">PDF : tel que préparé dans son appli (Présentation)</p>
     <div class="ligne-mise-en-page" data-pour="pdf">${BOUTON_MISE_EN_PAGE}</div>`;
 }
 
