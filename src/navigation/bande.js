@@ -9,6 +9,7 @@
 //   reste en bas à gauche et la zone de travail descend jusqu'en bas (classe body.bande-vide) ;
 // - page Applications = menu de départ ; appui long sur une tuile = la déplacer (ordre gardé par tablette).
 import { echapper } from '../outils/echapper.js';
+import { aUneEntreprise, entreprise, couleursEntreprise } from '../topo/entreprise.js';
 import { bulle } from '../aide/bulles.js';
 import { appliDeCle, favorisVisibles, lireFavoris, ecrireFavoris, basculerFavori, MAX_FAVORIS, lireOrdre, ecrireOrdre, ordonner, lireMasquees, ecrireMasquees, changerMasquee, sansMasquees } from './applis.js';
 import { demanderChoix } from '../outils/choix.js';
@@ -98,6 +99,33 @@ export function creerNavigation(nav, actions) {
     zone.addEventListener('selectstart', (evenement) => evenement.preventDefault());
   }
   page.addEventListener('click', quandClicPage);
+  // 0.459.0 (n° 134) : Topo Tablette Windows : languette ‹ au milieu du bord du menu pour le ranger (le plan prend tout) ;
+  // rangé, le bouton « ☰ Menu » (même forme que celui des applis, fond couleur de l'entreprise) le rouvre. Voir style.css.
+  const languetteMenu = document.createElement('button');
+  languetteMenu.type = 'button';
+  languetteMenu.className = 'languette-menu';
+  languetteMenu.title = 'Ranger le menu : plan plus grand';
+  languetteMenu.setAttribute('aria-label', 'Ranger le menu');
+  languetteMenu.textContent = '‹';
+  const boutonMenuRange = document.createElement('button');
+  boutonMenuRange.type = 'button';
+  boutonMenuRange.className = 'partie-appli bouton-menu-range';
+  boutonMenuRange.title = 'Rouvrir le menu';
+  boutonMenuRange.innerHTML = `${svg(ICONE_LISTE)}<span>Menu</span>`;
+  document.body.append(languetteMenu, boutonMenuRange);
+  const rangerMenu = (range) => {
+    if (range) {
+      // Couleur du bandeau des PDF du fichier entreprise ; sans fichier : vert foncé de Topo.
+      const fond = aUneEntreprise(entreprise()) ? couleursEntreprise().pdf : '#0f766e';
+      const [r, v, b] = [1, 3, 5].map((i) => parseInt(fond.slice(i, i + 2), 16));
+      boutonMenuRange.style.setProperty('--fond-menu', fond);
+      boutonMenuRange.style.setProperty('--texte-menu', 0.299 * r + 0.587 * v + 0.114 * b > 150 ? '#1f2937' : '#ffffff');
+    }
+    document.body.classList.toggle('menu-range', range);
+    window.dispatchEvent(new Event('resize'));
+  };
+  languetteMenu.addEventListener('click', () => rangerMenu(true));
+  boutonMenuRange.addEventListener('click', () => rangerMenu(false));
   page.addEventListener('pointerdown', debutDeplacement);
   // 0.272.3 : appui long sur la puce d'un dossier réservé au projet : couleur / suppression.
   let minuterieDossier = null;
@@ -114,6 +142,9 @@ export function creerNavigation(nav, actions) {
   for (const fin of ['pointerup', 'pointercancel', 'pointermove']) page.addEventListener(fin, () => clearTimeout(minuterieDossier));
   page.addEventListener('pointermove', suiteDeplacement);
   for (const fin of ['pointerup', 'pointercancel']) page.addEventListener(fin, finDeplacement);
+  // 0.457.0 (n° 132) : si la page est redessinée pendant l'appui long (récepteur, contrôle…), la tuile touchée est remplacée
+  // et le lâcher n'arrivait plus à la page : toutes les tuiles restaient pâles (« déplacement » jamais fini).
+  for (const fin of ['pointerup', 'pointercancel']) window.addEventListener(fin, finDeplacement);
   // Pendant un déplacement, le doigt ne fait pas défiler la page.
   page.addEventListener('touchmove', (evenement) => {
     if (deplacement?.actif) evenement.preventDefault();
@@ -357,6 +388,7 @@ export function creerNavigation(nav, actions) {
     dessinerPage();
     placerSousEntete(page);
     page.hidden = false;
+    document.body.classList.remove('menu-range'); // le menu s'ouvre toujours déplié
     document.body.classList.add('page-applis-ouverte');
     document.dispatchEvent(new CustomEvent('page-applis'));
     mettreAJour();
@@ -365,7 +397,7 @@ export function creerNavigation(nav, actions) {
   function fermerPage() {
     pageOuverte = false;
     page.hidden = true;
-    document.body.classList.remove('page-applis-ouverte');
+    document.body.classList.remove('page-applis-ouverte', 'menu-range');
     document.dispatchEvent(new CustomEvent('page-applis'));
     mettreAJour();
   }
@@ -384,6 +416,8 @@ export function creerNavigation(nav, actions) {
 
   function dessinerPage() {
     const favoris = lireFavoris();
+    // 0.457.0 (n° 132) : jamais de tuiles pâles en dehors d'un déplacement en cours.
+    if (!deplacement?.actif) page.classList.remove('deplacement');
     // 0.257.0 : la page est redessinée souvent ; la ligne des dossiers garde sa position (sinon elle revenait au début pendant le défilement).
     const defilementDossiers = page.querySelector('.puces-dossiers')?.scrollLeft ?? null;
     // 0.270.1 : la liste des tuiles garde aussi sa position quand la page est redessinée.

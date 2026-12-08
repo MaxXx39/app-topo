@@ -2,6 +2,25 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.460.0 — Plus de plan transparent autour de ce qu'on implante (demande du 08.12)
+
+- Lever / Implanter : le plan n'est plus pâli (DXF, points et levés à 50 %, 0.118.1) autour du levé, du point, de la ligne ou de la surface en cours : tout reste net. `plan.palirAutour(null)` dans main.js (`travailAGarder` gardée, plus appelée). Essai `bandeau-replie-windows.ecran.js` : pas de `.plan-palir` en Implanter.
+
+## 0.459.0 — Topo Tablette Windows : menu rangé, bandeau d'Implanter › Ligne repliable (n° 134)
+
+- Page Applications (Topo Tablette Windows) : languette ‹ au milieu du bord du menu pour le ranger ; le plan prend tout l'écran et le bouton « ☰ Menu » (même forme que celui des applis, fond = couleur du bandeau des PDF du fichier entreprise, vert foncé sans fichier) le rouvre. Le menu se rouvre toujours déplié (`navigation/bande.js`, classe `menu-range`).
+- Implanter › Ligne, pendant le guidage : languette ‹ / › au milieu du bord du bandeau ; replié, colonne étroite de 104 px (`colonneRepliee`, leve/ecran.js) : ← autre ligne, ⇄ inverser, Toute / Seg., ◀ n / N ▶, Monter / Descendre (gauche / droite reste sur le plan). Maquettes C0 / C1 du 08.12. Essai `bandeau-replie-windows.ecran.js`.
+
+## 0.458.0 — Plan pâli d'Implanter normal sur la page Applications (n° 132, suite)
+
+- Dans Lever / Implanter, le plan est pâli autour du travail (DXF, points, levés à 50 % sauf ce qu'on implante, 0.118.1) ; ce pâli restait en revenant sur la page Applications (plan à droite sur tablette Windows et PC). Il disparaît maintenant sur la page Applications et revient dans Lever / Implanter (CSS `body.page-applis-ouverte`). Essai `plan-pali-menu.ecran.js`.
+
+## 0.457.0 — Calage : « Ranger tel quel » range vraiment (n° 131) ; tuiles qui restaient pâles (n° 132)
+
+- Calage de plans, plan déjà en MN95 : « Ranger tel quel (déjà calé) » range le plan dans le projet tout de suite (message, étape « Terminé ») ; avant, il passait seulement en mode « déjà calé » et attendait « Nettoyer → » puis « Ranger », et le plan semblait perdu. Nouveau bouton « Nettoyer d'abord → » pour l'ancien chemin (calques, zone). Essais `calage-un-bouton` et `zone-calage` adaptés.
+- Page Applications : le mode « déplacer une tuile » (appui long, tuiles à 60 %) ne reste plus bloqué quand la page est redessinée pendant l'appui (récepteur, contrôle…) : le lâcher est aussi écouté sur la fenêtre, et un redessin hors déplacement enlève toujours ce mode. Essai `tuiles-pales.ecran.js`.
+- Le plan plus clair (n° 132) n'est pas un défaut : c'est la transparence de la photo (Fond › Photo › Trans., 60 % au départ) pour bien lire les traits.
+
 ## 0.456.0 — Topo Web : pastille « Mettre à jour » (n° 130, maquette B)
 
 - Topo Web seulement (pas Topo Android ni Topo Tablette Windows / Bureau, qui ont leur propre mise à jour), tous les modes : quand une nouvelle version a été téléchargée et a pris la main (service worker, `controllerchange`), une pastille bleue « ⟳ Mettre à jour · x.y.z » apparaît dans l'en-tête ; la toucher enregistre le projet puis recharge la page. Le numéro vient de `version.json` (fabriqué par `vite.config.js`). Recherche d'une nouvelle version toutes les 30 min et au retour sur l'onglet (avant : seulement à l'ouverture). Module `outils/maj-site.js`, test `maj-site.test.js`, essai d'écran `maj-site.ecran.js`.

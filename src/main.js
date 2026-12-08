@@ -2246,7 +2246,8 @@ function afficherOnglet(demande, { partie = null } = {}) {
   }
   // 0.208.0 / 0.214.0 : le plan n'est pâli autour du travail que dans le Terrain ; dans l'application Plan (qui garde le
   // contexte d'avant) et ailleurs il est normal, et il le redevient en revenant dans le Terrain.
-  plan.palirAutour(nom === 'terrain' && ongletContexte === 'terrain' ? travailAGarder() : null);
+  // 0.460.0 (demande du 08.12) : plus de plan pâli (transparent) autour de ce qu'on implante : tout reste net.
+  plan.palirAutour(null);
   mettreAJourToucheVolume();
   rattraperEcrans();
   // 0.126.0 : le suivi de la position revient tout seul dans Terrain ; Calculs cadre sur le volume.
@@ -4568,7 +4569,7 @@ function envoyerImplantationAuPlan() {
   const cibleControle = enAutocontrole() && ongletContexte === 'terrain' ? autocontrole.cible : null;
   // Dessins (Calculs › Dessin) : toujours sur le plan ; le dessin en cours avec son pilote.
   const avecPilote = piloteActif();
-  plan.palirAutour(ongletContexte === 'terrain' && document.body.dataset.onglet === 'terrain' ? travailAGarder() : null); // 0.214.0 : jamais pâli dans l'application Plan
+  plan.palirAutour(null); // 0.460.0 : plus jamais pâli (voir plus haut)
   // Case « Voir toute la ligne » (0.118.0) : seulement pendant le guidage d'une ligne (pas d'un talus).
   const guidageLigne = ongletContexte === 'terrain' && enImplantationDeLigne() && !enTalus() && Boolean(implanter.ligne) && !implanter.ligneAValider;
   // 0.137.0 : point ou ligne choisi mais pas encore « Implanter » : le plan reste où il est (pas de retour du suivi).
@@ -4833,7 +4834,9 @@ function montrerImplantation() {
  * Ce qui reste net sur le plan, le reste à 50 % (0.118.1, Terrain) : { stockId, noms, garderMesures }.
  * Lever : le levé en cours (ou le métré) et ses points ; Implanter : la ligne, le point ou la surface
  * choisi ; rien de choisi, ou autre mode : null (tout normal).
+ * 0.460.0 (demande du 08.12) : plus utilisée (plus de plan pâli) ; gardée pour pouvoir le remettre.
  */
+// eslint-disable-next-line no-unused-vars
 function travailAGarder() {
   if (!ecranLeve) return null;
   if (terrain.mode === 'lever') {
