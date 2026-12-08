@@ -23,6 +23,9 @@ test('Plans de chantier : PDF en traits (grue, zones, clôture, cote, texte)', a
     { id: 'g1', type: 'grue', modele: 'tour', fleche: 40, point: [E, N], rotation: 30, phase: ph },
     { id: 'c1', type: 'cotation', points: [[E - 30, N - 35], [E + 50, N - 35]], phase: ph },
     { id: 't1', type: 'texte', point: [E + 20, N + 10], texte: 'Accès chantier', taille: 2, phase: ph },
+    // 0.471.0 : zone avec texture de matériau (« e.createPattern is not a function ») et cote verticale.
+    { id: 'z3', type: 'zone', categorie: 'stockage', materiau: 'gravier', points: [[E - 28, N - 28], [E - 22, N - 28], [E - 22, N - 22], [E - 28, N - 22]], phase: ph },
+    { id: 'c2', type: 'cotation', points: [[E + 55, N - 30], [E + 55, N + 30]], phase: ph },
   ];
   projet.plansChantier = [pc];
   const erreurs = await ouvrirTopo(page, { mode: 'expert' });

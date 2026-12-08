@@ -186,6 +186,11 @@ export function crayonPdf(doc) {
       g.addColorStop = (o, c) => g.arrets.push([Number(o), c]);
       return g;
     },
+    createPattern() {
+      // 0.471.0 (n° 139) : texture des matériaux (motif répété) : pas dessinée dans le PDF (style transparent),
+      // la zone garde sa couleur unie de matériau, peinte juste avant.
+      return { sorte: 'motif', arrets: [] };
+    },
     clip() {
       // Découpe du PDF : elle dure jusqu'au restore() correspondant (comme sur une toile).
       if (tracer()) {
@@ -285,11 +290,18 @@ export function crayonPdf(doc) {
       doc.setLineJoin('round');
     } else doc.setTextColor(...rvb);
     opacite(alphaTotal(alpha));
-    const [px, py] = vers(x, y);
+    // 0.471.0 (n° 139) : jsPDF décale mal un texte tourné centré (il centre comme si le texte était droit) :
+    // l'alignement et la ligne de base sont calculés ici, dans le repère de la toile, puis le texte part
+    // « à gauche, sur sa ligne de base » au bon endroit (cotes et rayons de grue dans leur cadre).
+    const texte = texteWinAnsi(String(t));
+    const px0 = Number((etat.font.match(/([\d.]+)px/) ?? [])[1]) || 10;
+    const largeur = doc.getTextWidth(texte) / echelleM();
+    const dx = { center: -largeur / 2, right: -largeur, end: -largeur }[etat.textAlign] ?? 0;
+    // Hauteurs de l'Helvetica en part de la taille : haut des capitales ≈ 0.72, bas des jambages ≈ 0.21.
+    const dy = { middle: 0.36, top: 0.76, hanging: 0.76, bottom: -0.21, ideographic: -0.21 }[etat.textBaseline] ?? 0;
+    const [px, py] = vers(x + dx, y + dy * px0);
     const angle = (-Math.atan2(m[1], m[0]) * 180) / Math.PI;
-    const ligne = { middle: 'middle', top: 'top', bottom: 'bottom', hanging: 'top', alphabetic: 'alphabetic', ideographic: 'bottom' }[etat.textBaseline] ?? 'alphabetic';
-    const align = { center: 'center', right: 'right', end: 'right' }[etat.textAlign] ?? 'left';
-    doc.text(texteWinAnsi(String(t)), px, py, { align, baseline: ligne, ...(Math.abs(angle) > 0.01 ? { angle } : {}), ...(contour ? { renderingMode: 'stroke' } : {}) });
+    doc.text(texte, px, py, { align: 'left', baseline: 'alphabetic', ...(Math.abs(angle) > 0.01 ? { angle } : {}), ...(contour ? { renderingMode: 'stroke' } : {}) });
     opacite(1);
   }
   /** Taille (points) et graisse de la police réglée (« 700 12.3px Helvetica… », px = mm ici). */

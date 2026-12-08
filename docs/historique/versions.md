@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.471.0 — PDF des plans de chantier : textes tournés dans leur cadre, plus d'erreur « createPattern » (n° 139)
+
+- Essai 0.468.0 pas OK : (1) « e.createPattern is not a function » à l'export d'un plan de chantier avec une zone en matériau (texture) : le crayon PDF sait maintenant `createPattern` (style transparent : la zone garde sa couleur unie de matériau, la texture n'est pas dans le PDF). (2) Textes tournés (rayons de grue, « Flèche 40m », cotes) décalés hors de leur cadre : jsPDF centrait le texte comme s'il était droit ; l'alignement et la ligne de base sont calculés par le crayon dans le repère de la toile (`ecrire`, export/crayon-pdf.js). Essai `pdf-chantier-traits.ecran.js` (zone gravier, cote verticale), rendu vérifié avec pdftoppm.
+
 ## 0.470.0 — Implanter › Ligne : « Z ligne » dans la tuile Monter / Descendre
 
 - Demande du 08.12 : la tuile de l'altitude montre en petit, sous « Monter / Descendre », le **Z de la ligne** en face de la canne (interpolé entre les sommets, ou entre les altitudes tapées des bouts) : « Z ligne 400.250 ». Sans écart possible (position pas fiable), la tuile montre seulement le Z ligne au lieu de « pas d'altitude ». Aussi dans la colonne repliée de Topo Tablette Windows (texte plus petit). Tous les modes (comme la tuile). `leve/ecran.js` (`.z-ligne`). Essai `z-ligne-3d.ecran.js` (DXF 3D sous un trait 2D, aussi pour la 0.469.0).
