@@ -877,9 +877,11 @@ export function creerEcranLeve(conteneur, actions) {
     else if (abscisse > longueur) leLong = `<div class="ligne-ecart"><span class="libelle-ecart">${iconeDrapeau('fin')}</span><strong>+ ${m(abscisse - longueur)}</strong></div>`;
     else leLong = `<div class="ligne-ecart"><span class="libelle-ecart">${iconeDrapeau('debut')}</span><strong>+ ${m(abscisse)}</strong></div>
         <div class="fin-petite">${pente}${iconeDrapeau('fin')}fin ${m(reste)}</div>`;
+    // 0.470.0 : Z de la ligne en face de la canne (interpolé entre ses sommets), en petit sous « Monter / Descendre ».
+    const zLigne = g.ligne.altitude == null ? '' : `<span class="z-ligne">Z ligne ${formaterNombre(g.ligne.altitude)}</span>`;
     const hauteur = g.ecartAltitude == null
-      ? '<div class="bloc-hauteur sans-altitude">pas d\'altitude</div>'
-      : `<div class="bloc-hauteur ${g.classeAltitude}"><span class="libelle-ecart">${iconeFleche(g.ecartAltitude >= 0 ? 'monter' : 'descendre')}${g.ecartAltitude >= 0 ? 'Monter' : 'Descendre'}</span><strong>${m(g.ecartAltitude)}</strong></div>`;
+      ? (zLigne ? `<div class="bloc-hauteur avec-z-ligne">${zLigne}</div>` : '<div class="bloc-hauteur sans-altitude">pas d\'altitude</div>')
+      : `<div class="bloc-hauteur ${g.classeAltitude}"><span class="hauteur-gauche"><span class="libelle-ecart">${iconeFleche(g.ecartAltitude >= 0 ? 'monter' : 'descendre')}${g.ecartAltitude >= 0 ? 'Monter' : 'Descendre'}</span>${zLigne}</span><strong>${m(g.ecartAltitude)}</strong></div>`;
     // 0.123 : se tourner pour être dans l'axe de la ligne : flèche en rond (gauche / droite) et les degrés,
     // dans le couloir, en bas à droite ; rien quand on est dans l'axe à ±5° près.
     const degres = g.virage != null ? Math.round(Math.abs(g.virage)) : null;

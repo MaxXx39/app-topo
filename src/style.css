@@ -9988,6 +9988,9 @@ body.mode-telephone .entete-icone-bouton.bouton-reglages svg { width: 34px; heig
 .ligne-nette .bloc-hauteur.jaune-orange { background: #f59e0b; color: #451a03; }
 .ligne-nette .bloc-hauteur.rouge { background: var(--rouge); color: #ffffff; }
 .ligne-nette .bloc-hauteur.bleu { background: var(--bleu); color: #ffffff; }
+.ligne-nette .bloc-hauteur .hauteur-gauche { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ligne-nette .bloc-hauteur.avec-z-ligne { justify-content: center; }
+.ligne-nette .bloc-hauteur .z-ligne { font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; opacity: 0.9; }
 .ligne-nette .bloc-hauteur.sans-altitude { background: transparent; color: #cbd5e1; font-size: 0.95rem; justify-content: center; }
 .ligne-nette .couloir-vertical {
   width: 100%;
@@ -16551,6 +16554,9 @@ body.page-applis-ouverte .plan .pale { opacity: 1; }
   body.appli-windows .colonne-repliee .replie-hauteur .bloc-hauteur .libelle-ecart { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 14px; }
   body.appli-windows .colonne-repliee .replie-hauteur .bloc-hauteur strong { font-size: 18px; }
   body.appli-windows .colonne-repliee .replie-hauteur .bloc-hauteur :is(svg, .icone-fleche) { width: 22px; height: 22px; }
+  /* 0.470.0 : Z de la ligne, sur deux lignes si la colonne est trop étroite. */
+  body.appli-windows .colonne-repliee .replie-hauteur .bloc-hauteur .hauteur-gauche { align-items: center; }
+  body.appli-windows .colonne-repliee .replie-hauteur .bloc-hauteur .z-ligne { font-size: 12px; white-space: normal; line-height: 1.15; }
 }
 
 /* 0.461.0 (demande n° 133) : sur le menu, le plan est seul : la lame du Guidage n'y est pas (le reste : main.js). */
