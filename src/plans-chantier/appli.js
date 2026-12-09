@@ -58,6 +58,7 @@ import { lireSousDossiers } from '../topo/sous-dossiers.js';
 import { typeDePlan } from '../plan/types-plans.js';
 import { htmlPastilles, htmlMenuFond, htmlMenuPlan, htmlMenuPoints, cocherCasesPartielles, htmlDossiersPlan } from './pastilles.js';
 import { creerGelCalques, couleurDuClic } from '../plan/menu-plan-page.js';
+import { creerSurvolCalques } from '../plan/survol-calques.js';
 import { autogrueDe, TONNES_MOBILES, FLECHE_MOBILE_MIN } from '../topo/grue-mobile.js';
 import { reglagesGrue, ficheGrue, hauteursDe as hauteursGrue, hauteurChoisie as hauteurGrue, tourDe as tourGrue, flecheDe as flecheGrue, porteeMax as porteeGrue, RAYON_MIN as RAYON_MIN_GRUE, COULEUR_TEXTE } from '../topo/grue-fiche.js';
 import { tousLesModeles, modeleDe, definirModelesPerso } from '../topo/grue-modele.js';
@@ -366,6 +367,14 @@ export function ouvrirPlansChantier({
       if (gel?.actif()) { etat.outil = 'choisir'; etat.saisie = null; }
       rafraichirVue();
     },
+  });
+  // 0.479.0 (n° 149) : survol à la souris des traits des plans (bulle + Calque touché au clic), bouton « Survol » près d'Ortho.
+  // Seulement quand rien de dessiné n'est sous la souris (l'élément dessiné garde sa bulle Expert et son choix au clic).
+  const survolCalques = creerSurvolCalques({
+    appli: 'chantier', page, plansMontres: () => (etat.seul ? [] : plansFond()), redessiner: () => vue?.redessinerDessus(),
+    ouvrir: (trouve) => gel.ouvrirTouche(trouve),
+    permis: (pos) => etat.outil === 'choisir' && !etat.saisie && !etat.collage && !etat.orthoRepere && !etat.orienter && !etat.attenteRepere && !gel.actif()
+      && !etat.survol && !objetSous([pos.est, pos.nord], toleranceSurvol()),
   });
   /** Avant chaque changement : refusé en lecture seule, sinon on garde l'état d'avant (↶ Annuler). */
   function avantChangement() {
@@ -786,7 +795,8 @@ export function ouvrirPlansChantier({
       ${groupe('Ortho', `${bt('data-action="ortho"', '<path d="M5 5V19H19"/><path d="M5 14H10V19"/>', 'Ortho (F8) : le dessin est aimanté aux directions N / S / E / O ou à celles du repère', etat.ortho ? 'actif' : '')}
           ${bt('data-action="ortho-zero"', '<path d="M12 3V21M3 12H21"/><path d="M12 3L9.5 7H14.5Z"/>', 'Repère à 0° : Nord / Sud / Est / Ouest')}
           ${bt('data-action="ortho-repere"', '<path d="M3 17L21 7"/><path d="M14 12V20L16.4 17.6L19 20.6"/>', 'Repère de l\'Ortho = l\'angle d\'une ligne cliquée')}
-          <label class="champ-ortho-angle" title="Angle du repère de l'Ortho en degrés (0 = Nord / Sud / Est / Ouest)"><span>°</span><input type="number" step="0.1" value="${etat.orthoAngle}" data-reglage="orthoAngle" class="champ-ortho" aria-label="Angle du repère de l'Ortho"></label>`)}`;
+          <label class="champ-ortho-angle" title="Angle du repère de l'Ortho en degrés (0 = Nord / Sud / Est / Ouest)"><span>°</span><input type="number" step="0.1" value="${etat.orthoAngle}" data-reglage="orthoAngle" class="champ-ortho" aria-label="Angle du repère de l'Ortho"></label>`)}
+      ${groupe('Survol', `<button type="button" class="outil-ruban ${survolCalques.actif() ? 'actif' : ''}" data-action="survol-souris" aria-pressed="${survolCalques.actif()}" title="Survol à la souris : le trait d'un plan sous la souris s'allume avec une petite bulle (calque, plan) ; clic = Calque touché" aria-label="Survol à la souris">${ico('<path d="M5 3L5 17L9 13L12 20L14.5 19L11.5 12H17Z"/>')}<span>Survol</span></button>`)}`;
     return `
       <div class="ruban-calage ruban-chantier ruban-une-ligne" role="toolbar" aria-label="Outils de dessin">
         ${groupe('Tracer', OUTILS.filter(([c]) => ['zone', 'rectangle', 'rond', 'ligne', 'fleche'].includes(c)).map(([c, i, t]) => outil(c, i, t)).join(''), 'type-trace')}
@@ -844,7 +854,13 @@ export function ouvrirPlansChantier({
   }
 
   function monterVue() {
-    page.querySelector('[data-toile]').addEventListener('pointerleave', () => cacherSurvol()); // 0.357.0 : la bulle part avec la souris
+    page.querySelector('[data-toile]').addEventListener('pointerleave', () => { cacherSurvol(); survolCalques.cacher(); }); // 0.357.0 : la bulle part avec la souris
+    page.querySelector('[data-toile]').addEventListener('pointermove', (ev) => { // 0.479.0 (n° 149)
+      const v = vue?.vue?.();
+      if (!v) return;
+      const r = ev.currentTarget.getBoundingClientRect();
+      survolCalques.bouger(ev, versTerrain(ev.clientX - r.left, ev.clientY - r.top, v), toleranceSurvol());
+    });
     vue = creerVueChantier(page.querySelector('[data-toile]'), {
       plans: (idPhase) => (etat.seul ? [] : plansFond(idPhase)), // 0.452.0 (n° 124) : « Seul » cache plans et points (écran seulement)
       points: () => (etat.seul ? [] : pointsMontres()),
@@ -857,6 +873,7 @@ export function ouvrirPlansChantier({
       limitesChoisies: () => (etat.outil === 'ajuster' ? etat.limitesPlan : []),
       saisie: saisieVue,
       selection: () => gel.formes(),
+      apresDessus: (ctx, ecran, echelle) => survolCalques.dessiner(ctx, ecran, echelle),
       bibliotheque: bib,
       surfaces,
       apercu: () => (etat.outil === 'symbole' && etat.pose ? { ...etat.pose, rotation: etat.rotationPose } : null),
@@ -1595,6 +1612,12 @@ export function ouvrirPlansChantier({
     if (etat.outil === 'choisir') {
       const sous = etat.survol?.liste[etat.survol.i] ?? objetSous(p, tolerance); // 0.357.0 : l'objet montré par la bulle (Tab)
       cacherSurvol();
+      // 0.479.0 (n° 149) : clic de souris sur un trait de plan (rien de dessiné dessous) = Calque touché (ou la liste).
+      if (!sous && !ev?.ctrlKey && !ev?.metaKey && !ev?.shiftKey && survolCalques.clic(ev, { est: p[0], nord: p[1] }, tolerance)) {
+        etat.choisi = null;
+        etat.multi.clear();
+        return;
+      }
       // 0.356.0 : dans un groupe, un clic en dehors en fait sortir
       if (etat.dansGroupe && sous?.groupe !== etat.dansGroupe) etat.dansGroupe = null;
       const toutLeGroupe = sous?.groupe && !etat.dansGroupe ? membresDe(plan(), sous.groupe) : null;
@@ -4256,6 +4279,13 @@ export function ouvrirPlansChantier({
       enregistrer();
       majTout();
       return vue?.redessinerDessus();
+    }
+    if (b.dataset.action === 'survol-souris') { // 0.479.0 (n° 149)
+      const actif = survolCalques.basculer();
+      b.classList.toggle('actif', actif);
+      b.setAttribute('aria-pressed', String(actif));
+      vue?.redessinerDessus();
+      return message(actif ? 'Survol à la souris allumé' : 'Survol à la souris éteint', 2000);
     }
     if (b.dataset.action === 'ortho') {
       cyclerOrtho();

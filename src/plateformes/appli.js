@@ -38,6 +38,7 @@ import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-p
 import { trianglesHorsEmprise } from '../topo/emprise-3d.js';
 import { htmlPastilles, htmlMenuFond, cocherCasesPartielles } from '../plans-chantier/pastilles.js';
 import { pointOrthoDepuis } from '../topo/ortho.js';
+import { creerSurvolCalques, htmlBoutonSurvol, survolSourisActif } from '../plan/survol-calques.js';
 import { epaisseurTotale, quantitesStructure, texteStructure, surfaceDuContour, bermeDeSurLargeur, lireCouches, STRUCTURES_DEPART } from '../topo/plateforme-structure.js';
 
 const COULEUR_APPLI = '#a21caf';
@@ -463,7 +464,7 @@ export function ouvrirPlateformes({
             <button type="button" class="outil-ruban" data-action="annuler" title="Annuler (Ctrl+Z)">${ico('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>')}<span>Annuler</span></button>
             <button type="button" class="outil-ruban" data-action="effacer" title="Effacer la plateforme choisie">${ico('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}<span>Effacer</span></button></div></div>
           <div data-zone="ruban-construction" class="zone-ruban-construction"></div>
-          <div class="groupe-ruban"><div class="boutons-groupe"><button type="button" class="outil-ruban" data-action="ortho" title="Ortho (F8) : le point suivant part horizontal ou vertical (E-O / N-S) du point d'avant">${ico('<path d="M5 19V5M5 19H19"/><path d="M5 9H9V5" opacity=".6"/>')}<span>Ortho</span></button>${ACCROCHES.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" data-accroche="${c}" title="Accroche : ${t}${aide ? ` (${aide})` : ''}">${ico(i)}<span>${t}</span></button>`).join('')}</div></div>
+          <div class="groupe-ruban"><div class="boutons-groupe"><button type="button" class="outil-ruban" data-action="ortho" title="Ortho (F8) : le point suivant part horizontal ou vertical (E-O / N-S) du point d'avant">${ico('<path d="M5 19V5M5 19H19"/><path d="M5 9H9V5" opacity=".6"/>')}<span>Ortho</span></button>${htmlBoutonSurvol(survolSourisActif('plateformes'), { seul: true })}${ACCROCHES.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" data-accroche="${c}" title="Accroche : ${t}${aide ? ` (${aide})` : ''}">${ico(i)}<span>${t}</span></button>`).join('')}</div></div>
           <div class="groupe-ruban"><div class="boutons-groupe">${VOIR.map(([c, i, t]) => `<button type="button" class="outil-ruban" data-voir="${c}" title="Montrer / cacher : ${t}">${ico(i)}<span>${t}</span></button>`).join('')}
             <button type="button" class="outil-ruban" data-action="tout-voir" title="Tout voir">${ico('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}<span>Tout</span></button></div></div>
         </div>
@@ -546,6 +547,16 @@ export function ouvrirPlateformes({
   const gel = creerGelCalques({
     page, fond: fondPf, plansMontres, modifie: () => modifie(), message: (t, d) => message(t, d),
     apres: () => { pastilleOuverte = null; majTout(); redessiner(); }, dessus: () => redessinerDessus(),
+  });
+  // 0.479.0 (n° 149) : survol à la souris des traits des plans (bulle, clic = Calque touché), bouton « Survol » près d'Ortho.
+  const survolCalques = creerSurvolCalques({
+    appli: 'plateformes', page, plansMontres: () => plansMontres(), redessiner: () => redessinerDessus(),
+    ouvrir: (trouve) => gel.ouvrirTouche(trouve),
+    permis: (pos) => {
+      if (etat.outil !== 'choisir' || constructions.actif() || gel.actif() || !vue) return false;
+      const q = versEcran(pos.est, pos.nord, vue);
+      return !sousLaSouris(q.x, q.y);
+    },
   });
   // 0.476.0 (n° 124) : pastille de couleur d'un plan, comme Lever.
   page.addEventListener('click', (ev) => {
@@ -963,6 +974,7 @@ export function ouvrirPlateformes({
     toile.addEventListener('pointerdown', pointerDown);
     toile.addEventListener('pointermove', pointerMove);
     toile.addEventListener('pointerup', pointerUp);
+    toile.addEventListener('pointerleave', () => survolCalques.cacher());
     toile.addEventListener('pointercancel', pointerUp);
     // Double-clic = finir (le 2e clic, au même endroit, a déjà fini : voir clic()).
     toile.addEventListener('dblclick', (ev) => {
@@ -1054,6 +1066,7 @@ export function ouvrirPlateformes({
     // Lignes de construction (tirets, leur couleur ; outils communs)
     constructions.dessiner(ctx, (e, n) => versEcran(e, n, vue));
     gel.dessiner(ctx, ecran, vue.echelle);
+    survolCalques.dessiner(ctx, ecran, vue.echelle);
     // Talus (sous les plateformes)
     // 0.377.0 : zones des décapages (tirets bruns + nom)
     for (const d of decapages()) {
@@ -1565,6 +1578,7 @@ export function ouvrirPlateformes({
       if (constructions.actif()) constructions.apercu([etat.curseur.est, etat.curseur.nord]);
       majEtat();
       redessinerDessus();
+      survolCalques.bouger(ev, terrain, tolerance()); // 0.479.0 (n° 149)
       return;
     }
     pointeurs.set(ev.pointerId, p);
@@ -1621,7 +1635,7 @@ export function ouvrirPlateformes({
       etat.accrocheVue = null;
       return enregistrer();
     }
-    if (!g.glisse && ev.type === 'pointerup') clic(versTerrain(p.x, p.y, vue), g.cible);
+    if (!g.glisse && ev.type === 'pointerup') clic(versTerrain(p.x, p.y, vue), g.cible, ev);
   }
 
   /** Déplace un angle (sommet propre ; un angle lié bouge sa source) ou un point intérieur. */
@@ -1652,7 +1666,7 @@ export function ouvrirPlateformes({
     Object.assign(src, { est: m(a.est), nord: m(a.nord) });
   }
 
-  function clic(pos, cible) {
+  function clic(pos, cible, ev) {
     if (gel.actif()) return gel.toucher(pos, tolerance());
     const pf = choisie();
     if (constructions.actif()) {
@@ -1696,6 +1710,8 @@ export function ouvrirPlateformes({
         return majTout();
       }
       etat.ouvrageChoisi = null;
+      // 0.479.0 (n° 149) : clic de souris sur un trait de plan = Calque touché (ou la liste s'il y en a plusieurs).
+      if (!cible && survolCalques.clic(ev, pos, tolM)) return majTout();
       // Clic dans une plateforme = la choisir.
       const dedans = liste().filter((q) => {
         const s = sommetsResolus(q, liste());
@@ -2527,6 +2543,13 @@ export function ouvrirPlateformes({
     if (b.dataset.action === 'ortho') {
       etat.ortho = !etat.ortho;
       return majTout();
+    }
+    if (b.dataset.action === 'survol-souris') { // 0.479.0 (n° 149)
+      const actif = survolCalques.basculer();
+      b.classList.toggle('actif', actif);
+      b.setAttribute('aria-pressed', String(actif));
+      redessinerDessus();
+      return message(actif ? 'Survol à la souris allumé' : 'Survol à la souris éteint', 2000);
     }
     if (b.dataset.pastille) {
       pastilleOuverte = pastilleOuverte === b.dataset.pastille ? null : b.dataset.pastille;

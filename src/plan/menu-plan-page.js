@@ -148,6 +148,12 @@ export function creerGelCalques(acces) {
     mode: () => sel?.mode ?? null,
     formes: () => sel?.elements.map((e) => e.forme) ?? [],
     fermer,
+    /** 0.479.0 (n° 149) : fenêtre « Calque touché » ouverte tout de suite sur ce calque (clic à la souris). */
+    ouvrirTouche(trouve) {
+      sel = { mode: 'touche', elements: [trouve] };
+      majBarre();
+      acces.apres();
+    },
     choisir(mode) {
       sel = null;
       if (mode === 'reafficher') {

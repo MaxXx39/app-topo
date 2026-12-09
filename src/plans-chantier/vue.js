@@ -29,7 +29,7 @@ const ORANGE = '#ea580c';
  */
 export function creerVueChantier(conteneur, options) {
   const {
-    plans, points, planChantier, choisi, multi = () => [], groupe = () => null, survol = () => null, surbrillance = () => null, limitesChoisies = () => [], saisie, selection = () => [], accrocher = () => null, clic = () => {}, double = () => {}, bouge = () => {}, glisserObjet = null,
+    plans, points, planChantier, choisi, multi = () => [], groupe = () => null, survol = () => null, surbrillance = () => null, limitesChoisies = () => [], saisie, selection = () => [], apresDessus = () => {}, accrocher = () => null, clic = () => {}, double = () => {}, bouge = () => {}, glisserObjet = null,
     bibliotheque = () => [], surfaces = () => [], apercu = () => null, fantomes = () => [], etatFond = () => {},
   } = options;
   conteneur.classList.add('toile-chantier');
@@ -254,6 +254,7 @@ export function creerVueChantier(conteneur, options) {
         ctx.stroke();
       }
     }
+    apresDessus(ctx, (q) => versEcran(q.est, q.nord, vue), vue.echelle); // 0.479.0 : surbrillance du survol à la souris
     dessinerSaisie(ctx, pc);
     if (accroche) {
       const q = versEcran(accroche.est, accroche.nord, vue);

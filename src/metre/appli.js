@@ -15,6 +15,7 @@ import { dessinerFondSwisstopo, PALEUR_ORTHO } from '../plans-chantier/tuiles.js
 import { htmlPastilles, htmlMenuFond, cocherCasesPartielles } from '../plans-chantier/pastilles.js';
 import { plansMontresPage, htmlMenuPlanPage, htmlBoutonSeul, changerMenuPlan, glisserTransMenu, creerGelCalques, suivreTypesOuverts, couleurDuClic } from '../plan/menu-plan-page.js';
 import { creerOutilsConstruction } from '../plan/outils-construction.js';
+import { creerSurvolCalques, htmlBoutonSurvol, survolSourisActif } from '../plan/survol-calques.js';
 import {
   UNITES_METRE, texteUnite, sorteDessinee, nouveauPoste, nouvelleMesure, texteReferences, quantiteMesure, totalPoste,
   ecartPoste, trierPostes, csvMetre, couleurLibre, totalValide, situationsCumulees, validationsPoste,
@@ -60,7 +61,7 @@ export function ouvrirMetre({
     message: (t, d) => message(t, d),
     peutModifier: () => peutModifier(),
   });
-  habillerPage(page, { couleur: COULEUR_APPLI, titre: 'Métré', contenuBande: () => constructions.htmlBoutons() });
+  habillerPage(page, { couleur: COULEUR_APPLI, titre: 'Métré', contenuBande: () => htmlBoutonSurvol(survolSourisActif('metre')) + constructions.htmlBoutons() });
   document.body.append(page);
   page.showModal();
 
@@ -273,6 +274,7 @@ export function ouvrirMetre({
     }
     constructions.dessiner(ctx, ecran);
     gel.dessiner(ctx, (pt) => ecran(pt.est, pt.nord), etat.vue.echelle);
+    survolCalques.dessiner(ctx, (pt) => ecran(pt.est, pt.nord), etat.vue.echelle);
     // Mesures dessinées : 0.377.0 : le poste choisi en gras, les autres atténués (ou cachés : pastille Points).
     const choisiId = etat.choisiId;
     for (const p of postes()) {
@@ -331,6 +333,12 @@ export function ouvrirMetre({
   const gel = creerGelCalques({
     page, fond: fondM, plansMontres, modifie: () => modifie(), message: (t, d) => message(t, d),
     apres: () => { pastilleOuverte = null; majPastilles(); dessinerPlan(); }, dessus: () => dessinerPlan(),
+  });
+  // 0.479.0 (n° 149) : survol à la souris des traits des plans (bulle, clic = Calque touché), bouton « Survol » de la bande.
+  const survolCalques = creerSurvolCalques({
+    appli: 'metre', page, plansMontres: () => (etat.seul ? [] : plansMontres()), redessiner: () => dessinerPlan(),
+    ouvrir: (trouve) => gel.ouvrirTouche(trouve),
+    permis: () => !etat.dessin && !constructions.actif() && !gel.actif() && !etat.glisse?.bouge,
   });
   // 0.476.0 (n° 124) : pastille de couleur d'un plan, comme Lever.
   page.addEventListener('click', (ev) => {
@@ -454,7 +462,9 @@ export function ouvrirMetre({
       if (g.bouge) etat.vue = deplacer(g.depart, dx, dy);
     }
     if (g?.bouge || etat.dessin) dessinerPlan();
+    survolCalques.bouger(ev, versTerrain(ev.offsetX, ev.offsetY, etat.vue), 10 / etat.vue.echelle);
   });
+  dessus.addEventListener('pointerleave', () => survolCalques.cacher());
   dessus.addEventListener('pointerup', (ev) => {
     const g = etat.glisse;
     etat.glisse = null;
@@ -466,7 +476,7 @@ export function ouvrirMetre({
       page.majBandePage?.();
       return dessinerPlan();
     }
-    if (!etat.dessin) return;
+    if (!etat.dessin) { survolCalques.clic(ev, versTerrain(ev.offsetX, ev.offsetY, etat.vue), 10 / etat.vue.echelle); return; }
     const dernier = etat.dessin.points.at(-1);
     // 0.377.0 : Ortho (F8) : le point est mis à l'horizontale ou à la verticale du point d'avant.
     const pt = constructions.ortho(dernier, pointAccroche(ev.offsetX, ev.offsetY));
@@ -492,6 +502,12 @@ export function ouvrirMetre({
       etat.dessin = null;
       majTableau();
       majFiche();
+      return dessinerPlan();
+    }
+    if (ev.target.closest('[data-action="survol-souris"]')) { // 0.479.0 (n° 149)
+      const actif = survolCalques.basculer();
+      page.majBandePage?.();
+      message(actif ? 'Survol à la souris allumé' : 'Survol à la souris éteint', 2000);
       return dessinerPlan();
     }
     const bc = ev.target.closest('button[data-construction]');

@@ -2,7 +2,7 @@
 //
 // Tout est rangé dans le "projet" ouvert (voir projet/projet.js), enregistré automatiquement
 // sur l'appareil après chaque modification.
-import { typeDePlan } from './plan/types-plans.js';
+import { textesCalque } from './plan/survol-calques.js';
 import { htmlFenetreCalques, messageCalqueTouche } from './plan/fenetre-calques.js';
 import { causeRefusGnss, causeCourteRefusGnss } from './topo/cause-refus.js';
 import { adresseParRelais } from './import/relais.js';
@@ -1569,8 +1569,6 @@ document.addEventListener('pointerdown', (ev) => {
   const boite = document.querySelector('#choix-sous-doigt');
   if (boite && !boite.contains(ev.target)) fermerChoixSousLeDoigt();
 }, true);
-/** Nature d'un plan pour la bulle de survol (0.478.0). */
-const NATURES_PLAN = { importe: 'DXF', pdf: 'PDF', ifc: 'IFC', cadastre: 'Cadastre', batiment: 'Bâtiments' };
 /** Éléments sous le doigt : [{ genre: 'point' | 'calque', point?, trouve?, nom, detail, forme }] (points en double retirés). */
 function elementsSousLeDoigt(point, sousLeDoigt) {
   const vus = new Set();
@@ -1586,8 +1584,7 @@ function elementsSousLeDoigt(point, sousLeDoigt) {
   // 0.477.0 (n° 149, « pas dxf et autres ? ») : aussi tous les calques des plans touchés (DXF, cadastre…), même sans point.
   if (sousLeDoigt?.terrain && aAcces('intermediaire')) {
     for (const trouve of calquesSousLeDoigt(plansDuProjet(), sousLeDoigt.terrain, sousLeDoigt.tolerance)) {
-      const nature = NATURES_PLAN[typeDePlan(plansDuProjet().find((x) => x.id === trouve.planId))] ?? 'Plan';
-      elements.push({ genre: 'calque', trouve, nom: `Calque ${trouve.calqueNom || 'sans nom'}`, detail: `${nature} · ${trouve.planNom ?? ''}`, bulle: `Calque ${trouve.calqueNom || 'sans nom'} · ${nature} ${trouve.planNom ?? ''}`, forme: trouve.forme });
+      elements.push({ genre: 'calque', trouve, ...textesCalque(trouve, plansDuProjet().find((x) => x.id === trouve.planId)), forme: trouve.forme });
     }
   }
   return elements.slice(0, 8);

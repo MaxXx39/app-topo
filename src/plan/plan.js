@@ -753,9 +753,9 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   let dernierTypePointeur = 'touch';
   svg.addEventListener('pointerdown', (ev) => {
     dernierTypePointeur = ev.pointerType;
-    if (survolElements) { survolElements = null; dessinerSurvolElements(); }
+    arreterSurvol();
   }, true);
-  svg.addEventListener('wheel', () => { if (survolElements) { survolElements = null; dessinerSurvolElements(); } }, { passive: true });
+  svg.addEventListener('wheel', () => arreterSurvol(), { passive: true });
   const bulleSurvol = document.createElement('div');
   bulleSurvol.className = 'bulle-survol-plan';
   bulleSurvol.hidden = true;
@@ -781,6 +781,9 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   /** Survol possible : plan au repos (pas d'implantation, de choix de calques, de tracé de coupe, de modification…). */
   const survolPermis = () => Boolean(quandSurvolElements) && !zone && !dessin.traceCoupe && !selectionCalques.actif && !implantation?.actif
     && !dessin.modeTriangles && !dessin.enEdition && !dessin.modeMesures;
+  const DELAI_SURVOL = 300; // ms
+  let attenteSurvol = {}; // { cle, trouve, minuteur } : élément en attente d'être montré
+  const arreterSurvol = () => { clearTimeout(attenteSurvol.minuteur); attenteSurvol = {}; if (survolElements) { survolElements = null; dessinerSurvolElements(); } };
   let survolPrevu = null;
   function survolerElements(position) {
     survolPrevu = position;
@@ -796,9 +799,20 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
           trouve = { formes: [premier.forme], texte: `${premier.bulle}${liste.length > 1 ? ` · +${liste.length - 1}` : ''}`, x: pos.x, y: pos.y };
         }
       }
-      const avant = survolElements;
-      survolElements = trouve;
-      if (trouve || avant) dessinerSurvolElements();
+      // 0.479.0 (n° 149, essai pas OK : « seulement si on reste un temps sur la ligne ») : la bulle attend DELAI_SURVOL ms
+      // sur le même élément ; elle part dès que la souris quitte l'élément.
+      const cle = trouve?.texte ?? null;
+      if (cle && survolElements?.texte === cle) { survolElements = trouve; dessinerSurvolElements(); return; }
+      if (survolElements) { survolElements = null; dessinerSurvolElements(); }
+      if (!cle) { clearTimeout(attenteSurvol.minuteur); attenteSurvol = {}; return; }
+      attenteSurvol.trouve = trouve;
+      if (attenteSurvol.cle === cle) return; // même élément : on laisse courir l'attente
+      clearTimeout(attenteSurvol.minuteur);
+      attenteSurvol = { cle, trouve, minuteur: setTimeout(() => {
+        const t = attenteSurvol.trouve;
+        attenteSurvol = {};
+        if (t && survolPermis()) { survolElements = t; dessinerSurvolElements(); }
+      }, DELAI_SURVOL) };
     });
   }
 

@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.479.0 — Survol à la souris : bulle après un court arrêt ; aussi dans Plans de chantier, Métré et Plateformes (n° 149)
+
+- Essai 0.478.0 pas OK : la bulle n'apparaît plus dès qu'on passe : la souris doit rester un court instant (0,3 s) sur l'élément ; elle part dès qu'on le quitte. Plan de Topo et applis plein écran.
+- Plans de chantier, Métré et Plateformes : même survol des traits des plans (DXF, PDF, cadastre…) : surbrillance orange + bulle « Calque X · DXF Plan » (« · +N » s'il y en a d'autres) ; clic = fenêtre « Calque touché », ou la petite liste s'il y a plusieurs calques. Ce qui est dessiné dans l'appli (éléments de Plans de chantier, points et pentes des plateformes) garde la priorité.
+- Bouton « Survol » à côté d'Ortho (Plans de chantier : bande du bas ; Métré : bande du bas ; Plateformes : ruban) pour l'allumer / l'éteindre ; allumé au départ, retenu sur l'appareil par appli (`topo-survol-souris`).
+- Module commun `plan/survol-calques.js` (+ `ouvrirTouche` dans `creerGelCalques`).
+
 ## 0.478.0 — Menu sans bandeau d'Annotation (n° 133) ; survol à la souris sur le plan (n° 149)
 
 - Page Applications (menu) : le bandeau d'Annotation ne déborde plus dessus ; il revient en ouvrant Annotation.
