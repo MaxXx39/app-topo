@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.490.0 — Menu sans info d'appli (n° 159) ; Lever : liste des points et bandeaux Android (n° 158)
+
+- n° 159 : menu des applications ouvert (déplié ou rangé sur Topo Tablette Windows) : plus rien de l'appli en cours sur le plan (ni Enreg., ni bandeaux) ; sous Windows, le menu rangé laissait le bandeau de Lever visible en bas du plan.
+- Liste des points du levé : repliable (toucher le titre), toujours dans la largeur (plus de défilement de côté : texte coupé par « … »), lignes plus serrées, icône photo pour les points qui en ont une. Les explications « Radier = tampon − profondeur » / « FE = dessus − Ø » et le dernier cadre ne sont plus montrés au-dessus (l'erreur « Ø obligatoire » et le suivi des coins restent).
+- Topo Android (portrait) : Point | Ligne côte à côte en tête du 2e bandeau, qui passe sur plusieurs lignes (plus rien de coupé, Nb et Matériau visibles) ; ce qui est posé au-dessus suit sa vraie hauteur. Topo Tablette Windows : inchangé.
+
 ## 0.489.0 — Lever, un seul levé (n° 158) : nature gardée, remarque vidée, liste des points, reprise de ligne
 
 - Nature : choisie dans la liste du 2e bandeau, elle ne revient plus à l'ancienne après avoir tapé la remarque (sur certaines tablettes, la liste n'envoyait qu'un « change », pas retenu).

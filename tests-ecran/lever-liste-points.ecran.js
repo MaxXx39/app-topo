@@ -51,3 +51,21 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await expect(page.locator('.ligne-bandeau2')).toContainText('0 pt(s)');
   });
 }
+
+// 0.490.0 (demande n° 159) : Topo Tablette Windows : Lever › Menu, menu rangé : plus rien de Lever (ni Enreg.) sur le plan.
+test('Menu rangé (Windows) : aucune info de Lever sur le plan', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await ouvrirTopo(page, { appli: 'tablette-windows', mode: 'expert' });
+  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'c.topo.json', mimeType: 'application/json', buffer: Buffer.from(ecrireFichierProjet(creerProjet('Essai'))) });
+  await page.locator('.tuile-appli[data-appli="lever"]').click();
+  await page.locator('.bouton-nature[data-valeur="chantier"]').click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
+  const enreg = page.getByRole('button', { name: /^Enreg\./ });
+  await expect(enreg).toBeVisible();
+  await page.getByRole('button', { name: 'Lever', exact: true }).click();
+  await page.locator('.languette-menu').click();
+  await expect(page.locator('.bouton-menu-range')).toBeVisible();
+  await expect(enreg).toBeHidden();
+  await expect(page.locator('.bandeau-2')).toBeHidden();
+});

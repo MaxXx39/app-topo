@@ -166,10 +166,12 @@ export function creerEcranLeve(conteneur, actions) {
   let reglagesLameOuverts = false; // mode Lame : roue ⚙ (tolérances)
   let machineChoisie = false; // 0.153.0 : Guidage : machine choisie (sinon l'écran de choix est montré)
 
+  let listePointsRepliee = false; // 0.490.0 : liste des points du levé chantier repliée (gardé d'un dessin à l'autre)
   // Lignes du levé dépliées : gardées d'un dessin de l'écran à l'autre.
   conteneur.addEventListener('toggle', (evenement) => {
     const cle = evenement.target.dataset?.element;
     if (!cle) return;
+    if (cle === 'points-chantier') { listePointsRepliee = !evenement.target.open; return; }
     if (evenement.target.open) elementsOuverts.add(cle);
     else elementsOuverts.delete(cle);
   }, true);
@@ -1340,7 +1342,7 @@ export function creerEcranLeve(conteneur, actions) {
     return `<div class="cadre-prise">
         <span class="titre-cadre-prise">Point</span>
         <div class="ligne-id-prendre">
-          ${caseRoleBandeau()}
+          ${roleDansBandeau2() ? '' : caseRoleBandeau()}
           <label class="champ-id-point"><span>ID point</span>
             <input type="text" class="nom-point" data-champ="nom-point" value="${echapper(donnees.nomPropose)}" autocomplete="off" autocapitalize="characters" aria-label="Nom du prochain point" /></label>
           <label class="bouton-photo-levee" title="Photo du levé" aria-label="Photo du levé">
@@ -1397,6 +1399,11 @@ export function creerEcranLeve(conteneur, actions) {
    * 0.488.0 (n° 158, idée A) ; 0.488.1 : à gauche, après Delta (essai du 09.12). Point ou Ligne dans le bandeau (levé unique = levé chantier, tablette). Le type le règle tout
    * seul (case « Ligne » de la bibliothèque) ; un toucher change. Rien en Base (points seulement) ni hors chantier.
    */
+  /** 0.490.0 : sur Topo Android (pas Windows), la case Point | Ligne va dans le 2e bandeau (qui passe sur plusieurs lignes). */
+  function roleDansBandeau2() {
+    return !estDansAppliWindows() && Boolean(caseRoleBandeau());
+  }
+
   function caseRoleBandeau() {
     if (!donnees.chantier || !donnees.rolesPermis.includes('ligne') || !['isole', 'ligne'].includes(donnees.role)) return '';
     const bouton = (role, texte) => `<button type="button" class="${donnees.role === role ? 'actif' : ''}" data-action="role" data-role="${role}" aria-pressed="${donnees.role === role}">${texte}</button>`;
@@ -1414,6 +1421,8 @@ export function creerEcranLeve(conteneur, actions) {
     if (!c || !donnees.recepteur) return '';
     const l = c.libelle;
     const morceaux = [];
+    // 0.490.0 (essai 0.489.0) : Topo Android (portrait) : Point | Ligne côte à côte en tête du 2e bandeau (plus l'un sur l'autre).
+    if (roleDansBandeau2()) morceaux.push(caseRoleBandeau());
     const nomsMode = { dessus: 'Dessus', tampon: 'Tampon', fe: 'FE' };
     const bascule = (champ, options, valeur) => `<span class="bascule-bandeau2">${options.map(([v, t]) => `<button type="button" class="${v === valeur ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="${champ}" data-valeur="${echapper(v)}" aria-pressed="${v === valeur}">${t}</button>`).join('')}</span>`;
     const liste = (nom, titre, options, valeur, vide, classe = '') => `<label class="champ-bandeau2 ${classe}"><small>${titre}</small><select data-chantier="${nom}" data-redessiner="1" aria-label="${echapper(titre)}">${vide ? '<option value="">—</option>' : ''}${options.map(([v, t]) => `<option value="${echapper(v)}" ${String(v) === String(valeur) ? 'selected' : ''}>${echapper(t)}</option>`).join('')}</select></label>`;
@@ -1445,6 +1454,7 @@ export function creerEcranLeve(conteneur, actions) {
     }
     // Remarque seulement si autre chose est montré (sinon le 2e bandeau n'est pas utile : elle reste dans le panneau).
     if (morceaux.length === 0) return '';
+    // 0.490.0 : sur Android, le 2e bandeau peut tenir sur plusieurs lignes : chaque type de réglage reste entier.
     if (l.champs.includes('remarque')) morceaux.push(texte('remarque', 'Remarque', c.remarque, 'facultatif', 'text', 'remarque-bandeau2'));
     return `<div class="bandeau-2" role="group" aria-label="Réglages du type ${echapper(l.nom)}">${morceaux.join('')}</div>`;
   }
@@ -1620,22 +1630,28 @@ export function creerEcranLeve(conteneur, actions) {
       ${basDuLeve()}`;
   }
 
-  /** 0.489.0 (n° 158) : points du levé chantier, le dernier en haut : nom, type, nature, Z, remarque (✕ dès Intermédiaire). */
+  /**
+   * 0.489.0 (n° 158) : points du levé chantier, le dernier en haut : nom, type, nature, Z, remarque (✕ dès Intermédiaire).
+   * 0.490.0 (essai 0.489.0) : repliable (gardé d'un dessin à l'autre), tient sur la largeur (pas de défilement de côté),
+   * lignes serrées, icône photo pour les points qui en ont une.
+   */
   function listePointsChantier() {
     const points = donnees.chantier?.points ?? [];
     const base = estModeBase();
     const lignes = points.map((p) => `<tr>
-        <td class="nom-pt"><i style="background: ${/^#[0-9a-f]{3,8}$/i.test(p.couleur) ? p.couleur : '#6b7280'}"></i>${echapper(p.nom)}</td>
-        <td>${echapper(p.type)}</td><td>${echapper(p.nature)}</td><td class="z-pt">${formaterNombre(p.altitude)}</td>
-        <td class="rem-pt">${echapper(p.remarque)}</td>
-        <td>${base ? '' : `<button type="button" class="bouton-lien" data-action="supprimerPointLevee" data-valeur="${echapper(p.nom)}" title="Supprimer le point ${echapper(p.nom)}" aria-label="Supprimer le point ${echapper(p.nom)}">✕</button>`}</td>
+        <td class="nom-pt" title="${echapper(p.nom)}"><i style="background: ${/^#[0-9a-f]{3,8}$/i.test(p.couleur) ? p.couleur : '#6b7280'}"></i>${echapper(p.nom)}</td>
+        <td title="${echapper(p.type)}">${echapper(p.type)}</td><td title="${echapper(p.nature)}">${echapper(p.nature)}</td><td class="z-pt">${formaterNombre(p.altitude)}</td>
+        <td class="rem-pt" title="${echapper(p.remarque)}">${echapper(p.remarque)}</td>
+        <td class="photo-pt">${p.photo ? `<svg viewBox="0 0 24 24" role="img" aria-label="Photo">${ICONE_PHOTO}</svg>` : ''}</td>
+        <td class="sup-pt">${base ? '' : `<button type="button" class="bouton-lien" data-action="supprimerPointLevee" data-valeur="${echapper(p.nom)}" title="Supprimer le point ${echapper(p.nom)}" aria-label="Supprimer le point ${echapper(p.nom)}">✕</button>`}</td>
       </tr>`).join('');
-    return `<div class="points-leve-chantier">
-      <p class="titre-choix">Points du levé (${points.length}) ${bulle('pointsLeveChantier')}</p>
+    return `<details class="points-leve-chantier" data-element="points-chantier" ${listePointsRepliee ? '' : 'open'}>
+      <summary class="titre-choix">Points du levé (${points.length}) ${bulle('pointsLeveChantier')}</summary>
       ${points.length === 0 ? '<p class="vide-points-leve">Aucun point</p>' : `<div class="tableau-points-leve"><table>
-        <thead><tr><th>Point</th><th>Type</th><th>Nature</th><th>Z</th><th>Remarque</th><th></th></tr></thead>
+        <colgroup><col class="c-nom"><col class="c-type"><col class="c-nat"><col class="c-z"><col class="c-rem"><col class="c-photo"><col class="c-sup"></colgroup>
+        <thead><tr><th>Point</th><th>Type</th><th>Nature</th><th>Z</th><th>Remarque</th><th></th><th></th></tr></thead>
         <tbody>${lignes}</tbody></table></div>`}
-    </div>`;
+    </details>`;
   }
 
   /**
@@ -1789,8 +1805,20 @@ export function creerEcranLeve(conteneur, actions) {
   };
 
   /** Dessine tout l'écran avec les dernières données. */
+  /** 0.490.0 : hauteur réelle du 2e bandeau (sur Android il passe sur plusieurs lignes) : le reste se place au-dessus. */
+  function mesurerBandeau2() {
+    requestAnimationFrame(() => {
+      const b2 = conteneur.querySelector('.cadre-prise > .bandeau-2');
+      const h = b2 && b2.getClientRects().length > 0 ? b2.offsetHeight : 0;
+      if (h > 0) document.body.style.setProperty('--h-b2-mesuree', `${h}px`);
+      else document.body.style.removeProperty('--h-b2-mesuree');
+    });
+  }
+  window.addEventListener('resize', () => mesurerBandeau2());
+
   function dessiner() {
     if (!donnees) return;
+    mesurerBandeau2();
     // Point ou ligne en cours d'implantation : écran de guidage (plan en haut, cible en bas).
     const { implantation } = donnees.controle;
     const autocontrole = donnees.mode === 'autocontrole';

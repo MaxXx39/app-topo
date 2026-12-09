@@ -8780,11 +8780,12 @@ function donneesChantier(stock) {
     diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, remarque: terrain.chantier.remarque,
     // 0.489.0 (n° 158) : liste des points du levé (à gauche sur Windows, sous le plan sur Android), le dernier en haut.
     points: pointsDuLeve(stock.leveId).slice().reverse().map((p) => {
+      const photo = (stock.photos ?? []).some((ph) => ph.point === p.nom);
       const lib = p.chantier ? libelleChantier(p.chantier.libelle, libelles) : null;
       const sansNat = !lib || lib.libre || lib.sansNature;
       return {
         nom: p.nom, altitude: p.altitude, type: lib ? (lib.court || lib.nom) : '', nature: sansNat ? '' : (p.chantier.nature ?? ''),
-        couleur: sansNat ? (lib ? couleurDuType(lib) : '#6b7280') : couleurNatureChantier(p.chantier.nature, toutesNatures.couleurs), remarque: p.chantier?.remarque ?? '',
+        couleur: sansNat ? (lib ? couleurDuType(lib) : '#6b7280') : couleurNatureChantier(p.chantier.nature, toutesNatures.couleurs), remarque: p.chantier?.remarque ?? '', photo,
       };
     }),
     coinsFaits: cadre?.coinsPris?.length ?? 0,

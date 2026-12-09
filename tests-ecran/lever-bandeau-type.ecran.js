@@ -64,10 +64,10 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   await page.locator('.fenetre-type-leve button', { hasText: 'Tuyau' }).click();
   // Tuyau = ligne : la case passe sur « Ligne », le 2e bandeau montre Fin de ligne, la nature et Dessus | FE.
   await expect(page.locator('.case-role-bandeau button.actif')).toHaveText('Ligne');
-  // 0.488.1 : Point | Ligne à gauche (avant l'ID point), ligne en cours en grand dans le 2e bandeau.
-  const role = await page.locator('.case-role-bandeau').boundingBox();
-  const id = await page.locator('.champ-id-point').boundingBox();
-  expect(role.x).toBeLessThan(id.x);
+  // 0.490.0 : Topo Android : Point | Ligne côte à côte, en tête du 2e bandeau (qui passe sur plusieurs lignes).
+  await expect(page.locator('.bandeau-2 > .case-role-bandeau')).toBeVisible();
+  const [p1, p2] = await page.locator('.case-role-bandeau button').evaluateAll((l) => l.map((b) => b.getBoundingClientRect().top));
+  expect(Math.abs(p1 - p2)).toBeLessThan(2);
   await expect(page.locator('.bandeau-2 .ligne-bandeau2 b')).toHaveText('L-T-1');
   // 0.488.2 : plus de cadre « Ligne en cours » en haut ; ses actions s'ouvrent depuis la case du 2e bandeau.
   await expect(page.locator('.element-en-cours.role-ligne .corps-element')).toBeHidden();
@@ -87,10 +87,10 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   const bandeau = await page.locator('.ligne-id-prendre').boundingBox();
   expect(bandeau.y - (haut.y + haut.height)).toBeLessThan(12);
   expect(bandeau.y).toBeGreaterThan(haut.y);
-  // Terrain naturel : point, pas de 2e bandeau (seulement une remarque).
+  // Terrain naturel : point ; sur Android, le 2e bandeau ne garde que Point | Ligne et la remarque.
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Terrain naturel' }).click();
   await expect(page.locator('.case-role-bandeau button.actif')).toHaveText('Point');
-  await expect(page.locator('.bandeau-2')).toHaveCount(0);
+  await expect(page.locator('.bandeau-2 select')).toHaveCount(0);
   await expect(page.locator('[data-champ="nom-point"]')).toHaveValue(/TN/);
 });

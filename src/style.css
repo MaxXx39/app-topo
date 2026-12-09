@@ -16939,17 +16939,51 @@ dialog.fenetre-type-leve[open] { display: flex; flex-direction: column; max-heig
 }
 @media (min-width: 900px) { dialog.fenetre-type-leve { width: min(900px, calc(100vw - 24px)); } }
 
-/* 0.489.0 (n° 158) : liste des points du levé chantier (à gauche sur Windows, sous le plan sur Android). */
-.points-leve-chantier { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
-.points-leve-chantier .tableau-points-leve { overflow: auto; max-height: 100%; }
-.points-leve-chantier table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.points-leve-chantier th { text-align: left; font-size: 12px; color: var(--gris); padding: 4px 6px; border-bottom: 1px solid var(--bordure); position: sticky; top: 0; background: var(--surface); }
-.points-leve-chantier td { padding: 5px 6px; border-bottom: 1px solid var(--bordure); white-space: nowrap; }
+/* 0.489.0 (n° 158) : liste des points du levé chantier (à gauche sur Windows, sous le plan sur Android).
+   0.490.0 : repliable, toujours dans la largeur (colonnes fixes, texte coupé par « … »), lignes serrées, icône photo. */
+.points-leve-chantier { min-width: 0; }
+.points-leve-chantier > summary { cursor: pointer; margin: 0 0 4px; }
+.points-leve-chantier .tableau-points-leve { overflow-y: auto; overflow-x: hidden; max-height: 100%; }
+.points-leve-chantier table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+.points-leve-chantier col.c-nom { width: 28%; }
+.points-leve-chantier col.c-type { width: 15%; }
+.points-leve-chantier col.c-nat { width: 15%; }
+.points-leve-chantier col.c-z { width: 17%; }
+.points-leve-chantier col.c-photo { width: 22px; }
+.points-leve-chantier col.c-sup { width: 26px; }
+.points-leve-chantier th { text-align: left; font-size: 11px; color: var(--gris); padding: 2px 4px; border-bottom: 1px solid var(--bordure); position: sticky; top: 0; background: var(--surface); }
+.points-leve-chantier td { padding: 2px 4px; line-height: 1.25; border-bottom: 1px solid var(--bordure); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .points-leve-chantier td.nom-pt { font-weight: 700; }
-.points-leve-chantier td.nom-pt i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.points-leve-chantier td.nom-pt i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
 .points-leve-chantier td.z-pt { font-variant-numeric: tabular-nums; }
-.points-leve-chantier td.rem-pt { white-space: normal; color: var(--texte); max-width: 220px; }
+.points-leve-chantier td.rem-pt { color: var(--texte); }
+.points-leve-chantier td.photo-pt svg { width: 15px; height: 15px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 2; }
+.points-leve-chantier td.sup-pt { text-align: center; padding: 0; }
+.points-leve-chantier td.sup-pt .bouton-lien { min-height: 0; padding: 0 4px; }
 .points-leve-chantier .vide-points-leve { color: var(--gris); margin: 4px 0; }
+/* Les explications du calcul (Radier = tampon − profondeur, FE = dessus − Ø) et le dernier cadre ne sont plus montrés au-dessus
+   de la liste quand le 2e bandeau est là (l'aide est dans la bulle ; l'erreur « Ø obligatoire » et les coins restent). */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) #leve-direct .chantier-leve > :is(.calcul-chantier:not(.erreur), .dernier-cadre) { display: none; }
 /* Le cadre du rôle est vide (tout est dans les bandeaux) : plus de petit cadre orange en haut. */
 body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) #leve-direct .cadre-role:has(.points-leve-chantier, .bandeau-2) { border: none; box-shadow: none; background: none; padding: 0; margin: 0; }
 body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) #leve-direct .cadre-role::before { display: none; }
+
+/* 0.490.0 (n° 159) : menu des applications ouvert (déplié ou rangé sur Windows) : aucune info d'appli, ni bandeau,
+   ni Enreg., ni Delta… (les bandeaux fixés en bas restaient visibles sous le plan quand le menu était rangé). */
+body.page-applis-ouverte .colonne-gauche,
+body.page-applis-ouverte .colonne-gauche * { visibility: hidden !important; }
+/* 0.490.0 (essai 0.489.0) : Topo Android (portrait) : le 2e bandeau passe sur plusieurs lignes (plus rien de coupé ni
+   d'écrasé) et commence par Point | Ligne côte à côte. Sa hauteur réelle (--h-b2-mesuree, leve/ecran.js) place le reste. */
+body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) {
+  --hauteur-bandeau-2: var(--h-b2-mesuree, 68px);
+}
+body.bande-action:not(.mode-telephone):not(.appli-windows):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > .bandeau-2 {
+  height: auto; flex-wrap: wrap; overflow: visible; row-gap: 6px;
+}
+body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > .bandeau-2 > * { min-height: 54px; }
+.bandeau-2 > .case-role-bandeau {
+  display: flex; flex-direction: row; flex: 0 0 172px; gap: 6px; padding: 5px; box-sizing: border-box;
+  border-radius: 10px; background: #dbeafe;
+}
+.bandeau-2 > .case-role-bandeau button { font-size: 17px; }
+body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > .bandeau-2 .remarque-bandeau2 { flex: 1 0 180px; }
