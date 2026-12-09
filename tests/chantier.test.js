@@ -1,7 +1,7 @@
 // Tests du Levé chantier (formules reprises du Recollement, validées le 30.10.2026).
 import { describe, it, expect } from 'vitest';
 import {
-  LIBELLES_CHANTIER_DEPART, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, texteDuPoint, calqueChantier,
+  LIBELLES_CHANTIER_DEPART, CATEGORIES_CHANTIER, categorieDuLibelle, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, texteDuPoint, calqueChantier,
 } from '../src/topo/chantier.js';
 
 const lib = (a) => LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === a);
@@ -130,9 +130,37 @@ describe('forme du libellé, couleur de la nature', () => {
   });
   it('chaque libellé de départ a une forme et un nom court', () => {
     // « Libre » (0.249.0) est en premier ; les autres ont chacun leur forme.
-    expect(DEPART.map((l) => l.court)).toEqual(['Libre', 'Chamb.', 'Gril.', 'Tuyau', 'Cap de v.', 'Born.', 'Cabl.', 'Four.', 'Bord.']);
-    const sansLibre = DEPART.filter((l) => !l.libre);
-    expect(new Set(sansLibre.map((l) => l.forme)).size).toBe(sansLibre.length);
+    // 0.488.0 (n° 158) : TN juste après Libre, les autres nouveaux types (sans nature) à la fin.
+    expect(DEPART.map((l) => l.court)).toEqual(['Libre', 'TN', 'Chamb.', 'Gril.', 'Tuyau', 'Cap de v.', 'Born.', 'Cabl.', 'Four.', 'Bord.', 'Talus h.', 'Talus b.', 'Bât.', 'Mur', 'Clôt.', 'Arbre']);
+    // Les types avec une nature (réseaux, bordures) ont chacun leur forme.
+    const avecNature = DEPART.filter((l) => !l.libre && !l.sansNature);
+    expect(new Set(avecNature.map((l) => l.forme)).size).toBe(avecNature.length);
+  });
+});
+
+describe('levé unique (0.488.0, n° 158) : catégories, point ou ligne, types sans nature', () => {
+  it('chaque type de départ a une catégorie connue et un réglage point / ligne', () => {
+    const cles = CATEGORIES_CHANTIER.map(([cle]) => cle);
+    for (const l of DEPART) {
+      expect(cles).toContain(categorieDuLibelle(l));
+      expect(typeof l.ligne).toBe('boolean');
+    }
+    expect(lib('T').ligne).toBe(true);
+    expect(lib('CH').ligne).toBe(false);
+    expect(categorieDuLibelle(lib('TN'))).toBe('terrain');
+    expect(categorieDuLibelle(lib('CH'))).toBe('canalisations');
+  });
+  it('catégorie devinée pour un ancien type sans catégorie', () => {
+    expect(categorieDuLibelle({ libre: true })).toBe('divers');
+    expect(categorieDuLibelle({ reseau: true })).toBe('canalisations');
+    expect(categorieDuLibelle({ reseau: false })).toBe('routes');
+    expect(categorieDuLibelle({ reseau: false, categorie: 'vegetation' })).toBe('vegetation');
+    expect(categorieDuLibelle({ reseau: true, categorie: 'inconnue' })).toBe('canalisations');
+  });
+  it('un type sans nature (TN) s\'enregistre sans nature', () => {
+    const r = lireAttributsChantier(lib('TN'), { remarque: 'herbe' });
+    expect(r.erreur).toBeUndefined();
+    expect(r.attributs.nature).toBe('');
   });
 });
 

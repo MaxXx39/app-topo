@@ -3828,6 +3828,11 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       nouvelleLigne: () => {
         const stock = stockEnCours();
         if (!stock) return;
+        // 0.488.0 : « Fin de ligne » du 2e bandeau, grisé mais touchable : dit pourquoi.
+        if (leveDirect.role === 'ligne' && (ligneEnCours(stock)?.noms.length ?? 0) === 0) {
+          afficherMessage('Fin de ligne : la ligne en cours n\'a encore aucun point.', 3000);
+          return;
+        }
         nouvelleLigne(stock);
         modifie();
       },
@@ -4004,7 +4009,13 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
           terrain.chantier.profondeur = '';
           const libelle = libelleChantier(valeur);
           const natures = lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'];
-          if (!libelle.libre && !natures.includes(terrain.chantier.nature)) terrain.chantier.nature = natures[0];
+          if (!libelle.libre && !libelle.sansNature && !natures.includes(terrain.chantier.nature)) terrain.chantier.nature = natures[0];
+          // 0.488.0 (n° 158, idée A) : le type choisit Point ou Ligne (sa case « Ligne » de la bibliothèque) ; un toucher sur la case change.
+          const stockChantier = stockEnCours();
+          if (stockChantier?.nature === 'chantier' && ['isole', 'ligne'].includes(leveDirect.role)) {
+            const voulu = libelle.ligne ? 'ligne' : 'isole';
+            if (voulu !== leveDirect.role && rolesDuMode(stockChantier).includes(voulu)) fixerRoleLeve(voulu);
+          }
         }
         retenirReglagesTerrain();
         if (redessiner) recalculer();
@@ -8736,8 +8747,9 @@ function donneesChantier(stock) {
   const libelle = libelleChantier(terrain.chantier.libelle, libelles);
   const toutesNatures = lireNaturesChantier();
   // « Libre » : pas de nature (liste vide, nature vide).
-  const natures = libelle.libre ? [] : toutesNatures[libelle.reseau ? 'reseau' : 'bordure'];
-  const nature = libelle.libre ? '' : natures.includes(terrain.chantier.nature) ? terrain.chantier.nature : natures[0];
+  const sansNature = libelle.libre || libelle.sansNature;
+  const natures = sansNature ? [] : toutesNatures[libelle.reseau ? 'reseau' : 'bordure'];
+  const nature = sansNature ? '' : natures.includes(terrain.chantier.nature) ? terrain.chantier.nature : natures[0];
   const mode = libelle.modes.includes(terrain.chantier.mode) ? terrain.chantier.mode : libelle.modes[0] ?? '';
   const cadre = (stock.cadres ?? []).find((c) => !c.coins && c.libelle === libelle.abreviation);
   const dernier = (stock.cadres ?? []).filter((c) => c.coins).at(-1);

@@ -63,7 +63,7 @@ export function htmlEditionPoint({ nom, liste, point, libelle = null, libelles =
     champ('Texte de l\'étiquette (PDF)', texte('etiquette', point.etiquette ?? ''))];
   if (libelle) {
     lignes.push(champ('Libellé', choix('libelle', libelles.map((l) => [l.abreviation, l.nom]), libelle.abreviation)));
-    if (!libelle.libre) lignes.push(champ('Nature', choix('nature', natures.map((n) => [n, n]), c.nature)));
+    if (!libelle.libre && !libelle.sansNature) lignes.push(champ('Nature', choix('nature', natures.map((n) => [n, n]), c.nature)));
     if (libelle.modes?.length) lignes.push(champ('Levé sur', choix('mode', libelle.modes.map((m) => [m, { tampon: 'Tampon', fe: 'Fil d\'eau', dessus: 'Dessus' }[m] ?? m]), c.mode ?? libelle.modes[0])));
     if (libelle.champs.includes('diametre')) lignes.push(champ('Ø (mm)', texte('diametre', c.diametre, 'decimal')));
     if (libelle.champs.includes('gaine')) lignes.push(champ('Gaine (int / ext)', texte('gaine', c.diametreInterieur != null ? `${c.diametreInterieur}/${c.diametre}` : '')));

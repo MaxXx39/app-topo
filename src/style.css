@@ -16796,3 +16796,118 @@ body.clavier-ouvert.bande-action[data-onglet='terrain'][data-mode-terrain='lever
 body.clavier-ouvert.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .bouton-photo-levee { flex: 0 0 64px; width: 64px; background-position: center; }
 body.clavier-ouvert.bande-action:not(.mode-telephone):not(.mode-base)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .champ-id-point,
 body.clavier-ouvert.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .champ-id-point { margin-left: 0; }
+
+/* ==========================================================================
+   0.488.0 (demande n° 158 « un seul levé », maquette validée le 09.12) : sur tablette, levé chantier :
+   case Point | Ligne dans le bandeau (le type la règle, un toucher change) et 2e bandeau BLANC juste au-dessus
+   (nature, Rond | Carré, Dessus | FE, Ø, matériau, remarque…). Le jaune reste pour l'enregistrement du point.
+   Le téléphone et le clavier ouvert ne changent pas (les mêmes champs restent dans le panneau).
+   ========================================================================== */
+.case-role-bandeau, .bandeau-2 { display: none; }
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] {
+  --hauteur-bandeau-2: 0px;
+}
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) {
+  --hauteur-bandeau-2: 58px;
+}
+/* Case Point | Ligne : deux boutons l'un sur l'autre, entre l'ID point et le type. */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .case-role-bandeau {
+  display: flex; flex-direction: column; flex: 0 0 78px; order: 0; gap: 4px; padding: 6px;
+  box-sizing: border-box; border-left: 2px solid color-mix(in srgb, var(--encre) 15%, var(--surface));
+}
+.case-role-bandeau button {
+  flex: 1 1 0; min-height: 0; padding: 0; border: 2px solid var(--bordure); border-radius: 8px;
+  background: var(--surface); color: var(--encre); font-size: 14px; font-weight: 800;
+}
+.case-role-bandeau button.actif { background: #1f2937; border-color: #1f2937; color: #fff; }
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .case-role-bandeau ~ .case-type-bandeau {
+  flex-basis: clamp(150px, 19vw, 230px);
+}
+/* Levé chantier : les boutons Contour / Ligne / Point du haut sont remplacés par la case. */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(.case-role-bandeau) #leve-direct .roles-leve { display: none; }
+/* 2e bandeau : une seule bande, posée sur le bandeau du point. */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > .bandeau-2 {
+  position: fixed; z-index: 19;
+  left: var(--gauche-bandeau-point); right: var(--gauche-bandeau-point);
+  bottom: calc(var(--bas-bandeau-point) + var(--hauteur-bandeau-point) + 6px);
+  height: var(--hauteur-bandeau-2); box-sizing: border-box;
+  display: flex; align-items: stretch; gap: 8px; padding: 6px 8px;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  border-radius: 14px; background: #fff; color: #111827; border: 1px solid #d1d5db;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.bandeau-2::-webkit-scrollbar { display: none; }
+.bandeau-2 > * { flex: none; }
+.bandeau-2 .champ-bandeau2 {
+  display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0;
+  padding: 0 8px; border: 2px solid #d1d5db; border-radius: 10px; background: #fff;
+}
+.bandeau-2 .champ-bandeau2 > small, .bandeau-2 .ligne-bandeau2 > small { font-size: 10px; font-weight: 700; color: #6b7280; line-height: 1; }
+.bandeau-2 .champ-bandeau2 select, .bandeau-2 .champ-bandeau2 input {
+  min-height: 0; height: 24px; padding: 0; border: none; background: transparent; color: #111827;
+  font-size: 16px; font-weight: 800; box-shadow: none;
+}
+.bandeau-2 .champ-bandeau2 input { width: 70px; }
+.bandeau-2 .remarque-bandeau2 { flex: 1 0 140px; }
+.bandeau-2 .remarque-bandeau2 input { width: 100%; font-weight: 600; }
+.bandeau-2 .champ-bandeau2.manque { border-color: #dc2626; }
+.bandeau-2 .nature-bandeau2 { display: flex; align-items: stretch; }
+.bandeau-2 .nature-bandeau2 > i { flex: 0 0 10px; border-radius: 10px 0 0 10px; }
+.bandeau-2 .nature-bandeau2 .champ-bandeau2 { border-radius: 0 10px 10px 0; border-left: none; }
+.bandeau-2 .bascule-bandeau2 { display: flex; border: 2px solid #d1d5db; border-radius: 10px; overflow: hidden; }
+.bandeau-2 .bascule-bandeau2 button {
+  min-height: 0; min-width: 62px; padding: 0 10px; border: none; border-radius: 0;
+  background: #fff; color: #111827; font-size: 15px; font-weight: 800;
+}
+.bandeau-2 .bascule-bandeau2 button + button { border-left: 2px solid #d1d5db; }
+.bandeau-2 .bascule-bandeau2 button.actif { background: #1f2937; color: #fff; }
+.bandeau-2 .ligne-bandeau2 { display: flex; flex-direction: column; justify-content: center; padding: 0 4px; }
+.bandeau-2 .ligne-bandeau2 b { font-size: 15px; }
+.bandeau-2 .fin-ligne-bandeau2 {
+  min-height: 0; padding: 0 12px; border: 2px solid #1f2937; border-radius: 10px;
+  background: #fff; color: #1f2937; font-size: 15px; font-weight: 800;
+}
+.bandeau-2 .fin-ligne-bandeau2[aria-disabled='true'] { opacity: 0.45; }
+/* Ce qui était posé au-dessus du bandeau (E / N, Δ, raison) monte au-dessus du 2e bandeau. */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .ligne-position-delta {
+  bottom: calc(var(--bas-bandeau-point) + var(--hauteur-bandeau-point) + var(--hauteur-bandeau-2) + 14px);
+}
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > :is(.ligne-delta, .raison-leve) {
+  bottom: calc(var(--bas-bandeau-point) + var(--hauteur-bandeau-point) + var(--hauteur-bandeau-2) + 22px);
+}
+/* Le panneau ne répète pas ce que montre le 2e bandeau (natures, Rond | Carré, attributs). */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) #leve-direct .chantier-leve > :is(.rangee-chantier, .reglages-chantier, .attributs-chantier) { display: none; }
+@media (min-width: 900px) {
+  body.appli-windows.bande-action[data-onglet='terrain'][data-mode-terrain='lever'] .mise-en-page {
+    padding-bottom: calc(var(--bas-bandeau-point) - var(--hauteur-bande) + var(--hauteur-bandeau-point) + var(--hauteur-bandeau-2) + 8px);
+  }
+}
+/* Clavier ouvert : comme le bandeau du point, le 2e bandeau revient dans le panneau (le champ tapé reste visible). */
+body.clavier-ouvert.bande-action[data-onglet='terrain'][data-mode-terrain='lever'] .case-role-bandeau { display: none !important; }
+body.clavier-ouvert.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > .bandeau-2 {
+  position: static; height: auto; min-height: 58px; margin: 6px 0; box-shadow: none; flex-wrap: wrap;
+}
+body.clavier-ouvert.bande-action[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct .roles-leve { display: flex !important; }
+/* Fenêtre du type (levé chantier) : une ligne par catégorie, nom de la catégorie à gauche. */
+.fenetre-type-leve .categories-type-leve { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; max-height: 66vh; overflow: auto; }
+.fenetre-type-leve .categorie-type-leve { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--bordure); }
+.fenetre-type-leve .categorie-type-leve:last-child { border-bottom: none; padding-bottom: 0; }
+.fenetre-type-leve .nom-categorie-type { font-size: 13px; font-weight: 800; color: var(--encre); opacity: 0.75; line-height: 1.15; }
+.fenetre-type-leve .types-categorie { display: flex; flex-wrap: wrap; gap: 8px; }
+.fenetre-type-leve .types-categorie button {
+  min-height: 56px; min-width: 120px; display: flex; align-items: center; gap: 8px; padding: 4px 12px;
+  border: 2px solid var(--bordure); border-radius: 12px; background: var(--fond-doux, #f8fafc); color: var(--encre); font-size: 16px; font-weight: 700; text-align: left;
+}
+.fenetre-type-leve .types-categorie button.actif { background: #1f2937; border-color: #1f2937; color: #fff; }
+.fenetre-type-leve .types-categorie .symbole-libelle { flex: none; display: inline-flex; }
+.fenetre-type-leve .types-categorie .symbole-libelle svg { width: 24px; height: 24px; }
+@media (max-width: 560px) {
+  .fenetre-type-leve .categorie-type-leve { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .fenetre-type-leve .types-categorie button { min-width: 0; flex: 1 1 40%; }
+}
+/* « Que lèves-tu ? » (0.488.0, n° 158) : un grand « Levé » en premier, les autres en petit dessous. */
+.natures-terrain.nature-unique .bouton-leve-unique { min-height: 96px; font-size: 1.5rem; }
+.natures-terrain.nature-unique .bouton-leve-unique small { font-size: 0.85rem; }
+.choix-nature .titre-autres-natures { margin: 10px 0 4px; font-size: 0.85rem; font-weight: 700; opacity: 0.7; }
+.natures-terrain.natures-secondaires { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.natures-terrain.natures-secondaires .bouton-nature { min-height: 46px; font-size: 0.95rem; }

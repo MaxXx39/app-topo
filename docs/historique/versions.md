@@ -2,6 +2,15 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.488.0 — Lever : un seul levé, types par catégorie, Point | Ligne et 2e bandeau (n° 158, 1re version)
+
+- « Que lèves-tu ? » : un grand « Levé » (le levé chantier, tous les types) en premier ; Stock, Terrain, Terrassement (volumes) et Libre restent proposés en plus petit dessous. En Base, rien ne change (le levé s'ouvre tout seul).
+- Bibliothèque des types (`topo/chantier.js`, `leve/libelles-chantier.js`) : catégories (`CATEGORIES_CHANTIER` : Terrain existant, Canalisations, Routes / bordures, Réseaux secs, Bâtiments / murs, Végétation, Divers), réglage « Ligne » (point ou ligne par défaut), types « Sans nature ». Nouveaux types d'exemple (à corriger par l'utilisateur) : TN, Talus haut / bas, Angle de bâtiment, Mur, Clôture, Arbre. Une ancienne liste partagée reçoit une fois ces nouveaux types (`typesV2`). Fenêtre de la bibliothèque (Expert) : colonnes Catégorie et Ligne, « Sans nature ».
+- Fenêtre du type (tablette) : une ligne par catégorie, tout visible d'un coup.
+- Tablette (Topo Android, Topo Tablette Windows), levé chantier : case Point | Ligne dans le bandeau (réglée par le type, un toucher la change ; Intermédiaire, pas en Base) ; les boutons Contour / Ligne / Point du haut sont cachés. 2e bandeau BLANC juste au-dessus (le jaune reste pour l'enregistrement) : ligne en cours + « Fin de ligne », nature (liste), Rond | Carré, Dessus | FE ou Tampon | FE, Ø, Nb, profondeur, matériau, remarque. Pas de 2e bandeau pour un point qui n'a qu'une remarque (TN). Clavier ouvert : il revient dans le panneau. Téléphone : rien ne change.
+- Plus tard (2e étape) : « Relier » deux points, tiroir de la liste des points.
+- Tests `chantier.test.js`, `libelles-chantier.test.js` ; essai d'écran `lever-bandeau-type.ecran.js`.
+
 ## 0.487.0 — Lever sur tablette : type du point dans le bandeau, textes sous les icônes, clavier plus grand (n° 157)
 
 - Topo Android (portrait) et Topo Tablette Windows (paysage) ; le mode téléphone ne change pas. Bandeau de Lever plus haut (88 px) : « Photo point », « Annuler », « Delta » écrits sous leur pastille ; nouvelle case « Type du point » / « Type de la ligne » (même jaune et même liseré que l'ID point) entre l'ID point et Enreg. ; la toucher ouvre la fenêtre du type (`leve/fenetre-type.js` : grands boutons avec symbole, « ⚙ Modifier les types (bibliothèque) » dans le mode où le ⚙ existait déjà). La rangée des types du haut est cachée (Levé chantier et libellés des autres levés). Clavier ouvert : le bandeau revient dans le panneau comme avant.

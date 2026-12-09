@@ -2,7 +2,7 @@
 // (EU, EC… / Haute, Basse…), à part des libellés des autres levés, modifiables en Expert et partagées
 // par Drive (listes partagées, partie « chantier » = { libelles, natures: { reseau, bordure } }).
 // Sans rien de partagé : les listes de départ (topo/chantier.js).
-import { LIBELLES_CHANTIER_DEPART, LIBELLE_LIBRE, NATURES_RESEAU_DEPART, NATURES_BORDURE_DEPART, couleurDeNature } from '../topo/chantier.js';
+import { LIBELLES_CHANTIER_DEPART, LIBELLE_LIBRE, TYPES_AJOUTES_V2, CATEGORIES_CHANTIER, categorieDuLibelle, NATURES_RESEAU_DEPART, NATURES_BORDURE_DEPART, couleurDeNature } from '../topo/chantier.js';
 import { FORMES } from '../plan/formes.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 
@@ -20,8 +20,13 @@ export function nettoyerLibelle(l) {
     court: String(l?.court ?? '').trim() || nom,
     // Forme du point sur le plan (celle du libellé) ; les anciennes valeurs « rond » deviennent le rond plein.
     forme: FORMES.some(([cle]) => cle === l?.forme) ? l.forme : '',
-    reseau: l?.reseau !== false && !l?.libre,
+    reseau: l?.reseau !== false && !l?.libre && !l?.sansNature,
     ...(l?.libre ? { libre: true } : {}),
+    // 0.488.0 (n° 158) : type sans nature (TN, talus, arbre…), catégorie de la fenêtre du type, ligne par défaut.
+    ...(l?.sansNature && !l?.libre ? { sansNature: true } : {}),
+    categorie: categorieDuLibelle(l),
+    // Sans réglage : celui du type de départ de même abréviation, sinon ligne pour tout ce qui n'est ni ouvrage ni Libre.
+    ligne: typeof l?.ligne === 'boolean' ? l.ligne : (LIBELLES_CHANTIER_DEPART.find((d) => d.abreviation === abreviation)?.ligne ?? (!l?.ouvrage && !l?.libre)),
     ouvrage: Boolean(l?.ouvrage),
     modes: (l?.modes ?? []).filter((m) => modesPermis.includes(m)),
     champs: (l?.champs ?? []).filter((c) => champsPermis.includes(c)),
@@ -35,7 +40,20 @@ export function lireLibellesChantier() {
   const liste = structuredClone(propres.length > 0 ? propres : LIBELLES_CHANTIER_DEPART);
   // « Libre » toujours là et en premier, même dans une ancienne liste partagée (0.249.0).
   if (!liste.some((l) => l.libre)) liste.unshift(structuredClone(LIBELLE_LIBRE));
+  // 0.488.0 (n° 158) : une ancienne liste partagée reçoit une fois les nouveaux types (TN, talus…), sauf ceux déjà là.
+  if (propres.length > 0 && !lireListesPartagees().chantier?.typesV2) {
+    for (const t of TYPES_AJOUTES_V2) if (!liste.some((l) => l.abreviation === t.abreviation)) liste.push(structuredClone(t));
+  }
   return liste;
+}
+
+/** Types rangés par catégorie (fenêtre du type) : [{ cle, nom, types: [{ libelle, index }] }], catégories vides retirées. */
+export function typesParCategorie(libelles) {
+  return CATEGORIES_CHANTIER.map(([cle, nom]) => ({
+    cle,
+    nom,
+    types: libelles.map((libelle, index) => ({ libelle, index })).filter(({ libelle }) => categorieDuLibelle(libelle) === cle),
+  })).filter((c) => c.types.length > 0);
 }
 
 /** Natures du Levé chantier : { reseau: [...], bordure: [...], couleurs: { nature: '#rrggbb' } }. */
@@ -54,7 +72,7 @@ export function lireNaturesChantier() {
 export function enregistrerBibliothequeChantier({ libelles, natures }) {
   ecrireListesPartagees({
     ...lireListesPartagees(),
-    chantier: { libelles: libelles.map(nettoyerLibelle).filter(Boolean), natures },
+    chantier: { libelles: libelles.map(nettoyerLibelle).filter(Boolean), natures, typesV2: true },
   });
 }
 

@@ -30,7 +30,29 @@ export const NATURES_RESEAU_DEPART = ['EU', 'EC', 'ESP', 'Swisscom', 'Gaz', 'Ele
 export const NATURES_BORDURE_DEPART = ['Haute', 'Basse', 'Bordurette', 'Caniveau', 'Volige'];
 
 /** Libellé « Libre » du Levé chantier : pas de nature, pas de Ø ; seulement la remarque (et les photos de Lever). */
-export const LIBELLE_LIBRE = { abreviation: 'LIB', nom: 'Libre', court: 'Libre', forme: '', reseau: false, libre: true, ouvrage: false, modes: [], champs: ['remarque'] };
+export const LIBELLE_LIBRE = { abreviation: 'LIB', nom: 'Libre', court: 'Libre', forme: '', reseau: false, libre: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'divers', ligne: false };
+
+/**
+ * 0.488.0 (demande n° 158, « un seul levé ») : catégories de la fenêtre du type (une ligne par catégorie), dans cet ordre.
+ * Ce sont des exemples (09.12) : l'utilisateur les corrige dans la bibliothèque (Expert).
+ */
+export const CATEGORIES_CHANTIER = [
+  ['terrain', 'Terrain existant'],
+  ['canalisations', 'Canalisations'],
+  ['routes', 'Routes, bordures'],
+  ['reseaux-secs', 'Réseaux secs'],
+  ['batiments', 'Bâtiments, murs'],
+  ['vegetation', 'Végétation'],
+  ['divers', 'Divers'],
+];
+
+/** Catégorie d'un type : la sienne, sinon devinée (Libre → Divers ; réseaux → Canalisations ; sinon Routes). */
+export function categorieDuLibelle(libelle) {
+  if (CATEGORIES_CHANTIER.some(([cle]) => cle === libelle?.categorie)) return libelle.categorie;
+  if (libelle?.libre) return 'divers';
+  if (libelle?.sansNature) return 'terrain';
+  return libelle?.reseau ? 'canalisations' : 'routes';
+}
 
 /**
  * Libellés de départ. abreviation = début du nom des points (« P-CH-1 », « L-T-1-3 », sans tiret
@@ -42,15 +64,31 @@ export const LIBELLE_LIBRE = { abreviation: 'LIB', nom: 'Libre', court: 'Libre',
 export const LIBELLES_CHANTIER_DEPART = [
   // 0.249.0 (demande du 16.11) : « Libre » en premier et par défaut : sans nature ni attribut, juste une remarque et des photos.
   LIBELLE_LIBRE,
-  { abreviation: 'CH', nom: 'Chambre', court: 'Chamb.', forme: 'carre', reseau: true, ouvrage: true, modes: ['tampon', 'fe'], champs: ['profondeur', 'diametre', 'remarque'] },
-  { abreviation: 'GR', nom: 'Grille', court: 'Gril.', forme: 'carre-vide', reseau: true, ouvrage: true, modes: ['tampon', 'fe'], champs: ['profondeur', 'diametre', 'remarque'] },
-  { abreviation: 'T', nom: 'Tuyau', court: 'Tuyau', forme: '', reseau: true, ouvrage: false, modes: ['dessus', 'fe'], champs: ['diametre', 'materiau', 'remarque'] },
-  { abreviation: 'CV', nom: 'Cap de vanne', court: 'Cap de v.', forme: 'triangle', reseau: true, ouvrage: false, modes: [], champs: ['diametre', 'remarque'] },
-  { abreviation: 'BO', nom: 'Borne', court: 'Born.', forme: 'losange', reseau: true, ouvrage: false, modes: [], champs: ['remarque'] },
-  { abreviation: 'CB', nom: 'Câble', court: 'Cabl.', forme: 'croix', reseau: true, ouvrage: false, modes: [], champs: ['gaine', 'nombre', 'remarque'] },
-  { abreviation: 'FO', nom: 'Fourreau', court: 'Four.', forme: 'rond-vide', reseau: true, ouvrage: false, modes: ['dessus', 'fe'], champs: ['gaine', 'nombre', 'materiau', 'remarque'] },
-  { abreviation: 'BD', nom: 'Bordures', court: 'Bord.', forme: 'triangle-bas', reseau: false, ouvrage: false, modes: [], champs: ['remarque'] },
+  { abreviation: 'CH', nom: 'Chambre', court: 'Chamb.', forme: 'carre', reseau: true, ouvrage: true, modes: ['tampon', 'fe'], champs: ['profondeur', 'diametre', 'remarque'], categorie: 'canalisations', ligne: false },
+  { abreviation: 'GR', nom: 'Grille', court: 'Gril.', forme: 'carre-vide', reseau: true, ouvrage: true, modes: ['tampon', 'fe'], champs: ['profondeur', 'diametre', 'remarque'], categorie: 'canalisations', ligne: false },
+  { abreviation: 'T', nom: 'Tuyau', court: 'Tuyau', forme: '', reseau: true, ouvrage: false, modes: ['dessus', 'fe'], champs: ['diametre', 'materiau', 'remarque'], categorie: 'canalisations', ligne: true },
+  { abreviation: 'CV', nom: 'Cap de vanne', court: 'Cap de v.', forme: 'triangle', reseau: true, ouvrage: false, modes: [], champs: ['diametre', 'remarque'], categorie: 'canalisations', ligne: false },
+  { abreviation: 'BO', nom: 'Borne', court: 'Born.', forme: 'losange', reseau: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'reseaux-secs', ligne: false },
+  { abreviation: 'CB', nom: 'Câble', court: 'Cabl.', forme: 'croix', reseau: true, ouvrage: false, modes: [], champs: ['gaine', 'nombre', 'remarque'], categorie: 'reseaux-secs', ligne: true },
+  { abreviation: 'FO', nom: 'Fourreau', court: 'Four.', forme: 'rond-vide', reseau: true, ouvrage: false, modes: ['dessus', 'fe'], champs: ['gaine', 'nombre', 'materiau', 'remarque'], categorie: 'reseaux-secs', ligne: true },
+  { abreviation: 'BD', nom: 'Bordures', court: 'Bord.', forme: 'triangle-bas', reseau: false, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'routes', ligne: true },
 ];
+
+/**
+ * 0.488.0 (n° 158) : types ajoutés pour le levé unique (exemples à corriger par l'utilisateur) : sans nature
+ * (sansNature : ni réseau ni bordure), seulement une remarque. Ajoutés une fois à une bibliothèque déjà partagée.
+ */
+export const TYPES_AJOUTES_V2 = [
+  { abreviation: 'TN', nom: 'Terrain naturel', court: 'TN', forme: '', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'terrain', ligne: false },
+  { abreviation: 'TH', nom: 'Talus haut', court: 'Talus h.', forme: 'triangle', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'terrain', ligne: true },
+  { abreviation: 'TB', nom: 'Talus bas', court: 'Talus b.', forme: 'triangle-bas', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'terrain', ligne: true },
+  { abreviation: 'BAT', nom: 'Angle de bâtiment', court: 'Bât.', forme: 'carre', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'batiments', ligne: false },
+  { abreviation: 'MUR', nom: 'Mur', court: 'Mur', forme: 'carre-vide', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'batiments', ligne: true },
+  { abreviation: 'CLO', nom: 'Clôture', court: 'Clôt.', forme: 'croix-45', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'batiments', ligne: true },
+  { abreviation: 'ARB', nom: 'Arbre', court: 'Arbre', forme: 'etoile', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'vegetation', ligne: false },
+];
+LIBELLES_CHANTIER_DEPART.splice(1, 0, ...TYPES_AJOUTES_V2.slice(0, 1));
+LIBELLES_CHANTIER_DEPART.push(...TYPES_AJOUTES_V2.slice(1));
 
 /**
  * Couleur des points selon la nature (demande du 09.11 : la forme vient du libellé, la couleur de la nature).
@@ -82,8 +120,9 @@ export function lireAttributsChantier(libelle, saisie = {}) {
     const n = Number(texte);
     return Number.isFinite(n) ? { n } : { faux: true };
   };
-  const attributs = { libelle: libelle.abreviation, nature: libelle.libre ? '' : saisie.nature || '' };
-  if (!attributs.nature && !libelle.libre) return { erreur: 'choisis la nature' };
+  const sansNature = libelle.libre || libelle.sansNature;
+  const attributs = { libelle: libelle.abreviation, nature: sansNature ? '' : saisie.nature || '' };
+  if (!attributs.nature && !sansNature) return { erreur: 'choisis la nature' };
   const mode = libelle.modes?.length ? (libelle.modes.includes(saisie.mode) ? saisie.mode : libelle.modes[0]) : '';
   if (mode) attributs.mode = mode;
   if (libelle.ouvrage) attributs.forme = saisie.forme === 'rect' ? 'rect' : 'ronde';

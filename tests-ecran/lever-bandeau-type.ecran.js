@@ -49,3 +49,32 @@ test('Topo Android : levé Stock, type du point et touches du clavier plus haute
   const touche = await page.locator('.clavier-topo-lettres .clavier-topo-touche').first().boundingBox();
   expect(Math.round(touche.height)).toBe(62);
 });
+
+// 0.488.0 (n° 158, « un seul levé ») : fenêtre du type par catégorie, Point | Ligne réglé par le type, 2e bandeau blanc.
+test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e bandeau', async ({ page }) => {
+  await ouvrirLeve(page, 'android', 800, 1280);
+  await page.locator('.case-type-bandeau').click();
+  await expect(page.locator('.fenetre-type-leve .nom-categorie-type', { hasText: 'Terrain existant' })).toBeVisible();
+  await expect(page.locator('.fenetre-type-leve .nom-categorie-type', { hasText: 'Canalisations' })).toBeVisible();
+  await page.locator('.fenetre-type-leve button', { hasText: 'Tuyau' }).click();
+  // Tuyau = ligne : la case passe sur « Ligne », le 2e bandeau montre Fin de ligne, la nature et Dessus | FE.
+  await expect(page.locator('.case-role-bandeau button.actif')).toHaveText('Ligne');
+  const b2 = page.locator('.bandeau-2');
+  await expect(b2).toBeVisible();
+  await expect(b2.locator('.fin-ligne-bandeau2')).toBeVisible();
+  await expect(b2.locator('select[data-chantier="nature"]')).toBeVisible();
+  await expect(b2.locator('.bascule-bandeau2 button', { hasText: 'FE' })).toBeVisible();
+  const fond = await b2.evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(fond).toBe('rgb(255, 255, 255)');
+  // Le 2e bandeau est juste au-dessus du bandeau du point.
+  const haut = await b2.boundingBox();
+  const bandeau = await page.locator('.ligne-id-prendre').boundingBox();
+  expect(bandeau.y - (haut.y + haut.height)).toBeLessThan(12);
+  expect(bandeau.y).toBeGreaterThan(haut.y);
+  // Terrain naturel : point, pas de 2e bandeau (seulement une remarque).
+  await page.locator('.case-type-bandeau').click();
+  await page.locator('.fenetre-type-leve button', { hasText: 'Terrain naturel' }).click();
+  await expect(page.locator('.case-role-bandeau button.actif')).toHaveText('Point');
+  await expect(page.locator('.bandeau-2')).toHaveCount(0);
+  await expect(page.locator('[data-champ="nom-point"]')).toHaveValue(/TN/);
+});
