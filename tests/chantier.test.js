@@ -1,7 +1,7 @@
 // Tests du Levé chantier (formules reprises du Recollement, validées le 30.10.2026).
 import { describe, it, expect } from 'vitest';
 import {
-  LIBELLES_CHANTIER_DEPART, CATEGORIES_CHANTIER, categorieDuLibelle, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, texteDuPoint, calqueChantier,
+  LIBELLES_CHANTIER_DEPART, CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, texteDuPoint, calqueChantier,
 } from '../src/topo/chantier.js';
 
 const lib = (a) => LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === a);
@@ -156,6 +156,11 @@ describe('levé unique (0.488.0, n° 158) : catégories, point ou ligne, types s
     expect(categorieDuLibelle({ reseau: false })).toBe('routes');
     expect(categorieDuLibelle({ reseau: false, categorie: 'vegetation' })).toBe('vegetation');
     expect(categorieDuLibelle({ reseau: true, categorie: 'inconnue' })).toBe('canalisations');
+  });
+  it('chaque type de départ a sa couleur propre (0.488.1)', () => {
+    for (const l of DEPART) expect(couleurDuType(l)).toMatch(/^#[0-9a-f]{6}$/);
+    expect(couleurDuType(lib('TN'))).not.toBe(couleurDuType(lib('ARB')));
+    expect(couleurDuType({})).toBe('#6b7280');
   });
   it('un type sans nature (TN) s\'enregistre sans nature', () => {
     const r = lireAttributsChantier(lib('TN'), { remarque: 'herbe' });

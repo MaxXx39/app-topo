@@ -11,7 +11,7 @@ import { dessinerMesureRapide, dessinerMesuresEnregistrees } from './mesure-rapi
 import { pointsDuCote } from '../topo/mesure-rapide.js';
 import { dessinerReseaux } from './reseaux.js';
 import { placerEtiquettes, pointInterieur } from './etiquettes.js';
-import { texteDuPoint } from '../topo/chantier.js';
+import { texteDuPoint, couleurDuType } from '../topo/chantier.js';
 // Couleur des nuages d'Annotation (vert sarcelle de l'application ; au choix dans « Afficher »).
 const COULEUR_ANNOTATION = '#7c4a1e';
 
@@ -594,7 +594,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         const forme = point.annotation ? 'bulle' :point.chantier ? lib?.forme ?? '' : formeDuNom(point.nom, libelles);
         const trace = cheminForme(forme, x, y, rayon);
         // Couleur du libellé d'abord (plus précise), sinon celle de la liste.
-        const couleur = point.annotation ? couleursPoints.get(point) ?? COULEUR_ANNOTATION : point.chantier ? couleurNatureChantier(point.chantier.nature, couleursNat) : classes.get(point.nom) === 'role-mesure' ? null : couleurDuNom(point.nom, libelles) ?? (/^[PLA]-\d+(-\d+)?$/.test(point.nom ?? '') ? '#000000' : couleursPoints.get(point));
+        const couleur = point.annotation ? couleursPoints.get(point) ?? COULEUR_ANNOTATION : point.chantier ? (point.chantier.nature || !lib || lib.libre ? couleurNatureChantier(point.chantier.nature, couleursNat) : couleurDuType(lib)) : classes.get(point.nom) === 'role-mesure' ? null : couleurDuNom(point.nom, libelles) ?? (/^[PLA]-\d+(-\d+)?$/.test(point.nom ?? '') ? '#000000' : couleursPoints.get(point));
         // 0.212.0 : une marque noire au centre selon le type (levé = rond, importé = carré) ; l'annotation n'en a pas
         // et garde le petit point léger de sa bulle (0.207.0 : une forme vide a un petit point léger au centre).
         const marque = marqueCentre(point.annotation ? 'annotation' : pointsImport.has(point) ? 'import' : 'leve', x, y, rayon);
@@ -1630,8 +1630,11 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
           if (!trace) continue;
           const element = creerElement('path', { d: trace, class: actif ? 'ligne-rupture actif' : 'ligne-rupture' });
           // 0.188.0 (Levé chantier) : la ligne prend la couleur de la nature (réseau) de son premier point.
-          const natureChantier = stock.nature === 'chantier' ? (stock.points ?? []).find((p) => p.nom === ligne.noms[0])?.chantier?.nature : null;
-          const couleur = natureChantier ? couleurNatureChantier(natureChantier) : couleurDeLigne(ligne, libelles);
+          const chantierPremier = stock.nature === 'chantier' ? (stock.points ?? []).find((p) => p.nom === ligne.noms[0])?.chantier : null;
+          const natureChantier = chantierPremier?.nature;
+          // 0.488.1 : type sans nature (Mur, Talus…) : la couleur propre du type.
+          const typeSansNature = chantierPremier && !natureChantier ? lireLibellesChantier().find((l) => l.abreviation === chantierPremier.libelle && !l.libre) : null;
+          const couleur = natureChantier ? couleurNatureChantier(natureChantier) : typeSansNature ? couleurDuType(typeSansNature) : couleurDeLigne(ligne, libelles);
           if (couleur) element.style.stroke = couleur;
           groupe.append(element);
         }

@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.488.1 — Lever, un seul levé (n° 158) : retouches après le 1er essai
+
+- Case Point | Ligne à gauche, juste après Delta, sur un fond bleu (différent de Photo, Annuler, Delta) ; Topo Tablette Windows : deux boutons côte à côte, plus faciles à toucher ; Topo Android : l'un sur l'autre.
+- 2e bandeau un peu plus haut (68 px) : en Ligne, la ligne en cours en grand (nom, nombre de points) à gauche, puis « Fin de ligne ».
+- Fenêtre du type : chaque type a sa couleur propre (`couleur` dans la bibliothèque, réglable en Expert ; `couleurDuType`), au lieu de la couleur de la nature choisie ; tout tient sur une page sans défiler (Topo Android et Topo Tablette Windows). Sur le plan, les points et lignes d'un type sans nature (TN, Mur, Arbre…) prennent cette couleur ; les types avec nature gardent la couleur de la nature.
+
 ## 0.488.0 — Lever : un seul levé, types par catégorie, Point | Ligne et 2e bandeau (n° 158, 1re version)
 
 - « Que lèves-tu ? » : un grand « Levé » (le levé chantier, tous les types) en premier ; Stock, Terrain, Terrassement (volumes) et Libre restent proposés en plus petit dessous. En Base, rien ne change (le levé s'ouvre tout seul).

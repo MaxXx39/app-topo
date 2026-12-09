@@ -16808,21 +16808,25 @@ body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain=
   --hauteur-bandeau-2: 0px;
 }
 body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) {
-  --hauteur-bandeau-2: 58px;
+  --hauteur-bandeau-2: 68px;
 }
-/* Case Point | Ligne : deux boutons l'un sur l'autre, entre l'ID point et le type. */
+/* Case Point | Ligne (0.488.1, essai du 09.12) : à gauche, juste après Delta, sur un fond bleu (différent de Photo,
+   Annuler, Delta). Topo Android : deux boutons l'un sur l'autre ; Topo Tablette Windows : côte à côte (plus faciles à toucher). */
 body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .case-role-bandeau {
-  display: flex; flex-direction: column; flex: 0 0 78px; order: 0; gap: 4px; padding: 6px;
-  box-sizing: border-box; border-left: 2px solid color-mix(in srgb, var(--encre) 15%, var(--surface));
+  display: flex; flex-direction: column; flex: 0 0 84px; order: -1; gap: 5px; padding: 7px 7px;
+  margin-left: calc(var(--largeur-bouton-bandeau) * 2); box-sizing: border-box;
+  border-left: 2px solid var(--surface); background: #dbeafe;
+}
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .case-role-bandeau + .champ-id-point { margin-left: 0; }
+body.appli-windows.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .case-role-bandeau {
+  flex-direction: row; flex-basis: 176px; padding: 10px 8px; gap: 6px;
 }
 .case-role-bandeau button {
-  flex: 1 1 0; min-height: 0; padding: 0; border: 2px solid var(--bordure); border-radius: 8px;
-  background: var(--surface); color: var(--encre); font-size: 14px; font-weight: 800;
+  flex: 1 1 0; min-height: 0; min-width: 0; padding: 0; border: 2px solid #93c5fd; border-radius: 8px;
+  background: #eff6ff; color: #1e3a8a; font-size: 15px; font-weight: 800;
 }
-.case-role-bandeau button.actif { background: #1f2937; border-color: #1f2937; color: #fff; }
-body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .case-role-bandeau ~ .case-type-bandeau {
-  flex-basis: clamp(150px, 19vw, 230px);
-}
+body.appli-windows .case-role-bandeau button { font-size: 17px; }
+.case-role-bandeau button.actif { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 /* Levé chantier : les boutons Contour / Ligne / Point du haut sont remplacés par la case. */
 body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(.case-role-bandeau) #leve-direct .roles-leve { display: none; }
 /* 2e bandeau : une seule bande, posée sur le bandeau du point. */
@@ -16844,7 +16848,7 @@ body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain=
 }
 .bandeau-2 .champ-bandeau2 > small, .bandeau-2 .ligne-bandeau2 > small { font-size: 10px; font-weight: 700; color: #6b7280; line-height: 1; }
 .bandeau-2 .champ-bandeau2 select, .bandeau-2 .champ-bandeau2 input {
-  min-height: 0; height: 24px; padding: 0; border: none; background: transparent; color: #111827;
+  min-height: 0; height: 30px; padding: 0; border: none; background: transparent; color: #111827;
   font-size: 16px; font-weight: 800; box-shadow: none;
 }
 .bandeau-2 .champ-bandeau2 input { width: 70px; }
@@ -16861,8 +16865,13 @@ body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain=
 }
 .bandeau-2 .bascule-bandeau2 button + button { border-left: 2px solid #d1d5db; }
 .bandeau-2 .bascule-bandeau2 button.actif { background: #1f2937; color: #fff; }
-.bandeau-2 .ligne-bandeau2 { display: flex; flex-direction: column; justify-content: center; padding: 0 4px; }
-.bandeau-2 .ligne-bandeau2 b { font-size: 15px; }
+.bandeau-2 .ligne-bandeau2 {
+  display: grid; grid-template-columns: auto auto; grid-template-rows: auto 1fr; column-gap: 8px; align-items: center;
+  padding: 0 10px; border-radius: 10px; background: #eff6ff; border: 2px solid #1d4ed8;
+}
+.bandeau-2 .ligne-bandeau2 > small { grid-column: 1 / 3; align-self: end; color: #1d4ed8; }
+.bandeau-2 .ligne-bandeau2 b { font-size: 24px; font-weight: 900; line-height: 1; color: #111827; }
+.bandeau-2 .ligne-bandeau2 em { font-style: normal; font-size: 14px; font-weight: 700; color: #374151; }
 .bandeau-2 .fin-ligne-bandeau2 {
   min-height: 0; padding: 0 12px; border: 2px solid #1f2937; border-radius: 10px;
   background: #fff; color: #1f2937; font-size: 15px; font-weight: 800;
@@ -16885,7 +16894,7 @@ body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain=
 /* Clavier ouvert : comme le bandeau du point, le 2e bandeau revient dans le panneau (le champ tapé reste visible). */
 body.clavier-ouvert.bande-action[data-onglet='terrain'][data-mode-terrain='lever'] .case-role-bandeau { display: none !important; }
 body.clavier-ouvert.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > .bandeau-2 {
-  position: static; height: auto; min-height: 58px; margin: 6px 0; box-shadow: none; flex-wrap: wrap;
+  position: static; height: auto; min-height: 68px; margin: 6px 0; box-shadow: none; flex-wrap: wrap;
 }
 body.clavier-ouvert.bande-action[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct .roles-leve { display: flex !important; }
 /* Fenêtre du type (levé chantier) : une ligne par catégorie, nom de la catégorie à gauche. */
@@ -16911,3 +16920,17 @@ body.clavier-ouvert.bande-action[data-onglet='terrain'][data-mode-terrain='lever
 .choix-nature .titre-autres-natures { margin: 10px 0 4px; font-size: 0.85rem; font-weight: 700; opacity: 0.7; }
 .natures-terrain.natures-secondaires { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .natures-terrain.natures-secondaires .bouton-nature { min-height: 46px; font-size: 0.95rem; }
+
+/* Fenêtre du type (0.488.1) : tout sur une page, sans faire défiler (hauteur de l'écran, boutons plus bas si l'écran est bas). */
+dialog.fenetre-type-leve[open] { display: flex; flex-direction: column; max-height: calc(100dvh - 16px); }
+.fenetre-type-leve .categories-type-leve { flex: 1 1 auto; min-height: 0; max-height: none; }
+@media (max-height: 900px) {
+  .fenetre-type-leve .categories-type-leve { gap: 5px; padding: 8px 12px; }
+  .fenetre-type-leve .categorie-type-leve { padding-bottom: 5px; }
+  .fenetre-type-leve .types-categorie { gap: 6px; }
+  .fenetre-type-leve .types-categorie button { min-height: 44px; font-size: 15px; padding: 2px 10px; }
+  .fenetre-type-leve .titre-type-leve { padding: 6px 8px 6px 14px; }
+  .fenetre-type-leve .pied-type-leve { padding: 0 12px 10px; }
+  .fenetre-type-leve .pied-type-leve button { min-height: 44px; }
+}
+@media (min-width: 900px) { dialog.fenetre-type-leve { width: min(900px, calc(100vw - 24px)); } }

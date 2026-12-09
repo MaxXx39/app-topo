@@ -25,6 +25,8 @@ export function nettoyerLibelle(l) {
     // 0.488.0 (n° 158) : type sans nature (TN, talus, arbre…), catégorie de la fenêtre du type, ligne par défaut.
     ...(l?.sansNature && !l?.libre ? { sansNature: true } : {}),
     categorie: categorieDuLibelle(l),
+    // 0.488.1 : couleur propre du type (sinon celle du type de départ de même abréviation, sinon gris).
+    couleur: /^#[0-9a-f]{6}$/i.test(l?.couleur ?? '') ? l.couleur : LIBELLES_CHANTIER_DEPART.find((d) => d.abreviation === abreviation)?.couleur ?? '#6b7280',
     // Sans réglage : celui du type de départ de même abréviation, sinon ligne pour tout ce qui n'est ni ouvrage ni Libre.
     ligne: typeof l?.ligne === 'boolean' ? l.ligne : (LIBELLES_CHANTIER_DEPART.find((d) => d.abreviation === abreviation)?.ligne ?? (!l?.ouvrage && !l?.libre)),
     ouvrage: Boolean(l?.ouvrage),

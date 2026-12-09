@@ -56,9 +56,19 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   await page.locator('.case-type-bandeau').click();
   await expect(page.locator('.fenetre-type-leve .nom-categorie-type', { hasText: 'Terrain existant' })).toBeVisible();
   await expect(page.locator('.fenetre-type-leve .nom-categorie-type', { hasText: 'Canalisations' })).toBeVisible();
+  // Tout sur une page (pas de défilement) ; chaque type a sa couleur propre.
+  const [hauteurTypes, visible] = await page.locator('.categories-type-leve').evaluate((e) => [e.scrollHeight, e.clientHeight]);
+  expect(hauteurTypes).toBeLessThanOrEqual(visible + 1);
+  const couleurs = await page.locator('.fenetre-type-leve .types-categorie .symbole-libelle').evaluateAll((l) => new Set(l.map((e) => e.style.color)).size);
+  expect(couleurs).toBeGreaterThan(5);
   await page.locator('.fenetre-type-leve button', { hasText: 'Tuyau' }).click();
   // Tuyau = ligne : la case passe sur « Ligne », le 2e bandeau montre Fin de ligne, la nature et Dessus | FE.
   await expect(page.locator('.case-role-bandeau button.actif')).toHaveText('Ligne');
+  // 0.488.1 : Point | Ligne à gauche (avant l'ID point), ligne en cours en grand dans le 2e bandeau.
+  const role = await page.locator('.case-role-bandeau').boundingBox();
+  const id = await page.locator('.champ-id-point').boundingBox();
+  expect(role.x).toBeLessThan(id.x);
+  await expect(page.locator('.bandeau-2 .ligne-bandeau2 b')).toHaveText('L-T-1');
   const b2 = page.locator('.bandeau-2');
   await expect(b2).toBeVisible();
   await expect(b2.locator('.fin-ligne-bandeau2')).toBeVisible();

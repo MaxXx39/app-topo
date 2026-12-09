@@ -27,7 +27,7 @@ import { formaterNombre } from '../topo/format.js';
 import { correctionsTropAnciennes, texteAgeCorrections } from '../topo/age-corrections.js';
 import { ROLES_LEVE, debutDeNom } from '../topo/leve-direct.js';
 import { prefixeDuNom } from '../topo/surface.js';
-import { DIAMETRES_LISTE, GAINES_LISTE, NOMBRES_LISTE, MATERIAUX, categorieDuLibelle } from '../topo/chantier.js';
+import { DIAMETRES_LISTE, GAINES_LISTE, NOMBRES_LISTE, MATERIAUX, categorieDuLibelle, couleurDuType } from '../topo/chantier.js';
 import { svgCoupeDirecte, controlesEchelleCoupe } from './coupe-directe.js';
 import { svgCoupeTalus } from './coupe-talus.js';
 import { svgCroquisTalus } from './croquis-talus.js';
@@ -1321,13 +1321,13 @@ export function creerEcranLeve(conteneur, actions) {
     return `<div class="cadre-prise">
         <span class="titre-cadre-prise">Point</span>
         <div class="ligne-id-prendre">
+          ${caseRoleBandeau()}
           <label class="champ-id-point"><span>ID point</span>
             <input type="text" class="nom-point" data-champ="nom-point" value="${echapper(donnees.nomPropose)}" autocomplete="off" autocapitalize="characters" aria-label="Nom du prochain point" /></label>
           <label class="bouton-photo-levee" title="Photo du levé" aria-label="Photo du levé">
             <svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg><small class="legende-bandeau">Photo point</small>
             <input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden />
           </label>
-          ${caseRoleBandeau()}
           ${caseTypeBandeau()}
           <button type="button" class="bouton bouton-prendre" data-action="prendre" title="Enregistrer le point" disabled>
             <span>${estDansAppliWindows() ? 'Enreg.' : 'Enreg. (Vol. −)'}</span>
@@ -1358,7 +1358,9 @@ export function creerEcranLeve(conteneur, actions) {
     let nom = '';
     if (donnees.chantier) {
       const c = donnees.chantier;
-      symbole = `<i class="symbole-libelle" style="color: ${c.couleursNatures[c.nature] ?? '#6b7280'}">${symboleDeForme(c.libelle.forme)}</i>`;
+      // Couleur de la nature choisie ; type sans nature : sa couleur propre (0.488.1).
+      const couleur = c.natures.length ? c.couleursNatures[c.nature] ?? '#6b7280' : couleurDuType(c.libelle);
+      symbole = `<i class="symbole-libelle" style="color: ${couleur}">${symboleDeForme(c.libelle.forme)}</i>`;
       nom = c.libelle.nom;
     } else {
       if (!aAcces('intermediaire')) return '';
@@ -1373,7 +1375,7 @@ export function creerEcranLeve(conteneur, actions) {
   }
 
   /**
-   * 0.488.0 (n° 158, idée A) : Point ou Ligne dans le bandeau (levé unique = levé chantier, tablette). Le type le règle tout
+   * 0.488.0 (n° 158, idée A) ; 0.488.1 : à gauche, après Delta (essai du 09.12). Point ou Ligne dans le bandeau (levé unique = levé chantier, tablette). Le type le règle tout
    * seul (case « Ligne » de la bibliothèque) ; un toucher change. Rien en Base (points seulement) ni hors chantier.
    */
   function caseRoleBandeau() {
@@ -1398,7 +1400,8 @@ export function creerEcranLeve(conteneur, actions) {
     const liste = (nom, titre, options, valeur, vide, classe = '') => `<label class="champ-bandeau2 ${classe}"><small>${titre}</small><select data-chantier="${nom}" data-redessiner="1" aria-label="${echapper(titre)}">${vide ? '<option value="">—</option>' : ''}${options.map(([v, t]) => `<option value="${echapper(v)}" ${String(v) === String(valeur) ? 'selected' : ''}>${echapper(t)}</option>`).join('')}</select></label>`;
     const texte = (nom, titre, valeur, indice, mode = 'decimal', classe = '') => `<label class="champ-bandeau2 ${classe}"><small>${titre}</small><input type="text" inputmode="${mode}" data-chantier="${nom}" value="${echapper(valeur)}" placeholder="${echapper(indice)}" autocomplete="off" /></label>`;
     if (donnees.role === 'ligne' && donnees.ligne) {
-      morceaux.push(`<span class="ligne-bandeau2"><small>Ligne</small><b>${donnees.ligne.nbPoints} pt(s)</b></span>
+      // 0.488.1 : la ligne en cours en grand (nom et nombre de points), comme l'ancien cadre « Ligne en cours ».
+      morceaux.push(`<span class="ligne-bandeau2"><small>Ligne en cours</small><b>${echapper(debutDeNom('L', donnees.ligne.libelle))}${donnees.ligne.numero}</b><em>${donnees.ligne.nbPoints} pt(s)</em></span>
         <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>Fin de ligne</button>`);
     }
     if (c.natures.length > 0) {
@@ -1525,7 +1528,6 @@ export function creerEcranLeve(conteneur, actions) {
   function cadreChantier() {
     const c = donnees.chantier;
     const l = c.libelle;
-    const couleurNature = c.couleursNatures[c.nature] ?? '#6b7280';
     const bouton = (champ, valeur, texte, actif) => `<button type="button" class="${actif ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="${champ}" data-valeur="${echapper(valeur)}" aria-pressed="${actif}">${texte}</button>`;
     const nomsMode = { dessus: 'Dessus', tampon: 'Tampon', fe: 'FE' };
     const rangee = (cle, contenu, aide) => `<div class="rangee-chantier"><div class="defile-chantier" data-defile="${cle}">${contenu}</div><button type="button" class="fleche-chantier" data-fleche="${cle}" hidden aria-label="${aide}">›</button></div>`;
@@ -1552,7 +1554,7 @@ export function creerEcranLeve(conteneur, actions) {
     const diametres = DIAMETRES_LISTE.map((d) => [d, d]);
     if (c.diametre && !DIAMETRES_LISTE.includes(Number(c.diametre))) diametres.push([c.diametre, c.diametre]);
     return `<div class="chantier-leve" role="group" aria-label="Ce que l'on lève sur le chantier">
-      ${rangee('libelles', c.libelles.map((lib) => `<button type="button" class="chip-chantier ${lib.abreviation === l.abreviation ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="libelle" data-valeur="${echapper(lib.abreviation)}" data-categorie="${categorieDuLibelle(lib)}" title="${echapper(lib.nom)}"><i class="symbole-libelle" style="color: ${couleurNature}">${symboleDeForme(lib.forme)}</i>${echapper(lib.court || lib.nom)}</button>`).join('') + '<button type="button" class="bouton-crayon-libelles seulement-expert" data-action="modifierChantier" title="Modifier la bibliothèque du chantier" aria-label="Modifier la bibliothèque du chantier">⚙</button>', 'Plus de libellés')}
+      ${rangee('libelles', c.libelles.map((lib) => `<button type="button" class="chip-chantier ${lib.abreviation === l.abreviation ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="libelle" data-valeur="${echapper(lib.abreviation)}" data-categorie="${categorieDuLibelle(lib)}" title="${echapper(lib.nom)}"><i class="symbole-libelle" style="color: ${couleurDuType(lib)}">${symboleDeForme(lib.forme)}</i>${echapper(lib.court || lib.nom)}</button>`).join('') + '<button type="button" class="bouton-crayon-libelles seulement-expert" data-action="modifierChantier" title="Modifier la bibliothèque du chantier" aria-label="Modifier la bibliothèque du chantier">⚙</button>', 'Plus de libellés')}
       ${c.natures.length > 0 ? rangee('natures', c.natures.map((n) => `<button type="button" class="nat-chantier ${n === c.nature ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="nature" data-valeur="${echapper(n)}"><i style="background: ${c.couleursNatures[n] ?? '#6b7280'}"></i>${echapper(n)}</button>`).join(''), 'Plus de natures') : ''}
       ${reglages ? `<div class="reglages-chantier">${reglages}${bulle('chantier')}</div>` : ''}
       <div class="attributs-chantier">

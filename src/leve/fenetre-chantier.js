@@ -3,7 +3,7 @@
 // libellé, la COULEUR vient de la nature. Enregistrée dans les listes partagées (Drive) : valable sur toutes les tablettes.
 import { echapper } from '../outils/echapper.js';
 import { lireLibellesChantier, lireNaturesChantier, enregistrerBibliothequeChantier } from './libelles-chantier.js';
-import { LIBELLES_CHANTIER_DEPART, NATURES_RESEAU_DEPART, NATURES_BORDURE_DEPART, CATEGORIES_CHANTIER, categorieDuLibelle, couleurDeNature } from '../topo/chantier.js';
+import { LIBELLES_CHANTIER_DEPART, NATURES_RESEAU_DEPART, NATURES_BORDURE_DEPART, CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, couleurDeNature } from '../topo/chantier.js';
 import { FORMES, symboleDeForme } from '../plan/formes.js';
 
 const MODES = [['', 'aucun'], ['dessus,fe', 'Dessus / Fil d\'eau'], ['tampon,fe', 'Tampon / Fil d\'eau']];
@@ -31,6 +31,7 @@ export function ouvrirFenetreChantier(apres) {
     sansNature: tr.querySelector('[data-f="type"]').value === 'aucune',
     ...(tr.dataset.libre ? { libre: true } : {}),
     categorie: tr.querySelector('[data-f="categorie"]').value,
+    couleur: tr.querySelector('[data-f="couleur"]').value,
     ligne: tr.querySelector('[data-f="ligne"]').checked,
     ouvrage: tr.querySelector('[data-f="ouvrage"]').checked,
     modes: tr.querySelector('[data-f="modes"]').value.split(',').filter(Boolean),
@@ -59,6 +60,7 @@ export function ouvrirFenetreChantier(apres) {
           <select data-f="forme" aria-label="Forme du point">${FORMES.map(([c, , nom]) => `<option value="${c}" ${c === l.forme ? 'selected' : ''}>${nom}</option>`).join('')}</select><span class="apercu-ligne" data-apercu>${symboleDeForme(l.forme)}</span>
           <select data-f="type" aria-label="Natures proposées"><option value="reseau" ${l.reseau && !l.sansNature && !l.libre ? 'selected' : ''}>Réseaux</option><option value="bordure" ${!l.reseau && !l.sansNature && !l.libre ? 'selected' : ''}>Bordures</option><option value="aucune" ${l.sansNature || l.libre ? 'selected' : ''}>Sans nature</option></select>
           <select data-f="categorie" aria-label="Catégorie (fenêtre du type)">${CATEGORIES_CHANTIER.map(([c, n]) => `<option value="${c}" ${c === categorieDuLibelle(l) ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          <input data-f="couleur" type="color" value="${echapper(couleurDuType(l))}" aria-label="Couleur du type (fenêtre du type, points sans nature)" />
           <label class="coche"><input data-f="ligne" type="checkbox" ${l.ligne ? 'checked' : ''} /> Ligne</label>
           <label class="coche"><input data-f="ouvrage" type="checkbox" ${l.ouvrage ? 'checked' : ''} /> Ouvrage (1 point ou 3 coins)</label>
           <select data-f="modes" aria-label="Altitude levée">${MODES.map(([c, n]) => `<option value="${c}" ${c === l.modes.join(',') ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -97,7 +99,7 @@ export function ouvrirFenetreChantier(apres) {
       if (action === 'monter' && i > 0) [libelles[i - 1], libelles[i]] = [libelles[i], libelles[i - 1]];
       else if (action === 'descendre' && i < libelles.length - 1) [libelles[i + 1], libelles[i]] = [libelles[i], libelles[i + 1]];
       else if (action === 'enlever') libelles.splice(i, 1);
-      else if (action === 'ajouter') libelles.push({ abreviation: '', nom: '', court: '', forme: '', reseau: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'divers', ligne: false });
+      else if (action === 'ajouter') libelles.push({ abreviation: '', nom: '', court: '', forme: '', reseau: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'divers', ligne: false, couleur: '#6b7280' });
       else if (action === 'enlever-nature') natures[bouton.dataset.groupe].splice(i, 1);
       else if (action === 'ajouter-nature') natures[bouton.dataset.groupe].push({ nom: '', couleur: '#6b7280' });
       else if (action === 'depart') {
