@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.486.0 — Plans de chantier : plans DXF de fond en vrais traits dans le PDF (n° 139, essai pas OK)
+
+- PDF d'un plan de chantier : les plans DXF montrés en fond (calques visibles, couleurs, épaisseurs, textes) sont maintenant écrits en vrais traits et en vrai texte (net au zoom, texte sélectionnable), comme les éléments du plan depuis la 0.471.0. Plans scannés (PDF / image) et photo swisstopo restent en image.
+- `plan/dxf-canvas.js` : `tracerPlansDxf` (dessin d'un plan DXF sur n'importe quel « ctx », écran ou crayon PDF). Test `dxf-canvas.test.js` et essai d'écran `pdf-chantier-traits.ecran.js` (pas d'image dans la page).
+
 ## 0.485.0 — Calage de plans : accroches à la souris (n° 156) ; fond swisstopo et calques à l'étape Caler (n° 155)
 
 - Topo Web et Topo Bureau (souris), étape « Caler » : le groupe « Accroche » devient des boutons à allumer à plusieurs (Sommet, Milieu, Croisement, Centre, Ligne), comme Plans de chantier, Métré, Mesure rapide ; le point le plus proche gagne (`pointAccrocheDessin`). Pas d'Ortho ici (on clique des points homologues sur deux plans). Tablettes : rien ne change.

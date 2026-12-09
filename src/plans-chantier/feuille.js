@@ -4,7 +4,7 @@
 // posée en entier et les textes de la légende et du cartouche sont écrits en vrai texte (nets à l'impression).
 import { crayonPdf } from '../export/crayon-pdf.js';
 import { cartoucheActif } from '../topo/affaires.js';
-import { dessinerPlansDxf } from '../plan/dxf-canvas.js';
+import { dessinerPlansDxf, tracerPlansDxf } from '../plan/dxf-canvas.js';
 import { versEcran, versTerrain } from '../plan/vue.js';
 import { dessinerObjets, dessinerLigne, dessinerPrimitives, symboleDeLObjet } from './dessin.js';
 import { dessinerFondSwisstopo, attendreTuiles } from './tuiles.js';
@@ -103,16 +103,25 @@ function enImage(ctx, largeur, hauteur, dessiner) {
 }
 
 function dessinerContenuDuPlan(ctx, vue, plan, donnees, plansPage, s, fond, quandTuile) {
+  // 0.486.0 (n° 139, essai pas OK) : dans le PDF, les plans DXF sont en vrais traits ; seuls le fond swisstopo et les plans
+  // scannés (image) restent une image dessous.
+  const enTraits = ctx.estCrayon ? plansPage.filter((p) => !p.contenu?.image) : [];
+  const enImages = plansPage.filter((p) => !enTraits.includes(p));
   const fonds = (c) => {
     dessinerFondSwisstopo(c, vue, fond, 1, quandTuile);
-    if (plansPage.length) {
+    if (enImages.length) {
       const toile = document.createElement('canvas');
-      dessinerPlansDxf(toile, plansPage, vue, 1);
+      dessinerPlansDxf(toile, enImages, vue, 1);
       c.drawImage(toile, 0, 0);
       toile.width = 0;
     }
   };
-  if (!ctx.estCrayon || fond?.carte || fond?.ortho || fond?.cadastre || plansPage.length) enImage(ctx, vue.largeur, vue.hauteur, fonds);
+  if (!ctx.estCrayon || fond?.carte || fond?.ortho || fond?.cadastre || enImages.length) enImage(ctx, vue.largeur, vue.hauteur, fonds);
+  if (enTraits.length) {
+    ctx.save();
+    tracerPlansDxf(ctx, enTraits, vue, 1);
+    ctx.restore();
+  }
   if (plan.fond?.surfaces !== false) {
     ctx.strokeStyle = 'rgba(71,85,105,0.7)';
     ctx.lineWidth = Math.max(1, 0.18 * s);

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { englobant, aDessiner, dessinerPlansDxf } from '../src/plan/dxf-canvas.js';
+import { englobant, aDessiner, dessinerPlansDxf, tracerPlansDxf } from '../src/plan/dxf-canvas.js';
+import { crayonPdf } from '../src/export/crayon-pdf.js';
 
 describe('Plans DXF sur le canvas', () => {
   it('rectangle englobant d\'une polyligne', () => {
@@ -41,5 +42,23 @@ describe('Plans DXF sur le canvas', () => {
     appels.length = 0;
     dessinerPlansDxf(canvas, [{ ...plan, visible: false }], vue, 1);
     expect(appels.filter(([nom]) => nom === 'moveTo')).toHaveLength(0);
+  });
+
+  // 0.486.0 (n° 139) : dans le PDF, le plan DXF est en vrais traits (crayon), posé là où le contexte était placé.
+  it('trace un plan DXF en traits dans le crayon PDF, à la place du contexte', () => {
+    const traits = [];
+    const doc = new Proxy({ GState: undefined }, {
+      get: (cible, nom) => (nom in cible ? cible[nom] : (...args) => { if (nom === 'moveTo' || nom === 'lineTo') traits.push([nom, ...args.map((v) => Math.round(v * 1000) / 1000)]); }),
+    });
+    const crayon = crayonPdf(doc);
+    crayon.scale(0.5, 0.5); // 2 px par mm
+    crayon.translate(100, 20); // angle du cadre
+    const plan = {
+      id: 'p1', origine: { est: 0, nord: 0 }, calques: [{ nom: 'MURS', visible: true }],
+      contenu: { traits: [{ c: 0, p: [0, 0, 10, 0] }], cercles: [], pleins: [], textes: [] },
+    };
+    // 1 px par m, centre de la vue en (5, 0), vue de 40 × 20 px : le trait va de x = 15 à 25 px, y = 10 px.
+    tracerPlansDxf(crayon, [plan], { echelle: 1, estCentre: 5, nordCentre: 0, largeur: 40, hauteur: 20, rotation: 0 });
+    expect(traits).toEqual([['moveTo', 57.5, 15], ['lineTo', 62.5, 15]]);
   });
 });

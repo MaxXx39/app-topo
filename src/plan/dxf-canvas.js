@@ -152,6 +152,19 @@ export function dessinerPlansDxf(canvas, plans, vue, densite = 1, { epaisseur = 
   const ctx = canvas.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, largeur, hauteur);
+  tracerPlansDxf(ctx, plans, vue, densite, { epaisseur });
+}
+
+/**
+ * 0.486.0 (n° 139) : dessine les plans DXF dans un contexte déjà placé (toile, ou crayon PDF : vrais traits). La position
+ * du contexte au départ (getTransform) est gardée : les plans sont posés par-dessus, comme sur une toile vierge.
+ */
+export function tracerPlansDxf(ctx, plans, vue, densite = 1, { epaisseur = 1 } = {}) {
+  const base = ctx.getTransform();
+  const poser = (a, b, c, d, e2, f) => {
+    ctx.setTransform(base);
+    ctx.transform(a, b, c, d, e2, f);
+  };
   const e = vue.echelle;
   // Plan tourné (devant du RX2 en haut, voir vue.js) : angle de la vue.
   const rotation = ((vue.rotation ?? 0) * Math.PI) / 180;
@@ -173,7 +186,7 @@ export function dessinerPlansDxf(canvas, plans, vue, densite = 1, { epaisseur = 
       yMax: zoneTerrain.nordMax - plan.origine.nord,
     };
     // Repère du plan (m, nord vers le haut) -> pixels de l'écran (tourné comme la vue).
-    ctx.setTransform(densite * e * cos, -densite * e * sin, -densite * e * sin, -densite * e * cos, densite * tx, densite * ty);
+    poser(densite * e * cos, -densite * e * sin, -densite * e * sin, -densite * e * cos, densite * tx, densite * ty);
     ctx.lineWidth = epaisseur / e; // 1 pixel (Fin), 1,6 (Moyen) ou 2,3 (Large) quel que soit le zoom (0.424.0, n° 89)
     ctx.lineJoin = 'round';
     ctx.globalAlpha = opacite;
@@ -242,7 +255,7 @@ export function dessinerPlansDxf(canvas, plans, vue, densite = 1, { epaisseur = 
       const x = tx + (texte.x * cos - texte.y * sin) * e;
       const y = ty - (texte.x * sin + texte.y * cos) * e;
       if (x < -taille * 20 || x > vue.largeur + taille * 20 || y < -taille * 2 || y > vue.hauteur + taille * 2) continue;
-      ctx.setTransform(densite, 0, 0, densite, densite * x, densite * y);
+      poser(densite, 0, 0, densite, densite * x, densite * y);
       // Angle du texte sur le terrain, plus la rotation de la vue (sens inverse des aiguilles).
       const angle = (texte.a ?? 0) + (vue.rotation ?? 0);
       if (angle) ctx.rotate((-angle * Math.PI) / 180);
@@ -253,7 +266,7 @@ export function dessinerPlansDxf(canvas, plans, vue, densite = 1, { epaisseur = 
       ctx.fillText(texte.t, 0, 0);
     }
   }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(base);
   ctx.globalAlpha = 1;
 }
 
