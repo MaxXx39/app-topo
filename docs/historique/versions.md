@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.489.0 — Lever, un seul levé (n° 158) : nature gardée, remarque vidée, liste des points, reprise de ligne
+
+- Nature : choisie dans la liste du 2e bandeau, elle ne revient plus à l'ancienne après avoir tapé la remarque (sur certaines tablettes, la liste n'envoyait qu'un « change », pas retenu).
+- Remarque : vidée après chaque point enregistré (comme la profondeur), elle ne sert qu'au point pris.
+- Liste des points du levé (à gauche sur Topo Tablette Windows, sous le plan sur Topo Android) : le dernier point en haut, avec type, nature (pastille de couleur), Z et remarque ; ✕ supprime un point (dès Intermédiaire). Elle remplace « n lignes · n isolés » et « Lignes du levé » du levé chantier ; le petit cadre orange vide du haut est retiré.
+- Revenir de Point à Ligne avec une ligne commencée (même type, pas fermée) : question « Continuer L-… » / « Nouvelle ligne ».
+
 ## 0.488.2 — Lever, un seul levé (n° 158) : plus de cadre « Ligne en cours » en haut (tablette)
 
 - Topo Android et Topo Tablette Windows, levé chantier en Ligne : le cadre « Ligne en cours » du haut est retiré (les infos sont dans le 2e bandeau). La case de la ligne du 2e bandeau (nom, nombre de points, ▾) ouvre ses actions : Nouvelle ligne, Continuer une ligne (Intermédiaire), Fermer / Rouvrir la ligne (dès 3 points). « Fin de ligne » reste en un toucher. Peu de boutons dans le bandeau, même pour les réseaux.

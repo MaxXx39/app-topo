@@ -16938,3 +16938,18 @@ dialog.fenetre-type-leve[open] { display: flex; flex-direction: column; max-heig
   .fenetre-type-leve .pied-type-leve button { min-height: 44px; }
 }
 @media (min-width: 900px) { dialog.fenetre-type-leve { width: min(900px, calc(100vw - 24px)); } }
+
+/* 0.489.0 (n° 158) : liste des points du levé chantier (à gauche sur Windows, sous le plan sur Android). */
+.points-leve-chantier { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.points-leve-chantier .tableau-points-leve { overflow: auto; max-height: 100%; }
+.points-leve-chantier table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.points-leve-chantier th { text-align: left; font-size: 12px; color: var(--gris); padding: 4px 6px; border-bottom: 1px solid var(--bordure); position: sticky; top: 0; background: var(--surface); }
+.points-leve-chantier td { padding: 5px 6px; border-bottom: 1px solid var(--bordure); white-space: nowrap; }
+.points-leve-chantier td.nom-pt { font-weight: 700; }
+.points-leve-chantier td.nom-pt i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.points-leve-chantier td.z-pt { font-variant-numeric: tabular-nums; }
+.points-leve-chantier td.rem-pt { white-space: normal; color: var(--texte); max-width: 220px; }
+.points-leve-chantier .vide-points-leve { color: var(--gris); margin: 4px 0; }
+/* Le cadre du rôle est vide (tout est dans les bandeaux) : plus de petit cadre orange en haut. */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) #leve-direct .cadre-role:has(.points-leve-chantier, .bandeau-2) { border: none; box-shadow: none; background: none; padding: 0; margin: 0; }
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) #leve-direct .cadre-role::before { display: none; }

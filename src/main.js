@@ -113,7 +113,7 @@ import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './phot
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier } from './leve/libelles-chantier.js';
-import { lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
+import { couleurDuType, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
 import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
@@ -3820,7 +3820,27 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         return true;
       },
       choisirStock: (id) => choisirLevee(id),
-      choisirRole: (role) => {
+      choisirRole: async (role) => {
+        // 0.489.0 (n° 158) : revenir sur Ligne (depuis Point…) avec une ligne déjà commencée : continuer ou en commencer une nouvelle ?
+        const stock = stockEnCours();
+        const avant = leveDirect.role;
+        if (role === 'ligne' && avant !== 'ligne' && stock) {
+          const ligne = ligneEnCours(stock);
+          const libelleVoulu = stock.nature === 'chantier' ? terrain.chantier.libelle : terrain.libelleLigne;
+          const memeType = (ligne.libelle ?? '') === (libelleVoulu ?? '');
+          if (ligne.noms.length > 0 && !ligne.fermee && memeType) {
+            const rang = stock.lignesRupture.indexOf(ligne);
+            const choix = await demanderChoix({
+              titre: 'Ligne',
+              boutons: [
+                { cle: 'continuer', texte: `Continuer ${nomDeLigne(ligne, rang)}`, detail: `${ligne.noms.length} pt(s) · dernier : ${ligne.noms.at(-1)}`, principal: true },
+                { cle: 'nouvelle', texte: 'Nouvelle ligne' },
+              ],
+            });
+            if (choix == null) return;
+            if (choix === 'nouvelle') nouvelleLigne(stock);
+          }
+        }
         fixerRoleLeve(role);
         if (ajoutLevee.actif) dessinerBarreAjout();
         recalculer();
@@ -8523,6 +8543,8 @@ function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
     }
     // 0.377.0 : la profondeur tapée ne sert qu'à CE point (remise à vide après chaque enregistrement).
     terrain.chantier.profondeur = '';
+    // 0.489.0 (n° 158) : la remarque aussi ne sert qu'à CE point.
+    terrain.chantier.remarque = '';
     retenirReglagesTerrain();
     if (cadre) {
       cadre.noms = [nom];
@@ -8756,6 +8778,15 @@ function donneesChantier(stock) {
   return {
     libelles, libelle, natures, nature, mode, couleursNatures: Object.fromEntries(natures.map((n) => [n, couleurNatureChantier(n, toutesNatures.couleurs)])), forme: libelle.ouvrage ? terrain.chantier.forme : 'ronde',
     diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, remarque: terrain.chantier.remarque,
+    // 0.489.0 (n° 158) : liste des points du levé (à gauche sur Windows, sous le plan sur Android), le dernier en haut.
+    points: pointsDuLeve(stock.leveId).slice().reverse().map((p) => {
+      const lib = p.chantier ? libelleChantier(p.chantier.libelle, libelles) : null;
+      const sansNat = !lib || lib.libre || lib.sansNature;
+      return {
+        nom: p.nom, altitude: p.altitude, type: lib ? (lib.court || lib.nom) : '', nature: sansNat ? '' : (p.chantier.nature ?? ''),
+        couleur: sansNat ? (lib ? couleurDuType(lib) : '#6b7280') : couleurNatureChantier(p.chantier.nature, toutesNatures.couleurs), remarque: p.chantier?.remarque ?? '',
+      };
+    }),
     coinsFaits: cadre?.coinsPris?.length ?? 0,
     dernierCadre: dernier ? { nom: dernier.noms[0], longueur: dernier.longueur, largeur: dernier.largeur, direction: dernier.direction, ecart: dernier.ecartAngleDroit } : null,
   };

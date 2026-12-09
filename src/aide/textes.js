@@ -99,6 +99,8 @@ export const TEXTES_AIDE = {
     'Choisis les points : une série proposée, une liste tapée (« b100 à b116, b120 »), le plan (retoucher = retirer) ou la liste cochée.',
   lignesLevee:
     'Contour, lignes et points isolés du levé en cours : touche un nom pour voir ses points. ✕ supprime un point ; ✂ coupe une ligne entre deux points.',
+  pointsLeveChantier:
+    'Les points du levé en cours, le dernier en haut : type, nature, altitude et remarque. ✕ supprime un point (dès Intermédiaire).',
   journalNmea:
     'Expert. Enregistre 1 minute de ce que le GNSS envoie (NMEA) pour vérifier hauteur de canne, inclinaison ou batterie. Un résumé des messages reçus s\'affiche à la fin.',
   dossiers:

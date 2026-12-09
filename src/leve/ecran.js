@@ -381,6 +381,12 @@ export function creerEcranLeve(conteneur, actions) {
 
   conteneur.addEventListener('change', (evenement) => {
     const cible = evenement.target;
+    // 0.489.0 (n° 158) : sur tablette, une liste déroulante n'envoie parfois que « change » (pas « input ») :
+    // la nature choisie n'était pas retenue et revenait à l'ancienne au redessin suivant (après la remarque).
+    if (cible.dataset?.chantier) {
+      actions.reglerChantier(cible.dataset.chantier, cible.value, cible.dataset.redessiner === '1');
+      return;
+    }
     if (cible.dataset.champ === 'altitude-voulue') actions.reglerAltitudeVoulue(cible.value);
     else if (cible.dataset.champ === 'altitude-cible') actions.reglerAltitudeCible(cible.value);
     else if (cible.dataset.champ === 'surface-controle') actions.choisirSurfaceControle(cible.value);
@@ -1610,8 +1616,26 @@ export function creerEcranLeve(conteneur, actions) {
       ${outilsLigne()}
       ${cadrePrise()}
       </div>
-      <div class="pied-terrain">${resume()}</div>
+      ${donnees.chantier ? '' : `<div class="pied-terrain">${resume()}</div>`}
       ${basDuLeve()}`;
+  }
+
+  /** 0.489.0 (n° 158) : points du levé chantier, le dernier en haut : nom, type, nature, Z, remarque (✕ dès Intermédiaire). */
+  function listePointsChantier() {
+    const points = donnees.chantier?.points ?? [];
+    const base = estModeBase();
+    const lignes = points.map((p) => `<tr>
+        <td class="nom-pt"><i style="background: ${/^#[0-9a-f]{3,8}$/i.test(p.couleur) ? p.couleur : '#6b7280'}"></i>${echapper(p.nom)}</td>
+        <td>${echapper(p.type)}</td><td>${echapper(p.nature)}</td><td class="z-pt">${formaterNombre(p.altitude)}</td>
+        <td class="rem-pt">${echapper(p.remarque)}</td>
+        <td>${base ? '' : `<button type="button" class="bouton-lien" data-action="supprimerPointLevee" data-valeur="${echapper(p.nom)}" title="Supprimer le point ${echapper(p.nom)}" aria-label="Supprimer le point ${echapper(p.nom)}">✕</button>`}</td>
+      </tr>`).join('');
+    return `<div class="points-leve-chantier">
+      <p class="titre-choix">Points du levé (${points.length}) ${bulle('pointsLeveChantier')}</p>
+      ${points.length === 0 ? '<p class="vide-points-leve">Aucun point</p>' : `<div class="tableau-points-leve"><table>
+        <thead><tr><th>Point</th><th>Type</th><th>Nature</th><th>Z</th><th>Remarque</th><th></th></tr></thead>
+        <tbody>${lignes}</tbody></table></div>`}
+    </div>`;
   }
 
   /**
@@ -1641,7 +1665,8 @@ export function creerEcranLeve(conteneur, actions) {
             </figure>`).join('')}</div>
         </div>`
       : '';
-    const elements = listeElements();
+    // 0.489.0 (n° 158) : levé chantier : la liste des points remplace « Lignes du levé » (et le résumé « n lignes · n isolés »).
+    const elements = donnees.chantier ? listePointsChantier() : listeElements();
     // Lignes à partir des suites de points (0.95.0, Intermédiaire) : b1, b2, b3… → une ligne.
     const nbSuites = donnees.suites?.length ?? 0;
     const suites = nbSuites > 0
