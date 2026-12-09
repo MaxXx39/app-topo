@@ -17001,3 +17001,17 @@ body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'
 body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct:has(.points-leve-chantier) {
   padding-bottom: calc(var(--hauteur-bandeau-point) + var(--hauteur-bandeau-2) + 40px);
 }
+
+/* 0.492.0 (n° 158 / 160) : ouverture de Lever et de Stock : « + Nouveau » puis la liste des levés du projet */
+.ouverture-leve .bouton-leve-unique { width: 100%; min-height: 72px; font-size: 1.35rem; }
+.ouverture-leve .titre-choix { margin: 14px 0 6px; display: flex; align-items: center; gap: 6px; }
+.liste-levees-ouverture { display: flex; flex-direction: column; gap: 6px; }
+.ligne-levee-ouverture {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 52px; padding: 6px 12px;
+  border: 1px solid var(--bordure, #94a3b8); border-radius: 10px; background: var(--surface, #ffffff); color: var(--texte, #0f172a);
+  text-align: left; cursor: pointer; min-width: 0;
+}
+.ligne-levee-ouverture.actif { border: 2px solid #eab308; }
+.ligne-levee-ouverture .nom-levee-ouverture { font-weight: 700; font-size: 1rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ligne-levee-ouverture .detail-levee-ouverture { font-size: 0.85rem; opacity: 0.75; }
+.ouverture-leve .bouton-nature.nature-stock { background: #9a3412; border-color: #9a3412; color: #ffffff; }

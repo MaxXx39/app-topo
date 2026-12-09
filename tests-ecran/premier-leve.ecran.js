@@ -1,19 +1,19 @@
-// 0.419.0 (demande n° 87) : en Intermédiaire, la 1re ouverture de Lever dans un projet montre « Que lèves-tu ? »
-// (pas de levé repris ou créé tout seul) ; « Continuer … » reprend le dernier levé.
+// 0.419.0 (demande n° 87), 0.492.0 (n° 158) : en Intermédiaire, l'ouverture de Lever montre « + Nouveau levé » et la liste des
+// levés du projet (pas de levé repris ou créé tout seul) ; toucher un levé de la liste le reprend, même après avoir relancé Topo.
 import { test, expect } from '@playwright/test';
 import { ouvrirTopo } from './outils.js';
 
-test('Intermédiaire : 1re ouverture de Lever = « Que lèves-tu ? », puis « Continuer » reprend le levé', async ({ page }) => {
+test('Intermédiaire : ouverture de Lever = « + Nouveau levé » et la liste, qui reprend le levé', async ({ page }) => {
   const erreurs = await ouvrirTopo(page, { appli: 'android', mode: 'intermediaire' });
   await page.locator('.tuile-appli[data-appli="lever"]').click();
   await page.waitForTimeout(800);
-  await expect(page.getByText('Que lèves-tu ?')).toBeVisible();
-  await expect(page.locator('.bouton-continuer-leve')).toHaveCount(0);
-  // Un levé stock est créé, puis on recharge Topo (nouvelle session) : Lever redemande.
-  await page.locator('.bouton-nature[data-valeur="stock"]').click();
+  await expect(page.getByRole('button', { name: '+ Nouveau levé' })).toBeVisible();
+  await expect(page.locator('.ligne-levee-ouverture')).toHaveCount(0);
+  // Un levé est créé, puis on recharge Topo (nouvelle session) : Lever montre la liste.
+  await page.getByRole('button', { name: '+ Nouveau levé' }).click();
   const fenetre = page.locator('dialog[open]');
   if (await fenetre.count()) await fenetre.getByRole('button', { name: /OK|Valider|Enreg/ }).first().click();
-  await expect(page.getByText('Que lèves-tu ?')).toBeHidden();
+  await expect(page.locator('.ouverture-leve')).toHaveCount(0);
   await page.waitForTimeout(1500);
   await page.reload();
   await page.waitForTimeout(1500);
@@ -22,12 +22,11 @@ test('Intermédiaire : 1re ouverture de Lever = « Que lèves-tu ? », puis « C
   const tuile = page.locator('.tuile-appli[data-appli="lever"]');
   if (await tuile.count()) await tuile.click();
   await page.waitForTimeout(800);
-  await expect(page.getByText('Que lèves-tu ?')).toBeVisible();
-  const continuer = page.locator('.bouton-continuer-leve');
-  await expect(continuer).toContainText('LV-');
-  await expect(continuer).toContainText('Stock');
-  await page.screenshot({ path: 'test-results/premier-leve.png' });
-  await continuer.click();
-  await expect(page.getByText('Que lèves-tu ?')).toBeHidden();
+  const ligne = page.locator('.ligne-levee-ouverture');
+  await expect(ligne).toHaveCount(1);
+  await expect(ligne).toContainText('LV-');
+  await expect(ligne).toContainText('Chantier');
+  await ligne.click();
+  await expect(page.locator('.ouverture-leve')).toHaveCount(0);
   expect(erreurs).toEqual([]);
 });

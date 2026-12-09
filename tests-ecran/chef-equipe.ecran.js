@@ -47,9 +47,9 @@ test('Intermédiaire : Implanter s\'ouvre sur Point, rôle de Lever gardé, « F
   await page.waitForTimeout(900);
   await page.mouse.up();
   await expect(page.getByText(/points sont (cachés|remontrés)/).first()).toBeVisible();
-  // n° 56 : Lever › Stock : on choisit « Point », on va ailleurs, on revient : toujours « Point ».
+  // n° 56 : Stock : on choisit « Point », on va ailleurs, on revient : toujours « Point ».
   await page.locator('[data-nav="appli"]').first().click();
-  await page.locator('.tuile-appli[data-appli="lever"]').click();
+  await page.locator('.tuile-appli[data-appli="stock"]').click(); // 0.492.0 (n° 160) : appli Stock
   await page.waitForTimeout(800);
   await page.locator('[data-action="nouvelleSurface"][data-valeur="stock"]').click();
   const nom = page.locator('dialog[open] input[type="text"]');
@@ -61,16 +61,17 @@ test('Intermédiaire : Implanter s\'ouvre sur Point, rôle de Lever gardé, « F
   await page.locator('.tuile-appli[data-appli="implanter"]').click();
   await page.waitForTimeout(500);
   await page.locator('[data-nav="appli"]').first().click();
-  await page.locator('.tuile-appli[data-appli="lever"]').click();
+  await page.locator('.tuile-appli[data-appli="stock"]').click();
   await page.waitForTimeout(500);
+  await page.locator('.ligne-levee-ouverture').first().click(); // 0.492.0 (n° 158) : chaque ouverture = la liste
   await expect(page.locator('[data-action="role"][data-role="isole"]').first()).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
   await page.waitForTimeout(1500);
   await page.getByRole('button', { name: /Continuer sur/ }).click().catch(() => {});
-  await page.locator('.tuile-appli[data-appli="lever"]').click();
+  await page.locator('.tuile-appli[data-appli="stock"]').click();
   await page.waitForTimeout(800);
-  // 0.419.0 (n° 87) : 1re ouverture de Lever après le lancement = « Que lèves-tu ? » ; « Continuer » reprend le levé.
-  await page.locator('.bouton-continuer-leve').click();
+  // 0.492.0 (n° 158) : l'ouverture montre la liste ; toucher le stock le reprend.
+  await page.locator('.ligne-levee-ouverture').first().click();
   await expect(page.locator('[data-action="role"][data-role="isole"]').first()).toHaveAttribute('aria-pressed', 'true');
   expect(erreurs).toEqual([]);
 });

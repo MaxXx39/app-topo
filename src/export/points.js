@@ -20,7 +20,14 @@ export const FORMATS_POINTS = [
 export const TITRES_INFOS = ['Nom', 'Est (m)', 'Nord (m)', 'Altitude (m)', 'Rôle', 'Date', 'Heure', 'Précision H (m)', 'Précision V (m)', 'Qualité', 'Satellites', 'HDOP', 'PDOP', 'Âge corrections (s)', 'Inclinaison (°)'];
 
 // Levé chantier (0.175.0) : colonnes en plus quand un point porte des attributs (point.chantier).
-export const TITRES_CHANTIER = ['Libellé', 'Nature', 'Forme', 'Ø (mm)', 'Ø int. (mm)', 'Altitude levée (m)', 'Fil d\'eau (m)', 'Radier (m)', 'Profondeur (m)', 'Matériau', 'Nombre', 'Remarque'];
+export const TITRES_CHANTIER = ['Libellé', 'Type', 'Nature', 'Forme', 'Ø (mm)', 'Ø int. (mm)', 'Altitude levée (m)', 'Fil d\'eau (m)', 'Radier (m)', 'Profondeur (m)', 'Matériau', 'Nombre', 'Remarque'];
+
+// 0.492.0 (n° 162) : nom complet du type (« Chambre » pour « CH »), à côté de l'abréviation. Les points levés avant
+// la 0.492.0 ne le gardent pas : main.js donne alors la fonction qui le lit dans la bibliothèque des types.
+let nomDuType = () => '';
+export function nommerTypesAvec(fonction) {
+  nomDuType = (abreviation) => fonction(abreviation) ?? '';
+}
 
 /** Vrai si un des points est un point du Levé chantier. */
 export const avecChantier = (points) => points.some((p) => p.chantier);
@@ -28,7 +35,7 @@ export const avecChantier = (points) => points.some((p) => p.chantier);
 /** Attributs d'un point du Levé chantier, en texte, dans l'ordre de TITRES_CHANTIER. */
 export function infosChantier(p) {
   const c = p.chantier ?? {};
-  return [c.libelle ?? '', c.nature ?? '', c.forme === 'rect' ? '3 coins' : c.forme === 'ronde' ? '1 point' : '', c.diametre ?? '', c.diametreInterieur ?? '', nombre(c.altitudeLevee), nombre(c.filEau), nombre(c.radier), nombre(c.profondeur, 2), c.materiau ?? '', c.nombre ?? '', c.remarque ?? ''];
+  return [c.libelle ?? '', c.libelleNom || (c.libelle ? nomDuType(c.libelle) : ''), c.nature ?? '', c.forme === 'rect' ? '3 coins' : c.forme === 'ronde' ? '1 point' : '', c.diametre ?? '', c.diametreInterieur ?? '', nombre(c.altitudeLevee), nombre(c.filEau), nombre(c.radier), nombre(c.profondeur, 2), c.materiau ?? '', c.nombre ?? '', c.remarque ?? ''];
 }
 
 // Annotations (0.180.0) : colonnes propres quand un point est une annotation (point.annotation) : prise (loupe, GNSS, GPS

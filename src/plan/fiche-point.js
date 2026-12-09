@@ -24,7 +24,10 @@ export function lignesFichePoint(point) {
   if (point.chantier) {
     const attributs = infosChantier(point);
     TITRES_CHANTIER.forEach((titre, i) => {
-      if (String(attributs[i] ?? '') !== '') lignes.push([titre, String(attributs[i])]);
+      if (titre === 'Type') return; // 0.492.0 (n° 162) : écrit avec l'abréviation (« CH · Chambre »)
+      let valeur = String(attributs[i] ?? '');
+      if (titre === 'Libellé' && valeur && attributs[i + 1] && attributs[i + 1] !== valeur) valeur = `${valeur} · ${attributs[i + 1]}`;
+      if (valeur !== '') lignes.push([titre, valeur]);
     });
   }
   return lignes;

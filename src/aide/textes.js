@@ -99,6 +99,8 @@ export const TEXTES_AIDE = {
     'Choisis les points : une série proposée, une liste tapée (« b100 à b116, b120 »), le plan (retoucher = retirer) ou la liste cochée.',
   lignesLevee:
     'Contour, lignes et points isolés du levé en cours : touche un nom pour voir ses points. ✕ supprime un point ; ✂ coupe une ligne entre deux points.',
+  levesDuProjet:
+    'Tous les levés de ce projet, le plus récent en haut, avec leur date et leur nombre de points. Touche un levé pour le continuer, ou « + Nouveau » pour en commencer un.',
   pointsLeveChantier:
     'Les points du levé en cours, le dernier en haut : type, nature, altitude, remarque et photo. Touche un point pour voir sa fiche. La flèche plie ou déplie la liste.',
   journalNmea:

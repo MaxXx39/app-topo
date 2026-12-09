@@ -48,7 +48,7 @@ import { reglagesMiseEnPage } from './topo/mise-en-page.js';
 import { ouvrirFenetreExport } from './export/fenetre-export.js';
 import { reglerContexteMail } from './export/partager.js';
 import { ouvrirFenetreExporter } from './export/fenetre-exporter.js';
-import { FORMATS_POINTS, fichierPoints } from './export/points.js';
+import { FORMATS_POINTS, fichierPoints, nommerTypesAvec } from './export/points.js';
 import { creerEcranProjet, blocPartage, projetsReunis, projetsPermis } from './projet/ecran.js';
 import { ouvrirCarteProjets } from './projet/carte.js';
 import { creerEcranImport } from './import/ecran.js';
@@ -540,7 +540,7 @@ function sousApplisDesBoutons(selecteur, cle, actif) {
  * sur l'écran). Lues sur les boutons de l'écran : le mode (Base, Intermédiaire, Expert) est donc respecté.
  */
 function sousApplis() {
-  const cle = appliCourante(document.body.dataset.onglet, terrain.mode);
+  const cle = appliCourante(document.body.dataset.onglet, modeTerrainAppli());
   if (cle === 'lever') {
     // 0.161.0 : Stock / Terrain / Libre = la nature du levé en cours (Base : seulement Libre).
     const actuelle = leveeEnCours() ? sousAppliDeNature(leveeEnCours().nature) : null;
@@ -556,8 +556,31 @@ function sousApplis() {
 }
 
 /** Sous-applications de Lever (0.161.0) : natures permises par le mode. */
+// 0.492.0 (n° 158 / 160) : plus de natures dans Lever (un seul levé) ; le stock a son appli à lui (Stock).
 function sousApplisDeLever() {
-  return [['stock', 'Stock'], ['terrain', 'Terrain'], ['terrassement', 'Terrass.'], ['chantier', 'Chantier'], ['autres', 'Libre']].filter(([c]) => aAcces('intermediaire') || c === 'chantier'); // 0.214.0 : en Base, seulement le Levé chantier
+  return [];
+}
+
+/**
+ * 0.492.0 (n° 160) : l'appli Stock (dès Intermédiaire) = l'écran de Lever pour les levés de stock (contour, lignes, points),
+ * Lever = tous les autres levés. terrain.appliLevee dit laquelle des deux est ouverte.
+ */
+function appliStockOuverte() {
+  return terrain.appliLevee === 'stock' && aAcces('intermediaire');
+}
+const estLeveeStock = (l) => (l?.nature ?? 'stock') === 'stock';
+/** Vrai si ce levé va dans l'appli ouverte (Stock : les stocks ; Lever : les autres). */
+const leveeDeLAppli = (l) => Boolean(l) && estLeveeStock(l) === appliStockOuverte();
+/** Mode de Terrain pour la bande du bas : 'stock' quand l'appli Stock est ouverte. */
+function modeTerrainAppli() {
+  return terrain.mode === 'lever' && appliStockOuverte() ? 'stock' : terrain.mode;
+}
+/** Levés de l'appli ouverte (Lever ou Stock), du plus récent au plus ancien, pour la page d'ouverture. */
+function leveesDeLAppli() {
+  return [...surfacesLevees(), ...projet.autres.filter((a) => !estAnnotation(a) && estMontre(projet, a, 'autre'))]
+    .filter((l) => familleDeNature(l.nature) === 'leve' && leveeDeLAppli(l))
+    .map((l) => ({ id: l.id, nom: l.nom, jour: jourDuLeve(l.leveId), points: pointsDuLeve(l.leveId).length, nature: l.nature ?? 'stock' }))
+    .reverse();
 }
 
 /**
@@ -589,7 +612,7 @@ function choisirNatureDeLever(sous) {
 }
 
 function choisirSousAppli(cle) {
-  const appli = appliCourante(document.body.dataset.onglet, terrain.mode);
+  const appli = appliCourante(document.body.dataset.onglet, modeTerrainAppli());
   const conteneur = document.querySelector('#leve-direct');
   if (appli === 'lever') choisirNatureDeLever(cle);
   else if (appli === 'implanter') conteneur.querySelector(`.choix-implantation-type .puce-choix[data-valeur="${CSS.escape(cle)}"]`)?.click();
@@ -677,9 +700,9 @@ function champDepuisBande(cle, valeur) {
 }
 
 function contenuBande() {
-  const cle = appliCourante(document.body.dataset.onglet, terrain.mode);
+  const cle = appliCourante(document.body.dataset.onglet, modeTerrainAppli());
   const trouver = (relais) => document.querySelector(RELAIS_BANDE[relais]);
-  if (cle === 'lever') {
+  if (cle === 'lever' || cle === 'stock') { // 0.492.0 : l'appli Stock a la même bande que Lever
     // 0.162.0 : « Levé en cours : nom ✎ », puis photo / Changer / + dans la bande ; Enreg. Pts (appli Android)
     // est un gros bouton fixe au-dessus de la bande, à droite.
     const levee = leveeEnCours();
@@ -2293,7 +2316,12 @@ function sousApplisDe(cle) {
 /** Ouvre une application (tuile, sous-application d'une tuile, ou bulle de la roue des favoris). */
 function ouvrirAppli(cle, sous = null, depuisMenu = false) {
   fenetreReglages?.fermer?.();
-  const modes = { lever: 'lever', implanter: 'controler', controle: 'autocontrole', guidage: 'lame' };
+  const modes = { lever: 'lever', stock: 'lever', implanter: 'controler', controle: 'autocontrole', guidage: 'lame' };
+  if (cle === 'lever' || cle === 'stock') {
+    // 0.492.0 (n° 158 / 160) : chaque ouverture de Lever (ou de Stock) montre la liste de ses levés et « + Nouveau ».
+    terrain.appliLevee = cle;
+    leveChoisiDans.delete(cleOuvertureLeve());
+  }
   if (modes[cle]) {
     // Guidage (0.153.0) : on revient toujours au choix de la machine, comme avant avec l'onglet.
     if (cle === 'guidage') ecranLeve?.revenirAuChoixMachine();
@@ -2356,7 +2384,7 @@ navigation = creerNavigation(document.querySelector('#bande-appli'), {
   applis: () => applisDisponibles({ avecRecepteur: recepteurDisponible(), aAcces, dansAppli: estDansAppliAndroid() && !estDansAppliBureau() && !estDansAppliWindows() }) // 0.320.14 : Topo Tablette (Windows, avec souris) montre aussi Plans de chantier, Plateformes, Comparer, Matériel
     // Ordinateur et tablette en largeur : le plan est toujours à droite, pas besoin de sa tuile.
     .filter((a) => a.cle !== 'plan' || !window.matchMedia('(min-width: 900px)').matches),
-  courante: () => appliCourante(document.body.dataset.onglet, terrain.mode),
+  courante: () => appliCourante(document.body.dataset.onglet, modeTerrainAppli()),
   titre: titreAppli,
   sousApplis,
   choisirSousAppli,
@@ -3577,7 +3605,7 @@ function surfacesLevees() {
 
 /** Levé en cours = celui d'identifiant « id » (liste « Changer », sous-application de Lever). */
 function choisirLevee(id) {
-  leveChoisiDans.add(projet.id);
+  leveChoisiDans.add(cleOuvertureLeve());
   editeurSurfaces.arreterModification();
   leveDirect.stockId = id;
   // Levé libre (« Autres ») : pas une surface ; on affiche les points de son levé.
@@ -3596,19 +3624,21 @@ function montrerStockEnCours() {
 /** Reprend une surface levée s'il n'y en a pas en cours (celle du levé affiché, sinon la dernière). */
 function reprendreLeveDirect() {
   const enCours = leveeEnCours();
-  if (enCours && familleDeNature(enCours.nature) === 'leve') return;
+  if (enCours && familleDeNature(enCours.nature) === 'leve' && leveeDeLAppli(enCours)) return;
   leveDirect.stockId = leveAReprendre()?.id ?? null;
 }
 
 /** Levé que Lever reprend : celui de la liste de levé active, sinon le plus récent (ou null). */
 function leveAReprendre() {
-  const levees = [...surfacesLevees(), ...projet.autres.filter((a) => !estAnnotation(a) && estMontre(projet, a, 'autre'))];
+  const levees = [...surfacesLevees(), ...projet.autres.filter((a) => !estAnnotation(a) && estMontre(projet, a, 'autre'))].filter(leveeDeLAppli);
   return levees.filter((s) => s.leveId === projet.leveActifId).at(-1) ?? levees.at(-1) ?? null;
 }
 
 // 0.419.0 (demande n° 87) : en Intermédiaire et Expert, la 1re ouverture de Lever dans un projet (depuis le lancement de Topo)
 // montre « Que lèves-tu ? » au lieu de reprendre tout seul le dernier levé ; « Continuer … » reprend celui-ci.
 const leveChoisiDans = new Set();
+// 0.492.0 (n° 160) : Lever et Stock ont chacun leur 1re ouverture (projet + appli).
+const cleOuvertureLeve = () => `${projet.id}:${appliStockOuverte() ? 'stock' : 'lever'}`;
 
 /**
  * Nouveau levé (avec sa propre liste de points) : un stock a tout de suite son calcul de volume.
@@ -3619,7 +3649,7 @@ function nomDepartDuLeve(nature) {
 }
 
 function ajouterSurfaceLevee(nature) {
-  leveChoisiDans.add(projet.id);
+  leveChoisiDans.add(cleOuvertureLeve());
   // Chaque levé a sa propre liste de points, à son nom (0.77.0).
   const leve = creerListeDeLevee(projet);
   if (nature === 'chantier') {
@@ -8797,7 +8827,7 @@ function donneesChantier(stock) {
       const lib = p.chantier ? libelleChantier(p.chantier.libelle, libelles) : null;
       const sansNat = !lib || lib.libre || lib.sansNature;
       return {
-        nom: p.nom, altitude: p.altitude, type: lib ? (lib.court || lib.nom) : '', nature: sansNat ? '' : (p.chantier.nature ?? ''),
+        nom: p.nom, altitude: p.altitude, type: lib ? (lib.abreviation && lib.nom && lib.nom !== lib.abreviation ? `${lib.abreviation} · ${lib.nom}` : lib.nom || lib.abreviation) : '', nature: sansNat ? '' : (p.chantier.nature ?? ''), // 0.492.0 (n° 162) : type = abréviation + nom complet
         couleur: sansNat ? (lib ? couleurDuType(lib) : '#6b7280') : couleurNatureChantier(p.chantier.nature, toutesNatures.couleurs), remarque: p.chantier?.remarque ?? '', photo,
       };
     }),
@@ -8811,6 +8841,9 @@ function donneesChantier(stock) {
  * (nom du jour, « LV-20261203-Chantier », renommable avec ✎) au lieu de « Que lèves-tu ? » puis la fenêtre du nom.
  * Fait juste après l'affichage (pas pendant), une seule fois à la fois.
  */
+// 0.492.0 (n° 162) : nom complet du type des points levés avant la 0.492.0 (lu dans la bibliothèque des types).
+nommerTypesAvec((abreviation) => lireLibellesChantier().find((l) => l.abreviation === abreviation)?.nom);
+
 let ouvertureLeveBase = false;
 function ouvrirLeveChantierEnBase() {
   if (!estModeBase() || leveDirect.stockId || ouvertureLeveBase || terrain.mode !== 'lever' || lectureSeule()) return;
@@ -8824,7 +8857,9 @@ function ouvrirLeveChantierEnBase() {
 
 /** Ce que montre l'onglet Terrain (voir leve/ecran.js). */
 function donneesLeve() {
-  const premiereOuverture = !estModeBase() && terrain.mode === 'lever' && !leveChoisiDans.has(projet.id);
+  // 0.492.0 (n° 158) : ouverture = la liste des levés de l'appli (ou « Nouveau ») ; pareil si le levé en cours est de l'autre appli.
+  const horsAppli = terrain.mode === 'lever' && leveeEnCours() && !leveeDeLAppli(leveeEnCours());
+  const premiereOuverture = !estModeBase() && terrain.mode === 'lever' && (!leveChoisiDans.has(cleOuvertureLeve()) || horsAppli);
   if (premiereOuverture) leveDirect.stockId = null;
   else reprendreLeveDirect();
   ouvrirLeveChantierEnBase();
@@ -8848,6 +8883,8 @@ function donneesLeve() {
     leve,
     stock,
     leveAReprendre: aReprendre ? { id: aReprendre.id, nom: aReprendre.nom } : null, // 0.419.0 (n° 87)
+    appliLevee: appliStockOuverte() ? 'stock' : 'lever', // 0.492.0 (n° 160)
+    levees: terrain.mode === 'lever' ? leveesDeLAppli() : [], // 0.492.0 (n° 158) : page d'ouverture
     role: leveDirect.role,
     ligne: ligne ? { libelle: ligne.libelle, numero: ligne.numero ?? numeroLigne, nbPoints: ligne.noms.length, fermee: ligne.fermee } : null,
     nomPropose,
@@ -8899,7 +8936,7 @@ function donneesCommunes() {
     // Surfaces levées et levés libres, avec la date de leur levé (« Stock 2 · 22.10.2026 »).
     famille: 'leve',
     stocks: [...surfacesLevees(), ...projet.autres]
-      .filter((s) => familleDeNature(s.nature) === 'leve')
+      .filter((s) => familleDeNature(s.nature) === 'leve' && (terrain.mode !== 'lever' || leveeDeLAppli(s)))
       .map((s) => ({ id: s.id, nom: `${s.nom} · ${jourDuLeve(s.leveId)}`, nature: s.nature ?? 'stock' })),
     libelles: lireLibelles(),
     libelleLigne: terrain.libelleLigne,

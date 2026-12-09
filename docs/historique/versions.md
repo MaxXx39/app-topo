@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.492.0 — Lever s'ouvre sur la liste des levés (n° 158), appli Stock (n° 160), nom complet du type (n° 162)
+
+- Lever (Intermédiaire et Expert) : chaque ouverture depuis le menu montre « + Nouveau levé » et la liste des levés du projet (le plus récent en haut, date, nombre de points) ; toucher un levé le continue. Plus de « Que lèves-tu ? » ni de Stock / Terrain / Terrassement / Libre : Lever = un seul levé (tous les types). Les anciens levés Terrain, Terrassement et Libre restent dans la liste. « + » (nouveau levé) ouvre tout de suite un levé. En Base : rien ne change (le levé du jour s'ouvre tout seul).
+- Nouvelle appli **Stock** (dès Intermédiaire, tuile rouille) : le levé d'un stock comme avant (contour, lignes, points), sorti de Lever ; même écran, avec « + Nouveau stock » et la liste des stocks du projet. Les stocks déjà levés y sont ; les volumes restent dans Calculs.
+- Nom complet du type à côté de l'abréviation (tous les modes) : fiche du point (« Libellé : CH · Chambre »), liste des points du levé, colonne « Type » dans les exports CSV et PDF des points. Les points levés avant la 0.492.0 prennent le nom de la bibliothèque des types.
+
 ## 0.491.0 — Lever (n° 158) : liste des points à plier, fiche au toucher
 
 - Liste des points du levé chantier : se plie / déplie par une flèche (Topo Tablette Windows : la languette ‹ / › au bord du panneau, comme Implanter : pliée, le plan prend toute la largeur ; Topo Android : flèche devant le titre). Plus de ✕ dans la liste. Lignes un peu plus hautes, valeurs alignées sous leur titre. Toucher un point = sa fiche, comme en le touchant sur le plan.

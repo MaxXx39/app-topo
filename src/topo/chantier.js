@@ -129,7 +129,7 @@ export function lireAttributsChantier(libelle, saisie = {}) {
     return Number.isFinite(n) ? { n } : { faux: true };
   };
   const sansNature = libelle.libre || libelle.sansNature;
-  const attributs = { libelle: libelle.abreviation, nature: sansNature ? '' : saisie.nature || '' };
+  const attributs = { libelle: libelle.abreviation, libelleNom: libelle.nom ?? '', nature: sansNature ? '' : saisie.nature || '' };
   if (!attributs.nature && !sansNature) return { erreur: 'choisis la nature' };
   const mode = libelle.modes?.length ? (libelle.modes.includes(saisie.mode) ? saisie.mode : libelle.modes[0]) : '';
   if (mode) attributs.mode = mode;

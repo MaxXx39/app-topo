@@ -53,7 +53,6 @@ const IMPLANTATIONS = [
 ];
 // Talus : Expert seulement. Base : Lever = seulement le Levé chantier (0.214.0).
 const IMPLANTATIONS_EXPERT = ['talus'];
-const NATURES_BASE = ['chantier']; // 0.214.0 (demande du 12.11) : en Base, Lever = seulement le Levé chantier
 // 0.144.0 (liste du 05.11, point 5) : une seule coupe à la fois (plus de « Les 2 »).
 // 0.189.3 (maquette A du 10.11) : symbole dans chaque bouton : flèche grise = ma direction, trait = la coupe, de la couleur
 // qu'elle a sur le plan (perpendiculaire violet, dans l'axe rose).
@@ -76,14 +75,6 @@ const NATURES_TERRAIN = [
   // Surface d'un dessin (Calculs › Dessin) : pas créée ici, mais on la complète au RX2.
   ['surface', 'Surface'],
 ];
-// Petit texte sous chaque choix de « Que lèves-tu ? » (0.168.0).
-const DETAIL_NATURE = {
-  stock: 'Lever de stock',
-  terrain: 'Lever de terrain naturel',
-  terrassement: 'Lever terrassement en cours / fini',
-  chantier: 'Tous les types : terrain, réseaux, routes, bâtiments…',
-  autres: 'Autres',
-};
 // Accroches : un dessin (en gris ce qu'on touche, en ambre l'endroit accroché) et un mot dessous.
 // [mot, nom complet (bulle, lecture d'écran), dessin].
 export const ACCROCHES = {
@@ -197,9 +188,10 @@ export function creerEcranLeve(conteneur, actions) {
     }
     const { action } = bouton.dataset;
     // 0.408.0 (n° 48) : en Base, une seule nature (levé chantier) : « + Nouveau » l'ouvre tout de suite.
-    if (action === 'ouvrirChoixNature' && estModeBase()) {
+    // 0.492.0 (n° 158 / 160) : plus de choix de nature : « + Nouveau » ouvre tout de suite un levé (Lever) ou un stock (Stock).
+    if (action === 'ouvrirChoixNature') {
       choixNatureOuvert = false;
-      actions.nouvelleSurface('chantier');
+      nouveauLeve(donnees.appliLevee === 'stock' ? 'stock' : 'chantier');
       return;
     }
     if (action === 'ouvrirChoixNature' || action === 'fermerChoixNature') {
@@ -319,13 +311,7 @@ export function creerEcranLeve(conteneur, actions) {
     }
     if (action === 'nouvelleSurface') {
       choixNatureOuvert = false;
-      actions.nouvelleSurface(bouton.dataset.valeur);
-      const levee = donnees.stock;
-      if (!levee) return;
-      if (estModeBase()) return; // 0.408.0 (n° 48) : en Base, levé chantier ouvert sans la fenêtre du nom (renommable avec ✎)
-      demanderTexte({ titre: 'Nom du nouveau levé', valeur: levee.nom, prefixe: prefixeDuNom(levee) }).then((nom) => {
-        if (nom && nom !== levee.nom) actions.renommerLevee(levee.id, nom);
-      });
+      nouveauLeve(bouton.dataset.valeur);
       return;
     }
     if (action === 'implanterChoix' || action === 'creerPointAImplanter') {
@@ -1283,25 +1269,34 @@ export function creerEcranLeve(conteneur, actions) {
     </div>`;
   }
 
-  /** Choix de ce que l'on va lever : une nouvelle surface de cette nature. */
+  /** Nouveau levé de cette nature, puis la fenêtre de son nom (sauf en Base : renommable avec ✎). */
+  function nouveauLeve(nature) {
+    actions.nouvelleSurface(nature);
+    const levee = donnees.stock;
+    if (!levee) return;
+    if (estModeBase()) return; // 0.408.0 (n° 48)
+    demanderTexte({ titre: nature === 'stock' ? 'Nom du nouveau stock' : 'Nom du nouveau levé', valeur: levee.nom, prefixe: prefixeDuNom(levee) }).then((nom) => {
+      if (nom && nom !== levee.nom) actions.renommerLevee(levee.id, nom);
+    });
+  }
+
+  /**
+   * 0.492.0 (n° 158 / 160) : ouverture de Lever (ou de Stock) : « + Nouveau levé » (« + Nouveau stock ») et la liste de
+   * tous les levés de l'appli, le plus récent en haut ; toucher un levé le reprend. Plus de choix de nature : Lever = un seul
+   * levé (tous les types), le stock a son appli. Les anciens levés Terrain, Terrassement et Libre restent dans la liste de Lever.
+   */
   function choixNature() {
-    const permises = ['stock', 'terrain', 'terrassement', 'chantier', 'autres'];
-    return `<div class="choix-nature">
-      <p class="titre-choix">Que lèves-tu ?</p>
-      ${(() => {
-        // 0.488.0 (n° 158, « un seul levé ») : un grand « Levé » (le levé chantier, tous les types) en premier ; Stock, Terrain,
-        // Terrassement (pour les volumes) et Libre restent proposés en plus petit dessous.
-        const natures = NATURES_TERRAIN.filter(([cle]) => permises.includes(cle) && (!estModeBase() || NATURES_BASE.includes(cle)));
-        const bouton = ([cle, titre], classe = '') => `<button type="button" class="bouton-nature nature-${cle} ${classe}" data-action="nouvelleSurface" data-valeur="${cle}"><span>${titre}</span>${DETAIL_NATURE[cle] ? `<small>${DETAIL_NATURE[cle]}</small>` : ''}</button>`;
-        const unique = natures.find(([cle]) => cle === 'chantier');
-        const autres = natures.filter(([cle]) => cle !== 'chantier');
-        if (!unique || autres.length === 0) return `<div class="natures-terrain">${natures.map((n) => bouton(n)).join('')}</div>`;
-        return `<div class="natures-terrain nature-unique">${bouton(['chantier', 'Levé'], 'bouton-leve-unique')}</div>
-          <p class="titre-autres-natures">Pour un volume, ou un levé à part :</p>
-          <div class="natures-terrain natures-secondaires">${autres.map((n) => bouton(n)).join('')}</div>`;
-      })()}
-      ${donnees.leveAReprendre ? `<button type="button" class="bouton-continuer-leve" data-action="continuerLeve" data-valeur="${echapper(donnees.leveAReprendre.id)}">Continuer « ${echapper(donnees.leveAReprendre.nom)} »</button>` : ''}
-      ${donnees.stock ? '<button type="button" class="bouton-lien bouton-lien-neutre" data-action="fermerChoixNature">annuler</button>' : ''}
+    const stock = donnees.appliLevee === 'stock';
+    const levees = donnees.levees ?? [];
+    const titres = Object.fromEntries(NATURES_TERRAIN);
+    const ligne = (l) => `<button type="button" class="ligne-levee-ouverture ${l.id === donnees.stock?.id ? 'actif' : ''}" data-action="continuerLeve" data-valeur="${echapper(l.id)}">
+        <span class="nom-levee-ouverture">${echapper(l.nom)}</span>
+        <span class="detail-levee-ouverture">${echapper(l.jour || '')}${l.jour ? ' · ' : ''}${l.points} pt${l.points > 1 ? 's' : ''}${!stock && l.nature !== 'chantier' && titres[l.nature] ? ` · ${echapper(titres[l.nature])}` : ''}</span>
+      </button>`;
+    return `<div class="choix-nature ouverture-leve">
+      <button type="button" class="bouton-nature bouton-leve-unique nature-${stock ? 'stock' : 'chantier'}" data-action="nouvelleSurface" data-valeur="${stock ? 'stock' : 'chantier'}"><span>${stock ? '+ Nouveau stock' : '+ Nouveau levé'}</span></button>
+      ${levees.length ? `<p class="titre-choix">${stock ? 'Stocks du projet' : 'Levés du projet'} (${levees.length}) ${bulle('levesDuProjet')}</p>
+      <div class="liste-levees-ouverture">${levees.map(ligne).join('')}</div>` : ''}
     </div>`;
   }
 

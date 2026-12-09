@@ -16,7 +16,7 @@ describe('lireAttributsChantier', () => {
   });
   it('tuyau au fil d\'eau : Ø facultatif', () => {
     const r = lireAttributsChantier(lib('T'), { nature: 'EU', mode: 'fe' });
-    expect(r.attributs).toEqual({ libelle: 'T', nature: 'EU', mode: 'fe' });
+    expect(r.attributs).toEqual({ libelle: 'T', libelleNom: 'Tuyau', nature: 'EU', mode: 'fe' });
   });
   it('chambre : Ø du tuyau facultatif, profondeur lue avec la virgule, forme gardée', () => {
     const r = lireAttributsChantier(lib('CH'), { nature: 'EU', mode: 'tampon', profondeur: '2,4', forme: 'rect' });
@@ -103,7 +103,7 @@ describe('export du Levé chantier', () => {
     expect(avecChantier(points)).toBe(true);
     const lignes = csvPoints(points).trim().split('\r\n');
     expect(lignes[0]).toContain('Fil d\'eau (m);Radier (m)');
-    expect(lignes[1]).toContain(';T;EU;;300;;432.450;432.150;;;PVC;;');
+    expect(lignes[1]).toContain(';T;;EU;;300;;432.450;432.150;;;PVC;;');
     expect(csvPoints([{ nom: 'P-1', est: 1, nord: 2, altitude: 3 }])).not.toContain('Libellé');
   });
   it('DXF : calque par libellé et nature, texte et ligne', () => {
@@ -199,7 +199,7 @@ describe('libellé « Libre » (0.249.0)', () => {
     expect(libre.champs).toEqual(['remarque']);
     const r = lireAttributsChantier(libre, { nature: 'EU', diametre: '200', remarque: ' regard à vérifier ' });
     expect(r.erreur).toBeUndefined();
-    expect(r.attributs).toEqual({ libelle: 'LIB', nature: '', remarque: 'regard à vérifier' });
+    expect(r.attributs).toEqual({ libelle: 'LIB', libelleNom: 'Libre', nature: '', remarque: 'regard à vérifier' });
   });
 });
 
@@ -220,5 +220,20 @@ describe('0.377.0 : modifier un point après coup', async () => {
   it('altitude illisible refusée ; point simple : seule l\'altitude change', () => {
     expect(modifierPoint(chambre, { altitude: 'abc' }, libelleDe).erreur).toMatch(/altitude/);
     expect(modifierPoint({ nom: 'P1', altitude: 1 }, { altitude: '2' }).point.altitude).toBe(2);
+  });
+});
+
+describe('nom complet du type (0.492.0, n° 162)', () => {
+  it('fiche du point : « T · Tuyau » ; point levé avant la 0.492.0 : nom lu dans la bibliothèque', async () => {
+    const { lignesFichePoint } = await import('../src/plan/fiche-point.js');
+    const { nommerTypesAvec } = await import('../src/export/points.js');
+    const nouveau = { nom: 'P-1', est: 1, nord: 2, altitude: 3, chantier: { libelle: 'T', libelleNom: 'Tuyau', nature: 'EU' } };
+    expect(lignesFichePoint(nouveau)).toContainEqual(['Libellé', 'T · Tuyau']);
+    expect(lignesFichePoint(nouveau).some(([t]) => t === 'Type')).toBe(false);
+    nommerTypesAvec((ab) => (ab === 'CH' ? 'Chambre' : undefined));
+    const ancien = { nom: 'P-2', est: 1, nord: 2, altitude: 3, chantier: { libelle: 'CH', nature: 'EU' } };
+    expect(lignesFichePoint(ancien)).toContainEqual(['Libellé', 'CH · Chambre']);
+    nommerTypesAvec(() => undefined);
+    expect(lignesFichePoint(ancien)).toContainEqual(['Libellé', 'CH']);
   });
 });

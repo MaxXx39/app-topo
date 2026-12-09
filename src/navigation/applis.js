@@ -20,6 +20,16 @@ export const APPLIS = [
     icone: '<path d="M12 3v6M12 15v6M3 12h6M15 12h6" /><circle cx="12" cy="12" r="2.5" />',
   },
   {
+    // Stock (0.492.0, n° 160, dès Intermédiaire) : le levé d'un stock (contour, lignes, points) sorti de Lever ; même écran.
+    cle: 'stock',
+    titre: 'Stock',
+    couleur: '#9a3412',
+    texte: '#ffffff',
+    site: true,
+    niveau: 'intermediaire',
+    icone: '<path d="M2 19h20L15 7l-3 4-2-3z" /><path d="M8 19l3-5 2 2" />',
+  },
+  {
     cle: 'implanter',
     titre: 'Implanter',
     couleur: '#0d9488',
@@ -229,7 +239,7 @@ export function appliCourante(onglet, modeTerrain) {
   if (onglet === 'test-laser') return 'laser';
   if (['volumes', 'mesures', 'dessin', 'surfaces', 'calculs'].includes(onglet)) return 'calculs';
   if (onglet === 'terrain') {
-    return { controler: 'implanter', autocontrole: 'controle', lame: 'guidage' }[modeTerrain] ?? 'lever';
+    return { controler: 'implanter', autocontrole: 'controle', lame: 'guidage', stock: 'stock' }[modeTerrain] ?? 'lever';
   }
   return 'projet';
 }
