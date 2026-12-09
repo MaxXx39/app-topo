@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.487.0 — Lever sur tablette : type du point dans le bandeau, textes sous les icônes, clavier plus grand (n° 157)
+
+- Topo Android (portrait) et Topo Tablette Windows (paysage) ; le mode téléphone ne change pas. Bandeau de Lever plus haut (88 px) : « Photo point », « Annuler », « Delta » écrits sous leur pastille ; nouvelle case « Type du point » / « Type de la ligne » (même jaune et même liseré que l'ID point) entre l'ID point et Enreg. ; la toucher ouvre la fenêtre du type (`leve/fenetre-type.js` : grands boutons avec symbole, « ⚙ Modifier les types (bibliothèque) » dans le mode où le ⚙ existait déjà). La rangée des types du haut est cachée (Levé chantier et libellés des autres levés). Clavier ouvert : le bandeau revient dans le panneau comme avant.
+- Photo en haut aussi dans les levés Stock / Terrain / Terrassement… (à droite de Contour / Ligne / Point).
+- Topo Tablette Windows : panneau de gauche plus étroit (38 % au lieu de 50 %), le plan descend jusqu'au bandeau.
+- Clavier de Topo : K1 sous Windows (toute la largeur de l'écran), K2 sur Topo Android (touches de 62 px au lieu de 52).
+- Essai d'écran `lever-bandeau-type.ecran.js`.
+
 ## 0.486.0 — Plans de chantier : plans DXF de fond en vrais traits dans le PDF (n° 139, essai pas OK)
 
 - PDF d'un plan de chantier : les plans DXF montrés en fond (calques visibles, couleurs, épaisseurs, textes) sont maintenant écrits en vrais traits et en vrai texte (net au zoom, texte sélectionnable), comme les éléments du plan depuis la 0.471.0. Plans scannés (PDF / image) et photo swisstopo restent en image.

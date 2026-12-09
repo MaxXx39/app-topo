@@ -17,6 +17,7 @@ import { aAcces, estModeBase } from '../reglages/reglages.js';
 import { demanderCode } from '../outils/code.js';
 import { demanderTexte } from '../outils/choix.js';
 import { ouvrirChoixLevees } from './fenetre-levees.js';
+import { ouvrirFenetreType } from './fenetre-type.js';
 import { ouvrirFenetreSuites } from './fenetre-suites.js';
 import { htmlControle } from './controle-ecran.js';
 import { htmlLame, rafraichirLame } from './lame-ecran.js';
@@ -339,6 +340,11 @@ export function creerEcranLeve(conteneur, actions) {
     }
     if (action === 'reglerDelta') {
       actions.reglerDelta(bouton.dataset.champDelta, bouton.dataset.valeur);
+      return;
+    }
+    // 0.487.0 (n° 157) : case du type dans le bandeau → fenêtre du type.
+    if (action === 'ouvrirTypeLeve') {
+      ouvrirFenetreType(conteneur, bouton.dataset.titre);
       return;
     }
     if (action === 'prendre') actions.prendrePoint(conteneur.querySelector('[data-champ="nom-point"]')?.value ?? '');
@@ -1308,23 +1314,50 @@ export function creerEcranLeve(conteneur, actions) {
           <label class="champ-id-point"><span>ID point</span>
             <input type="text" class="nom-point" data-champ="nom-point" value="${echapper(donnees.nomPropose)}" autocomplete="off" autocapitalize="characters" aria-label="Nom du prochain point" /></label>
           <label class="bouton-photo-levee" title="Photo du levé" aria-label="Photo du levé">
-            <svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg><small class="legende-bandeau">Photo point</small>
             <input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden />
           </label>
+          ${caseTypeBandeau()}
           <button type="button" class="bouton bouton-prendre" data-action="prendre" title="Enregistrer le point" disabled>
             <span>${estDansAppliWindows() ? 'Enreg.' : 'Enreg. (Vol. −)'}</span>
           </button>
         </div>
         <div class="ligne-position-delta">
           <div class="position-leve" data-vivant="position"></div>
-          ${donnees.delta?.ouvert || donnees.delta?.actif ? '' : '<button type="button" class="bouton-ouvrir-delta seulement-intermediaire" data-action="reglerDelta" data-champ-delta="ouvrir" title="Décaler le prochain point (delta)" aria-label="Delta : décaler le prochain point">Δ</button>'}
+          ${donnees.delta?.ouvert || donnees.delta?.actif ? '' : '<button type="button" class="bouton-ouvrir-delta seulement-intermediaire" data-action="reglerDelta" data-champ-delta="ouvrir" title="Décaler le prochain point (delta)" aria-label="Delta : décaler le prochain point">Δ<small class="legende-bandeau">Delta</small></button>'}
         </div>
         ${ligneDelta()}
         <p class="raison-leve" data-vivant="raison" hidden></p>
         <button type="button" class="bouton-secondaire" data-action="annulerDernierPoint" ${donnees.dernierPoint ? '' : 'disabled'}
           title="Effacer le dernier point${donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : ''}" aria-label="Effacer le dernier point">
-          ↶ Effacer le dernier point${donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : ''}</button>
+          ↶ Effacer le dernier point${donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : ''}<small class="legende-bandeau">Annuler</small></button>
       </div>`;
+  }
+
+  /**
+   * 0.487.0 (n° 157, maquette 2 validée le 09.12) : type du prochain point (ou de la ligne) dans une case du bandeau,
+   * entre l'ID point et Enreg. ; la toucher ouvre la fenêtre du type (fenetre-type.js). Montrée seulement sur tablette
+   * (voir style.css) : la rangée des types du haut y est cachée. Rien pour un contour, ni sans libellés (Base, hors chantier).
+   */
+  function caseTypeBandeau() {
+    if (donnees.role === 'contour') return '';
+    const titre = donnees.role === 'ligne' ? 'Type de la ligne' : 'Type du point';
+    let symbole = '';
+    let nom = '';
+    if (donnees.chantier) {
+      const c = donnees.chantier;
+      symbole = `<i class="symbole-libelle" style="color: ${c.couleursNatures[c.nature] ?? '#6b7280'}">${symboleDeForme(c.libelle.forme)}</i>`;
+      nom = c.libelle.nom;
+    } else {
+      if (!aAcces('intermediaire')) return '';
+      const sorte = sorteDuRole();
+      const actif = { aires: donnees.libelleAire, lignes: donnees.libelleLigne, points: donnees.libellePoint }[sorte];
+      const trouve = donnees.libelles[sorte]?.find(([abreviation]) => abreviation === actif);
+      symbole = `<i class="symbole-libelle" style="color: ${trouve ? trouve[2] || COULEURS_HABITUELLES[sorte] : '#000000'}">${symboleDeForme(trouve?.[3] ?? '')}</i>`;
+      nom = trouve ? trouve[0] : 'Aucun';
+    }
+    return `<button type="button" class="case-type-bandeau" data-action="ouvrirTypeLeve" data-titre="${titre}" aria-label="${titre} : ${echapper(nom)} (changer)">
+        <small>${titre}</small><span class="nom-type-bandeau">${symbole}<span>${echapper(nom)}</span><b aria-hidden="true">▾</b></span></button>`;
   }
 
   /**
@@ -1369,6 +1402,7 @@ export function creerEcranLeve(conteneur, actions) {
         ([cle, titre]) => `<button type="button" class="role-leve role-${cle} ${donnees.role === cle ? 'choisi' : ''}" data-action="role" data-role="${cle}" aria-pressed="${donnees.role === cle}">
           <svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[cle]}</svg>${titre}</button>`,
       ).join('')}
+      ${donnees.recepteur && !donnees.chantier ? `<label class="bouton-photo-levee photo-roles" title="Photo du prochain point" aria-label="Photo du prochain point"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg><input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden /></label>` : ''}
     </div>`;
   }
 

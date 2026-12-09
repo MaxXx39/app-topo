@@ -1,0 +1,51 @@
+// 0.487.0 (n° 157) : bandeau de Lever sur tablette : case du type (fenêtre de choix), textes sous les icônes,
+// plan jusqu'au bandeau sous Windows, clavier K1 (Windows) / K2 (Android).
+import { test, expect } from '@playwright/test';
+import { ouvrirTopo } from './outils.js';
+import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
+
+async function ouvrirLeve(page, appli, w, h, nature = 'chantier') {
+  await page.setViewportSize({ width: w, height: h });
+  await ouvrirTopo(page, { appli, mode: 'intermediaire' });
+  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'c.topo.json', mimeType: 'application/json', buffer: Buffer.from(ecrireFichierProjet(creerProjet('Essai'))) });
+  await page.locator('.tuile-appli[data-appli="lever"]').click();
+  await page.locator(`.bouton-nature[data-valeur="${nature}"]`).click();
+  const f = page.locator('dialog[open]');
+  if (await f.count()) await f.getByRole('button', { name: /OK|Valider|Enreg/ }).first().click();
+  await page.waitForTimeout(500);
+}
+
+test('Topo Tablette Windows : type dans le bandeau, plan jusqu\'au bandeau, clavier pleine largeur', async ({ page }) => {
+  await ouvrirLeve(page, 'tablette-windows', 1113, 696);
+  await expect(page.locator('.case-type-bandeau')).toBeVisible();
+  await expect(page.locator('.chantier-leve .rangee-chantier').first()).toBeHidden();
+  await expect(page.locator('.legende-bandeau', { hasText: 'Photo point' })).toBeVisible();
+  await expect(page.locator('.legende-bandeau', { hasText: 'Annuler' })).toBeVisible();
+  await expect(page.locator('.legende-bandeau', { hasText: 'Delta' })).toBeVisible();
+  const plan = await page.locator('.panneau-plan').boundingBox();
+  const bandeau = await page.locator('.ligne-id-prendre').boundingBox();
+  expect(bandeau.y - (plan.y + plan.height)).toBeLessThan(20);
+  await page.locator('.case-type-bandeau').click();
+  await expect(page.locator('.fenetre-type-leve')).toBeVisible();
+  await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).click();
+  await expect(page.locator('.fenetre-type-leve')).toHaveCount(0);
+  await expect(page.locator('.case-type-bandeau')).toContainText('Chambre');
+  await expect(page.locator('[data-champ="nom-point"]')).toHaveValue(/CH/);
+  await page.locator('[data-champ="nom-point"]').click();
+  const clavier = await page.locator('.clavier-topo').boundingBox();
+  expect(clavier.width).toBeGreaterThan(1100);
+});
+
+test('Topo Android : levé Stock, type du point et touches du clavier plus hautes', async ({ page }) => {
+  await ouvrirLeve(page, 'android', 800, 1280, 'stock');
+  await page.getByRole('button', { name: 'Point', exact: true }).first().click();
+  await expect(page.locator('.libelles-terrain')).toBeHidden();
+  await expect(page.locator('.roles-leve .photo-roles')).toBeVisible();
+  await page.locator('.case-type-bandeau').click();
+  await page.locator('.fenetre-type-leve button', { hasText: 'TN' }).click();
+  await expect(page.locator('.case-type-bandeau')).toContainText('TN');
+  await page.locator('[data-champ="nom-point"]').click();
+  const touche = await page.locator('.clavier-topo-lettres .clavier-topo-touche').first().boundingBox();
+  expect(Math.round(touche.height)).toBe(62);
+});

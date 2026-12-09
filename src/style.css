@@ -16700,3 +16700,99 @@ body.theme-sombre .texte-choix-sous-doigt small { color: #9fb0bc; }
 .panneau-calques-calage .titre-calques-calage { margin: 4px 0 0; font-weight: 700; font-size: 12px; }
 .panneau-calques-calage .case { display: flex; gap: 6px; align-items: center; font-size: 13px; }
 .panneau-calques-calage .bouton-secondaire { margin-top: 6px; }
+
+/* ==========================================================================
+   0.487.0 (demande n° 157, maquette 2 validée le 09.12) : bandeau de Lever sur tablette (Topo Android en portrait,
+   Topo Tablette Windows en paysage ; le mode téléphone ne change pas) : plus haut (88 px), « Photo point »,
+   « Annuler », « Delta » écrits sous leur pastille, type du point / de la ligne dans une case jaune (comme l'ID point)
+   entre l'ID point et Enreg. ; la rangée des types du haut est cachée (fenetre-type.js la remplace).
+   Topo Tablette Windows : panneau de gauche plus étroit et plan jusqu'au bandeau. Clavier : K1 sous Windows
+   (toute la largeur), K2 sur Topo Android (touches plus hautes).
+   ========================================================================== */
+.legende-bandeau, .case-type-bandeau { display: none; }
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] {
+  --hauteur-bandeau-point: 88px;
+  --largeur-bouton-bandeau: 76px;
+}
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .legende-bandeau {
+  display: block; font-size: 12px; font-weight: 700; line-height: 1.1; color: var(--encre); text-align: center; white-space: normal;
+}
+/* Les trois boutons : pastille en haut, texte dessous ; la photo a la même largeur que ↶ et Δ. */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .bouton-photo-levee,
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > [data-action="annulerDernierPoint"],
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .ligne-position-delta > .bouton-ouvrir-delta {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; line-height: 1;
+  background: radial-gradient(circle at 50% calc(50% - 10px), color-mix(in srgb, var(--teinte) 16%, var(--surface)) calc(var(--pastille) / 2 - 0.5px), transparent calc(var(--pastille) / 2)), var(--surface);
+}
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .bouton-photo-levee {
+  flex: 0 0 var(--largeur-bouton-bandeau); width: var(--largeur-bouton-bandeau);
+}
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .bouton-photo-levee svg { width: 26px; height: 26px; }
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > [data-action="annulerDernierPoint"] {
+  left: calc(var(--gauche-bandeau-point) + var(--largeur-bouton-bandeau));
+}
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > [data-action="annulerDernierPoint"]::before { font-size: 30px; }
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > [data-action="annulerDernierPoint"]::after {
+  left: calc(-1 * var(--largeur-bouton-bandeau)); width: calc(var(--largeur-bouton-bandeau) * 2);
+}
+body.bande-action:not(.mode-telephone):not(.mode-base)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > [data-action="annulerDernierPoint"]::after { width: calc(var(--largeur-bouton-bandeau) * 3); }
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .ligne-position-delta > .bouton-ouvrir-delta {
+  left: calc(var(--gauche-bandeau-point) + var(--largeur-bouton-bandeau) * 2); font-size: 24px;
+}
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .nom-point { font-size: 28px; }
+/* Case du type : toute la hauteur, même jaune et même liseré que l'ID point. */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .case-type-bandeau {
+  order: 0; flex: 0 0 clamp(170px, 22vw, 230px); min-width: 0; min-height: 0; margin: 0;
+  display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 3px;
+  padding: 0 12px; box-sizing: border-box; text-align: left; cursor: pointer;
+  border: 4px solid var(--ambre); border-right: none; border-left-width: 3px; border-radius: 0;
+  background: color-mix(in srgb, var(--ambre) 10%, var(--surface)); color: var(--encre);
+}
+.case-type-bandeau > small { font-size: 11px; font-weight: 700; opacity: 0.65; }
+.case-type-bandeau .nom-type-bandeau { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 19px; font-weight: 800; }
+.case-type-bandeau .nom-type-bandeau > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.case-type-bandeau .nom-type-bandeau b { flex: none; color: var(--ambre-fonce, #b45309); font-size: 16px; }
+.case-type-bandeau .symbole-libelle { flex: none; display: inline-flex; }
+.case-type-bandeau .symbole-libelle svg { width: 24px; height: 24px; }
+/* La rangée des types du haut est remplacée par la case (Levé chantier : 1re rangée ; autres levés : libellés). */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct .chantier-leve > .rangee-chantier:first-child,
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct .libelles-terrain { display: none; }
+/* Photo en haut des levés Stock / Terrain / Terrassement… : à droite de Contour / Ligne / Point. */
+.roles-leve .photo-roles { flex: 0 0 auto; width: 52px; min-height: 46px; display: grid; place-items: center; border-radius: 10px; }
+.roles-leve .photo-roles svg { width: 22px; height: 22px; }
+/* Fenêtre du type */
+dialog.fenetre-type-leve { width: min(760px, calc(100vw - 24px)); box-sizing: border-box; padding: 0; overflow: hidden; border-radius: 16px; }
+.fenetre-type-leve .titre-type-leve { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 10px 16px; background: #1f2937; color: #fff; }
+.fenetre-type-leve .titre-type-leve h2 { margin: 0; font-size: 1.1rem; color: #fff; }
+.fenetre-type-leve .fermer-type-leve { width: 44px; height: 40px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 1.1rem; }
+.fenetre-type-leve .grille-type-leve { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 14px; max-height: 60vh; overflow: auto; }
+@media (min-width: 900px) { .fenetre-type-leve .grille-type-leve { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.fenetre-type-leve .grille-type-leve button {
+  min-height: 64px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 8px;
+  border: 2px solid var(--bordure); border-radius: 12px; background: var(--fond-doux, #f8fafc); color: var(--encre); font-size: 17px; font-weight: 700; text-align: left;
+}
+.fenetre-type-leve .grille-type-leve button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fenetre-type-leve .grille-type-leve button small { display: block; font-size: 11px; font-weight: 600; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fenetre-type-leve .grille-type-leve button.actif { background: #1f2937; border-color: #1f2937; color: #fff; }
+.fenetre-type-leve .grille-type-leve .symbole-libelle { flex: none; display: inline-flex; }
+.fenetre-type-leve .grille-type-leve .symbole-libelle svg { width: 24px; height: 24px; }
+.fenetre-type-leve .pied-type-leve { display: flex; gap: 10px; padding: 0 14px 14px; }
+.fenetre-type-leve .pied-type-leve button { flex: 1; min-height: 52px; font-size: 16px; font-weight: 700; }
+/* Topo Tablette Windows : panneau de gauche plus étroit (moins de choses depuis que les types sont dans le bandeau),
+   le plan descend jusqu'au bandeau. */
+@media (min-width: 900px) {
+  body.appli-windows.bande-action[data-onglet='terrain'][data-mode-terrain='lever'] { --largeur-panneau: 38vw; }
+  body.appli-windows.bande-action[data-onglet='terrain'][data-mode-terrain='lever'] .mise-en-page {
+    padding-bottom: calc(var(--bas-bandeau-point) - var(--hauteur-bande) + var(--hauteur-bandeau-point) + 8px);
+  }
+}
+/* Clavier de Topo : K1 sous Windows (toute la largeur de l'écran), K2 sur Topo Android (touches plus hautes). */
+body.appli-windows .clavier-topo { max-width: none; border-radius: 0; }
+@media (min-width: 501px) {
+  body:not(.appli-windows) .clavier-topo-touche { height: 62px; }
+}
+/* Clavier ouvert : le bandeau revient dans le panneau, comme avant (sans la case du type ni les textes). */
+body.clavier-ouvert.bande-action[data-onglet='terrain'][data-mode-terrain='lever'] :is(.case-type-bandeau, .legende-bandeau) { display: none !important; }
+body.clavier-ouvert.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .bouton-photo-levee { flex: 0 0 64px; width: 64px; background-position: center; }
+body.clavier-ouvert.bande-action:not(.mode-telephone):not(.mode-base)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .champ-id-point,
+body.clavier-ouvert.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .champ-id-point { margin-left: 0; }
