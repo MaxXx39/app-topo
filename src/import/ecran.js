@@ -154,6 +154,10 @@ export function creerEcranImport(conteneur, contenu, actions) {
       if (derniers) afficher(...derniers);
       return;
     }
+    if (action === 'liste-manuelle' || action === 'taper-points-liste') {
+      actions.listeManuelle?.(action === 'taper-points-liste' ? id : null);
+      return;
+    }
     if (action === 'exporter-liste') {
       actions.exporterListe?.(bouton.dataset.type, id);
       return;
@@ -484,7 +488,7 @@ export function blocContenu(projet, calquesOuverts, fermees, filtreDate = { ordr
   }
   // 0.243.0 (audit, lot 6) : un seul cadre, un seul titre (celui de la page) : « Gérer » seul à droite, le tableau tout de suite.
   return `<div class="contenu-projet page-gerer-directe page-liste-seule">
-      <div class="entete-page-contenu entete-gerer-seul"><button type="button" class="bouton-gerer" data-action="gerer-ouvrir" aria-label="Gérer : ${echapper(titre)}">Gérer</button></div>
+      <div class="entete-page-contenu entete-gerer-seul">${vue === 'points' ? '<button type="button" class="bouton-gerer bouton-liste-manuelle seulement-intermediaire" data-action="liste-manuelle">+ Liste manuelle</button>' : ''}<button type="button" class="bouton-gerer" data-action="gerer-ouvrir" aria-label="Gérer : ${echapper(titre)}">Gérer</button></div>
       ${corps() || '<p class="vide">Rien ici pour l\'instant.</p>'}
     </div>`;
 }
@@ -562,6 +566,7 @@ function pageGerer(projet, vue, ouverts) {
           <div class="champ-gerer seulement-intermediaire">Couleur ${choixCouleur(leve.id, projet.couleursListes?.[leve.id])}</div>
           ${photosDesPoints(photosDuLeve(projet, leve))}
           <div class="actions-ligne-gerer">
+            ${leve.manuelle ? `<button type="button" class="bouton-secondaire seulement-intermediaire" data-action="taper-points-liste" data-id="${leve.id}">Taper des points</button>` : ''}
             <button type="button" class="bouton-secondaire seulement-intermediaire" data-action="exporter-liste" data-type="leve" data-id="${leve.id}">Exporter</button>
             ${boutonsArchive('leve', leve.id, 'supprimer-leve')}
           </div>`,

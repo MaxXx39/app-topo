@@ -59,6 +59,14 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await menu(page);
     await page.locator('.tuile-appli[data-appli="stock"]').click();
     await expect(page.locator('.ligne-levee-ouverture')).toHaveCount(1);
+    // 0.494.0 (n° 158) : roue ⚙ : le stock part dans les archives, avec confirmation.
+    await page.locator('.roue-levee-ouverture').click();
+    // Intermédiaire : un seul « Supprimer », qui range dans les archives (comme la page Gérer).
+    await expect(page.locator('dialog[open]').getByRole('button', { name: /^Supprimer/ })).toHaveCount(1);
+    await expect(page.locator('dialog[open]').getByRole('button', { name: /^Archiver/ })).toHaveCount(0);
+    await page.locator('dialog[open]').getByRole('button', { name: /^Supprimer/ }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await expect(page.locator('.liste-levees-ouverture')).toHaveCount(0);
     expect(erreurs).toEqual([]);
   });
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { archiver, restaurer, supprimerArchive, resumeArchive } from '../src/projet/archives.js';
+import { archiver, archiverLevee, restaurer, supprimerArchive, resumeArchive } from '../src/projet/archives.js';
 import { creerProjet } from '../src/projet/projet.js';
 import { projetVersFichiers, fichiersVersProjet } from '../src/partage/fichiers.js';
 import { creerHistorique, reinitialiser, memoriser, annuler } from '../src/projet/historique.js';
@@ -75,5 +75,31 @@ describe('archives', () => {
     const avant = annuler(h);
     expect(avant.leves.map((l) => l.id)).toContain('l1');
     expect(avant.surfaces.find((s) => s.id === 's1').photos[0].image).toBe('data:img');
+  });
+
+  it('archive un seul levé de Lever (n° 158) : ses points partent, ceux d\'un autre levé de la liste restent', () => {
+    const p = projetDEssai();
+    p.leves[0].points.push({ nom: 'P-lib-1', est: 5, nord: 5, altitude: 5 });
+    p.autres = [{ id: 'a1', nom: 'LV-Libre 1', nature: 'libre', leveId: 'l1', points: ['P-lib-1'] }];
+    const { archive } = archiverLevee(p, 'a1');
+    expect(archive.nom).toBe('LV-Libre 1');
+    expect(p.autres).toEqual([]);
+    expect(p.leves[0].points.map((x) => x.nom)).toEqual(['C-1', 'C-2']);
+    expect(resumeArchive(archive)).toBe('1 point');
+    restaurer(p, archive.id);
+    expect(p.autres.map((a) => a.id)).toEqual(['a1']);
+    expect(p.leves[0].points.map((x) => x.nom)).toEqual(['C-1', 'C-2', 'P-lib-1']);
+  });
+  it('archive le dernier levé de sa liste : la liste part aussi, et revient', () => {
+    const p = projetDEssai();
+    p.surfaces[0].contour = ['C-1', 'C-2'];
+    p.mesures = [];
+    const { archive } = archiverLevee(p, 's1');
+    expect(p.leves.map((l) => l.id)).toEqual(['l2']);
+    expect(p.calculs).toEqual([]);
+    expect(p.leveActifId).toBe('l2');
+    restaurer(p, archive.id);
+    expect(p.leves.map((l) => l.id).sort()).toEqual(['l1', 'l2']);
+    expect(p.calculs.map((c) => c.id)).toEqual(['c1']);
   });
 });

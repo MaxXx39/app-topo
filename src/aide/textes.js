@@ -100,7 +100,7 @@ export const TEXTES_AIDE = {
   lignesLevee:
     'Contour, lignes et points isolés du levé en cours : touche un nom pour voir ses points. ✕ supprime un point ; ✂ coupe une ligne entre deux points.',
   levesDuProjet:
-    'Tous les levés de ce projet, le plus récent en haut, avec leur date et leur nombre de points. Touche un levé pour le continuer, ou « + Nouveau » pour en commencer un.',
+    'Tous les levés de ce projet, le plus récent en haut, avec leur date et leur nombre de points. Touche un levé pour le continuer, ou « + Nouveau » pour en commencer un. La roue ⚙ à droite d\'un levé le supprime : il part dans les archives (Contenu du projet › Archivés). En Expert : « Archiver » ou « Supprimer » pour de bon. Les deux demandent une confirmation.',
   pointsLeveChantier:
     'Les points du levé en cours, le dernier en haut : type, nature, altitude, remarque et photo. Touche un point pour voir sa fiche. La flèche plie ou déplie la liste.',
   journalNmea:

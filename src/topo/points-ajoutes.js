@@ -41,12 +41,14 @@ export function lireNombreTape(texte) {
  * point : { nom, est, nord, altitude (ou null), source ('tape' ou 'dxf') }.
  * Renvoie { point } ou { erreur } (message compréhensible).
  */
-export function ajouterPointAjoute(projet, { nom, est, nord, altitude = null, source = 'tape', appareil = '' }) {
+export function ajouterPointAjoute(projet, { nom, est, nord, altitude = null, source = 'tape', appareil = '', leveId = null }) {
   const nomPropre = String(nom ?? '').trim() || nomPointAjoute(projet);
   if (!Number.isFinite(est) || !Number.isFinite(nord)) return { erreur: 'Est et Nord : écris deux nombres, par exemple 2507360.125' };
   if (altitude != null && !Number.isFinite(altitude)) return { erreur: 'altitude illisible : écris un nombre, ou laisse vide' };
   if (nomsDuProjet(projet).has(nomPropre)) return { erreur: `le nom « ${nomPropre} » existe déjà dans le projet` };
-  let leve = leveDesPointsAjoutes(projet);
+  // 0.494.0 (n° 165) : leveId = une liste manuelle (creerListeManuelle) au lieu de « Points ajoutés ».
+  let leve = leveId ? projet.leves.find((l) => l.id === leveId) : leveDesPointsAjoutes(projet);
+  if (leveId && !leve) return { erreur: 'liste introuvable' };
   if (!leve) {
     leve = { id: nouvelIdentifiant(), nom: NOM_LEVE_AJOUTES, ajoutes: true, importeLe: new Date().toISOString(), points: [] };
     projet.leves.push(leve);
@@ -57,4 +59,26 @@ export function ajouterPointAjoute(projet, { nom, est, nord, altitude = null, so
   const point = { nom: nomPropre, est, nord, altitude: altitude ?? null, ajoute: source, creeLe: new Date().toISOString(), creePar: appareil || undefined };
   leve.points.push(point);
   return { point };
+}
+
+/**
+ * Liste manuelle (0.494.0, n° 165) : une liste de points vide, au nom choisi, où l'on tape les points
+ * à la main (ajouterPointAjoute avec son leveId). Rangée avec les listes importées. Renvoie { leve } ou { erreur }.
+ */
+export function creerListeManuelle(projet, nom) {
+  const nomPropre = String(nom ?? '').trim();
+  if (!nomPropre) return { erreur: 'écris un nom pour la liste' };
+  if (projet.leves.some((l) => l.nom === nomPropre)) return { erreur: `une liste « ${nomPropre} » existe déjà` };
+  const leve = { id: nouvelIdentifiant(), nom: nomPropre, manuelle: true, importeLe: new Date().toISOString(), points: [] };
+  projet.leves.push(leve);
+  if (!projet.leveActifId) projet.leveActifId = leve.id;
+  return { leve };
+}
+
+/** Nom proposé pour une nouvelle liste manuelle : « Liste 1 », « Liste 2 »… (le premier libre). */
+export function nomListeManuelle(projet) {
+  const noms = new Set(projet.leves.map((l) => l.nom));
+  let n = 1;
+  while (noms.has(`Liste ${n}`)) n += 1;
+  return `Liste ${n}`;
 }

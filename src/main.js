@@ -85,7 +85,7 @@ import * as stockage from './projet/stockage.js';
 import { contenuDuTransfert, transfererVersProjet, phraseDuTransfert } from './topo/transfert.js';
 import { creerPartage } from './partage/partage.js';
 import * as historique from './projet/historique.js';
-import { archiver, restaurer, supprimerArchive } from './projet/archives.js';
+import { archiver, restaurer, supprimerArchive, archiverLevee } from './projet/archives.js';
 import { lireJournal, ecrireJournal, noter, aUnControleRecent } from './recap/journal.js';
 import { appareil as appareilDuJournal } from './partage/memoire.js';
 import { memeUtilisateur, nomComplet } from './topo/utilisateurs.js';
@@ -233,7 +233,8 @@ import { creerBarreRecalage, etapeAxes } from './recalage/barre.js';
 import { creerBarreControlePlan } from './recalage/barre-controle.js';
 import { resultatControlePlan } from './topo/controle-plan.js';
 import { nomsEnDouble, sansDoublons, renommerDoublons } from './topo/doublons.js';
-import { ajouterPointAjoute, nomPointAjoute, lireNombreTape } from './topo/points-ajoutes.js';
+import { ajouterPointAjoute, nomPointAjoute, lireNombreTape, creerListeManuelle, nomListeManuelle } from './topo/points-ajoutes.js';
+import { ouvrirFenetreListeManuelle } from './leve/fenetres-points.js';
 import { ajouterTous } from './outils/bornes.js';
 
 // Écrans en attente d'être redessinés (0.126.0, voir afficherSiVisible) : nom → { element, fonction }.
@@ -3430,6 +3431,36 @@ const ecranImport = creerEcranImport(document.querySelector('#importer'), docume
     modifie();
     return null;
   },
+  // 0.494.0 (n° 165, Intermédiaire) : « + Liste manuelle » (nom demandé) ou « Taper des points » d'une liste manuelle (Gérer).
+  // La liste n'est créée qu'au premier point (pas de liste vide si on ferme tout de suite).
+  listeManuelle: async (leveId) => {
+    if (!aAcces('intermediaire')) return;
+    let leve = leveId ? projet.leves.find((l) => l.id === leveId) : null;
+    let nom = leve?.nom;
+    if (!leve) {
+      for (;;) {
+        nom = await demanderTexte({ titre: 'Nom de la nouvelle liste', valeur: nomListeManuelle(projet) });
+        if (nom == null) return;
+        if (!nom) continue;
+        if (!projet.leves.some((l) => l.nom === nom)) break;
+        afficherMessage(`Une liste « ${nom} » existe déjà : choisis un autre nom`, 3500);
+      }
+    }
+    ouvrirFenetreListeManuelle({
+      titre: `Liste « ${nom} »`,
+      nomPropose: () => nomPointAjoute(projet),
+      ajouter: (valeurs) => {
+        if (!leve) {
+          const cree = creerListeManuelle(projet, nom);
+          if (cree.erreur) return cree;
+          leve = cree.leve;
+        }
+        const resultat = ajouterPointAjoute(projet, { ...valeurs, source: 'tape', appareil: nomDeLAppareil(), leveId: leve.id });
+        if (!resultat.erreur) modifie();
+        return resultat;
+      },
+    });
+  },
   commencerPointage: () => commencerPointage(),
   commencerSurfaceSwisstopo: () => {
     if (cadastreAutour.actif()) cadastreAutour.arreter();
@@ -3878,6 +3909,23 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         }
         editeurSurfaces.charger(projet.surfaces);
         afficherMessage(`« ${resultat.nom} » supprimé (${resultat.points} point(s))`, 3000);
+        modifie({ recadrer: true });
+        return true;
+      },
+      // 0.494.0 (n° 158) : roue ⚙ de la page d'ouverture de Lever / Stock (Intermédiaire) : archiver ce levé seul.
+      archiverLevee: (id) => {
+        const { archive, erreur } = archiverLevee(projet, id);
+        if (erreur) {
+          afficherMessage(`Impossible d'archiver : ${erreur}`, 4000);
+          return false;
+        }
+        if (leveDirect.stockId === id) {
+          leveDirect.stockId = null;
+          reprendreLeveDirect();
+        }
+        editeurSurfaces.charger(projet.surfaces);
+        dernierPlan = null;
+        afficherMessage(`« ${archive.nom} » archivé (Contenu du projet › Archivés)`, 3500);
         modifie({ recadrer: true });
         return true;
       },
@@ -8959,7 +9007,7 @@ function donneesCommunes() {
     famille: 'leve',
     stocks: [...surfacesLevees(), ...projet.autres]
       .filter((s) => familleDeNature(s.nature) === 'leve' && (terrain.mode !== 'lever' || leveeDeLAppli(s)))
-      .map((s) => ({ id: s.id, nom: `${s.nom} · ${jourDuLeve(s.leveId)}`, nature: s.nature ?? 'stock' })),
+      .map((s) => ({ id: s.id, nom: `${s.nom} · ${jourDuLeve(s.leveId)}`, nature: s.nature ?? 'stock', points: pointsDuLeve(s.leveId).length })),
     libelles: lireLibelles(),
     libelleLigne: terrain.libelleLigne,
     libellePoint: terrain.libellePoint,

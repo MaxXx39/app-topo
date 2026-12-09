@@ -309,6 +309,10 @@ export function creerEcranLeve(conteneur, actions) {
       actions.choisirStock(bouton.dataset.valeur);
       return;
     }
+    if (action === 'gererLevee') {
+      gererLevee(bouton.dataset.valeur);
+      return;
+    }
     if (action === 'nouvelleSurface') {
       choixNatureOuvert = false;
       nouveauLeve(bouton.dataset.valeur);
@@ -1285,14 +1289,37 @@ export function creerEcranLeve(conteneur, actions) {
    * tous les levés de l'appli, le plus récent en haut ; toucher un levé le reprend. Plus de choix de nature : Lever = un seul
    * levé (tous les types), le stock a son appli. Les anciens levés Terrain, Terrassement et Libre restent dans la liste de Lever.
    */
+  /** Roue ⚙ d'un levé de la page d'ouverture : archiver (Intermédiaire) ou supprimer (Expert), toujours confirmé. */
+  async function gererLevee(id) {
+    const levee = (donnees.levees ?? []).find((l) => l.id === id);
+    if (!levee) return;
+    // Même règle que la page Gérer (boutonsArchive) : Intermédiaire, « Supprimer » range dans les archives ;
+    // Expert, « Archiver » et « Supprimer » pour de bon.
+    const expert = aAcces('expert');
+    const boutons = [{ cle: 'archiver', texte: expert ? 'Archiver' : 'Supprimer', detail: 'Va dans Contenu du projet › Archivés' }];
+    if (expert) boutons.push({ cle: 'supprimer', texte: 'Supprimer', detail: 'Définitif', classe: 'bouton-danger' });
+    boutons.push({ cle: 'annuler', texte: 'Annuler' });
+    const choix = await demanderChoix({ titre: levee.nom, texte: `${levee.points} point${levee.points > 1 ? 's' : ''}`, boutons });
+    if (choix === 'archiver') {
+      const ok = await demanderChoix({
+        titre: `${expert ? 'Archiver' : 'Supprimer'} « ${levee.nom} » ?`,
+        texte: 'Il quitte le projet (plan, volumes, exports) et part dans les archives.',
+        boutons: [{ cle: 'oui', texte: expert ? 'Archiver' : 'Supprimer', principal: true }, { cle: 'non', texte: 'Annuler' }],
+      });
+      if (ok === 'oui') actions.archiverLevee(id);
+    } else if (choix === 'supprimer') actions.supprimerLevee(id);
+  }
+
   function choixNature() {
     const stock = donnees.appliLevee === 'stock';
     const levees = donnees.levees ?? [];
     const titres = Object.fromEntries(NATURES_TERRAIN);
-    const ligne = (l) => `<button type="button" class="ligne-levee-ouverture ${l.id === donnees.stock?.id ? 'actif' : ''}" data-action="continuerLeve" data-valeur="${echapper(l.id)}">
+    // 0.494.0 (n° 158) : roue ⚙ à droite de chaque levé (Intermédiaire) : archiver ; Expert : aussi supprimer.
+    const roue = aAcces('intermediaire');
+    const ligne = (l) => `<div class="rang-levee-ouverture"><button type="button" class="ligne-levee-ouverture ${l.id === donnees.stock?.id ? 'actif' : ''}" data-action="continuerLeve" data-valeur="${echapper(l.id)}">
         <span class="nom-levee-ouverture">${echapper(l.nom)}</span>
         <span class="detail-levee-ouverture">${echapper(l.jour || '')}${l.jour ? ' · ' : ''}${l.points} pt${l.points > 1 ? 's' : ''}${!stock && l.nature !== 'chantier' && titres[l.nature] ? ` · ${echapper(titres[l.nature])}` : ''}</span>
-      </button>`;
+      </button>${roue ? `<button type="button" class="roue-levee-ouverture" data-action="gererLevee" data-valeur="${echapper(l.id)}" title="Archiver ou supprimer" aria-label="Archiver ou supprimer ${echapper(l.nom)}">⚙</button>` : ''}</div>`;
     return `<div class="choix-nature ouverture-leve">
       <button type="button" class="bouton-nature bouton-leve-unique nature-${stock ? 'stock' : 'chantier'}" data-action="nouvelleSurface" data-valeur="${stock ? 'stock' : 'chantier'}"><span>${stock ? '+ Nouveau stock' : '+ Nouveau levé'}</span></button>
       ${levees.length ? `<p class="titre-choix">${stock ? 'Stocks du projet' : 'Levés du projet'} (${levees.length}) ${bulle('levesDuProjet')}</p>

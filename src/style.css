@@ -17064,3 +17064,10 @@ body.clavier-topo-ouvert dialog[open] {
 .fenetre-nouveau-type .pied-nouveau-type { display: flex; gap: 8px; flex-wrap: wrap; }
 .fenetre-nouveau-type .pied-nouveau-type > * { flex: 1 1 200px; min-height: 48px; }
 .fenetre-nouveau-type .erreur:empty { display: none; }
+/* 0.494.0 (n° 158) : roue ⚙ à droite de chaque levé de la page d'ouverture */
+.rang-levee-ouverture { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
+.rang-levee-ouverture .ligne-levee-ouverture { flex: 1; }
+.roue-levee-ouverture {
+  flex: 0 0 52px; border: 1px solid var(--bordure, #94a3b8); border-radius: 10px; background: var(--surface, #ffffff);
+  color: var(--texte, #0f172a); font-size: 1.4rem; cursor: pointer;
+}

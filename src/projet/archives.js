@@ -8,6 +8,7 @@
 //     contenu: { leves, surfaces, autres, mesures, calculs, plansDxf, dessins } }
 // contenu : les morceaux du projet enlevés, rangés sous le même nom que dans le projet.
 import { nouvelIdentifiant } from '../topo/surface.js';
+import { pointsDeLaLevee } from '../topo/leve-direct.js';
 
 // Parties du projet qu'une archive peut contenir (même nom que dans le projet).
 export const CLES_ARCHIVE = ['leves', 'surfaces', 'autres', 'mesures', 'calculs', 'plansDxf', 'dessins'];
@@ -95,6 +96,38 @@ export function archiver(projet, type, id) {
 }
 
 /**
+ * Archive un seul levé de Lever ou de Stock (0.494.0, n° 158) : la surface (ou le levé libre), ses
+ * volumes et ses propres points (voir pointsDeLaLevee : pas ceux qu'utilise encore un autre levé de la
+ * même liste). La liste de points du jour reste si elle a encore autre chose ; sinon elle part aussi.
+ * contenu.pointsLeves = [{ leve (copie de la liste avec seulement ces points) }] pour la restauration.
+ * Renvoie { archive } ou { erreur }.
+ */
+export function archiverLevee(projet, id) {
+  const cle = ['surfaces', 'autres'].find((c) => (projet[c] ?? []).some((o) => o.id === id));
+  if (!cle) return { erreur: 'levé introuvable' };
+  const objet = projet[cle].find((o) => o.id === id);
+  const aRetirer = new Set(pointsDeLaLevee(projet, id));
+  const contenu = {};
+  const enleves = enlever(projet, contenu, cle, (o) => o.id === id);
+  if (cle === 'surfaces') enleverCalculs(projet, contenu, enleves);
+  const leve = (projet.leves ?? []).find((l) => l.id === objet.leveId);
+  if (leve) {
+    const encoreUtilise = [...projet.surfaces, ...(projet.autres ?? []), ...projet.mesures].some((o) => o.leveId === leve.id);
+    const reste = leve.points.filter((p) => !aRetirer.has(p.nom));
+    if (reste.length === 0 && !encoreUtilise) {
+      enlever(projet, contenu, 'leves', (l) => l.id === leve.id);
+      if (projet.leveActifId === leve.id) projet.leveActifId = projet.leves[0]?.id ?? null;
+    } else if (aRetirer.size > 0) {
+      contenu.pointsLeves = [{ leve: { ...leve, points: leve.points.filter((p) => aRetirer.has(p.nom)) } }];
+      leve.points = reste;
+    }
+  }
+  const archive = { id: nouvelIdentifiant(), type: 'leve', nom: objet.nom, archiveLe: new Date().toISOString(), contenu };
+  projet.archives = [...(projet.archives ?? []), archive];
+  return { archive };
+}
+
+/**
  * Remet dans le projet tout ce que contient l'archive, puis l'enlève des archives.
  * Un objet déjà présent (même identifiant) n'est pas mis en double. Renvoie { nom } ou { erreur }.
  */
@@ -106,6 +139,15 @@ export function restaurer(projet, archiveId) {
     if (objets.length === 0) continue;
     const presents = new Set((projet[cle] ?? []).map((o) => o.id));
     projet[cle] = [...(projet[cle] ?? []), ...objets.filter((o) => !presents.has(o.id))];
+  }
+  // Points d'un levé archivé seul (archiverLevee) : remis dans leur liste, ou la liste revient.
+  for (const { leve } of archive.contenu?.pointsLeves ?? []) {
+    const present = (projet.leves ?? []).find((l) => l.id === leve.id);
+    if (!present) projet.leves = [...(projet.leves ?? []), leve];
+    else {
+      const noms = new Set(present.points.map((p) => p.nom));
+      present.points = [...present.points, ...leve.points.filter((p) => !noms.has(p.nom))];
+    }
   }
   projet.archives = projet.archives.filter((a) => a.id !== archiveId);
   return { nom: archive.nom };
@@ -123,7 +165,7 @@ export function supprimerArchive(projet, archiveId) {
 export function resumeArchive(archive) {
   const c = archive.contenu ?? {};
   const morceaux = [];
-  const points = (c.leves ?? []).reduce((total, l) => total + (l.points?.length ?? 0), 0);
+  const points = [...(c.leves ?? []), ...(c.pointsLeves ?? []).map((p) => p.leve)].reduce((total, l) => total + (l.points?.length ?? 0), 0);
   if (points > 0) morceaux.push(`${points} point${points > 1 ? 's' : ''}`);
   const volumes = (c.calculs ?? []).length;
   if (volumes > 0) morceaux.push(`${volumes} volume${volumes > 1 ? 's' : ''}`);

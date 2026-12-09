@@ -3,7 +3,7 @@
 // - « Liste » : chercher un point du projet, rangé liste par liste (fichier importé, surface,
 //   métré, Autres, points ajoutés, À implanter), sans connaître son nom exact.
 import { echapper } from '../outils/echapper.js';
-import { htmlFormulairePoint, lireFormulairePoint } from '../outils/formulaire-point.js';
+import { htmlFormulairePoint, lireFormulairePoint, viderFormulairePoint } from '../outils/formulaire-point.js';
 
 /** Fenêtre vide avec un titre et un bouton ✕ ; renvoie l'élément <dialog> (déjà ouvert). */
 function creerFenetre(classe, titre, contenu) {
@@ -46,6 +46,39 @@ export function ouvrirFenetrePointTape({ nomPropose, ajouter }) {
     }
   });
   fenetre.querySelector('[data-point="est"]')?.focus();
+}
+
+/**
+ * Liste manuelle (0.494.0, n° 165) : le même formulaire que « Taper un point », mais la fenêtre reste ouverte :
+ * chaque « Ajouter » range le point dans la liste, vide les cases et propose le nom suivant.
+ * nomPropose() : nom gris du prochain point ; ajouter(valeurs) → { point } ou { erreur }.
+ */
+export function ouvrirFenetreListeManuelle({ titre, nomPropose, ajouter }) {
+  const fenetre = creerFenetre('fenetre-point-tape fenetre-liste-manuelle', titre, `${htmlFormulairePoint(nomPropose())}<p class="erreur" data-zone="erreur"></p>
+    <p class="aide" data-zone="ajoutes"></p>
+    <div class="ligne-outils"><button type="button" class="bouton" data-action="fermer">Fini</button></div>`);
+  const ajoutes = [];
+  const valider = () => {
+    const valeurs = lireFormulairePoint(fenetre);
+    const resultat = valeurs.erreur ? valeurs : ajouter(valeurs);
+    fenetre.querySelector('[data-zone="erreur"]').textContent = resultat?.erreur ?? '';
+    if (resultat?.erreur) return;
+    ajoutes.push(resultat.point.nom);
+    fenetre.querySelector('[data-zone="ajoutes"]').textContent = `${ajoutes.length} point${ajoutes.length > 1 ? 's' : ''} : ${ajoutes.slice(-5).join(', ')}${ajoutes.length > 5 ? '…' : ''}`;
+    viderFormulairePoint(fenetre, nomPropose());
+    fenetre.querySelector('[data-point="nom"]')?.focus();
+  };
+  fenetre.addEventListener('click', (evenement) => {
+    if (evenement.target.closest('[data-action="ajouterPointTape"]')) valider();
+  });
+  fenetre.addEventListener('keydown', (evenement) => {
+    if (evenement.key === 'Enter' && evenement.target.dataset.point) {
+      evenement.preventDefault();
+      valider();
+    }
+  });
+  fenetre.querySelector('[data-point="nom"]')?.focus();
+  return fenetre;
 }
 
 /**

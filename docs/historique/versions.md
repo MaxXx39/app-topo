@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.494.0 — Roue ⚙ des levés (n° 158), nombre de points dans « Changer », liste manuelle (n° 165)
+
+- Lever et Stock, page d'ouverture : une roue ⚙ à droite de chaque levé (dès Intermédiaire). Intermédiaire : « Supprimer » = le levé part dans les archives (comme la page Gérer) ; Expert : « Archiver » ou « Supprimer » pour de bon. Toujours une confirmation. Archiver un levé ne prend que ses propres points (`archiverLevee`, `projet/archives.js`) ; « Restaurer » les remet dans leur liste.
+- Dans un levé, « Changer » (▾) : chaque levé montre aussi son nombre de points, comme la page d'ouverture.
+- Liste de points : « + Liste manuelle » à gauche de « Gérer » (Intermédiaire) : nom de la liste (proposé « Liste 1 »), puis le formulaire « Taper un point » (nom, Est, Nord, H) qui reste ouvert pour enchaîner les points ; « Fini » ferme. La liste n'est créée qu'au premier point. Gérer › ⚙ de la liste › « Taper des points » en ajoute d'autres. Rangée avec les listes importées (`creerListeManuelle`, `topo/points-ajoutes.js`).
+
 ## 0.493.0 — Nouveau type par catégorie (n° 161), flèches à la couleur de l'appli (n° 163), saisie au-dessus du clavier (n° 164)
 
 - Fenêtre du type (Lever) : 6 catégories (Terrain, Réseau, Route / bordure, Bâtiment / mur, Végétation, Divers géomètre ; Canalisations et Réseaux secs = Réseau). Expert : un « + » à droite de chaque catégorie ouvre « + Nouveau type » : nom, abréviation proposée (modifiable), Point ou Ligne, cases de ce que le levé demande (nature, rond / carré, tampon / fil d'eau, diamètre, profondeur, matériau, nombre, remarque ; au départ rien). « Enreg. (ce projet) » = type gardé dans ce projet seulement ; « Enreg. pour tout le monde » = dans la bibliothèque commune (liste de départ de tous les projets, par Drive). Le type ajouté devient le type en cours.
