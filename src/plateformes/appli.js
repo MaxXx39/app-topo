@@ -12,7 +12,7 @@ import { demanderChoix, demanderTexte, demanderChamps } from '../outils/choix.js
 import { dessinerPlansDxf } from '../plan/dxf-canvas.js';
 import { dessinerFondSwisstopo, PALEUR_ORTHO } from '../plans-chantier/tuiles.js';
 import { ouvrirGestionCalques } from '../plans-chantier/gestion-calques.js';
-import { plansDuMenu as plansDuMenuPage, plansMontresPage, htmlMenuPlanPage, htmlBoutonSeul, changerMenuPlan, glisserTransMenu, creerGelCalques, suivreTypesOuverts } from '../plan/menu-plan-page.js';
+import { plansDuMenu as plansDuMenuPage, plansMontresPage, htmlMenuPlanPage, htmlBoutonSeul, changerMenuPlan, glisserTransMenu, creerGelCalques, suivreTypesOuverts, couleurDuClic } from '../plan/menu-plan-page.js';
 import { demanderCases } from '../outils/choix.js';
 import { ouvrirVue3d } from '../plan/vue3d.js';
 import { webglDisponible } from '../vue3d/fenetre.js';
@@ -547,6 +547,13 @@ export function ouvrirPlateformes({
     page, fond: fondPf, plansMontres, modifie: () => modifie(), message: (t, d) => message(t, d),
     apres: () => { pastilleOuverte = null; majTout(); redessiner(); }, dessus: () => redessinerDessus(),
   });
+  // 0.476.0 (n° 124) : pastille de couleur d'un plan, comme Lever.
+  page.addEventListener('click', (ev) => {
+    const c = couleurDuClic(ev.target);
+    if (!c) return;
+    ev.stopImmediatePropagation();
+    changement(c);
+  }, true);
 
   function majTout() {
     if (!page.isConnected) return;
@@ -2545,7 +2552,6 @@ export function ouvrirPlateformes({
       return redessiner();
     }
     if (b.dataset.gelCalques) return gel.choisir(b.dataset.gelCalques);
-    if (b.dataset.barreCalques) return gel.action(b.dataset.barreCalques);
     if (b.dataset.action === 'pastille-coupe') return ouvrirCoupe();
     if (b.dataset.action === 'vue-3d') return ouvrir3d();
     if (b.dataset.action === 'remblayer') return remblayerContre();

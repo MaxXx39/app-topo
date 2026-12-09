@@ -45,7 +45,7 @@ test('Plateformes : pastilles et menu Plan comme Lever, 📁 du sous-dossier dan
   // Menu Plan : type, Geler / Isoler, les deux plans avec leur dossier, calques dépliables.
   await pf.locator('[data-pastille="plan"]').click();
   const menu = pf.locator('[data-menu-pastille="plan"]');
-  await expect(menu.locator('summary')).toContainText('Plans importés');
+  await expect(menu.locator('summary.titre-partie-menu')).toContainText('Plans importés');
   await expect(menu.locator('[data-gel-calques="geler"]')).toBeVisible();
   await expect(menu).toContainText('Existant rue');
   await expect(menu).toContainText('Projet route');
@@ -53,7 +53,7 @@ test('Plateformes : pastilles et menu Plan comme Lever, 📁 du sous-dossier dan
   await expect(menu.locator('[data-pastille-trans="plan:p1"]')).toBeVisible();
   await menu.locator('[data-pastille-deplier="p1"]').click();
   await expect(menu.locator('[data-pastille-calque="p1:0"]')).toBeChecked();
-  await expect(menu.locator('.liste-calques-menu')).toContainText('ROUTE');
+  await expect(menu.locator('.calques-dxf-menu')).toContainText('ROUTE');
   // Décocher un calque : retenu dans le projet (réglages de Plateformes).
   await menu.locator('[data-pastille-calque="p1:1"]').uncheck();
   await expect.poll(() => page.evaluate(() => document.querySelector('[data-pastille-calque="p1:1"]')?.checked)).toBe(false);
@@ -62,7 +62,7 @@ test('Plateformes : pastilles et menu Plan comme Lever, 📁 du sous-dossier dan
   await menu.locator('[data-gel-calques="geler"]').click();
   const barre = pf.locator('[data-zone="barre-calques"]');
   await expect(barre).toContainText('Touchez un ou plusieurs éléments');
-  await barre.locator('[data-barre-calques="annuler"]').click();
+  await barre.locator('[data-action="annuler-calques"]').click();
   await expect(barre).toBeHidden();
   // Seul : pastille enfoncée.
   await pf.locator('[data-action="seul-page"]').click();
@@ -95,8 +95,8 @@ test('Plans de chantier : pastilles comme Lever, menu Plan par type, 📁 dans l
   await expect(puces).toHaveText(['Fond', 'Plan', 'Points', 'Seul', '3D', 'Coupe']);
   await pc.locator('[data-pastille="plan"]').click();
   const menu = pc.locator('[data-menu-pastille="plan"]');
-  await expect(menu.locator('summary')).toContainText('Plans importés');
-  await expect(menu.locator('.ligne-gel [data-gel-calques="isoler"]')).toBeVisible();
+  await expect(menu.locator('summary.titre-partie-menu')).toContainText('Plans importés');
+  await expect(menu.locator('.ligne-gel-calques [data-gel-calques="isoler"]')).toBeVisible();
   // Case « tout » du type : décocher cache les deux plans.
   await menu.locator('[data-pastille-plans-tous="importe"]').uncheck();
   await expect(menu.locator('[data-pastille-plan="p1"]')).not.toBeChecked();
@@ -130,14 +130,14 @@ test('Métré : menu Plan comme Lever, Seul, Geler, 📁 du sous-dossier', async
   await expect(mt.locator('[data-zone="pastilles"] .plan-puces > .puce')).toHaveText(['Fond', 'Plan', 'Points', 'Seul']);
   await mt.locator('[data-pastille="plan"]').click();
   const menu = mt.locator('[data-menu-pastille="plan"]');
-  await expect(menu.locator('summary')).toContainText('Plans importés');
+  await expect(menu.locator('summary.titre-partie-menu')).toContainText('Plans importés');
   await expect(menu.locator('.pastille-pastel-dossier', { hasText: 'Projet' })).toBeVisible();
   await menu.locator('[data-pastille-deplier="p1"]').click();
   await menu.locator('[data-pastille-calque="p1:0"]').uncheck();
   await expect.poll(() => page.evaluate(() => document.querySelector('[data-pastille-calque="p1:0"]')?.checked)).toBe(false);
   await menu.locator('[data-gel-calques="isoler"]').click();
   await expect(mt.locator('[data-zone="barre-calques"]')).toContainText('Isoler');
-  await mt.locator('[data-barre-calques="annuler"]').click();
+  await mt.locator('[data-action="annuler-calques"]').click();
   await mt.locator('[data-action="seul-page"]').click();
   await expect(mt.locator('[data-action="seul-page"]')).toHaveAttribute('aria-pressed', 'true');
   const dossier = mt.locator('.bandeau-projet-page .pastille-dossier-page');

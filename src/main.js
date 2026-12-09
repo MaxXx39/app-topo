@@ -2,6 +2,7 @@
 //
 // Tout est rangé dans le "projet" ouvert (voir projet/projet.js), enregistré automatiquement
 // sur l'appareil après chaque modification.
+import { htmlFenetreCalques, messageCalqueTouche } from './plan/fenetre-calques.js';
 import { causeRefusGnss, causeCourteRefusGnss } from './topo/cause-refus.js';
 import { adresseParRelais } from './import/relais.js';
 import { parcellesDesPlans, PREFIXE_POINT as PREFIXE_POINT_CADASTRE } from './topo/cadastre.js';
@@ -1482,7 +1483,6 @@ function choisirCalques(mode) {
 
 // 0.473.0 (n° 141, maquette A1) : Plan › « Calque touché » : on touche un trait d'un plan, une petite fenêtre montre son calque :
 // couleur du calque (tous ses objets), Isoler, Geler, Masquer. Réglages d'affichage seulement (le fichier DXF ne change pas).
-const COULEURS_CALQUE_TOUCHE = ['#f2a20c', '#dc2626', '#2563eb', '#16a34a', '#111827', '#a21caf'];
 /** Calque du projet (projet.plansDxf) de l'élément touché, ou null. */
 function calqueDuToucher(trouve) {
   return projet.plansDxf?.find((p) => p.id === trouve?.planId)?.calques?.[trouve.calque] ?? null;
@@ -1509,55 +1509,20 @@ function actionCalqueTouche(bouton) {
     return true;
   }
   if (!trouve || !['isoler-calque', 'geler-calque', 'masquer-calque'].includes(action)) return false;
-  const nom = trouve.calqueNom || 'Calque sans nom';
   if (action === 'masquer-calque') {
     const calque = calqueDuToucher(trouve);
     if (calque) calque.visible = false;
   } else appliquerGelIsolement(projet.plansDxf ?? [], [trouve], action === 'isoler-calque' ? 'isoler' : 'geler');
   fermerBarreSelectionCalques();
   affichageModifie();
-  const mots = { 'isoler-calque': 'isolé', 'geler-calque': 'gelé', 'masquer-calque': 'masqué' };
-  afficherMessage(`${nom} ${mots[action]} · Plan › ↺ Tout réafficher pour le remettre`, 4000);
+  afficherMessage(messageCalqueTouche(trouve.calqueNom, action), 4000);
   return true;
-}
-/** Contenu de la fenêtre « Calque touché » : la consigne, ou le calque touché (fenêtre A1). */
-function htmlCalqueTouche() {
-  const trouve = selectionCalques.elements[0];
-  if (!trouve) {
-    return `<div class="encadre-annotation fiche-point" role="dialog" aria-label="Calque touché">
-      <div class="entete-encadre-annotation"><strong>Calque touché</strong><span></span>
-        <button type="button" class="fermer-encadre-annotation" data-action="annuler-calques" aria-label="Fermer">×</button></div>
-      <div>Touchez un trait d'un plan</div>
-    </div>`;
-  }
-  const actuelle = (calqueDuToucher(trouve)?.couleur ?? '').toLowerCase();
-  const pastilles = COULEURS_CALQUE_TOUCHE.map((c) => `<button type="button" class="pastille-calque${c === actuelle ? ' choisie' : ''}" data-action="couleur-calque" data-couleur="${c}" style="background:${c}" aria-label="Couleur ${c}"></button>`).join('');
-  const libre = /^#[0-9a-f]{6}$/.test(actuelle) ? actuelle : '#f2a20c';
-  return `<div class="encadre-annotation fiche-point fiche-calque-touche" role="dialog" aria-label="Calque ${echapper(trouve.calqueNom || 'sans nom')}">
-      <div class="entete-encadre-annotation"><strong>${echapper(trouve.calqueNom || 'Calque sans nom')}</strong><span>${echapper(trouve.planNom ?? '')}</span>
-        <button type="button" class="fermer-encadre-annotation" data-action="annuler-calques" aria-label="Fermer">×</button></div>
-      <div class="ligne-calque-touche"><span class="libelle-calque-touche">Couleur du calque (tous ses objets)</span>${pastilles}
-        <label class="bouton secondaire autre-couleur-calque">Autre…<input type="color" data-couleur-libre value="${libre}"></label></div>
-      <div class="ligne-calque-touche"><button type="button" class="bouton bouton-isoler-calque" data-action="isoler-calque">Isoler</button>
-        <button type="button" class="bouton secondaire" data-action="geler-calque">Geler</button>
-        <button type="button" class="bouton secondaire" data-action="masquer-calque">Masquer</button></div>
-    </div>`;
 }
 function majBarreSelectionCalques() {
   const boite = document.querySelector('#barre-selection-calques');
   if (!boite) return;
-  if (selectionCalques.mode === 'touche') {
-    boite.innerHTML = htmlCalqueTouche();
-    return;
-  }
-  const n = selectionCalques.elements.length;
-  const noms = [...new Set(selectionCalques.elements.map((e) => e.calqueNom || 'Calque sans nom'))];
-  boite.innerHTML = `<div class="encadre-annotation fiche-point" role="dialog" aria-label="Choix des calques">
-      <div class="entete-encadre-annotation"><strong>${selectionCalques.mode === 'geler' ? 'Geler' : 'Isoler'}</strong><span>${n} élément${n > 1 ? 's' : ''}</span></div>
-      ${n > 0 ? `<div>${noms.map(echapper).join(' · ')}</div>` : '<div>Touchez un ou plusieurs éléments du plan</div>'}
-      <div class="ligne-boutons-selection"><button type="button" class="bouton" data-action="valider-calques" ${n === 0 ? 'disabled' : ''}>Valider</button>
-        <button type="button" class="bouton secondaire" data-action="annuler-calques">Annuler</button></div>
-    </div>`;
+  // 0.476.0 (n° 124) : même fenêtre que dans Plans de chantier, Plateformes et Métré (plan/fenetre-calques.js).
+  boite.innerHTML = htmlFenetreCalques({ mode: selectionCalques.mode, elements: selectionCalques.elements, couleur: calqueDuToucher(selectionCalques.elements[0])?.couleur });
 }
 /** Un toucher du plan pendant le choix : ajoute l'élément le plus proche, ou le retire s'il est déjà choisi. */
 function toucherSelectionCalques(position, tolerance) {
@@ -1592,6 +1557,12 @@ function fermerChoixSousLeDoigt() {
   if (surlignageChoix && !selectionCalques.mode) plan.definirSelectionCalques(false, []);
   surlignageChoix = false;
 }
+// 0.476.0 (n° 124) : pastilles des dossiers d'un plan dans le menu Plan des applis plein écran (même menu que Lever) :
+// les toucher ouvre la même fenêtre de cases que dans Lever.
+document.addEventListener('click', (ev) => {
+  const cible = ev.target.closest?.('.pastilles-chantier [data-dossiers-de]');
+  if (cible) choisirDossiersDeLElement(cible.dataset.dossiersDe);
+});
 // Toucher ailleurs que dans la liste la ferme.
 document.addEventListener('pointerdown', (ev) => {
   const boite = document.querySelector('#choix-sous-doigt');

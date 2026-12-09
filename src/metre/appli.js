@@ -13,7 +13,7 @@ import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../pl
 import { accrocher, sourcesDesPlans } from '../topo/accroche.js';
 import { dessinerFondSwisstopo, PALEUR_ORTHO } from '../plans-chantier/tuiles.js';
 import { htmlPastilles, htmlMenuFond, cocherCasesPartielles } from '../plans-chantier/pastilles.js';
-import { plansMontresPage, htmlMenuPlanPage, htmlBoutonSeul, changerMenuPlan, glisserTransMenu, creerGelCalques, suivreTypesOuverts } from '../plan/menu-plan-page.js';
+import { plansMontresPage, htmlMenuPlanPage, htmlBoutonSeul, changerMenuPlan, glisserTransMenu, creerGelCalques, suivreTypesOuverts, couleurDuClic } from '../plan/menu-plan-page.js';
 import { creerOutilsConstruction } from '../plan/outils-construction.js';
 import {
   UNITES_METRE, texteUnite, sorteDessinee, nouveauPoste, nouvelleMesure, texteReferences, quantiteMesure, totalPoste,
@@ -332,6 +332,17 @@ export function ouvrirMetre({
     page, fond: fondM, plansMontres, modifie: () => modifie(), message: (t, d) => message(t, d),
     apres: () => { pastilleOuverte = null; majPastilles(); dessinerPlan(); }, dessus: () => dessinerPlan(),
   });
+  // 0.476.0 (n° 124) : pastille de couleur d'un plan, comme Lever.
+  page.addEventListener('click', (ev) => {
+    const c = couleurDuClic(ev.target);
+    if (!c) return;
+    ev.stopImmediatePropagation();
+    if (changerMenuPlan(c, fondM(), plans())) {
+      modifie();
+      majPastilles();
+      dessinerPlan();
+    }
+  }, true);
   suivreTypesOuverts(page, etat);
 
   function tracerMesure(ctx, sorte, pts, couleur, epaisseur, alpha, enCours = false) {
@@ -491,11 +502,10 @@ export function ouvrirMetre({
       return dessinerPlan();
     }
     // 0.453.0 (n° 124) : menu « Plan » commun et « Seul »
-    const bm = ev.target.closest('button[data-pastille-deplier], button[data-pastille-plan-origine], button[data-gel-calques], button[data-barre-calques], button[data-action="seul-page"]');
+    const bm = ev.target.closest('button[data-pastille-deplier], button[data-pastille-plan-origine], button[data-gel-calques], button[data-action="seul-page"]');
     if (bm) {
       const d = bm.dataset;
       if (d.gelCalques) return gel.choisir(d.gelCalques);
-      if (d.barreCalques) return gel.action(d.barreCalques);
       if (d.pastilleDeplier) etat.planDeplie = etat.planDeplie === d.pastilleDeplier ? null : d.pastilleDeplier;
       else if (d.pastillePlanOrigine) {
         const r = fondM().reglagesPlans?.[d.pastillePlanOrigine];

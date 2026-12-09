@@ -14859,8 +14859,6 @@ dialog.page-chantier[open] {
 .pastilles-chantier .puce.pale { opacity: 0.45; }
 .pastilles-chantier .puce.ouvert { outline: 2px solid #ea580c; }
 .pastilles-chantier .menu-pastille { max-height: 60vh; overflow-y: auto; min-width: 250px; }
-.pastilles-chantier .liste-calques-menu { list-style: none; margin: 0 0 6px 16px; padding: 0; max-height: 220px; overflow-y: auto; }
-.pastilles-chantier .liste-calques-menu li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; }
 .nom-plan-chantier { margin-left: auto; padding: 4px 10px; border-radius: 999px; background: #ea580c; color: #ffffff; font-size: 0.85rem; }
 .page-chantier .outil-ruban svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .page-chantier .outil-ruban.actif { background: color-mix(in srgb, #ea580c 14%, var(--surface)); border-color: #ea580c; color: #ea580c; }
@@ -15448,14 +15446,11 @@ dialog.popup-feuille { position: fixed; inset: 130px 340px auto auto; width: 330
 .outils-entete .groupe-ruban[aria-label="Feuille"] .champ-bande > span:not(:has(+ input[data-feuille="echelle"])) { display: none; }
 .outils-entete .groupe-ruban[aria-label="Feuille"] select { max-width: 92px; }
 /* 0.337.0 : menus Fond / Plan comme dans Lever ; barre « Geler / Isoler » */
-.pastilles-chantier .ligne-gel { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-.pastilles-chantier .plan-menu { border-top: 1px solid #e2e8f0; padding: 4px 0; }
-.pastilles-chantier .reglette-transparence { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 2px 0 2px 22px; }
-.pastilles-chantier .reglette-transparence input { flex: 1; min-width: 80px; }
 .vue-chantier.avec-pastilles { position: relative; }
-.barre-calques-chantier { position: absolute; left: 10px; right: 10px; bottom: 36px; z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; background: var(--surface); border: 2px solid #ea580c; border-radius: 10px; box-shadow: 0 6px 20px rgba(16, 24, 20, 0.25); }
+/* 0.476.0 (n° 124) : même fenêtre que Lever (Geler / Isoler / Calque touché), posée en bas du plan, centrée. */
+.barre-calques-chantier { position: absolute; left: 10px; right: 10px; bottom: 36px; z-index: 7; display: flex; justify-content: center; pointer-events: none; }
 .barre-calques-chantier[hidden] { display: none; }
-.barre-calques-chantier .noms-calques { flex: 1; min-width: 120px; color: #475569; }
+.barre-calques-chantier > * { pointer-events: auto; }
 
 /* 0.338.0 : bandeau d'éléments qui s'adapte à son contenu ; panneau de droite repliable ; liste Éléments repliable */
 .page-chantier .ruban-element { height: auto !important; min-height: 0; max-height: none; padding: 3px 10px; overflow: visible; }

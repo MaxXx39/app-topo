@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.476.0 — Menu « Plan » vraiment le même partout (n° 124 « harmoniser », essai pas OK du 09.12)
+
+- Plans de chantier, Plateformes et Métré avaient une copie du menu Plan de Lever, d'une autre allure et avec moins de fonctions. Maintenant le menu sort du même modèle (mêmes classes, même allure) : Geler · Isoler · **Calque touché** · ↺ Tout réafficher ; pour chaque plan : case, nom (coupé au milieu, l'indice reste visible), **pastilles des dossiers** (touchables : même fenêtre de cases que Lever ; « + dossier » s'il n'y en a pas), **pastille de couleur** comme Lever (« Couleurs DXF » = d'origine, remplace ↺), Trans., Calques ▾ (une case par calque ; la couleur d'un calque passe par « Calque touché », comme dans Lever).
+- La fenêtre Geler / Isoler / Calque touché est la même partout (`plan/fenetre-calques.js`, `creerGelCalques` dans `plan/menu-plan-page.js`) ; Plans de chantier n'a plus son propre code (↶ Annuler garde l'état d'avant). Les réglages restent propres à chaque appli (le plan de chantier garde ses cases).
+- Essai d'écran `tests-ecran/menu-plan-harmonise.ecran.js` : le menu relevé dans Lever = celui des trois applis ; Calque touché dans Plans de chantier.
+
 ## 0.475.0 — Plusieurs éléments sous le doigt : petite liste près du doigt (n° 149, maquette B1)
 
 - Sur le plan, quand on touche un endroit où il y a plusieurs éléments (points très proches, point posé sur un trait d'un plan DXF), une petite liste s'ouvre **près du doigt** (« N éléments ici ») : chaque ligne = un point (nom + sa liste) ou le calque du trait (nom du calque + du plan). Toucher une ligne ouvre la fiche du point, ou la fenêtre « Calque touché » (0.473.0) sur ce calque. Survoler une ligne (PC) la surligne en orange sur le plan. Toucher ailleurs ou × la ferme. Un seul élément : sa fiche s'ouvre tout de suite, comme avant.

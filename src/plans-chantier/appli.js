@@ -53,10 +53,11 @@ import { CLE_ARBRE, GENRES_ARBRE, TEINTES_ARBRE, DIAMETRE_ARBRE, CLOTURE_ARBRE, 
 import { CLE_MAT, GENRES_MAT, HAUTEUR_MAT, reglagesMat } from '../topo/mat-dynamique.js';
 import { ouvrirGestionPhases } from './gestion-phases.js';
 import { ouvrirFenetrePhases } from './fenetre-phases.js';
-import { plansAvecCalques, gelIsolementChantier, reafficherCalquesChantier } from './gestion-calques.js';
-import { calqueSousLeDoigt } from '../topo/calque-sous-doigt.js';
+import { plansAvecCalques } from './gestion-calques.js';
+import { lireSousDossiers } from '../topo/sous-dossiers.js';
 import { typeDePlan } from '../plan/types-plans.js';
-import { htmlPastilles, htmlMenuFond, htmlMenuPlan, htmlMenuPoints, cocherCasesPartielles } from './pastilles.js';
+import { htmlPastilles, htmlMenuFond, htmlMenuPlan, htmlMenuPoints, cocherCasesPartielles, htmlDossiersPlan } from './pastilles.js';
+import { creerGelCalques, couleurDuClic } from '../plan/menu-plan-page.js';
 import { autogrueDe, TONNES_MOBILES, FLECHE_MOBILE_MIN } from '../topo/grue-mobile.js';
 import { reglagesGrue, ficheGrue, hauteursDe as hauteursGrue, hauteurChoisie as hauteurGrue, tourDe as tourGrue, flecheDe as flecheGrue, porteeMax as porteeGrue, RAYON_MIN as RAYON_MIN_GRUE, COULEUR_TEXTE } from '../topo/grue-fiche.js';
 import { tousLesModeles, modeleDe, definirModelesPerso } from '../topo/grue-modele.js';
@@ -355,6 +356,17 @@ export function ouvrirPlansChantier({
     if (!fermee && page.isConnected) page.showModal();
   });
 
+  // 0.476.0 (n° 124 « harmoniser ») : Geler / Isoler / Calque touché / Tout réafficher : module commun avec Plateformes et Métré,
+  // même fenêtre que Lever (plan/fenetre-calques.js).
+  const gel = creerGelCalques({
+    page, fond: () => plan().fond, plansMontres: () => plansFond(), avant: () => avantChangement(), modifie: () => enregistrer(),
+    message: (t, d) => message(t, d), dessus: () => vue?.redessinerDessus(),
+    apres: () => {
+      etat.menuPastille = null;
+      if (gel?.actif()) { etat.outil = 'choisir'; etat.saisie = null; }
+      rafraichirVue();
+    },
+  });
   /** Avant chaque changement : refusé en lecture seule, sinon on garde l'état d'avant (↶ Annuler). */
   function avantChangement() {
     if (lectureSeule()) {
@@ -392,7 +404,7 @@ export function ouvrirPlansChantier({
   // dessous (en boucle), un clic choisit l'objet montré. Au doigt rien ne change (pas de survol sans toucher).
   const DELAI_SURVOL = 600; // ms
   let minuteurSurvol = null;
-  const peutSurvoler = () => aAcces('expert') && etat.outil === 'choisir' && !etat.saisie && !etat.collage && !etat.orthoRepere && !etat.orienter && !etat.attenteRepere && !etat.selCalques;
+  const peutSurvoler = () => aAcces('expert') && etat.outil === 'choisir' && !etat.saisie && !etat.collage && !etat.orthoRepere && !etat.orienter && !etat.attenteRepere && !gel.actif();
   const toleranceSurvol = () => 10 / (vue?.vue?.().echelle ?? 1);
   function preparerSurvol(p) {
     clearTimeout(minuteurSurvol);
@@ -661,7 +673,7 @@ export function ouvrirPlansChantier({
   }
 
   function dessiner() {
-    etat.selCalques = null;
+    if (gel.actif()) gel.fermer();
     bandeDessin = ''; // seul l'onglet Dessiner met des outils dans la bande (htmlDessin la remplit)
     // 0.334.0 : un plan a toujours une présentation, « Présentation 1 » au départ (le nom se change avec « Renommer »).
     if (plan() && !presentationsDe(plan()).length) {
@@ -844,7 +856,7 @@ export function ouvrirPlansChantier({
       surbrillance: () => (surbrillanceActive() ? etat.ligneSurvolee ?? null : null),
       limitesChoisies: () => (etat.outil === 'ajuster' ? etat.limitesPlan : []),
       saisie: saisieVue,
-      selection: () => etat.selCalques?.elements.map((e) => e.forme) ?? [],
+      selection: () => gel.formes(),
       bibliotheque: bib,
       surfaces,
       apercu: () => (etat.outil === 'symbole' && etat.pose ? { ...etat.pose, rotation: etat.rotationPose } : null),
@@ -1551,7 +1563,7 @@ export function ouvrirPlansChantier({
   async function toucher(p, tolerance, ev) {
     etat.glisse = null;
     if (etat.collage) return collerA(p);
-    if (etat.selCalques) return toucherSelectionCalques(p, tolerance);
+    if (gel.actif()) return gel.toucher({ est: p[0], nord: p[1] }, tolerance);
     if (etat.outil === 'choisir' && etat.choisi && !ev?.shiftKey && !ev?.ctrlKey && ajouterPointCote(p, tolerance)) return;
     if (etat.outil === 'choisir' && etat.choisi && (ev?.shiftKey || ev?.ctrlKey) && supprimerSommet(p, tolerance)) return; // Maj / Ctrl + clic sur un carré = supprimer ce point
     if (etat.orthoRepere) {
@@ -3054,8 +3066,9 @@ export function ouvrirPlansChantier({
     return htmlMenuPlan({
       plans: plans().map((x) => ({
         id: x.id, nom: x.nom ?? x.id, type: typeDePlan(x), montre: montres.has(x.id),
-        transparence: p.fond.reglagesPlans?.[x.id]?.transparence ?? x.transparence ?? 0, couleur: p.fond.reglagesPlans?.[x.id]?.couleur ?? x.couleur ?? '#000000',
-        calques: (x.calques ?? []).map((c, i) => { const r = reglageCalque(x.id, i); return { i, nom: c.nom, visible: (r.visible ?? c.visible) !== false, couleur: r.couleur ?? c.couleur ?? '#000000' }; }),
+        dossiers: htmlDossiersPlan(x.id, x.sousDossiers ?? [], lireSousDossiers(leProjet())), // 0.476.0 (n° 124) : comme Lever
+        transparence: p.fond.reglagesPlans?.[x.id]?.transparence ?? x.transparence ?? 0, couleur: p.fond.reglagesPlans?.[x.id]?.couleur ?? x.couleur ?? '',
+        calques: (x.calques ?? []).map((c, i) => { const r = reglageCalque(x.id, i); return { i, nom: c.nom, visible: (r.visible ?? c.visible) !== false }; }),
       })),
       deplie: etat.planDeplie, ouverts: etat.typesOuverts ?? null,
       phase: p.phases.length > 1 ? { nom: libellePhase(p, p.phases.find((ph) => ph.id === p.phaseActive)), propre: Boolean(p.fond.plansParPhase?.[p.phaseActive]) } : null,
@@ -3160,63 +3173,7 @@ export function ouvrirPlansChantier({
 
   /** Geler / Isoler / Tout réafficher (comme dans Lever) : on touche des éléments du plan (orange ; retoucher = retirer), puis « Valider ». */
   function choisirCalques(mode) {
-    etat.menuPastille = null;
-    etat.selCalques = null;
-    if (mode === 'reafficher') {
-      if (!avantChangement()) return;
-      const remis = reafficherCalquesChantier(plan().fond);
-      if (remis) enregistrer();
-      message(remis > 0 ? `${remis} calque${remis > 1 ? 's' : ''} réaffiché${remis > 1 ? 's' : ''}` : 'Tous les calques sont déjà affichés', 3000);
-      return rafraichirVue();
-    }
-    etat.selCalques = { mode, elements: [] };
-    etat.outil = 'choisir';
-    etat.saisie = null;
-    majBarreCalques();
-    majTout();
-  }
-
-  function majBarreCalques() {
-    const zone = page.querySelector('[data-zone="barre-calques"]');
-    if (!zone) return;
-    const sel = etat.selCalques;
-    zone.hidden = !sel;
-    if (!sel) {
-      zone.innerHTML = '';
-      return;
-    }
-    const n = sel.elements.length;
-    const noms = [...new Set(sel.elements.map((e) => e.calqueNom || 'Calque sans nom'))];
-    zone.innerHTML = `<strong>${sel.mode === 'geler' ? 'Geler' : 'Isoler'}</strong><span>${n} élément${n > 1 ? 's' : ''}</span>
-      <span class="noms-calques">${n ? noms.map(echapper).join(' · ') : 'Touchez un ou plusieurs éléments du plan'}</span>
-      <button type="button" class="bouton" data-barre-calques="valider" ${n ? '' : 'disabled'}>Valider</button>
-      <button type="button" class="bouton-secondaire" data-barre-calques="annuler">Annuler</button>`;
-  }
-
-  function actionBarreCalques(action) {
-    const sel = etat.selCalques;
-    if (!sel) return;
-    if (action === 'valider' && sel.elements.length) {
-      if (!avantChangement()) return;
-      const caches = gelIsolementChantier(plansFond(), plan().fond, sel.elements, sel.mode);
-      etat.selCalques = null;
-      enregistrer();
-      message(`Calques ${sel.mode === 'geler' ? 'gelés' : 'isolés'} (${caches} masqué${caches > 1 ? 's' : ''}) · Plan › ↺ Tout réafficher pour les remettre`, 5000);
-    } else etat.selCalques = null;
-    majBarreCalques();
-    majTout();
-  }
-
-  /** Un toucher du plan pendant le choix : ajoute l'élément le plus proche, ou le retire s'il est déjà choisi. */
-  function toucherSelectionCalques(p, tolerance) {
-    const trouve = calqueSousLeDoigt(plansFond(), { est: p[0], nord: p[1] }, tolerance);
-    if (!trouve) return;
-    const sel = etat.selCalques;
-    const deja = sel.elements.findIndex((e) => e.cle === trouve.cle);
-    if (deja >= 0) sel.elements.splice(deja, 1);
-    else sel.elements.push(trouve);
-    majBarreCalques();
-    vue?.redessinerDessus();
+    gel.choisir(mode);
   }
 
   /** Appui long sur une pastille : tout montrer (si tout est caché) ou tout cacher. */
@@ -3947,25 +3904,24 @@ export function ouvrirPlansChantier({
       etat.menuPastille = etat.menuPastille === pastille.dataset.pastille ? null : pastille.dataset.pastille;
       return majPastilles();
     }
-    const origine = ev.target.closest('[data-pastille-plan-origine]');
-    if (origine) {
+    // 0.476.0 (n° 124) : pastille de couleur d'un plan, comme Lever ('' = « Couleurs DXF », la couleur d'origine).
+    const couleur = couleurDuClic(ev.target);
+    if (couleur) {
       ev.stopImmediatePropagation();
       const p = plan();
-      const id = origine.dataset.pastillePlanOrigine;
-      if (!p.fond.reglagesPlans?.[id]?.couleur || !avantChangement()) return;
-      delete p.fond.reglagesPlans[id].couleur;
+      const id = couleur.dataset.pastillePlanCouleur;
+      if (!avantChangement()) return majPastilles();
+      p.fond.reglagesPlans ??= {};
+      p.fond.reglagesPlans[id] = { ...(p.fond.reglagesPlans[id] ?? {}), couleur: couleur.value };
+      if (!couleur.value) delete p.fond.reglagesPlans[id].couleur;
       enregistrer();
+      majPastilles();
       return rafraichirVue();
     }
     const gel = ev.target.closest('[data-gel-calques]');
     if (gel) {
       ev.stopImmediatePropagation();
       return choisirCalques(gel.dataset.gelCalques);
-    }
-    const barre = ev.target.closest('[data-barre-calques]');
-    if (barre) {
-      ev.stopImmediatePropagation();
-      return actionBarreCalques(barre.dataset.barreCalques);
     }
     const deplier = ev.target.closest('[data-pastille-deplier]');
     if (deplier) {
