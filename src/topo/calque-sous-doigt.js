@@ -20,10 +20,21 @@ function distanceSegment(px, py, ax, ay, bx, by) {
  * cle : identifie l'élément (plan, sorte, rang) pour le retrouver au second toucher.
  */
 export function calqueSousLeDoigt(plans, position, rayon) {
-  let meilleur = null;
+  return calquesSousLeDoigt(plans, position, rayon)[0] ?? null;
+}
+
+/**
+ * 0.477.0 (n° 149) : tous les calques touchés (à moins de rayon m) : pour chaque calque de chaque plan, son élément le plus proche ;
+ * du plus proche au plus loin. Mêmes champs que calqueSousLeDoigt.
+ */
+export function calquesSousLeDoigt(plans, position, rayon) {
+  const parCalque = new Map(); // « plan|n° de calque » → meilleur élément
   const essayer = (plan, objet, distance, cle, forme) => {
-    if (distance > rayon || (meilleur && distance >= meilleur.distance)) return;
-    meilleur = { planId: plan.id, planNom: plan.nom, calque: objet.c, calqueNom: plan.calques?.[objet.c]?.nom ?? '', distance, cle: `${plan.id}|${cle}`, forme: forme(plan) };
+    if (distance > rayon) return;
+    const k = `${plan.id}|${objet.c}`;
+    const deja = parCalque.get(k);
+    if (deja && distance >= deja.distance) return;
+    parCalque.set(k, { planId: plan.id, planNom: plan.nom, calque: objet.c, calqueNom: plan.calques?.[objet.c]?.nom ?? '', distance, cle: `${plan.id}|${cle}`, forme: forme(plan) });
   };
   for (const plan of plans) {
     if (!plan.contenu || !plan.origine || plan.visible === false) continue;
@@ -54,7 +65,7 @@ export function calqueSousLeDoigt(plans, position, rayon) {
       if (visible(point)) essayer(plan, point, Math.hypot(x - point.x, y - point.y), `p${rang}`, () => ({ type: 'point', ...enMn95(point.x, point.y) }));
     });
   }
-  return meilleur;
+  return [...parCalque.values()].sort((u, v) => u.distance - v.distance);
 }
 
 /**

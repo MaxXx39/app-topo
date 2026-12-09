@@ -6,7 +6,8 @@ import { lirePlanDxf } from '../src/topo/dxf-plan.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E0 = 2500000, N0 = 1117000;
-const DXF = ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', 'BORDURE', '10', String(E0), '20', String(N0), '11', String(E0 + 40), '21', String(N0), '0', 'ENDSEC', '0', 'EOF'].join('\r\n');
+const DXF = ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', 'BORDURE', '10', String(E0), '20', String(N0), '11', String(E0 + 40), '21', String(N0),
+  '0', 'LINE', '8', 'ROUTE', '10', String(E0 + 30), '20', String(N0 - 10), '11', String(E0 + 30), '21', String(N0 + 10), '0', 'ENDSEC', '0', 'EOF'].join('\r\n');
 
 test('Topo Android, Intermédiaire : plusieurs éléments sous le doigt → liste près du doigt', async ({ page }) => {
   test.setTimeout(60_000);
@@ -55,5 +56,25 @@ test('Topo Android, Intermédiaire : plusieurs éléments sous le doigt → list
   expect(trouve).toBe(true);
   await choix.locator('.ligne-choix-sous-doigt', { hasText: 'Calque BORDURE' }).click();
   await expect(page.locator('#barre-selection-calques .fiche-calque-touche')).toContainText('BORDURE');
+  // 0.477.0 (« pas dxf et autres ? ») : deux traits de calques différents qui se croisent, sans point : la liste aussi.
+  await page.locator('#barre-selection-calques [data-action="annuler-calques"]').click();
+  const y = etiquette.y + etiquette.height / 2 + 4;
+  let x = null;
+  for (let xx = etiquette.x; xx < etiquette.x + 400 && x === null; xx += 2) {
+    await page.mouse.move(xx, y);
+    const t = await page.locator('#plan .plan-coordonnees').textContent();
+    const est = Number(/E (\d+\.\d+)/.exec(t)?.[1]);
+    if (est >= E0 + 30) x = xx;
+  }
+  expect(x).not.toBeNull();
+  trouve = false;
+  for (let dy = -8; dy <= 8 && !trouve; dy += 2) {
+    await page.mouse.click(x, y + dy);
+    trouve = (await choix.count()) > 0;
+  }
+  expect(trouve).toBe(true);
+  await expect(choix).toContainText('2 éléments ici');
+  await expect(choix).toContainText('Calque BORDURE');
+  await expect(choix).toContainText('Calque ROUTE');
   expect(erreurs).toEqual([]);
 });

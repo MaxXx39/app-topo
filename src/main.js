@@ -208,7 +208,7 @@ import { PREFIXE_IMPORT } from './topo/doublons.js';
 import { htmlAnnotation, htmlBandeauAnnotation, dateHeure, ICONES_SOURCE } from './annotation/ecran.js';
 import { htmlEncadreAnnotation } from './annotation/encadre.js';
 import { lignesFichePoint, htmlFichePoint, htmlEditionPoint } from './plan/fiche-point.js';
-import { calqueSousLeDoigt, appliquerGelIsolement, reafficherTousLesCalques, lignesDuCalque } from './topo/calque-sous-doigt.js';
+import { calqueSousLeDoigt, calquesSousLeDoigt, appliquerGelIsolement, reafficherTousLesCalques, lignesDuCalque } from './topo/calque-sous-doigt.js';
 import { ajouterAnnotation, trouverAnnotation, supprimerAnnotation, listesAnnotation, nettoyerRemarques, precisionSuffisante, estAnnotation, nomProposeAnnotation, dernierAnnotation, PRECISION_TABLETTE_DEPART } from './topo/annotation.js';
 import { applisDisponibles, appliCourante } from './navigation/applis.js';
 import { aAcces, appliquerReglages, estModeBase, lameActive, ouvrirReglages } from './reglages/reglages.js';
@@ -1579,16 +1579,19 @@ function elementsSousLeDoigt(point, sousLeDoigt) {
     const liste = projet.leves.find((l) => l.points.some((q) => q.nom === p.nom && q.est === p.est && q.nord === p.nord));
     elements.push({ genre: 'point', point: p, nom: p.nom || 'Point sans nom', detail: liste?.nom ?? (p.annotation ? 'Annotation' : 'Point'), forme: { type: 'point', est: p.est, nord: p.nord } });
   }
-  if (elements.length && sousLeDoigt?.terrain && aAcces('intermediaire')) {
-    const trouve = calqueSousLeDoigt(plansDuProjet(), sousLeDoigt.terrain, sousLeDoigt.tolerance);
-    if (trouve) elements.push({ genre: 'calque', trouve, nom: `Calque ${trouve.calqueNom || 'sans nom'}`, detail: trouve.planNom ?? '', forme: trouve.forme });
+  // 0.477.0 (n° 149, « pas dxf et autres ? ») : aussi tous les calques des plans touchés (DXF, cadastre…), même sans point.
+  if (sousLeDoigt?.terrain && aAcces('intermediaire')) {
+    for (const trouve of calquesSousLeDoigt(plansDuProjet(), sousLeDoigt.terrain, sousLeDoigt.tolerance)) {
+      elements.push({ genre: 'calque', trouve, nom: `Calque ${trouve.calqueNom || 'sans nom'}`, detail: trouve.planNom ?? '', forme: trouve.forme });
+    }
   }
-  return elements;
+  return elements.slice(0, 8);
 }
 /** Un point touché sur le plan : sa fiche, ou le choix s'il y a plusieurs éléments. Vrai si quelque chose s'est ouvert. */
 function toucherPointDuPlan(point, sousLeDoigt) {
   fermerChoixSousLeDoigt();
   const elements = elementsSousLeDoigt(point, sousLeDoigt);
+  // Un seul élément : la fiche du point (un calque seul ne change rien, comme avant).
   if (elements.length < 2) return montrerFichePoint(point);
   fermerFichePoint();
   const couleur = { point: '#e8590c', calque: '#16a34a' };

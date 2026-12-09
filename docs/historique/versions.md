@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.477.0 — Liste « plusieurs éléments sous le doigt » aussi pour les plans (n° 149, « pas dxf et autres ? »)
+
+- La petite liste près du doigt (0.475.0) s'ouvre maintenant aussi sans point levé : quand le doigt touche plusieurs calques de plans (DXF, cadastre…), par exemple deux traits qui se croisent. Une ligne par calque (le calque et son plan) ; la toucher ouvre la fenêtre « Calque touché ». Points et calques ensemble : 8 lignes au plus. Un seul calque touché sans point : rien ne s'ouvre, comme avant.
+- Calcul : `calquesSousLeDoigt` (topo/calque-sous-doigt.js) = l'élément le plus proche de chaque calque touché, du plus proche au plus loin (avec test).
+
 ## 0.476.0 — Menu « Plan » vraiment le même partout (n° 124 « harmoniser », essai pas OK du 09.12)
 
 - Plans de chantier, Plateformes et Métré avaient une copie du menu Plan de Lever, d'une autre allure et avec moins de fonctions. Maintenant le menu sort du même modèle (mêmes classes, même allure) : Geler · Isoler · **Calque touché** · ↺ Tout réafficher ; pour chaque plan : case, nom (coupé au milieu, l'indice reste visible), **pastilles des dossiers** (touchables : même fenêtre de cases que Lever ; « + dossier » s'il n'y en a pas), **pastille de couleur** comme Lever (« Couleurs DXF » = d'origine, remplace ↺), Trans., Calques ▾ (une case par calque ; la couleur d'un calque passe par « Calque touché », comme dans Lever).

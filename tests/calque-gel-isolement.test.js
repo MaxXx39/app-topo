@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calqueSousLeDoigt, appliquerGelIsolement, reafficherTousLesCalques } from '../src/topo/calque-sous-doigt.js';
+import { calqueSousLeDoigt, calquesSousLeDoigt, appliquerGelIsolement, reafficherTousLesCalques } from '../src/topo/calque-sous-doigt.js';
 
 const nouveauPlan = () => ({
   id: 'p1', nom: 'Plan', visible: true, origine: { est: 2500000, nord: 1100000 },
@@ -13,6 +13,17 @@ describe('calqueSousLeDoigt : forme et clé', () => {
     expect(t.calque).toBe(0);
     expect(t.cle).toBe('p1|t0');
     expect(t.forme.pts[1]).toEqual({ est: 2500010, nord: 1100000 });
+  });
+});
+
+describe('calquesSousLeDoigt (n° 149) : tous les calques sous le doigt', () => {
+  it('un élément par calque, du plus proche au plus loin', () => {
+    const plan = nouveauPlan();
+    plan.contenu.traits.push({ c: 0, p: [0, 1, 10, 1] }); // 2e trait du calque A : un seul A dans la liste
+    const tous = calquesSousLeDoigt([plan], { est: 2500005, nord: 1100003.5 }, 3);
+    expect(tous.map((t) => t.calqueNom)).toEqual(['B', 'A']);
+    expect(tous[1].cle).toBe('p1|t2');
+    expect(calquesSousLeDoigt([plan], { est: 2500005, nord: 1100010 }, 1)).toEqual([]);
   });
 });
 
