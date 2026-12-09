@@ -14,6 +14,7 @@
 import { estDansAppliWindows } from '../android/pont.js';
 import { echapper } from '../outils/echapper.js';
 import { aAcces, estModeBase } from '../reglages/reglages.js';
+import { demanderChoix } from '../outils/choix.js';
 import { demanderCode } from '../outils/code.js';
 import { demanderTexte } from '../outils/choix.js';
 import { ouvrirChoixLevees } from './fenetre-levees.js';
@@ -340,6 +341,18 @@ export function creerEcranLeve(conteneur, actions) {
     }
     if (action === 'reglerDelta') {
       actions.reglerDelta(bouton.dataset.champDelta, bouton.dataset.valeur);
+      return;
+    }
+    // 0.488.2 : actions de la ligne en cours (case du 2e bandeau).
+    if (action === 'menuLigne') {
+      const ligne = donnees.ligne ?? { nbPoints: 0, fermee: false };
+      const boutons = [
+        { cle: 'nouvelleLigne', texte: 'Nouvelle ligne', detail: 'Fin de la ligne en cours, la suivante commence', principal: true },
+        ...(aAcces('intermediaire') ? [{ cle: 'reprendreLigne', texte: 'Continuer une ligne', detail: 'Reprendre une ligne déjà levée' }] : []),
+        ...(ligne.nbPoints >= 3 ? [{ cle: 'basculerFermeture', texte: ligne.fermee ? 'Rouvrir la ligne' : 'Fermer la ligne', detail: ligne.fermee ? 'Le dernier point n\'est plus relié au premier' : 'Relier le dernier point au premier' }] : []),
+        { cle: '', texte: 'Retour' },
+      ];
+      demanderChoix({ titre: 'Ligne en cours', boutons }).then((cle) => { if (cle) actions[cle]?.(); });
       return;
     }
     // 0.487.0 (n° 157) : case du type dans le bandeau → fenêtre du type.
@@ -1401,7 +1414,9 @@ export function creerEcranLeve(conteneur, actions) {
     const texte = (nom, titre, valeur, indice, mode = 'decimal', classe = '') => `<label class="champ-bandeau2 ${classe}"><small>${titre}</small><input type="text" inputmode="${mode}" data-chantier="${nom}" value="${echapper(valeur)}" placeholder="${echapper(indice)}" autocomplete="off" /></label>`;
     if (donnees.role === 'ligne' && donnees.ligne) {
       // 0.488.1 : la ligne en cours en grand (nom et nombre de points), comme l'ancien cadre « Ligne en cours ».
-      morceaux.push(`<span class="ligne-bandeau2"><small>Ligne en cours</small><b>${echapper(debutDeNom('L', donnees.ligne.libelle))}${donnees.ligne.numero}</b><em>${donnees.ligne.nbPoints} pt(s)</em></span>
+      // 0.488.2 (essai du 09.12) : le cadre « Ligne en cours » du haut est retiré sur tablette ; toucher la case ouvre
+      // ses actions (Nouvelle ligne, Continuer une ligne, Fermer la ligne) pour ne pas charger le bandeau de boutons.
+      morceaux.push(`<button type="button" class="ligne-bandeau2" data-action="menuLigne" aria-label="Ligne en cours : actions"><small>Ligne en cours</small><b>${echapper(debutDeNom('L', donnees.ligne.libelle))}${donnees.ligne.numero}</b><em>${donnees.ligne.nbPoints} pt(s)${donnees.ligne.fermee ? ' · fermée' : ''}</em><i aria-hidden="true">▾</i></button>
         <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>Fin de ligne</button>`);
     }
     if (c.natures.length > 0) {

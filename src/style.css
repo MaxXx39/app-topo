@@ -16866,9 +16866,13 @@ body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain=
 .bandeau-2 .bascule-bandeau2 button + button { border-left: 2px solid #d1d5db; }
 .bandeau-2 .bascule-bandeau2 button.actif { background: #1f2937; color: #fff; }
 .bandeau-2 .ligne-bandeau2 {
-  display: grid; grid-template-columns: auto auto; grid-template-rows: auto 1fr; column-gap: 8px; align-items: center;
-  padding: 0 10px; border-radius: 10px; background: #eff6ff; border: 2px solid #1d4ed8;
+  display: grid; grid-template-columns: auto auto auto; grid-template-rows: auto 1fr; column-gap: 8px; align-items: center;
+  min-height: 0; padding: 0 10px; border-radius: 10px; background: #eff6ff; border: 2px solid #1d4ed8; text-align: left; cursor: pointer;
 }
+.bandeau-2 .ligne-bandeau2 > i { grid-row: 1 / 3; grid-column: 3; font-style: normal; color: #1d4ed8; font-size: 16px; }
+/* 0.488.2 : sur tablette, le cadre « Ligne en cours » du haut est retiré (tout est dans le 2e bandeau). */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2 .ligne-bandeau2) #leve-direct .element-en-cours.role-ligne > :is(.titre-element, .corps-element) { display: none; }
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2 .ligne-bandeau2) #leve-direct .element-en-cours.role-ligne { border: none; padding: 0; margin: 0; background: none; }
 .bandeau-2 .ligne-bandeau2 > small { grid-column: 1 / 3; align-self: end; color: #1d4ed8; }
 .bandeau-2 .ligne-bandeau2 b { font-size: 24px; font-weight: 900; line-height: 1; color: #111827; }
 .bandeau-2 .ligne-bandeau2 em { font-style: normal; font-size: 14px; font-weight: 700; color: #374151; }

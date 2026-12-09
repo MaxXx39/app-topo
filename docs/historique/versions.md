@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.488.2 — Lever, un seul levé (n° 158) : plus de cadre « Ligne en cours » en haut (tablette)
+
+- Topo Android et Topo Tablette Windows, levé chantier en Ligne : le cadre « Ligne en cours » du haut est retiré (les infos sont dans le 2e bandeau). La case de la ligne du 2e bandeau (nom, nombre de points, ▾) ouvre ses actions : Nouvelle ligne, Continuer une ligne (Intermédiaire), Fermer / Rouvrir la ligne (dès 3 points). « Fin de ligne » reste en un toucher. Peu de boutons dans le bandeau, même pour les réseaux.
+- Téléphone et clavier ouvert : inchangés.
+
 ## 0.488.1 — Lever, un seul levé (n° 158) : retouches après le 1er essai
 
 - Case Point | Ligne à gauche, juste après Delta, sur un fond bleu (différent de Photo, Annuler, Delta) ; Topo Tablette Windows : deux boutons côte à côte, plus faciles à toucher ; Topo Android : l'un sur l'autre.

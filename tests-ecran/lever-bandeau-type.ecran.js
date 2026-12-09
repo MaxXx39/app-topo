@@ -69,6 +69,12 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   const id = await page.locator('.champ-id-point').boundingBox();
   expect(role.x).toBeLessThan(id.x);
   await expect(page.locator('.bandeau-2 .ligne-bandeau2 b')).toHaveText('L-T-1');
+  // 0.488.2 : plus de cadre « Ligne en cours » en haut ; ses actions s'ouvrent depuis la case du 2e bandeau.
+  await expect(page.locator('.element-en-cours.role-ligne .corps-element')).toBeHidden();
+  await page.locator('.bandeau-2 .ligne-bandeau2').click();
+  await expect(page.locator('dialog[open]').getByRole('button', { name: /Nouvelle ligne/ })).toBeVisible();
+  await expect(page.locator('dialog[open]').getByRole('button', { name: /Continuer une ligne/ })).toBeVisible();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Retour' }).click();
   const b2 = page.locator('.bandeau-2');
   await expect(b2).toBeVisible();
   await expect(b2.locator('.fin-ligne-bandeau2')).toBeVisible();
