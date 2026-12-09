@@ -97,6 +97,7 @@ import { ouvrirPlansChantier as ouvrirPagePlansChantier } from './plans-chantier
 import { lireChoixPlansChantier, ecrireChoixPlanChantier, preparerPlansChantier, dessinerPlansChantierSurPlan, bibliothequeChargee, bibliothequePlansChantier, plansChantierAccrochables } from './plan/plans-chantier-plan.js';
 import { ouvrirPlateformes as ouvrirPagePlateformes } from './plateformes/appli.js';
 import { ouvrirMetre as ouvrirPageMetre } from './metre/appli.js';
+import { ouvrirPlanning as ouvrirPagePlanning } from './planning/appli.js';
 import { bulle, installerAide } from './aide/bulles.js';
 import { creerEcranLeve, mettreAJourBandeaux, LONGUEURS_COUPE, EXAGERATIONS_COUPE, ACCROCHES } from './leve/ecran.js';
 import { creerEncartPlan } from './plan/encart.js';
@@ -2340,6 +2341,7 @@ function ouvrirAppli(cle, sous = null, depuisMenu = false) {
   else if (cle === 'plans-chantier') ouvrirPlansChantier();
   else if (cle === 'plateformes') ouvrirPlateformes();
   else if (cle === 'metre') ouvrirMetre();
+  else if (cle === 'planning') ouvrirPlanningChantier();
   else if (cle === 'calculatrice') ouvrirCalculatrice();
   else if (cle === 'recepteur') document.dispatchEvent(new CustomEvent('ouvrir-recepteur', { detail: { retourMenu: depuisMenu } }));
   if (sous && cle !== 'calculs') {
@@ -2828,6 +2830,20 @@ function ouvrirMetre() {
     enregistrer: (blob, nom) => enregistrerFichier(blob, nom),
     nomFichier: (contenu) => nomFichierExport(cartoucheActif(projet)?.affaire ?? nomDeFichierProjet(projet), contenu),
     ouvrirExporter: (reglage) => ouvrirExporter(reglage), // 0.405.0 : CSV dans la fenêtre Exporter commune
+  });
+}
+
+/** Planning chantier (0.495.0, n° 152, Intermédiaire) : page plein écran (planning/appli.js) ; rangé dans projet.planning. */
+function ouvrirPlanningChantier() {
+  fenetreReglages?.fermer?.();
+  navigation?.fermer();
+  ouvrirPagePlanning({
+    projet: () => projet,
+    modifie: () => modifie(),
+    nouvelId: () => nouvelIdentifiant(),
+    lectureSeule: () => lectureSeule(),
+    quandRetour: () => navigation.ouvrirPage(),
+    message: (texte, duree, options) => afficherMessage(texte, duree, options),
   });
 }
 

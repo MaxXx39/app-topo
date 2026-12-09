@@ -21,14 +21,14 @@ describe('applications proposées', () => {
     expect(appliCourante('terrain', 'lever')).toBe('lever');
   });
   it('APK en Expert : toutes', () => {
-    expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('expert') }))).toEqual(['lever', 'stock', 'implanter', 'mesure', 'annotation', 'controle', 'guidage', 'reseaux', 'laser', 'materiel', 'calage', 'metre', 'calculs', 'calculatrice', 'plan']);
+    expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('expert') }))).toEqual(['lever', 'stock', 'implanter', 'mesure', 'annotation', 'controle', 'guidage', 'reseaux', 'laser', 'materiel', 'calage', 'metre', 'planning', 'calculs', 'calculatrice', 'plan']);
   });
   it('site : pas d\'Implanter, de Guidage ni de Récepteur ; Contrôle dès Intermédiaire', () => {
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('base') }))).toEqual(['lever', 'calculatrice', 'plan']);
-    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('intermediaire') }))).toEqual(['lever', 'stock', 'mesure', 'annotation', 'controle', 'calage', 'metre', 'calculs', 'calculatrice', 'plan']);
+    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('intermediaire') }))).toEqual(['lever', 'stock', 'mesure', 'annotation', 'controle', 'calage', 'metre', 'planning', 'calculs', 'calculatrice', 'plan']);
   });
   it('Matériel (0.274.0) : Expert ; aussi dans Topo Android depuis la 0.435.0 (n° 106)', () => {
-    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert') }))).toEqual(['lever', 'stock', 'mesure', 'annotation', 'controle', 'reseaux', 'materiel', 'calage', 'comparer', 'plans-chantier', 'plateformes', 'metre', 'calculs', 'calculatrice', 'plan']);
+    expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert') }))).toEqual(['lever', 'stock', 'mesure', 'annotation', 'controle', 'reseaux', 'materiel', 'calage', 'comparer', 'plans-chantier', 'plateformes', 'metre', 'planning', 'calculs', 'calculatrice', 'plan']);
     expect(cles(applisDisponibles({ avecRecepteur: false, aAcces: mode('expert'), dansAppli: true }))).toContain('materiel');
     expect(cles(applisDisponibles({ avecRecepteur: true, aAcces: mode('intermediaire') }))).not.toContain('materiel');
   });
@@ -66,6 +66,7 @@ describe('application en cours', () => {
     expect(appliCourante('terrain', 'lever')).toBe('lever');
     expect(APPLIS.map((a) => a.cle)).not.toContain('recollement');
     expect(APPLIS.find((a) => a.cle === 'metre')?.niveau).toBe('intermediaire');
+    expect(APPLIS.find((a) => a.cle === 'planning')?.niveau).toBe('intermediaire'); // 0.495.0 (n° 152)
   });
 });
 

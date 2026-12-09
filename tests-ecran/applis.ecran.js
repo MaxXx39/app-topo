@@ -15,6 +15,7 @@ const APPLIS = [
   ['plans-chantier', 'dialog.page-chantier[open]'],
   ['plateformes', 'dialog.page-plateformes[open]'],
   ['metre', 'dialog.page-metre[open]'],
+  ['planning', 'dialog.page-planning[open]'],
   ['calculs', 'body.mode-leve'],
   ['calculatrice', 'dialog.fenetre-calculatrice[open]'],
 ];

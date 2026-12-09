@@ -15306,7 +15306,7 @@ body.appli-windows.vue-implantation .cible-haut:not(.vert-clair):not(.jaune-oran
 
 /* 0.321.0 : cadre commun des applis plein écran (nom du projet en haut, bouton Applications en bas à gauche) */
 dialog.page-materiel[open], dialog.page-calage[open], dialog.page-comparateur[open],
-dialog.page-chantier[open], dialog.page-plateformes[open], dialog.page-metre[open] { padding-bottom: 0; }
+dialog.page-chantier[open], dialog.page-plateformes[open], dialog.page-metre[open], dialog.page-planning[open] { padding-bottom: 0; }
 .bandeau-projet-page {
   order: -2; flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
   min-height: 34px; padding: 4px 16px; background: #1b2b36; color: #ffffff;
@@ -17070,4 +17070,56 @@ body.clavier-topo-ouvert dialog[open] {
 .roue-levee-ouverture {
   flex: 0 0 52px; border: 1px solid var(--bordure, #94a3b8); border-radius: 10px; background: var(--surface, #ffffff);
   color: var(--texte, #0f172a); font-size: 1.4rem; cursor: pointer;
+}
+
+/* 0.495.0 (n° 152) : application Planning chantier : Gantt à gauche, fiche à droite (dessous sur tablette / téléphone). */
+dialog.page-planning[open] {
+  position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
+  width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: none;
+  background: var(--fond, #f1f5f9); color: var(--encre); box-sizing: border-box;
+}
+.entete-planning { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 10px; }
+.entete-planning h2 { margin: 0 8px 0 0; }
+.resume-planning { margin-left: auto; font-size: 0.88em; }
+.en-retard-planning { color: #dc2626; }
+.travail-planning { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px; padding: 4px 8px; }
+.gantt-planning { overflow: auto; min-height: 0; min-width: 0; background: var(--fond-carte, #fff); border: 1px solid var(--bordure); border-radius: 8px; }
+.gantt-planning .vide { padding: 12px; }
+.grille-planning { display: grid; width: max-content; --noms-planning: 200px; }
+.coin-planning { position: sticky; top: 0; left: 0; z-index: 4; display: flex; align-items: flex-end; padding: 0 8px 6px; font-weight: 700; font-size: 0.85em; background: var(--fond-doux, #f1f5f9); border-bottom: 1px solid var(--bordure); border-right: 1px solid var(--bordure); box-sizing: border-box; }
+.tete-planning { position: sticky; top: 0; z-index: 3; display: block; background: var(--fond-doux, #f1f5f9); border-bottom: 1px solid var(--bordure); font-size: 11px; fill: var(--encre); }
+.noms-planning { position: sticky; left: 0; z-index: 2; background: var(--fond-carte, #fff); border-right: 1px solid var(--bordure); }
+.corps-planning { display: block; }
+.nom-planning { display: flex; align-items: center; gap: 6px; padding: 0 8px; box-sizing: border-box; border-bottom: 1px solid var(--bordure); font-size: 0.85em; cursor: pointer; overflow: hidden; }
+.nom-planning span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nom-planning small { color: var(--gris); flex: none; }
+.nom-planning i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.nom-planning.chapitre { font-weight: 700; background: var(--fond-doux, #f1f5f9); }
+.nom-planning:not(.chapitre) { padding-left: 16px; }
+.nom-planning.choisie { background: #fde7c7; }
+.ligne-planning { fill: transparent; stroke: var(--bordure, #cbd5e1); stroke-width: 0.5; cursor: pointer; }
+.ligne-planning.chapitre { fill: rgba(148, 163, 184, 0.12); }
+.ligne-planning.choisie { fill: rgba(180, 83, 9, 0.14); }
+.ferme-planning { fill: rgba(100, 116, 139, 0.13); pointer-events: none; }
+.trait-planning { stroke: var(--bordure, #cbd5e1); stroke-width: 1; pointer-events: none; }
+.mois-planning { font-weight: 700; }
+.petit-planning { font-size: 9px; fill: var(--gris, #64748b); }
+.jour-ferme-planning { fill: var(--gris, #94a3b8); }
+.aujourdhui-planning { stroke: #dc2626; stroke-width: 2; }
+.barre-prevue-planning { fill: #94a3b8; fill-opacity: 0.7; }
+.barre-chapitre-planning { fill: #334155; }
+.texte-barre-planning { font-size: 11px; fill: var(--encre); font-weight: 700; }
+.retard-planning { font-size: 11px; fill: #dc2626; font-weight: 700; }
+.lien-planning { fill: none; stroke: #64748b; stroke-width: 1; stroke-dasharray: 3 2; }
+.fiche-planning { overflow-y: auto; }
+.pct-planning input { width: 64px; }
+.case-planning { display: flex; align-items: center; gap: 6px; font-size: 0.9em; }
+.case-planning input { min-height: 0 !important; }
+.ajout-ferie-planning { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+.ajout-ferie-planning input[type="text"] { grid-column: 1 / -1; }
+@media (max-width: 900px) {
+  .travail-planning { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .gantt-planning { max-height: 48vh; }
+  .gantt-planning:has(.vide) { min-height: 0; }
+  .grille-planning { --noms-planning: 140px; }
 }

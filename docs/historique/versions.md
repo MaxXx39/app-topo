@@ -2,6 +2,16 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.495.0 — Planning chantier, 1re étape : le Gantt (n° 152)
+
+- Nouvelle appli « Planning chantier » (Intermédiaire, les 4 applis, tuile ambre) : page plein écran comme Métré. Rangé dans le projet (`projet.planning`), part sur Drive avec lui.
+- Chapitres et tâches (« ＋ Chapitre », « ＋ Tâche » : la nouvelle tâche se met sous la tâche touchée et la suit). Fiche : nom, durée en jours ouvrés, « après la tâche » (fin → début), début ou « pas avant le », avancement 0 / 25 / 50 / 75 % / ✓ Fait, commencé le / fini le, cause du retard (liste), « Décaler les tâches suivantes », remarque, monter / descendre, supprimer.
+- Gantt : jours ou semaines, week-ends et fériés grisés, ligne rouge = aujourd'hui, barre fine = prévu, barre épaisse = recalculé d'après l'avancement (verte faite, bleue en cours, rouge en retard avec « +n j », grise à venir), liens en pointillé, barre noire des chapitres (avancement pondéré par les durées). En tête : fin prévue et fin recalculée.
+- Quand une tâche prend du retard et que d'autres la suivent, Topo demande chaque fois s'il faut les décaler.
+- ⚙ Calendrier : samedi / dimanche travaillés, jours fériés et vacances (du … au …).
+- ⇧ Importer : MS Project en XML, Excel en CSV (Nom, Début, Fin ou Durée ; une ligne sans date = un chapitre). .mpp / .xlsx / PDF : message qui dit comment faire.
+- Calculs : `topo/planning.js` (tests `tests/planning.test.js`) ; page : `planning/appli.js` ; essai d'écran `tests-ecran/planning.ecran.js`.
+
 ## 0.494.0 — Roue ⚙ des levés (n° 158), nombre de points dans « Changer », liste manuelle (n° 165)
 
 - Lever et Stock, page d'ouverture : une roue ⚙ à droite de chaque levé (dès Intermédiaire). Intermédiaire : « Supprimer » = le levé part dans les archives (comme la page Gérer) ; Expert : « Archiver » ou « Supprimer » pour de bon. Toujours une confirmation. Archiver un levé ne prend que ses propres points (`archiverLevee`, `projet/archives.js`) ; « Restaurer » les remet dans leur liste.

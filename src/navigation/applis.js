@@ -170,6 +170,17 @@ export const APPLIS = [
     icone: '<path d="M4 6h16M4 12h16M4 18h10" /><path d="M18 15l3 3-3 3" />',
   },
   {
+    // 0.495.0 (demande n° 152) : planning du chantier (Gantt) : chapitres, tâches, avancement, retards.
+    cle: 'planning',
+    titre: 'Planning chantier',
+    court: 'Planning',
+    couleur: '#b45309',
+    texte: '#ffffff',
+    site: true,
+    niveau: 'intermediaire',
+    icone: '<path d="M4 5v15h16" /><path d="M7 8h6M10 12h7M13 16h5" />',
+  },
+  {
     cle: 'calculs',
     titre: 'Calculs',
     couleur: '#db2777',
