@@ -10,7 +10,9 @@ import { echapper } from '../outils/echapper.js';
 import { bulle } from '../aide/bulles.js';
 import { dessinerPlansDxf } from '../plan/dxf-canvas.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
-import { accrocher, sourcesDesPlans } from '../topo/accroche.js';
+import { sourcesDesPlans } from '../topo/accroche.js';
+import { segmentLePlusProche } from '../topo/plan-chantier.js';
+import { creerBarreDessin } from '../plan/barre-dessin.js';
 import { dessinerFondSwisstopo, PALEUR_ORTHO } from '../plans-chantier/tuiles.js';
 import { htmlPastilles, htmlMenuFond, cocherCasesPartielles } from '../plans-chantier/pastilles.js';
 import { plansMontresPage, htmlMenuPlanPage, htmlBoutonSeul, changerMenuPlan, glisserTransMenu, creerGelCalques, suivreTypesOuverts, couleurDuClic } from '../plan/menu-plan-page.js';
@@ -18,8 +20,9 @@ import { creerOutilsConstruction } from '../plan/outils-construction.js';
 import { creerSurvolCalques, htmlBoutonSurvol, survolSourisActif } from '../plan/survol-calques.js';
 import {
   UNITES_METRE, texteUnite, sorteDessinee, nouveauPoste, nouvelleMesure, texteReferences, quantiteMesure, totalPoste,
-  ecartPoste, trierPostes, csvMetre, couleurLibre, totalValide, situationsCumulees, validationsPoste,
+  ecartPoste, trierPostes, csvMetre, couleurLibre, totalValide, situationsCumulees, validationsPoste, traceDepuisMesureRapide,
 } from '../topo/metre.js';
+import { demanderChoix } from '../outils/choix.js';
 
 const COULEUR_APPLI = '#0e7490';
 const f3 = (v) => (v == null || !Number.isFinite(v) ? '' : (Math.abs(v) < 0.0005 ? 0 : v).toFixed(3));
@@ -60,8 +63,15 @@ export function ouvrirMetre({
     },
     message: (t, d) => message(t, d),
     peutModifier: () => peutModifier(),
+    orthoHote: () => barre.orthoActif(),
   });
-  habillerPage(page, { couleur: COULEUR_APPLI, titre: 'Métré', contenuBande: () => htmlBoutonSurvol(survolSourisActif('metre')) + constructions.htmlBoutons() });
+  // 0.482.0 (n° 153) : accroches et Ortho de la bande du bas, les mêmes que Plans de chantier (plan/barre-dessin.js).
+  const barre = creerBarreDessin({
+    message: (t, d) => message(t, d),
+    apres: () => { page.majBandePage?.(); dessinerPlan(); },
+    extra: () => htmlBoutonSurvol(survolSourisActif('metre')),
+  });
+  habillerPage(page, { couleur: COULEUR_APPLI, titre: 'Métré', contenuBande: () => barre.html() + constructions.htmlBoutons() });
   document.body.append(page);
   page.showModal();
 
@@ -215,7 +225,8 @@ export function ouvrirMetre({
             <td><input type="text" data-mesure-champ="note" value="${echapper(m.note ?? '')}" maxlength="120" aria-label="Note"></td>
             <td><button type="button" class="bouton-lien" data-action="retirer-mesure" data-id="${echapper(m.id)}" aria-label="Retirer la mesure">✕</button></td></tr>`).join('')}</tbody></table>` : '<p class="aide-calage">Aucune mesure.</p>'}
         <div class="boutons-metre"><button type="button" class="bouton-secondaire" data-action="mesure-tapee">＋ Quantité tapée</button>
-          ${sorte ? `<button type="button" class="bouton" data-action="dessiner">✎ Dessiner sur le plan (${NOMS_SORTES[sorte]})</button>` : '<span class="aide-calage">Unité sans dessin : quantité tapée.</span>'}</div>`)}
+          ${sorte ? `<button type="button" class="bouton" data-action="dessiner">✎ Dessiner sur le plan (${NOMS_SORTES[sorte]})</button>
+          <button type="button" class="bouton-secondaire" data-action="depuis-mesure-rapide">＋ Depuis une Mesure rapide</button>` : '<span class="aide-calage">Unité sans dessin : quantité tapée.</span>'}</div>`)}
       ${categorie('totaux', 'Totaux', `<p class="resume-volume"><span class="chiffre">Métré ${f3(totalPoste(p))} ${echapper(texteUnite(p.unite))}</span>
         ${Number.isFinite(p.prevu) ? `<br>Prévu ${f3(p.prevu)} · écart ${e.valeur > 0 ? '+' : ''}${f3(e.valeur)}${e.pourcent != null ? ` (${e.pourcent.toFixed(1)} %)` : ''}` : '<br><span class="aide-calage">Pas de quantité prévue.</span>'}</p>`)}
       ${categorie('affichage', 'Affichage sur le plan', `${champ('Épaisseur du trait (px)', `<input type="number" min="1" max="12" step="1" data-poste-champ="epaisseur" value="${Number(p.epaisseur) || 3}">`)}`)}
@@ -293,6 +304,7 @@ export function ouvrirMetre({
       const pts = etat.curseur ? [...d.points, [etat.curseur.est, etat.curseur.nord]] : d.points;
       tracerMesure(ctx, d.sorte, pts, p?.couleur ?? '#dc2626', Number(p?.epaisseur) || 3, 1, true);
     }
+    if (etat.marque && (etat.dessin || constructions.actif())) barre.dessinerMarque(ctx, ecran(etat.marque.est, etat.marque.nord));
     majConsigne();
   }
 
@@ -404,29 +416,57 @@ export function ouvrirMetre({
     }
     z.hidden = false;
     const q = quantiteMesure({ sorte: d.sorte, points: d.points });
-    z.innerHTML = `<b>${NOMS_SORTES[d.sorte]}</b> : cliquez les points (accroche sur les points levés et les sommets des plans)${q != null ? ` · <span class="chiffre">${f3(q)} ${echapper(texteUnite(choisi()?.unite))}</span>` : ''}
+    z.innerHTML = `<b>${NOMS_SORTES[d.sorte]}</b> : cliquez les points (accroches et Ortho : bande du bas)${q != null ? ` · <span class="chiffre">${f3(q)} ${echapper(texteUnite(choisi()?.unite))}</span>` : ''}
       <button type="button" class="bouton petit" data-action="finir-dessin">✓ Terminer</button>
       <button type="button" class="bouton-secondaire petit" data-action="retirer-point">↶ Retirer</button>
       <button type="button" class="bouton-lien" data-action="abandonner-dessin">Abandonner</button>`;
   }
 
-  /** Point touché, accroché à un point levé ou à un sommet de plan s'il y en a un à moins de 12 px. */
-  function pointAccroche(x, y) {
+  /**
+   * 0.482.0 (n° 153) : point touché (x, y écran) avec les accroches allumées et l'Ortho (comme Plans de chantier) ;
+   * dernier = point d'avant [e, n] (perpendiculaire, Ortho) ou null. Renvoie [e, n] ; etat.marque = point accroché (carré orange).
+   */
+  function pointAccroche(x, y, dernier = null) {
     const pos = versTerrain(x, y, etat.vue);
     const tol = 12 / etat.vue.echelle;
-    let meilleur = null;
-    for (const p of points()) {
-      const dd = Math.hypot(p.est - pos.est, p.nord - pos.nord);
-      if (dd <= tol && (!meilleur || dd < meilleur.d)) meilleur = { d: dd, est: p.est, nord: p.nord };
-    }
-    if (meilleur) return [meilleur.est, meilleur.nord];
     const src = sourcesDesPlans(plansMontres(), pos, tol);
     src.lignes = [...(src.lignes ?? []), ...constructions.sources()];
-    for (const mode of ['sommet', 'croisement', 'milieu', 'ligne']) {
-      const a = accrocher(mode, pos, tol, src);
-      if (a) return [a.est, a.nord];
-    }
-    return [pos.est, pos.nord];
+    const a = barre.point({ position: pos, tolerance: tol, points: points(), sources: src, dernier: dernier ? { est: dernier[0], nord: dernier[1] } : null });
+    etat.marque = a && a.mode !== 'ortho' ? { est: a.est, nord: a.nord } : null;
+    return a ? [a.est, a.nord] : [pos.est, pos.nord];
+  }
+
+  /** Pendant « Repère » de l'Ortho : la ligne cliquée (plans ou constructions) donne l'angle. */
+  function choisirRepere(x, y) {
+    const pos = versTerrain(x, y, etat.vue);
+    const tol = 12 / etat.vue.echelle;
+    const src = sourcesDesPlans(plansMontres(), pos, tol);
+    barre.choisirRepere(segmentLePlusProche([...(src.lignes ?? []), ...constructions.sources()], [pos.est, pos.nord], tol));
+  }
+
+  /** 0.482.0 (n° 153) : une Mesure rapide enregistrée du projet devient une mesure du poste (son tracé et sa quantité). */
+  async function reprendreMesureRapide(p) {
+    const liste = (leProjet().mesuresRapides ?? []).filter((m) => (m.points ?? []).length);
+    if (!liste.length) return message('Aucune mesure rapide enregistrée dans ce projet (application Mesure rapide › Enreg.).', 4000);
+    const sorte = sorteDessinee(p.unite);
+    const cle = await demanderChoix({
+      titre: 'Depuis une Mesure rapide',
+      boutons: [...liste.map((m) => {
+        const t = traceDepuisMesureRapide(m, sorte);
+        const q = t.points ? quantiteMesure({ sorte, points: t.points }) : null;
+        return { cle: m.id, texte: m.nom || 'Mesure', detail: t.erreur ?? `${f3(q)} ${texteUnite(p.unite)} · ${m.fermee ? 'fermée' : 'ligne'} · ${m.points.length} points` };
+      }), { cle: '', texte: 'Fermer' }],
+    });
+    const mr = liste.find((m) => m.id === cle);
+    if (!mr || !peutModifier()) return;
+    const t = traceDepuisMesureRapide(mr, sorte);
+    if (t.erreur) return message(t.erreur, 3500);
+    const m = nouvelleMesure(nouvelId(), aujourdhui(), { sorte, points: t.points });
+    m.note = t.note;
+    p.mesures.push(m);
+    ouvertes.add('mesures');
+    message(`Mesure ajoutée : ${f3(quantiteMesure(m))} ${texteUnite(p.unite)} (${t.note})`, 3500, { ok: true });
+    enregistrerTout();
   }
 
   function finirDessin() {
@@ -454,7 +494,8 @@ export function ouvrirMetre({
       constructions.apercu(pointAccroche(ev.offsetX, ev.offsetY));
       if (!etat.glisse?.bouge) dessinerPlan();
     }
-    if (etat.dessin) etat.curseur = (() => { const [est, nord] = constructions.ortho(etat.dessin.points.at(-1), pointAccroche(ev.offsetX, ev.offsetY)); return { est, nord }; })();
+    if (etat.dessin) etat.curseur = (() => { const [est, nord] = pointAccroche(ev.offsetX, ev.offsetY, etat.dessin.points.at(-1)); return { est, nord }; })();
+    else if (!constructions.actif()) etat.marque = null;
     const g = etat.glisse;
     if (g) {
       const [dx, dy] = [ev.offsetX - g.x, ev.offsetY - g.y];
@@ -470,6 +511,7 @@ export function ouvrirMetre({
     etat.glisse = null;
     if (!g || g.bouge) return;
     if (gel.actif()) return gel.toucher(versTerrain(ev.offsetX, ev.offsetY, etat.vue), 10 / etat.vue.echelle);
+    if (barre.attendRepere()) return choisirRepere(ev.offsetX, ev.offsetY);
     if (constructions.actif()) {
       const brut = versTerrain(ev.offsetX, ev.offsetY, etat.vue);
       constructions.clic(pointAccroche(ev.offsetX, ev.offsetY), [brut.est, brut.nord], 10 / etat.vue.echelle);
@@ -478,8 +520,8 @@ export function ouvrirMetre({
     }
     if (!etat.dessin) { survolCalques.clic(ev, versTerrain(ev.offsetX, ev.offsetY, etat.vue), 10 / etat.vue.echelle); return; }
     const dernier = etat.dessin.points.at(-1);
-    // 0.377.0 : Ortho (F8) : le point est mis à l'horizontale ou à la verticale du point d'avant.
-    const pt = constructions.ortho(dernier, pointAccroche(ev.offsetX, ev.offsetY));
+    // 0.482.0 (n° 153) : accroches choisies puis Ortho (F8 : N S E O ou repère), comme Plans de chantier.
+    const pt = pointAccroche(ev.offsetX, ev.offsetY, dernier);
     if (dernier && Math.hypot(pt[0] - dernier[0], pt[1] - dernier[1]) < 1e-6 && etat.dessin.sorte !== 'nombre') return finirDessin(); // 2e clic au même endroit = finir
     etat.dessin.points.push(pt);
     dessinerPlan();
@@ -510,6 +552,7 @@ export function ouvrirMetre({
       message(actif ? 'Survol à la souris allumé' : 'Survol à la souris éteint', 2000);
       return dessinerPlan();
     }
+    if (barre.clic(ev.target.closest('button[data-accroche], button[data-action="ortho"], button[data-action="ortho-zero"], button[data-action="ortho-repere"]'))) return;
     const bc = ev.target.closest('button[data-construction]');
     if (bc) {
       constructions.basculer(bc.dataset.construction);
@@ -589,6 +632,7 @@ export function ouvrirMetre({
       if (!etat.vue) toutVoir();
       return dessinerPlan();
     }
+    if (a === 'depuis-mesure-rapide') return reprendreMesureRapide(p);
     if (a === 'mesure-tapee') {
       if (!peutModifier()) return;
       p.mesures.push(nouvelleMesure(nouvelId(), aujourdhui(), { quantite: null }));
@@ -651,6 +695,7 @@ export function ouvrirMetre({
   });
   page.addEventListener('change', (ev) => {
     const c = ev.target;
+    if (barre.changer(c)) return;
     if (c.dataset.constructionChamp) return constructions.changer(c.dataset.constructionChamp, c.value);
     if (c.dataset.pastilleTrans) return modifie();
     if (c.dataset.pastilleFond) {
@@ -721,9 +766,7 @@ export function ouvrirMetre({
     if (ev.target.matches?.('input, textarea, select')) return;
     if (ev.key === 'F8') {
       ev.preventDefault();
-      constructions.basculer('ortho');
-      page.majBandePage?.();
-      return dessinerPlan();
+      return barre.cycler();
     }
     if (ev.key === 'Escape' && constructions.actif()) {
       ev.preventDefault();

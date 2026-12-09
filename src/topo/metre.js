@@ -116,3 +116,22 @@ export function csvMetre(postes) {
   }
   return lignes.join('\r\n');
 }
+
+/**
+ * 0.482.0 (n° 153) : tracé d'une mesure du poste repris d'une Mesure rapide enregistrée
+ * (projet.mesuresRapides : { nom, fermee, points: [{ est, nord }] }, m MN95). sorte = 'longueur', 'surface' ou 'nombre'.
+ * Longueur : la ligne (fermée : le tour, le 1er point remis à la fin) ; surface : le contour (au moins 3 points) ;
+ * nombre : les points. Renvoie { points: [[e, n]…], note } ou { erreur } (texte).
+ */
+export function traceDepuisMesureRapide(mr, sorte) {
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const pts = (mr?.points ?? []).filter((p) => Number.isFinite(p?.est) && Number.isFinite(p?.nord)).map((p) => [r3(p.est), r3(p.nord)]);
+  const note = `Mesure rapide « ${String(mr?.nom ?? '').trim() || 'sans nom'} »`;
+  if (sorte === 'nombre') return pts.length ? { points: pts, note } : { erreur: 'Cette mesure rapide n\'a aucun point.' };
+  if (sorte === 'surface') return pts.length >= 3 ? { points: pts, note } : { erreur: 'Une surface a au moins 3 points.' };
+  if (sorte === 'longueur') {
+    if (pts.length < 2) return { erreur: 'Une longueur a au moins 2 points.' };
+    return { points: mr.fermee && pts.length >= 3 ? [...pts, pts[0]] : pts, note };
+  }
+  return { erreur: 'Unité sans dessin : quantité tapée.' };
+}

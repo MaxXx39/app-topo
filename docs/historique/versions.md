@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.482.0 — Métré : accroches et Ortho comme Plans de chantier ; importer une Mesure rapide (n° 153)
+
+- Bande du bas de Métré : les groupes « Accroche » (Point, Sommet, Milieu, Ligne, Croisement, Perpendiculaire ; Point et Sommet allumés au départ) et « Ortho » (Ortho F8, N S E O, Repère = l'angle d'une ligne cliquée, angle tapé en degrés) de Plans de chantier, mêmes boutons et mêmes icônes ; carré orange sur le point accroché avant le clic. Le bouton Ortho des lignes de construction est remplacé par celui-ci (un seul Ortho).
+- Fiche d'un poste : « ＋ Depuis une Mesure rapide » : choisir une mesure enregistrée dans Mesure rapide ; elle devient une mesure du poste avec son tracé (m : la ligne, ou le tour si elle est fermée ; m² : la surface ; pce : les points), note « Mesure rapide « nom » ».
+- Briques : `plan/barre-dessin.js` (groupes Accroche / Ortho pour les applis qui dessinent), `topo/accroche-dessin.js` (point pris : accroches puis Ortho, avec tests), `traceDepuisMesureRapide` (topo/metre.js, avec tests) ; essai d'écran `metre-accroches.ecran.js`.
+- Suite prévue (n° 153) : poignées des mesures dans Métré (bouger un sommet, « + » au milieu d'un côté), puis Plateformes et les autres applis qui dessinent.
+
 ## 0.481.0 — Matériel : projets ↔ chantiers dans les deux sens (n° 151, réponse « A »)
 
 - Projet → chantier : à l'ouverture de Matériel, chaque projet dont le nom commence par un n° (« 10 203 - Ofrou ») et qui n'a pas encore de chantier a le sien, créé tout seul (n° 10 203, nom « Ofrou ») ; message « N chantier(s) ajouté(s) depuis les projets ».

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nouveauPoste, nouvelleMesure, quantiteMesure, totalPoste, ecartPoste, trierPostes, texteReferences, csvMetre, sorteDessinee } from '../src/topo/metre.js';
+import { nouveauPoste, nouvelleMesure, quantiteMesure, totalPoste, ecartPoste, trierPostes, texteReferences, csvMetre, sorteDessinee, traceDepuisMesureRapide } from '../src/topo/metre.js';
 
 describe('Métré', () => {
   it('quantités des mesures', () => {
@@ -46,5 +46,23 @@ describe('Métré 0.377.0 : couleurs et validations datées', async () => {
     const p = { ...m.nouveauPoste('a'), mesures: [m.nouvelleMesure('x', '2027-01-01', { quantite: 50 })], valide: { oui: true, le: '2027-03-01' } };
     delete p.validations;
     expect(m.totalValide(p)).toBe(50);
+  });
+});
+
+describe('traceDepuisMesureRapide (0.482.0, n° 153)', () => {
+  const carre = { nom: 'Mesure 1', fermee: true, points: [{ est: 0, nord: 0 }, { est: 10, nord: 0 }, { est: 10, nord: 10 }, { est: 0, nord: 10 }] };
+  it('surface d\'une mesure fermée : 100 m²', () => {
+    const t = traceDepuisMesureRapide(carre, 'surface');
+    expect(quantiteMesure({ sorte: 'surface', points: t.points })).toBeCloseTo(100, 6);
+    expect(t.note).toBe('Mesure rapide « Mesure 1 »');
+  });
+  it('longueur d\'une mesure fermée = le tour (40 m), ouverte = la ligne (30 m)', () => {
+    expect(quantiteMesure({ sorte: 'longueur', points: traceDepuisMesureRapide(carre, 'longueur').points })).toBeCloseTo(40, 6);
+    expect(quantiteMesure({ sorte: 'longueur', points: traceDepuisMesureRapide({ ...carre, fermee: false }, 'longueur').points })).toBeCloseTo(30, 6);
+  });
+  it('nombre = les points ; trop peu de points = erreur', () => {
+    expect(traceDepuisMesureRapide(carre, 'nombre').points).toHaveLength(4);
+    expect(traceDepuisMesureRapide({ nom: 'x', points: [{ est: 0, nord: 0 }] }, 'longueur').erreur).toMatch(/2 points/);
+    expect(traceDepuisMesureRapide({ nom: 'x', points: [{ est: 0, nord: 0 }, { est: 1, nord: 0 }] }, 'surface').erreur).toMatch(/3 points/);
   });
 });
