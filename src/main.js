@@ -3765,12 +3765,19 @@ function ajusterPlanAuContenu() {
   if (!colonne || disponible <= 0) return;
   // Bande fixe « ID point / Enreg. Pts » de Lever : elle prend aussi de la place en bas.
   const bande = document.querySelector('.cadre-prise .ligne-id-prendre');
-  const hauteurBande = bande && getComputedStyle(bande).position === 'fixed' ? bande.offsetHeight + 12 : 0;
+  // 0.491.0 : le 2e bandeau (posé au-dessus) compte aussi.
+  const bande2 = document.querySelector('.cadre-prise > .bandeau-2');
+  const hauteurBande2 = bande2 && getComputedStyle(bande2).position === 'fixed' ? bande2.offsetHeight + 6 : 0;
+  const hauteurBande = bande && getComputedStyle(bande).position === 'fixed' ? bande.offsetHeight + 12 + hauteurBande2 : 0;
   // 0.167.0 : dans Lever (APK), le plan prend tout sauf l'essentiel du rôle choisi (Contour : « Contour en cours » ;
   // Ligne : « Ligne en cours » avec ses boutons et libellés ; Point : les libellés) ; le reste (comptes, triangles)
   // défile sous le bandeau. La ligne E / N posée au-dessus du bandeau est comptée pour ne rien cacher.
   const bas = colonne.getBoundingClientRect();
-  const essentiel = [...document.querySelectorAll('#leve-direct .cadre-role .element-en-cours, #leve-direct .cadre-role .chantier-leve, #leve-direct .cadre-role .libelles-terrain')].find((e) => e.offsetParent !== null);
+  // 0.491.0 (n° 158) : levé chantier : l'essentiel = le titre et les 3 derniers points de la liste (le reste défile).
+  const listePoints = document.querySelector('#leve-direct .points-leve-chantier');
+  const essentiel = listePoints
+    ? (listePoints.querySelector('tbody tr:nth-child(3)') ?? listePoints.querySelector('tbody tr:last-child') ?? listePoints)
+    : [...document.querySelectorAll('#leve-direct .cadre-role .element-en-cours, #leve-direct .cadre-role .chantier-leve, #leve-direct .cadre-role .libelles-terrain')].find((e) => e.offsetParent !== null);
   const enNord = document.querySelector('.ligne-position-delta');
   const hauteurEnNord = bande && essentiel && enNord && getComputedStyle(enNord).position === 'fixed' ? enNord.offsetHeight + 4 : 0;
   const utile = bande && essentiel && getComputedStyle(bande).position === 'fixed' ? essentiel.getBoundingClientRect().bottom - bas.top + 6 : bas.height;
@@ -3990,6 +3997,12 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         });
       },
       // Liste des lignes en bas de Lever (0.78.0) : supprimer un point, ou un segment d'une ligne.
+      // 0.491.0 (n° 158) : toucher un point dans la liste du levé chantier : sa fiche, comme en le touchant sur le plan.
+      ouvrirPointLeve: (nom) => {
+        const stock = stockEnCours();
+        const point = stock ? pointsDuLeve(stock.leveId).find((p) => p.nom === nom) : null;
+        if (point) montrerFichePoint(point);
+      },
       supprimerPointLevee: (nom) => {
         const stock = stockEnCours();
         const leve = leveEnCours();

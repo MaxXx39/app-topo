@@ -171,7 +171,6 @@ export function creerEcranLeve(conteneur, actions) {
   conteneur.addEventListener('toggle', (evenement) => {
     const cle = evenement.target.dataset?.element;
     if (!cle) return;
-    if (cle === 'points-chantier') { listePointsRepliee = !evenement.target.open; return; }
     if (evenement.target.open) elementsOuverts.add(cle);
     else elementsOuverts.delete(cle);
   }, true);
@@ -183,8 +182,19 @@ export function creerEcranLeve(conteneur, actions) {
       defile?.scrollBy({ left: defile.clientWidth * 0.7, behavior: 'smooth' });
       return;
     }
+    // 0.491.0 (n° 158) : toucher un point de la liste du levé = sa fiche, comme sur le plan.
+    const ligneListe = evenement.target.closest('tr[data-point-leve]');
+    if (ligneListe) {
+      actions.ouvrirPointLeve?.(ligneListe.dataset.pointLeve);
+      return;
+    }
     const bouton = evenement.target.closest('button[data-action]');
     if (!bouton || bouton.disabled) return;
+    if (bouton.dataset.action === 'basculerListePoints') {
+      listePointsRepliee = !listePointsRepliee;
+      dessiner();
+      return;
+    }
     const { action } = bouton.dataset;
     // 0.408.0 (n° 48) : en Base, une seule nature (levé chantier) : « + Nouveau » l'ouvre tout de suite.
     if (action === 'ouvrirChoixNature' && estModeBase()) {
@@ -1452,8 +1462,8 @@ export function creerEcranLeve(conteneur, actions) {
       const materiaux = MATERIAUX.includes(c.materiau) || !c.materiau ? MATERIAUX : [...MATERIAUX, c.materiau];
       morceaux.push(liste('materiau', 'Matériau', materiaux.map((m) => [m, m]), c.materiau, false));
     }
-    // Remarque seulement si autre chose est montré (sinon le 2e bandeau n'est pas utile : elle reste dans le panneau).
-    if (morceaux.length === 0) return '';
+    // 0.491.0 (essai 0.490.0) : le panneau ne garde que la liste des points : la remarque est toujours dans le 2e bandeau.
+    if (morceaux.length === 0 && !l.champs.includes('remarque')) return '';
     // 0.490.0 : sur Android, le 2e bandeau peut tenir sur plusieurs lignes : chaque type de réglage reste entier.
     if (l.champs.includes('remarque')) morceaux.push(texte('remarque', 'Remarque', c.remarque, 'facultatif', 'text', 'remarque-bandeau2'));
     return `<div class="bandeau-2" role="group" aria-label="Réglages du type ${echapper(l.nom)}">${morceaux.join('')}</div>`;
@@ -1631,27 +1641,28 @@ export function creerEcranLeve(conteneur, actions) {
   }
 
   /**
-   * 0.489.0 (n° 158) : points du levé chantier, le dernier en haut : nom, type, nature, Z, remarque (✕ dès Intermédiaire).
-   * 0.490.0 (essai 0.489.0) : repliable (gardé d'un dessin à l'autre), tient sur la largeur (pas de défilement de côté),
-   * lignes serrées, icône photo pour les points qui en ont une.
+   * 0.489.0 (n° 158) : points du levé chantier, le dernier en haut : nom, type, nature, Z, remarque, photo.
+   * 0.490.0 : tient sur la largeur (pas de défilement de côté). 0.491.0 (essai 0.490.0) : se plie / déplie par une flèche
+   * (Topo Tablette Windows : la languette ‹ / › d'Implanter, le plan prend alors toute la largeur) ; plus de ✕ ; toucher
+   * une ligne = la fiche du point, comme sur le plan.
    */
   function listePointsChantier() {
     const points = donnees.chantier?.points ?? [];
-    const base = estModeBase();
-    const lignes = points.map((p) => `<tr>
+    const lignes = points.map((p) => `<tr data-point-leve="${echapper(p.nom)}">
         <td class="nom-pt" title="${echapper(p.nom)}"><i style="background: ${/^#[0-9a-f]{3,8}$/i.test(p.couleur) ? p.couleur : '#6b7280'}"></i>${echapper(p.nom)}</td>
         <td title="${echapper(p.type)}">${echapper(p.type)}</td><td title="${echapper(p.nature)}">${echapper(p.nature)}</td><td class="z-pt">${formaterNombre(p.altitude)}</td>
         <td class="rem-pt" title="${echapper(p.remarque)}">${echapper(p.remarque)}</td>
         <td class="photo-pt">${p.photo ? `<svg viewBox="0 0 24 24" role="img" aria-label="Photo">${ICONE_PHOTO}</svg>` : ''}</td>
-        <td class="sup-pt">${base ? '' : `<button type="button" class="bouton-lien" data-action="supprimerPointLevee" data-valeur="${echapper(p.nom)}" title="Supprimer le point ${echapper(p.nom)}" aria-label="Supprimer le point ${echapper(p.nom)}">✕</button>`}</td>
       </tr>`).join('');
-    return `<details class="points-leve-chantier" data-element="points-chantier" ${listePointsRepliee ? '' : 'open'}>
-      <summary class="titre-choix">Points du levé (${points.length}) ${bulle('pointsLeveChantier')}</summary>
-      ${points.length === 0 ? '<p class="vide-points-leve">Aucun point</p>' : `<div class="tableau-points-leve"><table>
-        <colgroup><col class="c-nom"><col class="c-type"><col class="c-nat"><col class="c-z"><col class="c-rem"><col class="c-photo"><col class="c-sup"></colgroup>
-        <thead><tr><th>Point</th><th>Type</th><th>Nature</th><th>Z</th><th>Remarque</th><th></th><th></th></tr></thead>
+    const titre = listePointsRepliee ? 'Déplier la liste des points' : 'Replier la liste des points : plan plus grand';
+    return `<div class="points-leve-chantier ${listePointsRepliee ? 'repliee' : ''}">
+      <button type="button" class="languette-bandeau languette-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}" title="${titre}" aria-label="${titre}">${listePointsRepliee ? '›' : '‹'}</button>
+      <div class="titre-points-leve"><button type="button" class="bouton-titre-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}"><span class="fleche-points" aria-hidden="true">${listePointsRepliee ? '▸' : '▾'}</span>Points du levé (${points.length})</button>${bulle('pointsLeveChantier')}</div>
+      ${listePointsRepliee ? '' : points.length === 0 ? '<p class="vide-points-leve">Aucun point</p>' : `<div class="tableau-points-leve"><table>
+        <colgroup><col class="c-nom"><col class="c-type"><col class="c-nat"><col class="c-z"><col class="c-rem"><col class="c-photo"></colgroup>
+        <thead><tr><th>Point</th><th>Type</th><th>Nature</th><th>Z</th><th>Remarque</th><th></th></tr></thead>
         <tbody>${lignes}</tbody></table></div>`}
-    </details>`;
+    </div>`;
   }
 
   /**
@@ -1670,7 +1681,8 @@ export function creerEcranLeve(conteneur, actions) {
           </div>
         </div>`
       : '';
-    const listePhotos = photos.length > 0
+    // 0.491.0 (n° 158) : levé chantier : les photos se voient dans la liste des points (icône), plus en bas.
+    const listePhotos = photos.length > 0 && !donnees.chantier
       ? `<div class="photos-leve">
           <p class="titre-choix">Photos (${photos.length}) ${bulle('photos')}</p>
           <div class="liste-photos">${photos.map((photo) => `<figure class="photo">
@@ -1685,7 +1697,7 @@ export function creerEcranLeve(conteneur, actions) {
     const elements = donnees.chantier ? listePointsChantier() : listeElements();
     // Lignes à partir des suites de points (0.95.0, Intermédiaire) : b1, b2, b3… → une ligne.
     const nbSuites = donnees.suites?.length ?? 0;
-    const suites = nbSuites > 0
+    const suites = nbSuites > 0 && !donnees.chantier
       ? `<div class="ligne-outils seulement-intermediaire"><button type="button" class="bouton-secondaire" data-action="lignesDepuisSuites">+ Lignes depuis les suites de points (${nbSuites})</button></div>`
       : '';
     return elements || triangles || listePhotos || suites ? `<div class="bas-du-leve">${suites}${elements}${triangles}${listePhotos}</div>` : '';

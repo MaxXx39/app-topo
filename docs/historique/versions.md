@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.491.0 — Lever (n° 158) : liste des points à plier, fiche au toucher
+
+- Liste des points du levé chantier : se plie / déplie par une flèche (Topo Tablette Windows : la languette ‹ / › au bord du panneau, comme Implanter : pliée, le plan prend toute la largeur ; Topo Android : flèche devant le titre). Plus de ✕ dans la liste. Lignes un peu plus hautes, valeurs alignées sous leur titre. Toucher un point = sa fiche, comme en le touchant sur le plan.
+- Le panneau ne montre plus que la liste : plus de photos en bas (l'icône est dans la liste), plus de « + Lignes depuis les suites », la remarque est toujours dans le 2e bandeau (même pour un type sans autre réglage).
+- Topo Android : la place du 2e bandeau est comptée : la liste se voit entre le plan et les bandeaux (3 derniers points au moins) et défile jusqu'au bout.
+
 ## 0.490.0 — Menu sans info d'appli (n° 159) ; Lever : liste des points et bandeaux Android (n° 158)
 
 - n° 159 : menu des applications ouvert (déplié ou rangé sur Topo Tablette Windows) : plus rien de l'appli en cours sur le plan (ni Enreg., ni bandeaux) ; sous Windows, le menu rangé laissait le bandeau de Lever visible en bas du plan.

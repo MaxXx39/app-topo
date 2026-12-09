@@ -24,8 +24,10 @@ test('Topo Tablette Windows : type dans le bandeau, plan jusqu\'au bandeau, clav
   await expect(page.locator('.legende-bandeau', { hasText: 'Annuler' })).toBeVisible();
   await expect(page.locator('.legende-bandeau', { hasText: 'Delta' })).toBeVisible();
   const plan = await page.locator('.panneau-plan').boundingBox();
-  const bandeau = await page.locator('.ligne-id-prendre').boundingBox();
+  // 0.491.0 : la remarque est toujours dans le 2e bandeau : le plan descend jusqu'à lui.
+  const bandeau = await page.locator('.bandeau-2').boundingBox();
   expect(bandeau.y - (plan.y + plan.height)).toBeLessThan(20);
+  expect(bandeau.y - (plan.y + plan.height)).toBeGreaterThan(-2);
   await page.locator('.case-type-bandeau').click();
   await expect(page.locator('.fenetre-type-leve')).toBeVisible();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).click();

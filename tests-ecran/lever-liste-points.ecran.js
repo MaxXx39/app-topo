@@ -41,6 +41,16 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await expect(premiere).toContainText('Basse');
     await expect(page.locator('.points-leve-chantier tbody tr').last()).toContainText('fissure');
     await expect(page.locator('.resume-terrain')).toHaveCount(0);
+    // 0.491.0 : pas de ✕ dans la liste ; toucher un point = sa fiche ; la flèche plie la liste.
+    await expect(page.locator('.points-leve-chantier [data-action="supprimerPointLevee"]')).toHaveCount(0);
+    await page.locator('tr[data-point-leve="L-BD-1-2"]').click();
+    await expect(page.locator('#fiche-point-plan')).toContainText('L-BD-1-2');
+    await page.locator('#fiche-point-plan [data-action="fermer-fiche"]').first().click();
+    const plier = appli === 'tablette-windows' ? page.locator('.languette-points') : page.locator('.bouton-titre-points');
+    await plier.click();
+    await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(0);
+    await plier.click();
+    await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(3);
     // Point puis Ligne : question « Continuer / Nouvelle ligne ».
     await page.locator('.case-role-bandeau [data-role="isole"]').click();
     await page.locator('.case-role-bandeau [data-role="ligne"]').click();
