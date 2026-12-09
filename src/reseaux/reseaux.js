@@ -148,6 +148,7 @@ export function creerReseaux(deps) {
       commune: etat.vue === 'voir' ? infoCommune(choisi()) : null, formCommune: etat.commune,
       communeImplanter: etat.vue === 'implanter' ? communeAImplanter() : null,
       terrainEn: etat.vue === 'creer' ? terrainDuBrouillon() : null,
+      barre: deps.barreSouris?.()?.html() ?? '', // 0.484.0 (n° 156) : accroches et Ortho de Plans de chantier, à la souris
       libres: liste().filter((x) => x.id !== choisi()?.id && !trancheeCommuneDe(communes(), x.id)),
     });
     deps.majPlan();
@@ -233,7 +234,12 @@ export function creerReseaux(deps) {
       b.message = `✓ Calque « ${trouve.calque} » : ${b.troncons.length} tronçon${b.troncons.length > 1 ? 's' : ''}${lu.diametre != null ? `, Ø ${lu.diametre}` : ''}${lu.type ? `, ${lu.type}` : ''}${sansZ > 0 ? ` — ${sansZ} point${sansZ > 1 ? 's' : ''} sans Z : FE à taper (interpolé entre deux FE)` : ', FE = Z du DXF'}`;
     } else {
       // 0.266.0 : barre d'accroches (Point, Sommet, Milieu, Sur ligne, Croisement, Centre) comme dans Implanter.
-      const point = deps.accrocherSous ? deps.accrocherSous(b.accroche, position, tolerance) : deps.pointSousLeDoigt(position, tolerance);
+      const barre = deps.barreSouris?.();
+      if (barre?.attendRepere()) { // 0.484.0 (n° 156) : « Repère » de l'Ortho : la ligne touchée donne l'angle
+        barre.choisirRepere(position, tolerance);
+        return;
+      }
+      const point = deps.accrocherSous ? deps.accrocherSous(b.accroche, position, tolerance, b.sommets.at(-1) ?? null) : deps.pointSousLeDoigt(position, tolerance);
       if (!point) {
         deps.message('Rien à accrocher sous le doigt', 3000);
         return;
@@ -271,7 +277,7 @@ export function creerReseaux(deps) {
       if (calqueVise?.cle !== cle) calqueVise = { cle, lignes: deps.lignesDe(trouve.planId, trouve.calque) };
       return { est: position.est, nord: position.nord, texte: `Calque « ${trouve.calqueNom || 'sans nom'} »`, traits: calqueVise.lignes };
     }
-    const point = deps.accrocherSous ? deps.accrocherSous(b.accroche, position, tolerance) : deps.pointSousLeDoigt(position, tolerance);
+    const point = deps.accrocherSous ? deps.accrocherSous(b.accroche, position, tolerance, b.sommets.at(-1) ?? null) : deps.pointSousLeDoigt(position, tolerance);
     if (!point) return null;
     const dernier = b.sommets.at(-1);
     return { est: point.est, nord: point.nord, texte: point.nom || '', traits: dernier ? [[dernier, point]] : [] };
@@ -452,6 +458,8 @@ export function creerReseaux(deps) {
 
   // --- Clics et champs de l'écran ---
   conteneur.addEventListener('click', (evenement) => {
+    const bb = evenement.target.closest('.barre-dessin-mesure button'); // 0.484.0 (n° 156)
+    if (bb && deps.barreSouris?.()?.clic(bb)) return;
     const bouton = evenement.target.closest('[data-action]');
     if (!bouton) return;
     const { action, valeur, id } = bouton.dataset;
@@ -642,6 +650,7 @@ export function creerReseaux(deps) {
     }
   });
   conteneur.addEventListener('change', (evenement) => {
+    if (deps.barreSouris?.()?.changer(evenement.target)) return; // 0.484.0 : angle tapé de l'Ortho
     const champ = evenement.target.dataset?.champ;
     if (champ === 'surface-reseau') {
       etat.brouillon.surfaceId = evenement.target.value;

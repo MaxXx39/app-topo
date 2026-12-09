@@ -12,14 +12,20 @@ export const ICONES_ACCROCHE = {
   ligne: '<path d="M4 19L20 5"/><circle cx="12" cy="12" r="2.4"/>',
   croisement: '<path d="M5 5L19 19M19 5L5 19"/><rect x="8.5" y="8.5" width="7" height="7"/>',
   perpendiculaire: '<path d="M5 19H19M12 19V6"/><path d="M12 15H16V19"/>',
+  centre: '<circle cx="12" cy="12" r="8"/><path d="M10 12H14M12 10V14"/>',
 };
 const ACCROCHES = [['point', 'Accroche : point levé', 'Point'], ['sommet', 'Accroche : sommet', 'Sommet'], ['milieu', 'Accroche : milieu', 'Milieu'],
-  ['ligne', 'Accroche : sur la ligne', 'Ligne'], ['croisement', 'Accroche : croisement', 'Croisem.'], ['perpendiculaire', 'Accroche : perpendiculaire', 'Perpend.']];
+  ['ligne', 'Accroche : sur la ligne', 'Ligne'], ['croisement', 'Accroche : croisement', 'Croisem.'], ['perpendiculaire', 'Accroche : perpendiculaire', 'Perpend.'],
+  ['centre', 'Accroche : centre d\'un cercle', 'Centre']];
 
 /**
- * acces : { message(texte, durée), apres() : redessiner / remettre la bande à jour, extra() : HTML ajouté après Ortho (ex. Survol) }.
+ * acces : { message(texte, durée), apres() : redessiner / remettre la bande à jour, extra() : HTML ajouté après Ortho (ex. Survol),
+ *   modes (0.484.0) : accroches montrées (par défaut les 6 de Plans de chantier ; 'centre' = centre d'un cercle, Mesure rapide),
+ *   avant() : HTML mis avant le groupe Accroche (ex. GNSS, Manuel, Centre pts de Mesure rapide) }.
  */
 export function creerBarreDessin(acces = {}) {
+  const PAR_DEFAUT = ['point', 'sommet', 'milieu', 'ligne', 'croisement', 'perpendiculaire'];
+  const lesModes = () => (typeof acces.modes === 'function' ? acces.modes() : acces.modes) ?? PAR_DEFAUT;
   const etat = { accroches: new Set(['point', 'sommet']), mode: 'aucun', angle: 0, angleMemo: 0, attenteRepere: false };
   const bt = (attrs, icone, titre, court, actif) => `<button type="button" class="outil-ruban ${actif ? 'actif' : ''}" ${attrs} title="${echapper(titre)}" aria-label="${echapper(titre)}" aria-pressed="${Boolean(actif)}">${ico(icone)}<span>${court}</span></button>`;
   const groupe = (titre, html, classe = '') => `<div class="groupe-ruban ${classe}" role="group" aria-label="${titre}"><span class="mini-titre">${titre}</span>${html}</div>`;
@@ -32,9 +38,9 @@ export function creerBarreDessin(acces = {}) {
     orthoActif: () => etat.mode !== 'aucun',
     angle: () => etat.angle,
     attendRepere: () => etat.attenteRepere,
-    accroches: () => etat.accroches,
+    accroches: () => new Set([...etat.accroches].filter((c) => lesModes().includes(c))),
     html() {
-      return `${groupe('Accroche', ACCROCHES.map(([c, titre, court]) => bt(`data-accroche="${c}"`, ICONES_ACCROCHE[c], titre, court, etat.accroches.has(c))).join(''), 'groupe-accroches')}
+      return `${acces.avant?.() ?? ''}${groupe('Accroche', ACCROCHES.filter(([c]) => lesModes().includes(c)).map(([c, titre, court]) => bt(`data-accroche="${c}"`, ICONES_ACCROCHE[c], titre, court, etat.accroches.has(c))).join(''), 'groupe-accroches')}
         ${groupe('Ortho', `${bt('data-action="ortho"', '<path d="M5 5V19H19"/><path d="M5 14H10V19"/>', 'Ortho (F8) : le dessin est aimanté aux directions N / S / E / O ou à celles du repère', 'Ortho F8', etat.mode !== 'aucun')}
           ${bt('data-action="ortho-zero"', '<path d="M12 3V21M3 12H21"/><path d="M12 3L9.5 7H14.5Z"/>', 'Repère à 0° : Nord / Sud / Est / Ouest', 'N S E O', etat.mode === 'nseo' && !etat.attenteRepere)}
           ${bt('data-action="ortho-repere"', '<path d="M3 17L21 7"/><path d="M14 12V20L16.4 17.6L19 20.6"/>', 'Repère de l\'Ortho = l\'angle d\'une ligne cliquée', 'Repère', etat.attenteRepere || etat.mode === 'repere')}
@@ -101,7 +107,7 @@ export function creerBarreDessin(acces = {}) {
     },
     /** Point pris au clic (voir pointAccrocheDessin) : { est, nord, mode } ou null (point libre). */
     point({ position, tolerance, points, sources, dernier }) {
-      return pointAccrocheDessin({ position, tolerance, accroches: etat.accroches, points, sources, dernier, ortho: { actif: etat.mode !== 'aucun', angle: etat.angle } });
+      return pointAccrocheDessin({ position, tolerance, accroches: api.accroches(), points, sources, dernier, ortho: { actif: etat.mode !== 'aucun', angle: etat.angle } });
     },
     /** Carré orange de l'accroche (comme Plans de chantier) ; q = point écran { x, y }. */
     dessinerMarque(ctx, q) {

@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.484.0 — Mesure rapide et Réseaux à la souris : accroches et Ortho de Plans de chantier (n° 156, réponse A)
+
+- Topo Web et Topo Bureau (souris) : Mesure rapide a en haut les groupes « Accroche » (Point, Sommet, Milieu, Ligne, Croisement, Centre de cercle, Perpendiculaire en Expert ; plusieurs allumés à la fois) et « Ortho » (Ortho F8 : rien → N S E O → repère ; N S E O ; Repère = l'angle d'une ligne cliquée ; angle tapé). Centre pts, Manuel et GNSS restent des boutons à part (un seul choisi) ; toucher une accroche revient aux accroches multiples.
+- Réseaux › « Point par point » à la souris : la même barre (7 accroches + Ortho, F8) à la place de l'ancienne barre d'accroches.
+- Tablettes (Topo Android, Topo Tablette Windows) : rien ne change.
+- Brique commune `plan/barre-dessin.js` : accroche « Centre » (cercle) en option, liste des accroches au choix (`modes`) ; `pointAccrocheDessin` rend le nom du point accroché. Essais d'écran `mesure-rapide-souris.ecran.js` ; essais Réseaux adaptés (Point allumé au départ à la souris).
+- Suite (n° 156) : Calage de plans.
+
 ## 0.483.0 — Métré : poignées des mesures ; Plateformes : accroches et Ortho comme Plans de chantier (n° 153)
 
 - Métré : les mesures dessinées du poste choisi ont les poignées de Plans de chantier : carré blanc bordé d'orange à chaque sommet (le glisser = le bouger, avec les accroches de la bande), « + » au milieu de chaque côté assez long (le glisser = un sommet de plus). Lâcher = enregistré (message avec la nouvelle quantité) ; Échap pendant le glisser = le sommet revient. Curseur « déplacer » sur une poignée.

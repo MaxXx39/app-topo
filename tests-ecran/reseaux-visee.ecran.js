@@ -41,7 +41,7 @@ test('Réseaux : aperçu orange avant le clic (polyligne, calque, point)', async
   await expect(marque).toContainText('Calque « EU_200 »');
   // Point par point : le point accroché, puis le côté depuis le dernier point pris.
   await ecran.locator('[data-action="mode-reseau"][data-valeur="points"]').click();
-  await ecran.locator('[data-action="accroche-reseau"][data-valeur="point"]').click();
+  { const bp = ecran.locator('[data-action="accroche-reseau"][data-valeur="point"]'); if (await bp.count()) await bp.click(); else await expect(ecran.locator('.barre-dessin-mesure button[data-accroche="point"]')).toHaveClass(/actif/); } // 0.484.0 : à la souris, Point est allumé au départ
   await cliquer(page, ...ici('1'));
   await expect(ecran.locator('[data-champ="fe-point-reseau"]')).toHaveCount(1);
   await page.mouse.move(...ici('3'));

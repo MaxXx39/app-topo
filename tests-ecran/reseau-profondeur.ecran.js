@@ -22,7 +22,7 @@ async function preparer(page) {
   await page.locator('.tuile-appli[data-appli="reseaux"]').click();
   const ecran = page.locator('#reseaux-ecran');
   await ecran.locator('[data-action="mode-reseau"][data-valeur="points"]').click();
-  await ecran.locator('[data-action="accroche-reseau"][data-valeur="point"]').click();
+  { const bp = ecran.locator('[data-action="accroche-reseau"][data-valeur="point"]'); if (await bp.count()) await bp.click(); else await expect(ecran.locator('.barre-dessin-mesure button[data-accroche="point"]')).toHaveClass(/actif/); } // 0.484.0 : à la souris, Point est allumé au départ
   // Les points 1, 2, 3 : on touche juste sous leur numéro sur le plan.
   const pts = await page.evaluate(() => [...document.querySelectorAll('#plan svg text')].filter((t) => ['1', '2', '3'].includes(t.textContent.trim())).map((t) => { const r = t.getBoundingClientRect(); return [t.textContent.trim(), r.x, r.bottom]; }));
   for (const n of ['1', '2', '3']) { const [, x, y] = pts.find((q) => q[0] === n); await cliquer(page, x + 4, y + 10); }

@@ -91,7 +91,7 @@ export function chiffresReplies(mesure) {
   ];
 }
 
-export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = { candidat: false, zoom: 4 }, centre = null, accrochesOuvertes = false, fermee = true, afficherAngles = true, enregistrees = [], ouverteId = null, enCoursId = null, repliable = false, replie = false }) {
+export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = { candidat: false, zoom: 4 }, centre = null, accrochesOuvertes = false, fermee = true, afficherAngles = true, enregistrees = [], ouverteId = null, enCoursId = null, repliable = false, replie = false, barre = '' }) {
   const n = mesure.points.length;
   // 0.465.0 (n° 138) : l'accroche GNSS a sa couleur (bleu) et, sur Topo Tablette Windows, « point canne » sous son nom.
   const boutons = accroches.map(([cle, mot, nom, dessin]) => `<button type="button" class="bouton-accroche ${cle === 'gnss' ? 'accroche-gnss' : ''} ${accroche === cle ? 'actif' : ''}" data-action="accroche-mesure" data-valeur="${cle}" title="${nom}" aria-label="${nom}" aria-pressed="${accroche === cle}">
@@ -115,6 +115,7 @@ export function htmlMesureRapide({ mesure, accroche, accroches, pages, manuel = 
     </div>` : '';
   return `<div class="ecran-mesure-rapide ${repliable && replie ? 'replie' : ''}">
       ${languette}${colonne}
+      ${barre ? `<div class="barre-dessin-mesure" role="toolbar" aria-label="Accroches et Ortho (souris)">${barre}</div>` : ''}
       <div class="barre-accroche barre-accroche-mesure ${accrochesOuvertes ? 'ouverte' : ''}">
         <div class="accroches" role="group" aria-label="Accroche : ce que l'on prend">${boutons}
           <button type="button" class="bouton-deplier-accroches" data-action="basculer-accroches-mesure" title="${accrochesOuvertes ? 'Cacher' : 'Voir'} les noms" aria-label="${accrochesOuvertes ? 'Cacher' : 'Voir'} les noms des accroches" aria-expanded="${accrochesOuvertes}">

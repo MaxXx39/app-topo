@@ -33,4 +33,10 @@ describe('pointAccrocheDessin (accroches de la bande du bas + Ortho)', () => {
     const r45 = pointAccrocheDessin({ position: { est: 30, nord: 11 }, tolerance: 0.5, accroches: new Set(), dernier: { est: 20, nord: 10 }, ortho: { actif: true, angle: 45 } });
     expect(r45.est - 20).toBeCloseTo(r45.nord - 10, 6); // sur la diagonale à 45°
   });
+  it('centre d\'un cercle (0.484.0) et nom du point accroché', () => {
+    const r = pointAccrocheDessin({ position: { est: 51, nord: 50 }, tolerance: 0.5, accroches: new Set(['centre']), sources: { lignes: [], cercles: [{ est: 50, nord: 50, altitude: 400, rayon: 2 }] } });
+    expect(r).toMatchObject({ mode: 'centre', est: 50, nord: 50 });
+    const p = pointAccrocheDessin({ position: { est: 0.1, nord: 0 }, tolerance: 0.5, accroches: new Set(['point']), points: [{ nom: 'P1', est: 0, nord: 0, altitude: 1 }] });
+    expect(p).toMatchObject({ mode: 'point', nom: 'P1', altitude: 1 });
+  });
 });

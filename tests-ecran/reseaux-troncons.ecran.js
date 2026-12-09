@@ -13,7 +13,7 @@ test('Réseaux : ＋ Type, Ø par tronçon, coupe sur un point et à l\'endroit 
   await page.locator('.tuile-appli[data-appli="reseaux"]').click();
   const ecran = page.locator('#reseaux-ecran');
   await ecran.locator('[data-action="mode-reseau"][data-valeur="points"]').click();
-  await ecran.locator('[data-action="accroche-reseau"][data-valeur="point"]').click();
+  { const bp = ecran.locator('[data-action="accroche-reseau"][data-valeur="point"]'); if (await bp.count()) await bp.click(); else await expect(ecran.locator('.barre-dessin-mesure button[data-accroche="point"]')).toHaveClass(/actif/); } // 0.484.0 : à la souris, Point est allumé au départ
   // Les 3 points en ligne (plan recadré sur les points : 20 m = 330 px).
   for (const x of [574, 904, 1234]) await cliquer(page, x, 560);
   await expect(ecran.locator('[data-champ="fe-point-reseau"]')).toHaveCount(3);

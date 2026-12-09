@@ -21,7 +21,7 @@ test.describe('PC', () => {
     const erreurs = await preparer(page);
     const ecran = page.locator('#reseaux-ecran');
     await ecran.locator('[data-action="mode-reseau"][data-valeur="points"]').click();
-    await ecran.locator('[data-action="accroche-reseau"][data-valeur="point"]').click();
+    { const bp = ecran.locator('[data-action="accroche-reseau"][data-valeur="point"]'); if (await bp.count()) await bp.click(); else await expect(ecran.locator('.barre-dessin-mesure button[data-accroche="point"]')).toHaveClass(/actif/); } // 0.484.0 : à la souris, Point est allumé au départ
     for (const x of [574, 904]) await cliquer(page, x, 560);
     await ecran.locator('[data-champ="diametre-reseau"]').fill('200');
     await page.locator('button:visible', { hasText: 'Enregistrer le réseau' }).first().click();
@@ -75,7 +75,7 @@ test.describe('téléphone', () => {
     if (process.env.IMAGES) await page.screenshot({ path: 'tests-ecran/tmp/reseaux-telephone.png', fullPage: true });
     // Un réseau de 3 points (accroche Point), puis « Voir » : coupe et tableau des tronçons à la largeur du téléphone.
     await ecran.locator('[data-action="annuler-type-reseau"]').click();
-    await ecran.locator('[data-action="accroche-reseau"][data-valeur="point"]').click();
+    { const bp = ecran.locator('[data-action="accroche-reseau"][data-valeur="point"]'); if (await bp.count()) await bp.click(); else await expect(ecran.locator('.barre-dessin-mesure button[data-accroche="point"]')).toHaveClass(/actif/); } // 0.484.0 : à la souris, Point est allumé au départ
     const pts = await page.evaluate(() => [...document.querySelectorAll('#plan svg text')].filter((t) => ['1', '2', '3'].includes(t.textContent.trim())).map((t) => { const r = t.getBoundingClientRect(); return [t.textContent.trim(), r.x, r.bottom]; }));
     for (const n of ['1', '2', '3']) { const [, x, y] = pts.find((q) => q[0] === n); await cliquer(page, x + 4, y + 10); }
     await expect(ecran.locator('[data-champ="fe-point-reseau"]')).toHaveCount(3);

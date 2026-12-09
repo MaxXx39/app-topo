@@ -154,6 +154,8 @@ import { correctionsTropAnciennes } from './topo/age-corrections.js';
 import { centreDePoints, MAX_POINTS_CENTRE } from './topo/centre-points.js';
 import { ICONES_LIGNE } from './outils/icones.js';
 import { brancherCameraWindows } from './outils/camera-windows.js';
+import { creerBarreDessin } from './plan/barre-dessin.js';
+import { segmentLePlusProche } from './topo/plan-chantier.js';
 import { correctionsDisponibles, lireReglagesCorrections, demarrerCorrections, arreterCorrections, estDansAppliAndroid, ecouterPositionTablette, estDansAppliWindows, estDansAppliBureau } from './android/pont.js';
 import { EDITION_TEST } from './outils/mise-a-jour.js';
 import { surveillerMiseAJourSite } from './outils/maj-site.js';
@@ -817,7 +819,19 @@ const ACCROCHES_MESURE_EN_PLUS = {
   perpendiculaire: ['Perp.', 'Perpendiculaire (Expert) : touche une ligne, le point est le pied de la perpendiculaire depuis le dernier point', '<path d="M3 19h18M8 19V6" /><path d="M8 14h5v5" /><circle class="repere" cx="8" cy="5" r="2" />'],
   gnss: ['GNSS', 'Lever au récepteur : « ＋ Point » en bas', '<path d="M8.5 3.2a5 5 0 0 1 7 0" /><ellipse class="repere" cx="12" cy="9" rx="6" ry="2.6" /><path d="M6 9v1.4a6 2.6 0 0 0 12 0V9M12 13v9" />'],
 };
-const accrochesMesure = () => [
+// 0.484.0 (n° 156, réponse A « souris seulement ») : à la souris (Topo Web, Topo Bureau), les accroches objet de la Mesure
+// rapide sont celles de Plans de chantier (plusieurs allumées à la fois + Ortho N S E O / Repère / angle, plan/barre-dessin.js) ;
+// Centre pts, Manuel et GNSS restent des boutons à part (un seul choisi). Tablettes (Android, Topo Tablette Windows) : rien ne change.
+const sourisPc = () => (!estDansAppliAndroid() || estDansAppliBureau()) && typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+const MODES_UNIQUES_MESURE = ['centrepts', 'manuel', 'gnss'];
+const objetsMesurePc = () => sourisPc() && !MODES_UNIQUES_MESURE.includes(mesureRapideEtat.accroche);
+const barreMesure = creerBarreDessin({
+  message: (t, d) => afficherMessage(t, d),
+  apres: () => afficherMesureRapide(),
+  modes: () => ['point', 'sommet', 'milieu', 'ligne', 'croisement', 'centre', ...(aAcces('expert') ? ['perpendiculaire'] : [])],
+});
+const accrochesMesure = () => (sourisPc() ? accrochesMesureTablette().filter(([cle]) => MODES_UNIQUES_MESURE.includes(cle)) : accrochesMesureTablette());
+const accrochesMesureTablette = () => [
   ...MODES_ACCROCHE.map((cle) => [cle, ...ACCROCHES[cle]]),
   ['centrepts', ...ACCROCHES.centrepts], // 0.214.0 : centre de 2 ou 3 points (la Mesure rapide est dès Intermédiaire)
   // 0.162.0 : « Perp. » (Expert) : le 2e point est le pied de la perpendiculaire menée du 1er point sur la ligne touchée.
@@ -887,8 +901,10 @@ function afficherMesureRapide() {
     mesureRapideEtat.pages[cle] = Math.min(mesureRapideEtat.pages[cle], nombreDePages(n) - 1);
   }
   if (mesureRapideEtat.accroche === 'libre') mesureRapideEtat.accroche = 'manuel';
+  if (mesureRapideEtat.accroche === 'objets' && !sourisPc()) mesureRapideEtat.accroche = 'sommet'; // 0.484.0 : tablette
   document.querySelector('#mesure-rapide').innerHTML = htmlMesureRapide({
     mesure, accroche: mesureRapideEtat.accroche, accroches: accrochesMesure(), pages: mesureRapideEtat.pages,
+    barre: sourisPc() ? barreMesure.html() : '', // 0.484.0 (n° 156)
     centre: mesureRapideEtat.accroche === 'centrepts' ? { points: centrePts.points.length, pret: centrePtsCalcule() != null } : null, manuel: { candidat: Boolean(mesureRapideEtat.candidat), zoom: terrain.zoomLoupe ?? 4 }, fermee: mesureRapideEtat.fermee, afficherAngles: mesureRapideEtat.angles, accrochesOuvertes: Boolean(mesureRapideEtat.accrochesOuvertes),
     enregistrees: projet.mesuresRapides ?? [], ouverteId: mesureRapideEtat.ouverteId ?? null, enCoursId: mesureRapideEtat.enCoursId ?? null,
     repliable: estDansAppliWindows(), replie: Boolean(mesureRapideEtat.replie), // 0.465.0 (n° 138)
@@ -911,6 +927,11 @@ function ajouterPointMesure(point) {
 /** Toucher du plan : le point accroché (point du projet, sommet, milieu…) ou, en « Libre », l'endroit touché. */
 function toucherPourMesureRapide(position, tolerance) {
   const accroche = mesureRapideEtat.accroche;
+  if (objetsMesurePc() && barreMesure.attendRepere()) { // 0.484.0 : « Repère » de l'Ortho : la ligne touchée donne l'angle
+    const lignes = avecToutesLesLignes('croisement', sourcesDesPlans(plansAccrochables(), position, tolerance)).lignes;
+    barreMesure.choisirRepere(segmentLePlusProche(lignes, [position.est, position.nord], tolerance));
+    return;
+  }
   if (accroche === 'gnss') {
     afficherMessage('Accroche GNSS : touche « ＋ Point » en bas', 3000);
     return;
@@ -941,6 +962,13 @@ function toucherPourMesureRapide(position, tolerance) {
 function pointAccrocheMesure(position, tolerance, avant = mesureRapideEtat.points.at(-1)) {
   const accroche = mesureRapideEtat.accroche;
   if (['gnss', 'centrepts', 'manuel', 'libre'].includes(accroche)) return { message: '' };
+  if (objetsMesurePc()) { // 0.484.0 (n° 156) : accroches de la bande (plusieurs à la fois) puis Ortho, comme Plans de chantier
+    const src = avecToutesLesLignes('croisement', sourcesDesPlans(plansAccrochables(), position, tolerance));
+    const a = barreMesure.point({ position, tolerance, points: pointsDuProjet(), sources: src, dernier: avant ?? null });
+    if (!a) return { message: barreMesure.accroches().size ? 'Rien à accrocher sous la souris (accroches allumées)' : 'Aucune accroche allumée : touchez Point, Sommet… en haut de la Mesure rapide' };
+    const texte = a.nom || { point: 'Point', sommet: 'Sommet', milieu: 'Milieu', ligne: 'Sur ligne', croisement: 'Croisement', centre: 'Centre', perpendiculaire: 'Perpendiculaire', ortho: 'Ortho' }[a.mode] || '';
+    return { point: { nom: a.nom ?? '', est: a.est, nord: a.nord, altitude: a.altitude ?? null }, texte };
+  }
   if (accroche === 'perpendiculaire') {
     if (!avant) return { message: 'Perpendiculaire : pose d\'abord un premier point (autre accroche)' };
     const pied = piedPerpendiculaire(avant, position, tolerance, avecToutesLesLignes('croisement', sourcesDesPlans(plansAccrochables(), position, tolerance)).lignes);
@@ -1929,7 +1957,21 @@ const appliLaser = creerAppliLaser({
 // Laser en Bluetooth (0.270.0) : l'APK envoie son état et ses mesures à l'écran Test laser.
 if (laserDisponible()) ecouterLaser((e) => appliLaser.recevoirEtatLaser(e), (m) => appliLaser.recevoirMesure(m));
 
+// 0.484.0 (n° 156, réponse A) : Réseaux › Point par point à la souris : accroches et Ortho de Plans de chantier.
+const barreReseau = creerBarreDessin({
+  message: (t, d) => afficherMessage(t, d),
+  apres: () => reseaux.afficher(),
+  modes: ['point', 'sommet', 'milieu', 'ligne', 'croisement', 'centre', 'perpendiculaire'],
+});
+const barreSourisReseau = {
+  html: () => barreReseau.html(), clic: (b) => barreReseau.clic(b), changer: (c) => barreReseau.changer(c), attendRepere: () => barreReseau.attendRepere(),
+  choisirRepere: (position, tolerance) => {
+    const lignes = avecToutesLesLignes('croisement', sourcesDesPlans(plansAccrochables(), position, tolerance)).lignes;
+    barreReseau.choisirRepere(segmentLePlusProche(lignes, [position.est, position.nord], tolerance));
+  },
+};
 const reseaux = creerReseaux({
+  barreSouris: () => (sourisPc() ? barreSourisReseau : null),
   conteneur: document.querySelector('#reseaux-ecran'),
   projet: () => projet,
   modifie: () => modifie(),
@@ -1949,7 +1991,12 @@ const reseaux = creerReseaux({
   ligneSousLeDoigt: ligneDuPlanSousLeDoigt,
   pointSousLeDoigt: pointDuPlanSousLeDoigt,
   // 0.266.0 : barre d'accroches du mode « Point par point » et mode « Par calque » (toutes les lignes du calque touché).
-  accrocherSous: (mode, position, tolerance) => {
+  accrocherSous: (mode, position, tolerance, dernier = null) => {
+    if (sourisPc()) { // 0.484.0 (n° 156) : à la souris, accroches de la bande (plusieurs) puis Ortho, comme Plans de chantier
+      const src = avecToutesLesLignes('croisement', sourcesDesPlans(plansAccrochables(), position, tolerance));
+      const a = barreReseau.point({ position, tolerance, points: pointsDuProjet(), sources: src, dernier });
+      return a ? { nom: a.nom ?? '', est: a.est, nord: a.nord, altitude: a.altitude ?? null } : null;
+    }
     const sources = mode === 'point' ? { points: pointsDuProjet(), lignes: [], cercles: [] } : sourcesDesPlans(plansAccrochables(), position, tolerance);
     return accrocher(mode, position, tolerance, avecToutesLesLignes(mode, sources));
   },
@@ -1967,6 +2014,17 @@ const reseaux = creerReseaux({
 });
 
 document.querySelector('#mesure-rapide').addEventListener('click', (evenement) => {
+  // 0.484.0 (n° 156) : boutons Accroche / Ortho de la barre de la souris
+  const bb = evenement.target.closest('.barre-dessin-mesure button');
+  if (bb) {
+    if (bb.dataset.accroche && !objetsMesurePc()) {
+      mesureRapideEtat.accroche = 'objets';
+      mesureRapideEtat.candidat = null;
+      centrePtsVider();
+      if (barreMesure.accroches().has(bb.dataset.accroche)) return afficherMesureRapide();
+    }
+    if (barreMesure.clic(bb)) return;
+  }
   const bouton = evenement.target.closest('button[data-action]');
   if (!bouton || bouton.disabled) return;
   const action = bouton.dataset.action;
@@ -2021,6 +2079,10 @@ document.querySelector('#mesure-rapide').addEventListener('click', (evenement) =
 // 0.416.0 (demande n° 77) : nom et couleur d'une mesure enregistrée.
 document.querySelector('#mesure-rapide').addEventListener('change', (evenement) => {
   const champ = evenement.target;
+  if (barreMesure.changer(champ)) { // 0.484.0 (n° 156) : angle tapé de l'Ortho
+    if (!objetsMesurePc()) mesureRapideEtat.accroche = 'objets';
+    return;
+  }
   const m = (projet.mesuresRapides ?? []).find((x) => x.id === champ.dataset.id);
   if (!m || refuserEnLectureSeule()) return;
   if (champ.dataset.champ === 'nom-mesure-enregistree') {
@@ -10827,6 +10889,17 @@ boutonRetablir?.addEventListener('click', retablirModification);
 // Raccourcis clavier (ordinateur) : Ctrl+Z annule, Ctrl+Y ou Ctrl+Maj+Z rétablit.
 // Dans une case de texte, on laisse le navigateur annuler la frappe.
 document.addEventListener('keydown', (evenement) => {
+  // 0.484.0 (n° 156) : F8 = Ortho de la Mesure rapide à la souris (rien → N S E O → repère), comme Plans de chantier.
+  if (evenement.key === 'F8' && mesureRapideActive() && objetsMesurePc() && !document.querySelector('dialog[open]')) {
+    evenement.preventDefault();
+    barreMesure.cycler();
+    return;
+  }
+  if (evenement.key === 'F8' && reseauxActif() && sourisPc() && !document.querySelector('dialog[open]')) {
+    evenement.preventDefault();
+    barreReseau.cycler();
+    return;
+  }
   if (!(evenement.ctrlKey || evenement.metaKey) || evenement.target.closest('input, textarea, select')) return;
   const touche = evenement.key.toLowerCase();
   if (touche === 'z' && !evenement.shiftKey) annulerModification();

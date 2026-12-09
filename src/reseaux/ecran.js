@@ -79,12 +79,12 @@ function barreAccroches(active) {
   }).join('')}</div>`;
 }
 
-function htmlCreer(b, surfaces, types, nouveauType, terrainEn = null) {
+function htmlCreer(b, surfaces, types, nouveauType, terrainEn = null, barre = '') {
   const mode = (cle, titre) => `<button type="button" data-action="mode-reseau" data-valeur="${cle}" class="${b.mode === cle ? 'actif' : ''}" aria-pressed="${b.mode === cle}">${titre}</button>`;
   // 0.423.0 (n° 13) : un réseau modifié se continue point par point (pas de changement de façon de choisir le tracé).
   const selection = `${b.modifieId ? '' : `<div class="choix-segment-reseau" role="group" aria-label="Façon de choisir le tracé">
       ${mode('dxf', 'Clic sur le DXF')}${mode('points', 'Point par point')}${mode('calque', 'Par calque')}</div>`}
-      ${b.mode === 'points' ? barreAccroches(b.accroche) : ''}`;
+      ${b.mode === 'points' ? (barre ? `<div class="barre-dessin-mesure" role="toolbar" aria-label="Accroches et Ortho (souris)">${barre}</div>` : barreAccroches(b.accroche)) : ''}`;
   const vide = b.mode === 'calque' ? b.troncons.length === 0 : b.sommets.length === 0;
   const invites = { dxf: 'Touche une polyligne sur le plan', points: 'Touche le premier point sur le plan', calque: 'Touche une ligne du calque sur le plan' };
   const invite = vide
@@ -235,6 +235,6 @@ export function htmlReseaux(e) {
   const onglet = (cle, titre) => `<button type="button" class="${e.vue === cle ? 'actif' : ''}" data-action="vue-reseaux" data-valeur="${cle}" aria-pressed="${e.vue === cle}">${titre}</button>`;
   return `<div class="ecran-reseaux">
     <div class="choix-segment-reseau" role="group" aria-label="Page">${onglet('creer', 'Créer')}${onglet('voir', 'Voir')}${onglet('implanter', 'Implanter')}</div>
-    ${e.vue === 'creer' ? htmlCreer(e.brouillon, e.surfaces, e.types, e.nouveauType, e.terrainEn) : e.vue === 'implanter' ? htmlImplanter(e) : htmlVoir(e)}
+    ${e.vue === 'creer' ? htmlCreer(e.brouillon, e.surfaces, e.types, e.nouveauType, e.terrainEn, e.barre) : e.vue === 'implanter' ? htmlImplanter(e) : htmlVoir(e)}
   </div>`;
 }
