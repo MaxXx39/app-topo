@@ -4,6 +4,7 @@
 // Les marques (P1, A1, V1…) sont dessinées par-dessus, sur un 2e canvas.
 import { epaisseurDxf } from '../reglages/reglages.js';
 import { dessinerPlansDxf, surImageChargee } from '../plan/dxf-canvas.js';
+import { dessinerFondSwisstopo } from '../plans-chantier/tuiles.js';
 import { groupePrincipal } from '../topo/cadrage-plan.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
 
@@ -24,8 +25,11 @@ const FACTEUR_MOLETTE = 1.2;
  *    lacher(poignee, position) } : glisser une poignée la déplace au lieu de déplacer le plan.
  * Renvoie { redessiner(), cadrer(), zoom(facteur), detruire() }.
  */
-export function creerVueCalage(conteneur, { plans, cadrage = plans, marques = () => [], survol = () => null, infobulle = null, clic = () => {}, rectangle = null, poignees = null }) {
+export function creerVueCalage(conteneur, { plans, cadrage = plans, marques = () => [], survol = () => null, infobulle = null, clic = () => {}, rectangle = null, poignees = null, fondSwisstopo = () => null }) {
   conteneur.classList.add('vue-calage-plan');
+  // 0.485.0 (n° 155) : fond swisstopo (photo, cadastre) sous les traits, seulement sur les vues en MN95.
+  const tuiles = document.createElement('canvas');
+  tuiles.className = 'tuiles-calage';
   const fond = document.createElement('canvas');
   const dessus = document.createElement('canvas');
   fond.className = 'fond-calage';
@@ -33,7 +37,7 @@ export function creerVueCalage(conteneur, { plans, cadrage = plans, marques = ()
   const bulle = document.createElement('div');
   bulle.className = 'infobulle-calage';
   bulle.hidden = true;
-  conteneur.append(fond, dessus, bulle);
+  conteneur.append(tuiles, fond, dessus, bulle);
   let vue = null;
   let accroche = null;
   let image = 0;
@@ -62,8 +66,23 @@ export function creerVueCalage(conteneur, { plans, cadrage = plans, marques = ()
     const { largeur, hauteur } = taille();
     vue = { ...vue, largeur, hauteur };
     const densite = window.devicePixelRatio || 1;
+    dessinerTuiles(densite);
     dessinerPlansDxf(fond, plans(), vue, densite, { epaisseur: epaisseurDxf() }); // 0.424.0 (n° 89)
     dessinerDessus();
+  }
+
+  let imageTuiles = 0;
+  function dessinerTuiles(densite) {
+    const f = fondSwisstopo();
+    tuiles.width = Math.round(vue.largeur * densite);
+    tuiles.height = Math.round(vue.hauteur * densite);
+    if (!f || (!f.ortho && !f.cadastre)) return;
+    const ctx = tuiles.getContext('2d');
+    ctx.setTransform(densite, 0, 0, densite, 0, 0);
+    dessinerFondSwisstopo(ctx, vue, f, densite, () => {
+      cancelAnimationFrame(imageTuiles);
+      imageTuiles = requestAnimationFrame(() => vue && conteneur.isConnected && dessinerTuiles(window.devicePixelRatio || 1));
+    });
   }
 
   // 0.319.9 : un plan PDF en image se charge après coup : on redessine quand il est prêt (sinon la vue restait blanche)

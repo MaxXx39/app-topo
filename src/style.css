@@ -16689,3 +16689,14 @@ body.theme-sombre .texte-choix-sous-doigt small { color: #9fb0bc; }
 .barre-dessin-mesure .outil-ruban span { font-size: 0.62rem; }
 .barre-dessin-mesure .champ-ortho-angle { display: inline-flex; align-items: center; gap: 2px; font-size: 0.8rem; }
 .barre-dessin-mesure .champ-ortho { width: 56px; height: 26px; padding: 2px 4px; }
+.ruban-calage [data-accroche-calage] svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 0.485.0 (n° 155) : Calage › Caler : fond swisstopo et calques */
+.ruban-calage .menu-calques-calage { position: relative; }
+.ruban-calage .menu-calques-calage > summary { list-style: none; cursor: pointer; }
+.ruban-calage .menu-calques-calage > summary::-webkit-details-marker { display: none; }
+.ruban-calage .menu-calques-calage[open] > summary { background: #e0e7ff; }
+.panneau-calques-calage { position: absolute; z-index: 20; top: 100%; left: 0; min-width: 220px; max-height: 50vh; overflow: auto; background: #fff; color: #111827; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 4px; }
+.panneau-calques-calage .titre-calques-calage { margin: 4px 0 0; font-weight: 700; font-size: 12px; }
+.panneau-calques-calage .case { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.panneau-calques-calage .bouton-secondaire { margin-top: 6px; }

@@ -28,6 +28,11 @@ import { recetteDeDepart, nettoyerPlan, compterParCalque, calqueSousLePoint, TYP
 import { plansDeReference, plansCales, indicesDuGroupe, etiquettes, planCale, planReference, planDesPoints, planEnMn95, REF_POINTS, resultatDejaCale, estDejaCale, referencesPourVerifier } from './plans.js';
 import { resumeControlePlan } from '../topo/controle-plan.js';
 import { creerVueCalage } from './vue-calage.js';
+import { estSourisPc } from '../outils/souris.js';
+import { PALEUR_ORTHO } from '../plans-chantier/tuiles.js';
+import { calqueSousLeDoigt } from '../topo/calque-sous-doigt.js';
+import { pointAccrocheDessin } from '../topo/accroche-dessin.js';
+import { ICONES_ACCROCHE } from '../plan/barre-dessin.js';
 import { poigneeDeZone, zoneAvecPoignee } from '../topo/zone-poignees.js';
 import { lirePdfPourCalage, estPdf } from './pdf-calage.js';
 
@@ -38,6 +43,8 @@ const COULEUR_SELECTION = '#e11d48'; // calques choisis au nettoyage
 const COULEUR_ENLEVE = '#dc2626'; // objets enlevés à la main, montrés pour être restaurés (0.298.0)
 const IDENTITE = { echelle: 1, rotationDeg: 0, tx: 0, ty: 0 }; // plan de référence : déjà en MN95
 const ACCROCHES = [['sommet', '□', 'Sommet'], ['centre', '○', 'Centre'], ['croisement', '×', 'Intersection'], ['ligne', '—', 'Sur ligne']];
+// 0.484.0 (n° 156) : à la souris, les accroches de Plans de chantier (mêmes icônes), plusieurs à la fois.
+const ACCROCHES_SOURIS = [['sommet', 'Sommet'], ['milieu', 'Milieu'], ['croisement', 'Croisem.'], ['centre', 'Centre'], ['ligne', 'Ligne']];
 const AFFICHAGES = [['deux', '▥', 'Côte à côte'], ['plan', '◧', 'Plan reçu'], ['ref', '◨', 'Référence'], ['cale', '⧉', 'Calé']];
 const VERDICTS = { juste: ['Juste', 'p-juste'], 'a-revoir': ['À revoir', 'p-revoir'], faux: ['Faux', 'p-faux'], 'sans-verification': ['Sans vérification', 'p-sans'] };
 
@@ -53,6 +60,21 @@ const enCouleur = (plan, couleur) => Object.assign(Object.create(plan), { couleu
  * Ouvre la page. projet : projet ouvert (projet.plansDxf) ; ajouterPlan(plan) : range le plan calé dans le projet
  * (identifiant, dossier, enregistrement, Drive) et renvoie le plan rangé ; quandRetour() ; message().
  */
+/** 0.485.0 (n° 155) : fond swisstopo de l'étape Caler, gardé sur l'appareil (topo-calage-fond). */
+function lireFondCalage() {
+  try {
+    const f = JSON.parse(localStorage.getItem('topo-calage-fond') ?? '{}');
+    return { ortho: Boolean(f.ortho), cadastre: Boolean(f.cadastre), paleur: PALEUR_ORTHO };
+  } catch {
+    return { ortho: false, cadastre: false, paleur: PALEUR_ORTHO };
+  }
+}
+function ecrireFondCalage(f) {
+  try {
+    localStorage.setItem('topo-calage-fond', JSON.stringify({ ortho: f.ortho, cadastre: f.cadastre }));
+  } catch { /* stockage refusé : le choix reste pour cette fois */ }
+}
+
 export function ouvrirCalage({ projet, simple = false, depart = null, controlerPlan = null, points = () => [], prendreGnss = null, ajouterPlan, modifier = () => false, dossiers = () => [], dossierDepart = () => '', quandRetour = null, message = () => {} }) {
   const page = document.createElement('dialog');
   page.className = 'page-calage';
@@ -61,12 +83,13 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
   page.showModal();
 
   let etape = 'liste';
+  const sourisPc = estSourisPc(); // 0.484.0 (n° 156)
   const etat = {
     lu: null, fichier: '', nom: '', referenceId: '', lecture: '', indice: '',
     // Nouvel indice (0.280.0) : { planId, ancien (plan calé), controle } ; null pour un nouveau plan.
     nouvelIndice: null,
     elements: [], enCours: null,
-    type: 'point', axePlan: 'trait', axeRef: 'trait', role: 'calage', accroche: 'sommet', affichage: 'deux',
+    type: 'point', axePlan: 'trait', axeRef: 'trait', role: 'calage', accroche: 'sommet', accroches: new Set(['sommet']), affichage: 'deux',
     resultat: null, erreur: '', enregistre: null,
     // Nettoyage : recette en cours, retours en arrière (↶), calque choisi, filtre, zone en cours de dessin.
     // 0.283.0 : calques choisis (clic sur le plan ou dans la liste), puis « Écarter la sélection » ; référence cachée au nettoyage.
@@ -83,6 +106,9 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     dejaCale: false,
     // 0.385.0 : points pris avec la canne GNSS pendant le calage (référence « Points du projet ») : { nom, est, nord, altitude }.
     pointsGnss: [],
+    // 0.485.0 (n° 155) : affichage de l'étape Caler : fond swisstopo (vues en MN95), calques masqués (noms) du plan reçu / de la
+    // référence, « Geler » = toucher un trait masque son calque. Seulement l'affichage : le plan enregistré ne change pas.
+    fond: lireFondCalage(), masques: { plan: new Set(), ref: new Set() }, geler: false,
   };
   let vues = [];
   let reserve = null; // état gardé pendant l'ajout d'une référence
@@ -110,12 +136,28 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     return grise.plan;
   };
 
+  // 0.485.0 (n° 155) : plan montré sans ses calques masqués (copie légère, gardée tant que rien ne change).
+  const memoMasques = new WeakMap();
+  function sansMasques(plan, cote) {
+    const masques = etat.masques[cote];
+    if (!plan || !masques.size || !plan.calques) return plan;
+    const cle = [...masques].sort().join('|');
+    const deja = memoMasques.get(plan);
+    if (deja?.cle === cle) return deja.plan;
+    const copie = Object.assign(Object.create(Object.getPrototypeOf(plan)), plan, { calques: plan.calques.map((c) => (masques.has(c.nom) ? { ...c, visible: false } : c)) });
+    memoMasques.set(plan, { cle, plan: copie });
+    return copie;
+  }
+  // La référence est en MN95 (plan ou points du projet) : le fond swisstopo peut aller dessous.
+  const refEnMn95 = () => Boolean(reference()) && (referencePoints() || planEnMn95(reference()));
+  const fondDesVues = () => (refEnMn95() ? etat.fond : null);
+
   function remettreAZero() {
     Object.assign(etat, {
       lu: null, fichier: '', nom: '', lecture: '', indice: '', nouvelIndice: null, elements: [], enCours: null, resultat: null,
       erreur: '', enregistre: null, recette: null, avant: [], dessinZone: null, selection: [], type: 'point', role: 'calage',
       auto: null, calculAuto: false, voirChangements: false, occupe: '', verif: null, modeReference: false, comparaison: null, baseId: '', refVisible: false,
-      enleverMain: false, voirEnleves: false, choisirCalques: false, curseurZone: null, lecturePdf: null, dejaCale: false, renet: null, pointsGnss: [],
+      enleverMain: false, voirEnleves: false, choisirCalques: false, curseurZone: null, lecturePdf: null, dejaCale: false, renet: null, pointsGnss: [], masques: { plan: new Set(), ref: new Set() }, geler: false,
     });
   }
 
@@ -355,8 +397,9 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
         <div class="groupe-ruban" data-zone="mode-axe" ${etat.type === 'axe' ? '' : 'hidden'}><span class="titre-groupe">Axe plan reçu</span><div class="boutons-groupe">${outil('axePlan', 'trait', '╱', 'Trait')}${outil('axePlan', 'points', '⁚', '2 pts')}</div></div>
         <div class="groupe-ruban" data-zone="mode-axe-ref" ${etat.type === 'axe' && !referencePoints() ? '' : 'hidden'}><span class="titre-groupe">Axe référence</span><div class="boutons-groupe">${outil('axeRef', 'trait', '╱', 'Trait')}${outil('axeRef', 'points', '⁚', '2 pts')}</div></div>
         ${groupe('Rôle', outil('role', 'calage', `<i class="rond-role" style="background:${COULEUR_CALAGE}"></i>`, 'Calage') + outil('role', 'verification', `<i class="rond-role" style="background:${COULEUR_VERIF}"></i>`, 'Vérification'))}
-        ${groupe('Accroche', ACCROCHES.map(([v, i, t]) => outil('accroche', v, i, t)).join(''))}
+        ${sourisPc ? groupe('Accroche', ACCROCHES_SOURIS.map(([v, t]) => `<button type="button" class="outil-ruban ${etat.accroches.has(v) ? 'actif' : ''}" data-accroche-calage="${v}" title="Accroche : ${t}" aria-pressed="${etat.accroches.has(v)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONES_ACCROCHE[v]}</svg><span>${t}</span></button>`).join('')) : groupe('Accroche', ACCROCHES.map(([v, i, t]) => outil('accroche', v, i, t)).join(''))}
         ${groupe('Affichage', AFFICHAGES.map(([v, i, t]) => outil('affichage', v, i, t)).join(''))}
+        ${groupe('Fond et calques', `<button type="button" class="outil-ruban ${etat.fond.ortho ? 'actif' : ''}" data-fond-calage="ortho" aria-pressed="${Boolean(etat.fond.ortho)}" ${refEnMn95() ? '' : 'aria-disabled="true"'}>▦<span>Photo</span></button><button type="button" class="outil-ruban ${etat.fond.cadastre ? 'actif' : ''}" data-fond-calage="cadastre" aria-pressed="${Boolean(etat.fond.cadastre)}" ${refEnMn95() ? '' : 'aria-disabled="true"'}>▱<span>Cadastre</span></button><details class="menu-calques-calage"><summary class="outil-ruban">☰<span>Calques<b data-zone="compte-masques">${etat.masques.plan.size + etat.masques.ref.size ? ` (${etat.masques.plan.size + etat.masques.ref.size})` : ''}</b></span></summary><div class="panneau-calques-calage" data-zone="calques-calage">${htmlCalquesCalage()}</div></details><button type="button" class="outil-ruban ${etat.geler ? 'actif' : ''}" data-action="geler-calage" aria-pressed="${etat.geler}">❄<span>Geler</span></button>`)}
         ${groupe('Zoom', '<button type="button" class="outil-ruban" data-zoom="1.5">＋</button><button type="button" class="outil-ruban" data-zoom="0.667">−</button><button type="button" class="outil-ruban" data-zoom="tout">⤢<span>Tout</span></button>')}
         ${prendreGnss && referencePoints() ? groupe('Canne GNSS', '<button type="button" class="outil-ruban bouton-gnss-calage" data-action="prendre-gnss">📡<span>Prendre au GNSS</span></button>') : ''}
         ${simple ? '' : groupe('Automatique', '<button type="button" class="outil-ruban" data-action="caler-auto">⚡<span>Caler auto</span></button>')}
@@ -899,7 +942,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
 
   /** Accroche sous la souris dans un plan : { est, nord } (point) ou { segment } (axe), ou null. */
   function accrocheDans(plans, position, tolerance, cote = 'plan') {
-    const sources = sourcesDesPlans(plans, position, tolerance);
+    const sources = sourcesDesPlans(plans.map((p) => sansMasques(p, cote)), position, tolerance); // calques masqués : rien à accrocher
     // Référence « Points du projet » : on accroche seulement les points levés (aussi pour un axe : voir clicRef).
     if (cote === 'ref' && referencePoints()) return accrocher('sommet', position, tolerance, sources);
     // 0.320.0 : le plan reçu et la référence ont chacun leur façon de prendre l'axe (un trait ou 2 points)
@@ -910,17 +953,68 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       const b = t.sommets[t.segment + 1];
       return { segment: [a.est, a.nord, b.est, b.nord] };
     }
+    // 0.484.0 (n° 156) : à la souris, plusieurs accroches allumées à la fois (comme Plans de chantier ; pas d'Ortho ici :
+    // on clique des points homologues sur deux plans différents).
+    if (sourisPc) return pointAccrocheDessin({ position, tolerance, accroches: etat.accroches, sources });
     return accrocher(etat.accroche, position, tolerance, sources);
+  }
+  /** Nom des accroches pour les messages « Rien à accrocher ici (…) ». */
+  function nomAccroches() {
+    if (!sourisPc) return ACCROCHES.find(([v]) => v === etat.accroche)[2];
+    const noms = ACCROCHES_SOURIS.filter(([v]) => etat.accroches.has(v)).map(([, t]) => t);
+    return noms.length ? noms.join(', ') : 'aucune accroche allumée';
+  }
+
+  /** 0.485.0 (n° 155) : « Geler » : le trait touché masque son calque (affichage et accroches de l'étape Caler). */
+  function gelerSous(plan, cote, position, tolerance) {
+    if (!plan || (cote === 'ref' && referencePoints())) return;
+    const t = calqueSousLeDoigt([sansMasques(plan, cote)], position, tolerance);
+    if (!t?.calqueNom) {
+      message('Rien à geler ici : touchez un trait du plan.', 2500);
+      return;
+    }
+    etat.masques[cote].add(t.calqueNom);
+    message(`Calque « ${t.calqueNom} » masqué · Calques › ↺ Tout réafficher pour le remettre`, 3500);
+    majAffichageCalage();
+  }
+
+  /** Liste des calques (cases Masquer) du plan reçu et de la référence. */
+  function htmlCalquesCalage() {
+    const liste = (titre, plan, cote) => {
+      const noms = [...new Set((plan?.calques ?? []).map((c) => c.nom))].sort((a, b) => a.localeCompare(b));
+      if (!noms.length) return '';
+      return `<p class="titre-calques-calage">${titre}</p>${noms.map((n) => `<label class="case"><input type="checkbox" data-calque-calage="${cote}" value="${echapper(n)}" ${etat.masques[cote].has(n) ? '' : 'checked'}> ${echapper(n)}</label>`).join('')}`;
+    };
+    const html = liste('Plan reçu', etat.lu, 'plan') + (referencePoints() ? '' : liste('Référence', reference(), 'ref'));
+    return html ? `${html}<button type="button" class="bouton-secondaire" data-action="calques-tous">↺ Tout réafficher</button>` : '<p>Aucun calque</p>';
+  }
+
+  /** Après un changement d'affichage (fond, calques) : boutons et vues à jour. */
+  function majAffichageCalage() {
+    page.querySelectorAll('[data-fond-calage]').forEach((b) => {
+      const actif = Boolean(etat.fond[b.dataset.fondCalage]);
+      b.classList.toggle('actif', actif);
+      b.setAttribute('aria-pressed', String(actif));
+    });
+    const g = page.querySelector('[data-action="geler-calage"]');
+    if (g) { g.classList.toggle('actif', etat.geler); g.setAttribute('aria-pressed', String(etat.geler)); }
+    const zone = page.querySelector('[data-zone="calques-calage"]');
+    if (zone) zone.innerHTML = htmlCalquesCalage();
+    const n = etat.masques.plan.size + etat.masques.ref.size;
+    const compte = page.querySelector('[data-zone="compte-masques"]');
+    if (compte) compte.textContent = n ? ` (${n})` : '';
+    vues.forEach((v) => v.redessiner());
   }
 
   const versCoordonnees = (a) => (a.segment ? [...a.segment] : [a.est, a.nord]);
 
   function clicPlan(position, tolerance) {
+    if (etat.geler) return gelerSous(etat.lu, 'plan', position, tolerance);
     let a = accrocheDans([etat.lu], position, tolerance);
     // 0.298.0 : plan en image (PDF scanné) : rien à accrocher, le point cliqué est pris tel quel.
     if (!a && etat.lu.contenu?.image && etat.type === 'point') a = { est: position.est, nord: position.nord };
     if (!a) {
-      message(etat.type === 'axe' ? 'Pas de trait ici : cliquez sur une ligne.' : `Rien à accrocher ici (${ACCROCHES.find(([v]) => v === etat.accroche)[2]}).`, 2500);
+      message(etat.type === 'axe' ? 'Pas de trait ici : cliquez sur une ligne.' : `Rien à accrocher ici (${nomAccroches()}).`, 2500);
       return;
     }
     if (etat.type === 'axe' && etat.axePlan === 'points') {
@@ -944,6 +1038,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
   }
 
   function clicRef(position, tolerance) {
+    if (etat.geler) return gelerSous(referenceAffichee(), 'ref', position, tolerance);
     if (!etat.enCours) {
       message('Cliquez d\'abord l\'élément sur le plan reçu.', 2500);
       return;
@@ -971,7 +1066,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     if (etat.enCours.type === 'axe' && etat.axeRef === 'points') {
       // Axe par 2 points accrochés sur la référence.
       if (!a) {
-        message(`Rien à accrocher ici (${ACCROCHES.find(([v]) => v === etat.accroche)[2]}).`, 2500);
+        message(`Rien à accrocher ici (${nomAccroches()}).`, 2500);
         return;
       }
       const vus = etat.enCours.refPts ?? [];
@@ -993,7 +1088,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       return;
     }
     if (!a) {
-      message(etat.enCours.type === 'axe' ? 'Pas de trait ici : cliquez sur la même ligne.' : `Rien à accrocher ici (${ACCROCHES.find(([v]) => v === etat.accroche)[2]}).`, 2500);
+      message(etat.enCours.type === 'axe' ? 'Pas de trait ici : cliquez sur la même ligne.' : `Rien à accrocher ici (${nomAccroches()}).`, 2500);
       return;
     }
     if (Boolean(a.segment) !== (etat.enCours.type === 'axe')) return;
@@ -1093,19 +1188,21 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     const toile = (cle) => page.querySelector(`[data-toile="${cle}"]`);
     vues = [
       creerVueCalage(toile('plan'), {
-        plans: () => [etat.lu],
+        plans: () => [sansMasques(etat.lu, 'plan')],
         marques: () => marquesDe('plan'),
-        survol: (p, t) => accrocheDans([etat.lu], p, t),
+        survol: (p, t) => (etat.geler ? null : accrocheDans([etat.lu], p, t)),
         clic: clicPlan,
       }),
       creerVueCalage(toile('ref'), {
-        plans: () => [referenceAffichee()],
+        plans: () => [sansMasques(referenceAffichee(), 'ref')],
         marques: () => marquesDe('ref'),
-        survol: (p, t) => (etat.enCours ? accrocheDans([referenceAffichee()], p, t, 'ref') : null),
+        survol: (p, t) => (etat.enCours && !etat.geler ? accrocheDans([referenceAffichee()], p, t, 'ref') : null),
         clic: clicRef,
+        fondSwisstopo: fondDesVues,
       }),
       creerVueCalage(toile('cale'), {
-        plans: () => [refGrise(), ...(planCaleProvisoire() ? [planCaleProvisoire()] : [])],
+        plans: () => [sansMasques(refGrise(), 'ref'), ...(planCaleProvisoire() ? [sansMasques(planCaleProvisoire(), 'plan')] : [])],
+        fondSwisstopo: fondDesVues,
         cadrage: () => [refGrise()], // cadré sur la référence (le plan reçu a souvent des objets égarés loin)
         marques: () => marquesDe('ref').filter((m) => !m.attente),
         // Ici les deux plans sont superposés : on ne sait pas lequel cliquer. Un clic passe en « Côte à côte » en rôle Vérification.
@@ -1133,7 +1230,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
   function majCaler() {
     if (etape !== 'caler') return;
     page.querySelectorAll('.outil-ruban[data-outil]').forEach((b) => b.classList.toggle('actif', etat[b.dataset.outil] === b.dataset.valeur));
-    page.querySelectorAll('[data-outil="accroche"]').forEach((b) => { b.disabled = etat.type === 'axe' && etat.axePlan !== 'points' && (etat.axeRef !== 'points' || referencePoints()); });
+    page.querySelectorAll('[data-outil="accroche"], [data-accroche-calage]').forEach((b) => { b.disabled = etat.type === 'axe' && etat.axePlan !== 'points' && (etat.axeRef !== 'points' || referencePoints()); });
     const modeAxe = page.querySelector('[data-zone="mode-axe"]');
     if (modeAxe) modeAxe.hidden = etat.type !== 'axe';
     const modeAxeRef = page.querySelector('[data-zone="mode-axe-ref"]');
@@ -1762,6 +1859,36 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     const cible = ev.target.closest('button');
     if (!cible) return;
     const { action, aller, outil, valeur, zoom, retirer, hachures } = cible.dataset;
+    if (cible.dataset.accrocheCalage) { // 0.484.0 (n° 156) : à la souris, plusieurs accroches à la fois
+      const c = cible.dataset.accrocheCalage;
+      if (etat.accroches.has(c)) etat.accroches.delete(c); else etat.accroches.add(c);
+      cible.classList.toggle('actif', etat.accroches.has(c));
+      cible.setAttribute('aria-pressed', String(etat.accroches.has(c)));
+      return;
+    }
+    if (cible.dataset.fondCalage) { // 0.485.0 (n° 155) : photo / cadastre sous les vues en MN95
+      if (!refEnMn95()) {
+        message('Le fond swisstopo va seulement sous une référence en MN95.', 3000);
+        return;
+      }
+      const c = cible.dataset.fondCalage;
+      etat.fond[c] = !etat.fond[c];
+      ecrireFondCalage(etat.fond);
+      majAffichageCalage();
+      return;
+    }
+    if (action === 'geler-calage') {
+      etat.geler = !etat.geler;
+      if (etat.geler) message('Geler : touchez un trait du plan reçu ou de la référence pour masquer son calque.', 4000);
+      majAffichageCalage();
+      return;
+    }
+    if (action === 'calques-tous') {
+      etat.masques.plan.clear();
+      etat.masques.ref.clear();
+      majAffichageCalage();
+      return;
+    }
     if (action === 'retour') fermer();
     else if (action === 'vers-nettoyer') allerNettoyer();
     else if (action === 'choisir-dwg') choisirDwg();
@@ -1964,8 +2091,13 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
       etat.comparaison[t.dataset.champ === 'cmp-avant' ? 'avantId' : 'apresId'] = t.value;
       majComparer();
     }
-    else if (t.dataset.champ === 'reference') {
+    else if (t.dataset.calqueCalage) { // 0.485.0 (n° 155) : case d'un calque (décochée = masqué)
+      const m = etat.masques[t.dataset.calqueCalage];
+      if (t.checked) m.delete(t.value); else m.add(t.value);
+      majAffichageCalage();
+    } else if (t.dataset.champ === 'reference') {
       etat.referenceId = t.value;
+      etat.masques.ref.clear();
       etat.elements = [];
       etat.enCours = null;
       etat.resultat = null;

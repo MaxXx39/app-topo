@@ -155,6 +155,7 @@ import { centreDePoints, MAX_POINTS_CENTRE } from './topo/centre-points.js';
 import { ICONES_LIGNE } from './outils/icones.js';
 import { brancherCameraWindows } from './outils/camera-windows.js';
 import { creerBarreDessin } from './plan/barre-dessin.js';
+import { estSourisPc } from './outils/souris.js';
 import { segmentLePlusProche } from './topo/plan-chantier.js';
 import { correctionsDisponibles, lireReglagesCorrections, demarrerCorrections, arreterCorrections, estDansAppliAndroid, ecouterPositionTablette, estDansAppliWindows, estDansAppliBureau } from './android/pont.js';
 import { EDITION_TEST } from './outils/mise-a-jour.js';
@@ -822,7 +823,7 @@ const ACCROCHES_MESURE_EN_PLUS = {
 // 0.484.0 (n° 156, réponse A « souris seulement ») : à la souris (Topo Web, Topo Bureau), les accroches objet de la Mesure
 // rapide sont celles de Plans de chantier (plusieurs allumées à la fois + Ortho N S E O / Repère / angle, plan/barre-dessin.js) ;
 // Centre pts, Manuel et GNSS restent des boutons à part (un seul choisi). Tablettes (Android, Topo Tablette Windows) : rien ne change.
-const sourisPc = () => (!estDansAppliAndroid() || estDansAppliBureau()) && typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+const sourisPc = () => estSourisPc();
 const MODES_UNIQUES_MESURE = ['centrepts', 'manuel', 'gnss'];
 const objetsMesurePc = () => sourisPc() && !MODES_UNIQUES_MESURE.includes(mesureRapideEtat.accroche);
 const barreMesure = creerBarreDessin({

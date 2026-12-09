@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.485.0 — Calage de plans : accroches à la souris (n° 156) ; fond swisstopo et calques à l'étape Caler (n° 155)
+
+- Topo Web et Topo Bureau (souris), étape « Caler » : le groupe « Accroche » devient des boutons à allumer à plusieurs (Sommet, Milieu, Croisement, Centre, Ligne), comme Plans de chantier, Métré, Mesure rapide ; le point le plus proche gagne (`pointAccrocheDessin`). Pas d'Ortho ici (on clique des points homologues sur deux plans). Tablettes : rien ne change.
+- Étape « Caler », groupe « Fond et calques » (tous les modes du Calage) : Photo et Cadastre swisstopo sous la vue Référence et la vue « Calé » quand la référence est en MN95 (réglage de l'appareil `topo-calage-fond`) ; « Calques » = cases du plan reçu et de la référence (décoché = masqué, plus d'accroche dessus) ; « Geler » = toucher un trait masque son calque ; « ↺ Tout réafficher ». Seulement l'affichage : le plan enregistré ne change pas.
+- `outils/souris.js` (`estSourisPc`) commun à main.js et au Calage. Essai d'écran `calage-accroches-souris.ecran.js`.
+
 ## 0.484.0 — Mesure rapide et Réseaux à la souris : accroches et Ortho de Plans de chantier (n° 156, réponse A)
 
 - Topo Web et Topo Bureau (souris) : Mesure rapide a en haut les groupes « Accroche » (Point, Sommet, Milieu, Ligne, Croisement, Centre de cercle, Perpendiculaire en Expert ; plusieurs allumés à la fois) et « Ortho » (Ortho F8 : rien → N S E O → repère ; N S E O ; Repère = l'angle d'une ligne cliquée ; angle tapé). Centre pts, Manuel et GNSS restent des boutons à part (un seul choisi) ; toucher une accroche revient aux accroches multiples.
