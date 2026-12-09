@@ -112,8 +112,8 @@ import { lireDossiers, ecrireDossiers, dossiersTries, dossierDuProjet, ajouterDo
 import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './photos/annotation.js';
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
-import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier } from './leve/libelles-chantier.js';
-import { couleurDuType, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
+import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous } from './leve/libelles-chantier.js';
+import { couleurDuType, creerTypeChantier, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
 import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
@@ -3827,6 +3827,31 @@ new ResizeObserver(() => {
 window.addEventListener('resize', () => requestAnimationFrame(ajusterPlanAuContenu));
 
 // Lever existe aussi sur le site depuis 0.96.0 (sans récepteur : modifier les levés).
+/** Réglage du cadre du Levé chantier (libellé, nature, Ø…) ; changer de libellé remet les attributs propres au type. */
+function reglerChantier(champ, valeur, redessiner = true) {
+  if (!(champ in terrain.chantier)) return;
+  terrain.chantier[champ] = String(valeur ?? '');
+  // Changer de libellé : les natures et les champs changent, on repart avec la forme ronde.
+  if (champ === 'libelle') {
+    terrain.chantier.forme = 'ronde';
+    terrain.chantier.mode = '';
+    terrain.chantier.diametre = '';
+    terrain.chantier.gaine = '';
+    terrain.chantier.profondeur = '';
+    const libelle = libelleChantier(valeur);
+    const natures = lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'];
+    if (!libelle.libre && !libelle.sansNature && !natures.includes(terrain.chantier.nature)) terrain.chantier.nature = natures[0];
+    // 0.488.0 (n° 158, idée A) : le type choisit Point ou Ligne (sa case « Ligne » de la bibliothèque) ; un toucher sur la case change.
+    const stockChantier = stockEnCours();
+    if (stockChantier?.nature === 'chantier' && ['isole', 'ligne'].includes(leveDirect.role)) {
+      const voulu = libelle.ligne ? 'ligne' : 'isole';
+      if (voulu !== leveDirect.role && rolesDuMode(stockChantier).includes(voulu)) fixerRoleLeve(voulu);
+    }
+  }
+  retenirReglagesTerrain();
+  if (redessiner) recalculer();
+}
+
 const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       ouvrirRecepteur: () => boutonRecepteur?.ouvrir(),
       nouvelleSurface: (nature) => ajouterSurfaceLevee(nature),
@@ -4060,29 +4085,26 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         modifie();
       },
       // Levé chantier : un champ du cadre de saisie (libellé, nature, mode, forme, Ø, profondeur, matériau, remarque).
-      reglerChantier: (champ, valeur, redessiner = true) => {
-        if (!(champ in terrain.chantier)) return;
-        terrain.chantier[champ] = String(valeur ?? '');
-        // Changer de libellé : les natures et les champs changent, on repart avec la forme ronde.
-        if (champ === 'libelle') {
-          terrain.chantier.forme = 'ronde';
-          terrain.chantier.mode = '';
-          terrain.chantier.diametre = '';
-          terrain.chantier.gaine = '';
-          terrain.chantier.profondeur = '';
-          const libelle = libelleChantier(valeur);
-          const natures = lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'];
-          if (!libelle.libre && !libelle.sansNature && !natures.includes(terrain.chantier.nature)) terrain.chantier.nature = natures[0];
-          // 0.488.0 (n° 158, idée A) : le type choisit Point ou Ligne (sa case « Ligne » de la bibliothèque) ; un toucher sur la case change.
-          const stockChantier = stockEnCours();
-          if (stockChantier?.nature === 'chantier' && ['isole', 'ligne'].includes(leveDirect.role)) {
-            const voulu = libelle.ligne ? 'ligne' : 'isole';
-            if (voulu !== leveDirect.role && rolesDuMode(stockChantier).includes(voulu)) fixerRoleLeve(voulu);
-          }
+      // 0.493.0 (n° 161) : « + » d'une catégorie de la fenêtre du type (Expert) : nouveau type pour ce projet, ou pour tout le
+      // monde (bibliothèque commune). Le type ajouté devient le type en cours. Renvoie { erreur } si refusé.
+      ajouterTypeChantier: (saisie, pourTous) => {
+        if (!aAcces('expert')) return { erreur: 'réservé au mode Expert' };
+        if (!pourTous && lectureSeule()) return { erreur: 'projet en lecture seule' };
+        const r = creerTypeChantier(saisie, lireLibellesChantier().map((l) => l.abreviation));
+        if (r.erreur) return r;
+        if (pourTous) {
+          ajouterTypePourTous(r.type);
+          afficherMessage(`Type ${r.type.abreviation} · ${r.type.nom} ajouté pour tout le monde`, 4000);
+        } else {
+          projet.typesChantier = [...(projet.typesChantier ?? []), r.type];
+          afficherMessage(`Type ${r.type.abreviation} · ${r.type.nom} ajouté à ce projet`, 4000);
+          modifie();
         }
-        retenirReglagesTerrain();
-        if (redessiner) recalculer();
+        definirTypesProjet(projet.typesChantier);
+        reglerChantier('libelle', r.type.abreviation);
+        return {};
       },
+      reglerChantier: (champ, valeur, redessiner = true) => reglerChantier(champ, valeur, redessiner),
       choisirLibelle: (abreviation) => {
         if (leveDirect.role === 'aire') terrain.libelleAire = abreviation;
         else if (['ligne', 'longueur'].includes(leveDirect.role)) terrain.libelleLigne = abreviation;
@@ -10258,6 +10280,7 @@ window.addEventListener('resize', () => setTimeout(rattraperEcrans, 0));
 /** Recalcule tout (surfaces, volumes) et met à jour les écrans et le plan. */
 function recalculer({ recadrer = false } = {}) {
   definirLibellesProjet(projet.libelles); // libellés de ce projet seulement (0.105.6)
+  definirTypesProjet(projet.typesChantier); // 0.493.0 (n° 161) : types du Levé chantier de ce projet
   const leve = leveActif(projet);
   // Toujours la même liste vide : une nouvelle liste à chaque fois recadrerait le plan (voir plus bas).
   const points = leve?.points ?? AUCUN_POINT;

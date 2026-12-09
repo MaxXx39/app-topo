@@ -17015,3 +17015,52 @@ body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'
 .ligne-levee-ouverture .nom-levee-ouverture { font-weight: 700; font-size: 1rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ligne-levee-ouverture .detail-levee-ouverture { font-size: 0.85rem; opacity: 0.75; }
 .ouverture-leve .bouton-nature.nature-stock { background: #9a3412; border-color: #9a3412; color: #ffffff; }
+
+/* 0.493.0 (n° 163) : les flèches qui plient / déplient (languettes au bord, bouton du panneau de droite, flèche de la liste
+   des points) prennent la couleur de l'appli ouverte (--couleur-appli, posée par la bande du bas ou le cadre des applis
+   plein écran) ; sur le menu : le jaune du cadre du projet. */
+@media (min-width: 900px) {
+  body.appli-windows:not(.page-applis-ouverte):not(.reglages-en-page) .colonne-gauche .panneau.actif .languette-bandeau {
+    background: var(--couleur-appli, #0f766e);
+    color: var(--texte-appli, #ffffff);
+  }
+  body.appli-windows.page-applis-ouverte:not(.menu-range) .languette-menu { background: #eab308; color: #1b2b36; }
+}
+.bouton-replier-panneau { background: var(--couleur-appli, var(--surface)); color: var(--texte-appli, var(--encre)); border-color: var(--couleur-appli, var(--bordure)); }
+.points-leve-chantier .bouton-titre-points .fleche-points { background: var(--couleur-appli, #0f766e); color: var(--texte-appli, #ffffff); }
+
+/* 0.493.0 (n° 164) : pendant la saisie, une fenêtre (ex. Implanter › « + Point ») monte en haut de l'écran, au-dessus du
+   clavier de Topo, pour qu'on voie ce qu'on tape (avant : centrée, son bas passait sous le clavier). */
+body.clavier-topo-ouvert dialog[open] {
+  margin-top: 8px;
+  margin-bottom: auto;
+  max-height: calc(100dvh - var(--hauteur-clavier-topo, 0px) - 16px);
+  overflow-y: auto;
+}
+
+/* 0.493.0 (n° 161) : fenêtre du type : « + » à droite de chaque catégorie (Expert) ; fenêtre « + Nouveau type ». */
+.fenetre-type-leve .categorie-type-leve:has(.plus-type-leve) { grid-template-columns: 112px minmax(0, 1fr) 48px; }
+.fenetre-type-leve .plus-type-leve {
+  width: 48px; height: 48px; border: 2px solid #eab308; border-radius: 12px; background: transparent; color: var(--encre);
+  font: 800 26px/1 system-ui, sans-serif; cursor: pointer;
+}
+.fenetre-type-leve .plus-type-leve:active { background: #eab308; color: #fff; }
+@media (max-width: 560px) {
+  .fenetre-type-leve .categorie-type-leve:has(.plus-type-leve) { grid-template-columns: minmax(0, 1fr) 48px; }
+  .fenetre-type-leve .categorie-type-leve:has(.plus-type-leve) .nom-categorie-type { grid-column: 1 / -1; }
+}
+.fenetre-nouveau-type { width: min(560px, calc(100vw - 24px)); padding: 0; }
+.fenetre-nouveau-type .corps-nouveau-type { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; }
+.fenetre-nouveau-type .champ-nouveau-type { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; }
+.fenetre-nouveau-type .champ-nouveau-type input { min-height: 44px; padding: 6px 10px; font-size: 16px; border: 1px solid var(--bordure); border-radius: 10px; }
+.fenetre-nouveau-type .titre-cases-type { font-size: 13px; font-weight: 700; margin-top: 4px; }
+.fenetre-nouveau-type .point-ligne-type { display: flex; gap: 6px; }
+.fenetre-nouveau-type .point-ligne-type button { flex: 1; min-height: 48px; border: 2px solid var(--bordure); border-radius: 12px; background: var(--fond-doux, #f8fafc); color: var(--encre); font-size: 16px; font-weight: 800; }
+.fenetre-nouveau-type .point-ligne-type button.actif { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.fenetre-nouveau-type .cases-nouveau-type { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.fenetre-nouveau-type .case-nouveau-type { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 10px; border: 1px solid var(--bordure); border-radius: 10px; font-size: 14px; cursor: pointer; }
+.fenetre-nouveau-type .case-nouveau-type input { width: 22px; height: 22px; flex: none; accent-color: #1d4ed8; }
+.fenetre-nouveau-type .case-nouveau-type.actif { background: #dbeafe; border-color: #1d4ed8; color: #0f172a; }
+.fenetre-nouveau-type .pied-nouveau-type { display: flex; gap: 8px; flex-wrap: wrap; }
+.fenetre-nouveau-type .pied-nouveau-type > * { flex: 1 1 200px; min-height: 48px; }
+.fenetre-nouveau-type .erreur:empty { display: none; }

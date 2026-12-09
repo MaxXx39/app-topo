@@ -148,14 +148,14 @@ describe('levé unique (0.488.0, n° 158) : catégories, point ou ligne, types s
     expect(lib('T').ligne).toBe(true);
     expect(lib('CH').ligne).toBe(false);
     expect(categorieDuLibelle(lib('TN'))).toBe('terrain');
-    expect(categorieDuLibelle(lib('CH'))).toBe('canalisations');
+    expect(categorieDuLibelle(lib('CH'))).toBe('reseau');
   });
   it('catégorie devinée pour un ancien type sans catégorie', () => {
     expect(categorieDuLibelle({ libre: true })).toBe('divers');
-    expect(categorieDuLibelle({ reseau: true })).toBe('canalisations');
+    expect(categorieDuLibelle({ reseau: true })).toBe('reseau');
     expect(categorieDuLibelle({ reseau: false })).toBe('routes');
     expect(categorieDuLibelle({ reseau: false, categorie: 'vegetation' })).toBe('vegetation');
-    expect(categorieDuLibelle({ reseau: true, categorie: 'inconnue' })).toBe('canalisations');
+    expect(categorieDuLibelle({ reseau: true, categorie: 'inconnue' })).toBe('reseau');
   });
   it('chaque type de départ a sa couleur propre (0.488.1)', () => {
     for (const l of DEPART) expect(couleurDuType(l)).toMatch(/^#[0-9a-f]{6}$/);
@@ -235,5 +235,27 @@ describe('nom complet du type (0.492.0, n° 162)', () => {
     expect(lignesFichePoint(ancien)).toContainEqual(['Libellé', 'CH · Chambre']);
     nommerTypesAvec(() => undefined);
     expect(lignesFichePoint(ancien)).toContainEqual(['Libellé', 'CH']);
+  });
+});
+
+describe('nouveau type (0.493.0, n° 161)', () => {
+  it('abréviation proposée depuis le nom, avec un chiffre si elle est prise', async () => {
+    const { abreviationDuNom } = await import('../src/topo/chantier.js');
+    expect(abreviationDuNom('Talus')).toBe('TA');
+    expect(abreviationDuNom('Regard eau claire')).toBe('REC');
+    expect(abreviationDuNom('Écluse')).toBe('EC');
+    expect(abreviationDuNom('Talus', ['TA', 'ta2'])).toBe('TA3');
+    expect(abreviationDuNom('  ')).toBe('');
+  });
+  it('rien de coché = point normal sans nature ; cases cochées = nature, forme, tampon / FE, champs', async () => {
+    const { creerTypeChantier } = await import('../src/topo/chantier.js');
+    const vide = creerTypeChantier({ nom: 'Talus', categorie: 'terrain', ligne: true }).type;
+    expect(vide).toMatchObject({ abreviation: 'TA', nom: 'Talus', categorie: 'terrain', ligne: true, sansNature: true, ouvrage: false, modes: [], champs: [] });
+    const chambre = creerTypeChantier({ nom: 'Regard', categorie: 'reseau', cases: ['nature', 'forme', 'leveSur', 'diametre', 'profondeur', 'remarque'] }).type;
+    expect(chambre).toMatchObject({ reseau: true, ouvrage: true, modes: ['tampon', 'fe'], champs: ['diametre', 'profondeur', 'remarque'], ligne: false });
+    expect(chambre.sansNature).toBeUndefined();
+    expect(creerTypeChantier({ nom: '' }).erreur).toMatch(/nom/);
+    expect(creerTypeChantier({ nom: 'Chambre', abreviation: 'ch' }, ['CH']).erreur).toMatch(/déjà prise/);
+    expect(creerTypeChantier({ nom: 'X', categorie: 'inconnue' }).type.categorie).toBe('divers');
   });
 });

@@ -27,7 +27,7 @@ describe('bibliothèque des types du levé', () => {
     expect(tn).toMatchObject({ sansNature: true, reseau: false, categorie: 'terrain', ligne: false });
     // Ancien type sans catégorie ni ligne : catégorie devinée, ligne reprise du type de départ (Tuyau = ligne).
     const tuyau = nettoyerLibelle({ abreviation: 'T', nom: 'Tuyau', reseau: true, modes: ['dessus', 'fe'], champs: ['diametre'] });
-    expect(tuyau).toMatchObject({ categorie: 'canalisations', ligne: true });
+    expect(tuyau).toMatchObject({ categorie: 'reseau', ligne: true });
     const chambre = nettoyerLibelle({ abreviation: 'XX', nom: 'Regard', reseau: true, ouvrage: true });
     expect(chambre.ligne).toBe(false);
   });
@@ -53,5 +53,19 @@ describe('bibliothèque des types du levé', () => {
     // Après un enregistrement de la bibliothèque, un type enlevé ne revient plus.
     enregistrerBibliothequeChantier({ libelles: liste.filter((l) => l.abreviation !== 'ARB'), natures: lireNaturesChantier() });
     expect(lireLibellesChantier().map((l) => l.abreviation)).not.toContain('ARB');
+  });
+});
+
+describe('types du projet (0.493.0, n° 161)', () => {
+  it('s\'ajoutent à la bibliothèque commune sans la changer, sauf une abréviation déjà là', async () => {
+    const { definirTypesProjet, lireLibellesChantier } = await import('../src/leve/libelles-chantier.js');
+    const avant = lireLibellesChantier().length;
+    definirTypesProjet([{ abreviation: 'TA', nom: 'Talus', categorie: 'terrain', ligne: true, sansNature: true, modes: [], champs: [] }, { abreviation: 'CH', nom: 'Autre chambre' }]);
+    const liste = lireLibellesChantier();
+    expect(liste.length).toBe(avant + 1);
+    expect(liste.find((l) => l.abreviation === 'TA')).toMatchObject({ nom: 'Talus', duProjet: true, ligne: true });
+    expect(liste.find((l) => l.abreviation === 'CH').nom).toBe('Chambre');
+    definirTypesProjet([]);
+    expect(lireLibellesChantier().length).toBe(avant);
   });
 });

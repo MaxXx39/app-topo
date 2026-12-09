@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.493.0 — Nouveau type par catégorie (n° 161), flèches à la couleur de l'appli (n° 163), saisie au-dessus du clavier (n° 164)
+
+- Fenêtre du type (Lever) : 6 catégories (Terrain, Réseau, Route / bordure, Bâtiment / mur, Végétation, Divers géomètre ; Canalisations et Réseaux secs = Réseau). Expert : un « + » à droite de chaque catégorie ouvre « + Nouveau type » : nom, abréviation proposée (modifiable), Point ou Ligne, cases de ce que le levé demande (nature, rond / carré, tampon / fil d'eau, diamètre, profondeur, matériau, nombre, remarque ; au départ rien). « Enreg. (ce projet) » = type gardé dans ce projet seulement ; « Enreg. pour tout le monde » = dans la bibliothèque commune (liste de départ de tous les projets, par Drive). Le type ajouté devient le type en cours.
+- Flèches qui plient / déplient (languettes au bord du panneau, bouton du panneau de droite de Plans de chantier, Coupe et 3D, flèche de la liste des points) : à la couleur de l'appli ouverte (jaune dans Lever, vert dans Implanter…) ; sur le menu : le jaune du cadre du projet.
+- Bug : Implanter › « + Point » (et toute fenêtre) : quand le clavier de Topo s'ouvre, la fenêtre monte en haut de l'écran : on voit ce qu'on tape.
+
 ## 0.492.0 — Lever s'ouvre sur la liste des levés (n° 158), appli Stock (n° 160), nom complet du type (n° 162)
 
 - Lever (Intermédiaire et Expert) : chaque ouverture depuis le menu montre « + Nouveau levé » et la liste des levés du projet (le plus récent en haut, date, nombre de points) ; toucher un levé le continue. Plus de « Que lèves-tu ? » ni de Stock / Terrain / Terrassement / Libre : Lever = un seul levé (tous les types). Les anciens levés Terrain, Terrassement et Libre restent dans la liste. « + » (nouveau levé) ouvre tout de suite un levé. En Base : rien ne change (le levé du jour s'ouvre tout seul).

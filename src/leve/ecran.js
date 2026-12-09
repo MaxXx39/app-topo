@@ -355,7 +355,7 @@ export function creerEcranLeve(conteneur, actions) {
     }
     // 0.487.0 (n° 157) : case du type dans le bandeau → fenêtre du type.
     if (action === 'ouvrirTypeLeve') {
-      ouvrirFenetreType(conteneur, bouton.dataset.titre);
+      ouvrirFenetreType(conteneur, bouton.dataset.titre, { ajouterType: (saisie, pourTous) => actions.ajouterTypeChantier(saisie, pourTous), prises: (donnees.chantier?.libelles ?? []).map((l) => l.abreviation) });
       return;
     }
     if (action === 'prendre') actions.prendrePoint(conteneur.querySelector('[data-champ="nom-point"]')?.value ?? '');

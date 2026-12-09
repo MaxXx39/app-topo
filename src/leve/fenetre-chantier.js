@@ -11,7 +11,7 @@ const CHAMPS = [['diametre', 'Ø'], ['gaine', 'Gaine'], ['nombre', 'Nb'], ['prof
 
 /** Ouvre la fenêtre ; apres() est appelé une fois la bibliothèque enregistrée. */
 export function ouvrirFenetreChantier(apres) {
-  let libelles = lireLibellesChantier();
+  let libelles = lireLibellesChantier().filter((l) => !l.duProjet); // 0.493.0 : la bibliothèque commune seulement (pas les types du projet)
   const lues = lireNaturesChantier();
   // Natures : [{ nom, couleur }] pour les réseaux et pour les bordures.
   const natures = {

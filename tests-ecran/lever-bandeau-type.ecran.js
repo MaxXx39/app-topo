@@ -56,8 +56,8 @@ test('Topo Android : levé Stock, type du point et touches du clavier plus haute
 test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e bandeau', async ({ page }) => {
   await ouvrirLeve(page, 'android', 800, 1280);
   await page.locator('.case-type-bandeau').click();
-  await expect(page.locator('.fenetre-type-leve .nom-categorie-type', { hasText: 'Terrain existant' })).toBeVisible();
-  await expect(page.locator('.fenetre-type-leve .nom-categorie-type', { hasText: 'Canalisations' })).toBeVisible();
+  await expect(page.locator('.fenetre-type-leve .nom-categorie-type', { hasText: /^Terrain$/ })).toBeVisible();
+  await expect(page.locator('.fenetre-type-leve .nom-categorie-type', { hasText: 'Réseau' })).toBeVisible();
   // Tout sur une page (pas de défilement) ; chaque type a sa couleur propre.
   const [hauteurTypes, visible] = await page.locator('.categories-type-leve').evaluate((e) => [e.scrollHeight, e.clientHeight]);
   expect(hauteurTypes).toBeLessThanOrEqual(visible + 1);

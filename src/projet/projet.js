@@ -83,6 +83,7 @@ export function creerProjet(nom = '') {
     pointsControle: [],
     photosControle: [],
     libelles: { lignes: [], points: [], aires: [] }, // libellés de ce projet seulement (0.105.6)
+    typesChantier: [], // 0.493.0 (n° 161) : types du Levé chantier ajoutés pour ce projet seulement
     tolerancesControle: structuredClone(TOLERANCES_PAR_DEFAUT),
     controles: [],
     dessins: [],
@@ -206,6 +207,7 @@ export function completerProjet(projet) {
   complet.pointsControle ??= [];
   complet.photosControle ??= []; // photos des points de contrôle (0.105.0)
   complet.libelles ??= { lignes: [], points: [], aires: [] }; // libellés de ce projet seulement (0.105.6)
+  complet.typesChantier ??= []; // 0.493.0 (n° 161)
   complet.tolerancesControle ??= structuredClone(TOLERANCES_PAR_DEFAUT);
   complet.controles ??= [];
   complet.dessins ??= [];

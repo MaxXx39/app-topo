@@ -37,14 +37,16 @@ export const LIBELLE_LIBRE = { abreviation: 'LIB', nom: 'Libre', court: 'Libre',
  * Ce sont des exemples (09.12) : l'utilisateur les corrige dans la bibliothèque (Expert).
  */
 export const CATEGORIES_CHANTIER = [
-  ['terrain', 'Terrain existant'],
-  ['canalisations', 'Canalisations'],
-  ['routes', 'Routes, bordures'],
-  ['reseaux-secs', 'Réseaux secs'],
-  ['batiments', 'Bâtiments, murs'],
+  // 0.493.0 (n° 161, liste de l'utilisateur du 09.12) : 6 catégories ; Canalisations et Réseaux secs = Réseau.
+  ['terrain', 'Terrain'],
+  ['reseau', 'Réseau'],
+  ['routes', 'Route, bordure'],
+  ['batiments', 'Bâtiment, mur'],
   ['vegetation', 'Végétation'],
-  ['divers', 'Divers'],
+  ['divers', 'Divers géomètre'],
 ];
+// Anciennes catégories (0.488.0) → nouvelles.
+const ANCIENNES_CATEGORIES = { canalisations: 'reseau', 'reseaux-secs': 'reseau' };
 
 /**
  * 0.488.1 (n° 158, essai du 09.12) : couleur propre d'un type (fenêtre du type, points sans nature sur le plan).
@@ -57,9 +59,10 @@ export function couleurDuType(libelle) {
 /** Catégorie d'un type : la sienne, sinon devinée (Libre → Divers ; réseaux → Canalisations ; sinon Routes). */
 export function categorieDuLibelle(libelle) {
   if (CATEGORIES_CHANTIER.some(([cle]) => cle === libelle?.categorie)) return libelle.categorie;
+  if (ANCIENNES_CATEGORIES[libelle?.categorie]) return ANCIENNES_CATEGORIES[libelle.categorie];
   if (libelle?.libre) return 'divers';
   if (libelle?.sansNature) return 'terrain';
-  return libelle?.reseau ? 'canalisations' : 'routes';
+  return libelle?.reseau ? 'reseau' : 'routes';
 }
 
 /**
@@ -72,13 +75,13 @@ export function categorieDuLibelle(libelle) {
 export const LIBELLES_CHANTIER_DEPART = [
   // 0.249.0 (demande du 16.11) : « Libre » en premier et par défaut : sans nature ni attribut, juste une remarque et des photos.
   LIBELLE_LIBRE,
-  { abreviation: 'CH', nom: 'Chambre', court: 'Chamb.', forme: 'carre', reseau: true, ouvrage: true, modes: ['tampon', 'fe'], champs: ['profondeur', 'diametre', 'remarque'], categorie: 'canalisations', ligne: false, couleur: '#b91c1c' },
-  { abreviation: 'GR', nom: 'Grille', court: 'Gril.', forme: 'carre-vide', reseau: true, ouvrage: true, modes: ['tampon', 'fe'], champs: ['profondeur', 'diametre', 'remarque'], categorie: 'canalisations', ligne: false, couleur: '#0369a1' },
-  { abreviation: 'T', nom: 'Tuyau', court: 'Tuyau', forme: '', reseau: true, ouvrage: false, modes: ['dessus', 'fe'], champs: ['diametre', 'materiau', 'remarque'], categorie: 'canalisations', ligne: true, couleur: '#dc2626' },
-  { abreviation: 'CV', nom: 'Cap de vanne', court: 'Cap de v.', forme: 'triangle', reseau: true, ouvrage: false, modes: [], champs: ['diametre', 'remarque'], categorie: 'canalisations', ligne: false, couleur: '#2563eb' },
-  { abreviation: 'BO', nom: 'Borne', court: 'Born.', forme: 'losange', reseau: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'reseaux-secs', ligne: false, couleur: '#7c3aed' },
-  { abreviation: 'CB', nom: 'Câble', court: 'Cabl.', forme: 'croix', reseau: true, ouvrage: false, modes: [], champs: ['gaine', 'nombre', 'remarque'], categorie: 'reseaux-secs', ligne: true, couleur: '#ea580c' },
-  { abreviation: 'FO', nom: 'Fourreau', court: 'Four.', forme: 'rond-vide', reseau: true, ouvrage: false, modes: ['dessus', 'fe'], champs: ['gaine', 'nombre', 'materiau', 'remarque'], categorie: 'reseaux-secs', ligne: true, couleur: '#c2410c' },
+  { abreviation: 'CH', nom: 'Chambre', court: 'Chamb.', forme: 'carre', reseau: true, ouvrage: true, modes: ['tampon', 'fe'], champs: ['profondeur', 'diametre', 'remarque'], categorie: 'reseau', ligne: false, couleur: '#b91c1c' },
+  { abreviation: 'GR', nom: 'Grille', court: 'Gril.', forme: 'carre-vide', reseau: true, ouvrage: true, modes: ['tampon', 'fe'], champs: ['profondeur', 'diametre', 'remarque'], categorie: 'reseau', ligne: false, couleur: '#0369a1' },
+  { abreviation: 'T', nom: 'Tuyau', court: 'Tuyau', forme: '', reseau: true, ouvrage: false, modes: ['dessus', 'fe'], champs: ['diametre', 'materiau', 'remarque'], categorie: 'reseau', ligne: true, couleur: '#dc2626' },
+  { abreviation: 'CV', nom: 'Cap de vanne', court: 'Cap de v.', forme: 'triangle', reseau: true, ouvrage: false, modes: [], champs: ['diametre', 'remarque'], categorie: 'reseau', ligne: false, couleur: '#2563eb' },
+  { abreviation: 'BO', nom: 'Borne', court: 'Born.', forme: 'losange', reseau: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'reseau', ligne: false, couleur: '#7c3aed' },
+  { abreviation: 'CB', nom: 'Câble', court: 'Cabl.', forme: 'croix', reseau: true, ouvrage: false, modes: [], champs: ['gaine', 'nombre', 'remarque'], categorie: 'reseau', ligne: true, couleur: '#ea580c' },
+  { abreviation: 'FO', nom: 'Fourreau', court: 'Four.', forme: 'rond-vide', reseau: true, ouvrage: false, modes: ['dessus', 'fe'], champs: ['gaine', 'nombre', 'materiau', 'remarque'], categorie: 'reseau', ligne: true, couleur: '#c2410c' },
   { abreviation: 'BD', nom: 'Bordures', court: 'Bord.', forme: 'triangle-bas', reseau: false, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'routes', ligne: true, couleur: '#475569' },
 ];
 
@@ -242,4 +245,67 @@ export function modifierPoint(point, saisie, libelleDe = null) {
   const chantier = { ...lu.attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier };
   if (point.chantier.cadre) chantier.cadre = point.chantier.cadre;
   return { point: avecEtiquette({ ...point, altitude: alt.altitude, chantier, modifieLe: new Date().toISOString() }) };
+}
+
+/**
+ * 0.493.0 (n° 161) : ce que le levé d'un nouveau type peut demander (cases de la fenêtre « + Nouveau type »), dans l'ordre :
+ * [clé, titre]. Au départ rien n'est coché : le type se lève comme un point normal.
+ */
+export const CASES_NOUVEAU_TYPE = [
+  ['nature', 'Nature (EU, EC… ou haute, basse…)'],
+  ['forme', 'Rond / carré (1 point ou 3 coins)'],
+  ['leveSur', 'Tampon / fil d\'eau'],
+  ['diametre', 'Diamètre (mm)'],
+  ['profondeur', 'Profondeur (m)'],
+  ['materiau', 'Matériau'],
+  ['nombre', 'Nombre'],
+  ['remarque', 'Remarque'],
+];
+
+// Couleur de départ d'un nouveau type, d'après sa catégorie (modifiable ensuite dans la bibliothèque).
+const COULEURS_CATEGORIES = { terrain: '#65a30d', reseau: '#2563eb', routes: '#475569', batiments: '#7c2d12', vegetation: '#15803d', divers: '#1f2937' };
+
+/**
+ * Abréviation proposée pour un nom (« Talus » → « TA », « Regard eau claire » → « REC »), en majuscules, sans tiret
+ * ni espace ; si elle est déjà prise (prises : abréviations existantes), un chiffre est ajouté (« TA2 »).
+ */
+export function abreviationDuNom(nom, prises = []) {
+  const mots = String(nom ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (!mots.length) return '';
+  const base = (mots.length > 1 ? mots.map((m) => m[0]).join('') : mots[0].slice(0, 2)).toUpperCase().slice(0, 4);
+  const deja = new Set(prises.map((p) => String(p).toUpperCase()));
+  if (!deja.has(base)) return base;
+  let n = 2;
+  while (deja.has(`${base}${n}`)) n += 1;
+  return `${base}${n}`;
+}
+
+/**
+ * Type du Levé chantier fait avec la fenêtre « + Nouveau type » (0.493.0, n° 161). { nom, abreviation (vide = proposée),
+ * categorie, ligne (vrai = se lève en ligne), cases (clés de CASES_NOUVEAU_TYPE cochées) } ; prises = abréviations déjà
+ * utilisées. Renvoie { type } (même forme que les types de départ) ou { erreur }.
+ */
+export function creerTypeChantier({ nom, abreviation = '', categorie = 'divers', ligne = false, cases = [] }, prises = []) {
+  const n = String(nom ?? '').trim();
+  if (!n) return { erreur: 'écris le nom du type' };
+  const a = String(abreviation ?? '').replace(/[-\s]/g, '').trim().toUpperCase() || abreviationDuNom(n, prises);
+  if (!a) return { erreur: 'écris une abréviation (lettres ou chiffres)' };
+  if (prises.some((p) => String(p).toUpperCase() === a)) return { erreur: `l'abréviation ${a} est déjà prise` };
+  const cat = CATEGORIES_CHANTIER.some(([c]) => c === categorie) ? categorie : 'divers';
+  const coche = new Set(cases);
+  const type = {
+    abreviation: a,
+    nom: n,
+    court: n.length > 9 ? `${n.slice(0, 8)}.` : n,
+    forme: '',
+    reseau: cat === 'reseau',
+    ouvrage: coche.has('forme'),
+    modes: coche.has('leveSur') ? ['tampon', 'fe'] : [],
+    champs: ['diametre', 'profondeur', 'materiau', 'nombre', 'remarque'].filter((c) => coche.has(c)),
+    categorie: cat,
+    ligne: Boolean(ligne),
+    couleur: COULEURS_CATEGORIES[cat] ?? '#6b7280',
+  };
+  if (!coche.has('nature')) type.sansNature = true;
+  return { type };
 }

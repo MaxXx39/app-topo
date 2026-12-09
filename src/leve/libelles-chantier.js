@@ -35,8 +35,24 @@ export function nettoyerLibelle(l) {
   };
 }
 
-/** Libellés du Levé chantier : ceux de la liste partagée, sinon ceux de départ (une copie). */
+// 0.493.0 (n° 161) : types ajoutés pour le projet ouvert seulement (projet.typesChantier, donnés par main.js).
+let typesDuProjet = [];
+/** Types propres au projet ouvert (appelé à chaque recalcul) ; ils s'ajoutent à la bibliothèque commune. */
+export function definirTypesProjet(liste) {
+  typesDuProjet = Array.isArray(liste) ? liste : [];
+}
+
+/** Libellés du Levé chantier : ceux de la liste partagée (sinon ceux de départ), puis ceux du projet (une copie). */
 export function lireLibellesChantier() {
+  const liste = libellesCommuns();
+  for (const t of typesDuProjet.map(nettoyerLibelle).filter(Boolean)) {
+    if (!liste.some((l) => l.abreviation === t.abreviation)) liste.push({ ...t, duProjet: true });
+  }
+  return liste;
+}
+
+/** Bibliothèque commune (liste partagée, sinon départ), sans les types du projet. */
+function libellesCommuns() {
   const partage = lireListesPartagees().chantier?.libelles;
   const propres = Array.isArray(partage) ? partage.map(nettoyerLibelle).filter(Boolean) : [];
   const liste = structuredClone(propres.length > 0 ? propres : LIBELLES_CHANTIER_DEPART);
@@ -86,4 +102,13 @@ export function libelleChantier(abreviation, libelles = lireLibellesChantier()) 
 /** Couleur des points d'une nature (voir COULEURS_NATURES_DEPART). */
 export function couleurNatureChantier(nature, couleurs = lireNaturesChantier().couleurs) {
   return couleurDeNature(nature, couleurs);
+}
+
+/**
+ * 0.493.0 (n° 161) : « Enreg. pour tout le monde » (Expert) : le type rejoint la bibliothèque commune (listes partagées,
+ * envoyées sur Drive : la liste de départ de tous les projets) ; s'il était propre au projet, il y est retiré par main.js.
+ */
+export function ajouterTypePourTous(type) {
+  const communs = libellesCommuns().filter((l) => l.abreviation !== type.abreviation);
+  enregistrerBibliothequeChantier({ libelles: [...communs, type], natures: lireNaturesChantier() });
 }
