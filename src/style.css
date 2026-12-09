@@ -16568,6 +16568,8 @@ body.page-applis-ouverte .plan .pale { opacity: 1; }
 
 /* 0.461.0 (demande n° 133) : sur le menu, le plan est seul : la lame du Guidage n'y est pas (le reste : main.js). */
 body.page-applis-ouverte .plan .lame-plan { display: none; }
+/* 0.478.0 (n° 133, essai pas OK) : le bandeau d'Annotation (fixé en bas de l'écran) n'est pas sur le menu non plus. */
+body.page-applis-ouverte .bandeau-annotation { display: none; }
 
 /* 0.462.0 (n° 134, essai pas OK) : Topo Tablette Windows : « Autre ligne / Autre point » sous la flèche retour d'Implanter ;
    la colonne d'accroches tient dans la hauteur sans défilement (boutons qui se tassent). */
@@ -16669,3 +16671,8 @@ body.page-applis-ouverte .plan .lame-plan { display: none; }
 .fleche-choix-sous-doigt { margin-left: auto; color: #94a3b8; }
 body.theme-sombre .choix-sous-doigt, body.theme-sombre .ligne-choix-sous-doigt { background: #1a232b; color: #e6edf2; border-color: #2c3a45; }
 body.theme-sombre .texte-choix-sous-doigt small { color: #9fb0bc; }
+
+/* 0.478.0 (n° 149) : à la souris, élément sous le curseur en légère surbrillance + petite bulle de sa nature. */
+.trait-survol { fill: none; stroke: #f97316; stroke-opacity: 0.45; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.bulle-survol-plan { position: absolute; z-index: 6; max-width: 280px; padding: 3px 8px; border-radius: 6px; background: rgba(27, 43, 54, 0.92); color: #fff; font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+.bulle-survol-plan[hidden] { display: none; }

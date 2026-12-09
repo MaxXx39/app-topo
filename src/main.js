@@ -2,6 +2,7 @@
 //
 // Tout est rangé dans le "projet" ouvert (voir projet/projet.js), enregistré automatiquement
 // sur l'appareil après chaque modification.
+import { typeDePlan } from './plan/types-plans.js';
 import { htmlFenetreCalques, messageCalqueTouche } from './plan/fenetre-calques.js';
 import { causeRefusGnss, causeCourteRefusGnss } from './topo/cause-refus.js';
 import { adresseParRelais } from './import/relais.js';
@@ -1568,6 +1569,8 @@ document.addEventListener('pointerdown', (ev) => {
   const boite = document.querySelector('#choix-sous-doigt');
   if (boite && !boite.contains(ev.target)) fermerChoixSousLeDoigt();
 }, true);
+/** Nature d'un plan pour la bulle de survol (0.478.0). */
+const NATURES_PLAN = { importe: 'DXF', pdf: 'PDF', ifc: 'IFC', cadastre: 'Cadastre', batiment: 'Bâtiments' };
 /** Éléments sous le doigt : [{ genre: 'point' | 'calque', point?, trouve?, nom, detail, forme }] (points en double retirés). */
 function elementsSousLeDoigt(point, sousLeDoigt) {
   const vus = new Set();
@@ -1577,21 +1580,35 @@ function elementsSousLeDoigt(point, sousLeDoigt) {
     if (vus.has(cle)) continue;
     vus.add(cle);
     const liste = projet.leves.find((l) => l.points.some((q) => q.nom === p.nom && q.est === p.est && q.nord === p.nord));
-    elements.push({ genre: 'point', point: p, nom: p.nom || 'Point sans nom', detail: liste?.nom ?? (p.annotation ? 'Annotation' : 'Point'), forme: { type: 'point', est: p.est, nord: p.nord } });
+    const detail = liste?.nom ?? (p.annotation ? 'Annotation' : 'Point');
+    elements.push({ genre: 'point', point: p, nom: p.nom || 'Point sans nom', detail, bulle: `Point ${p.nom || 'sans nom'} · ${detail}`, forme: { type: 'point', est: p.est, nord: p.nord } });
   }
   // 0.477.0 (n° 149, « pas dxf et autres ? ») : aussi tous les calques des plans touchés (DXF, cadastre…), même sans point.
   if (sousLeDoigt?.terrain && aAcces('intermediaire')) {
     for (const trouve of calquesSousLeDoigt(plansDuProjet(), sousLeDoigt.terrain, sousLeDoigt.tolerance)) {
-      elements.push({ genre: 'calque', trouve, nom: `Calque ${trouve.calqueNom || 'sans nom'}`, detail: trouve.planNom ?? '', forme: trouve.forme });
+      const nature = NATURES_PLAN[typeDePlan(plansDuProjet().find((x) => x.id === trouve.planId))] ?? 'Plan';
+      elements.push({ genre: 'calque', trouve, nom: `Calque ${trouve.calqueNom || 'sans nom'}`, detail: `${nature} · ${trouve.planNom ?? ''}`, bulle: `Calque ${trouve.calqueNom || 'sans nom'} · ${nature} ${trouve.planNom ?? ''}`, forme: trouve.forme });
     }
   }
   return elements.slice(0, 8);
+}
+/** La fenêtre « Calque touché » (0.473.0), déjà réglée sur cet élément (trouve : voir calqueSousLeDoigt). */
+function ouvrirCalqueTouche(trouve) {
+  choisirCalques('touche');
+  selectionCalques.elements = [trouve];
+  plan.definirSelectionCalques(true, [trouve.forme]);
+  majBarreSelectionCalques();
 }
 /** Un point touché sur le plan : sa fiche, ou le choix s'il y a plusieurs éléments. Vrai si quelque chose s'est ouvert. */
 function toucherPointDuPlan(point, sousLeDoigt) {
   fermerChoixSousLeDoigt();
   const elements = elementsSousLeDoigt(point, sousLeDoigt);
-  // Un seul élément : la fiche du point (un calque seul ne change rien, comme avant).
+  // Un seul élément : la fiche du point ; un calque seul : à la souris (0.478.0, n° 149), la fenêtre « Calque touché » ;
+  // au doigt, rien (comme avant).
+  if (elements.length === 1 && elements[0].genre === 'calque' && sousLeDoigt?.souris) {
+    ouvrirCalqueTouche(elements[0].trouve);
+    return true;
+  }
   if (elements.length < 2) return montrerFichePoint(point);
   fermerFichePoint();
   const couleur = { point: '#e8590c', calque: '#16a34a' };
@@ -1634,11 +1651,7 @@ function toucherPointDuPlan(point, sousLeDoigt) {
       surligner(Number(ligne.dataset.choix));
       return;
     }
-    // Le calque : la fenêtre « Calque touché » (0.473.0), déjà réglée sur ce trait.
-    choisirCalques('touche');
-    selectionCalques.elements = [e.trouve];
-    plan.definirSelectionCalques(true, [e.trouve.forme]);
-    majBarreSelectionCalques();
+    ouvrirCalqueTouche(e.trouve);
   });
   return true;
 }
@@ -9488,6 +9501,7 @@ const plan = creerPlan(document.querySelector('#plan'), {
     return true;
   },
   quandToucherFichePoint: (point, sousLeDoigt) => toucherPointDuPlan(point, sousLeDoigt),
+  quandSurvolElements: (sousLeDoigt) => elementsSousLeDoigt(null, sousLeDoigt), // 0.478.0 (n° 149) : survol à la souris
   quandToucherSelectionCalques: (position, tolerance) => toucherSelectionCalques(position, tolerance),
   quandChoisirCalques: (mode) => choisirCalques(mode),
   quandChoisirDossiers: (id) => choisirDossiersDeLElement(id),

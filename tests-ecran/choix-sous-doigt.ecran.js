@@ -71,10 +71,49 @@ test('Topo Android, Intermédiaire : plusieurs éléments sous le doigt → list
   for (let dy = -8; dy <= 8 && !trouve; dy += 2) {
     await page.mouse.click(x, y + dy);
     trouve = (await choix.count()) > 0;
+    // Un seul trait sous le clic (souris) : « Calque touché » s'ouvre (0.478.0) : on le referme et on essaie plus près.
+    if (!trouve) await page.locator('#barre-selection-calques [data-action="annuler-calques"]').click({ timeout: 300 }).catch(() => {});
   }
   expect(trouve).toBe(true);
   await expect(choix).toContainText('2 éléments ici');
   await expect(choix).toContainText('Calque BORDURE');
   await expect(choix).toContainText('Calque ROUTE');
+  expect(erreurs).toEqual([]);
+});
+
+// 0.478.0 (n° 149, essai pas OK du 09.12) : à la souris, l'élément survolé en légère surbrillance + petite bulle de sa nature ;
+// un clic sur un seul calque ouvre « Calque touché ».
+test('Topo Bureau, souris : survol d\'un trait (bulle) puis clic → Calque touché', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const erreurs = await ouvrirTopo(page, { appli: 'bureau', mode: 'intermediaire' });
+  const { plan } = lirePlanDxf(DXF, 'Plan bordures');
+  const projet = creerProjet('Survol');
+  projet.plansDxf = [{ id: 'p1', importeLe: '2026-12-09T10:00:00Z', ...plan, couleur: null, dejaCale: true }];
+  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'survol.topo.json', mimeType: 'application/json', buffer: Buffer.from(ecrireFichierProjet(projet)) });
+  await page.locator('.tuile-appli[data-appli="lever"]').click();
+  await page.waitForTimeout(600);
+  // Correspondance écran ↔ MN95 lue dans la case des coordonnées (nord en haut).
+  const cadre = await page.locator('#plan .plan-cadre').boundingBox();
+  const lire = async (x, y) => {
+    await page.mouse.move(x, y);
+    const t = await page.locator('#plan .plan-coordonnees').textContent();
+    const m = /E (\d+\.\d+) · N (\d+\.\d+)/.exec(t);
+    return { est: Number(m[1]), nord: Number(m[2]) };
+  };
+  const [xa, ya, xb, yb] = [cadre.x + 200, cadre.y + 200, cadre.x + 400, cadre.y + 400];
+  const a = await lire(xa, ya);
+  const b = await lire(xb, yb);
+  const versEcran = (est, nord) => ({ x: xa + ((est - a.est) / (b.est - a.est)) * (xb - xa), y: ya + ((nord - a.nord) / (b.nord - a.nord)) * (yb - ya) });
+  const route = versEcran(E0 + 30, N0 + 7); // sur ROUTE seulement (loin de BORDURE)
+  await page.mouse.move(route.x - 30, route.y);
+  await page.mouse.move(route.x, route.y, { steps: 3 });
+  const bulle = page.locator('#plan .bulle-survol-plan');
+  await expect(bulle).toBeVisible();
+  await expect(bulle).toContainText('Calque ROUTE · DXF Plan bordures');
+  await expect(page.locator('#plan svg g.survol-elements .trait-survol')).toHaveCount(1);
+  if (process.env.IMAGES) await page.screenshot({ path: 'tests-ecran/tmp/survol-trait.png' });
+  await page.mouse.click(route.x, route.y);
+  await expect(page.locator('#barre-selection-calques .fiche-calque-touche')).toContainText('ROUTE');
   expect(erreurs).toEqual([]);
 });

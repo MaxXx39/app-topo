@@ -49,3 +49,21 @@ test('Menu : le plan seul, sans la ligne d\'Implanter ; elle revient dans Implan
   await expect.poll(() => ligne.count()).toBeGreaterThan(0);
   expect(erreurs).toEqual([]);
 });
+
+// 0.478.0 (n° 133, essai pas OK du 09.12) : le bandeau d'Annotation (Enreg. point) ne reste pas sur le menu.
+test('Menu : pas de bandeau d\'Annotation ; il revient dans Annotation', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const erreurs = await ouvrirTopo(page, { appli: 'bureau', mode: 'intermediaire' });
+  const projet = creerProjet('Annot');
+  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'annot.topo.json', mimeType: 'application/json', buffer: Buffer.from(ecrireFichierProjet(projet)) });
+  await page.locator('.tuile-appli[data-appli="annotation"]').click();
+  const bandeau = page.locator('.bandeau-annotation');
+  await expect(bandeau).toBeVisible();
+  await page.locator('.partie-appli[data-nav="appli"]').click();
+  await expect(page.locator('body.page-applis-ouverte')).toHaveCount(1);
+  await expect(bandeau).toBeHidden();
+  await page.locator('.tuile-appli[data-appli="annotation"]').click();
+  await expect(bandeau).toBeVisible();
+  expect(erreurs).toEqual([]);
+});

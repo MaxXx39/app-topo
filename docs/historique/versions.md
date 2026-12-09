@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.478.0 — Menu sans bandeau d'Annotation (n° 133) ; survol à la souris sur le plan (n° 149)
+
+- Page Applications (menu) : le bandeau d'Annotation ne déborde plus dessus ; il revient en ouvrant Annotation.
+- Plan de Topo (Lever, Implanter…), à la souris : l'élément sous la souris (point levé ou trait d'un plan DXF, PDF, cadastre…) s'allume légèrement en orange et une toute petite bulle dit sa nature (« Point 12 · liste », « Calque ROUTE · DXF Plan ») ; « · +N » quand d'autres éléments sont dessous. Clic : plusieurs éléments = la petite liste pour choisir ; un seul trait = la fenêtre « Calque touché » directement. Au doigt (tablette), rien ne change.
+- Recherche des calques plus rapide (les traits loin de la souris sont écartés par leur cadre).
+
 ## 0.477.0 — Liste « plusieurs éléments sous le doigt » aussi pour les plans (n° 149, « pas dxf et autres ? »)
 
 - La petite liste près du doigt (0.475.0) s'ouvre maintenant aussi sans point levé : quand le doigt touche plusieurs calques de plans (DXF, cadastre…), par exemple deux traits qui se croisent. Une ligne par calque (le calque et son plan) ; la toucher ouvre la fenêtre « Calque touché ». Points et calques ensemble : 8 lignes au plus. Un seul calque touché sans point : rien ne s'ouvre, comme avant.

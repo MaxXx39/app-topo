@@ -152,7 +152,7 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
 // chaque geste sur le plan (poser, bouger, relâcher, molette) remet le délai à zéro. 0.472.0 (n° 146) : 15 s.
 const DELAI_RETOUR_SUIVI = 15000;
 
-export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandSurvolCoupe, quandToucherCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire, quandMessage, quandSurvol, lirePoignees } = {}) {
+export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandSurvolElements, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandSurvolCoupe, quandToucherCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire, quandMessage, quandSurvol, lirePoignees } = {}) {
   // Réglage d'une liste : son choix, sinon celui de départ (en dessous d'Expert, les réglages d'Expert gardent leur valeur de départ).
   const reglageListe = (cle, id) => {
     const choix = id != null ? reglagesListe.get(id) : null;
@@ -745,6 +745,61 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       }
     }
     svg.append(groupe);
+  }
+
+  // 0.478.0 (n° 149) : à la souris, l'élément sous le curseur en légère surbrillance et une petite bulle (sa nature : point,
+  // calque d'un plan DXF, PDF, cadastre…) ; « +N » s'il y en a d'autres dessous (le clic propose alors de choisir).
+  let survolElements = null; // { formes, texte, x, y }
+  let dernierTypePointeur = 'touch';
+  svg.addEventListener('pointerdown', (ev) => {
+    dernierTypePointeur = ev.pointerType;
+    if (survolElements) { survolElements = null; dessinerSurvolElements(); }
+  }, true);
+  svg.addEventListener('wheel', () => { if (survolElements) { survolElements = null; dessinerSurvolElements(); } }, { passive: true });
+  const bulleSurvol = document.createElement('div');
+  bulleSurvol.className = 'bulle-survol-plan';
+  bulleSurvol.hidden = true;
+  cadre.append(bulleSurvol);
+  function dessinerSurvolElements() {
+    svg.querySelector('g.survol-elements')?.remove();
+    bulleSurvol.hidden = !survolElements;
+    if (!vue || !survolElements) return;
+    const groupe = creerElement('g', { class: 'survol-elements' });
+    for (const forme of survolElements.formes) {
+      if (forme.type === 'trait') {
+        groupe.append(creerElement('path', { d: tracePar(forme.pts.map((p) => versEcran(p.est, p.nord, vue)), forme.ferme), class: 'trait-survol' }));
+      } else {
+        const c = versEcran(forme.est, forme.nord, vue);
+        groupe.append(creerElement('circle', { cx: c.x, cy: c.y, r: forme.type === 'cercle' ? Math.max(3, forme.r * vue.echelle) : 8, class: 'trait-survol' }));
+      }
+    }
+    svg.append(groupe);
+    bulleSurvol.textContent = survolElements.texte;
+    bulleSurvol.style.left = `${survolElements.x + 14}px`;
+    bulleSurvol.style.top = `${survolElements.y + 16}px`;
+  }
+  /** Survol possible : plan au repos (pas d'implantation, de choix de calques, de tracé de coupe, de modification…). */
+  const survolPermis = () => Boolean(quandSurvolElements) && !zone && !dessin.traceCoupe && !selectionCalques.actif && !implantation?.actif
+    && !dessin.modeTriangles && !dessin.enEdition && !dessin.modeMesures;
+  let survolPrevu = null;
+  function survolerElements(position) {
+    survolPrevu = position;
+    if (survolPrevu === undefined) return;
+    requestAnimationFrame(() => {
+      const pos = survolPrevu;
+      survolPrevu = undefined;
+      let trouve = null;
+      if (pos && vue && survolPermis()) {
+        const liste = quandSurvolElements({ tous: pointsSousLeDoigt(pos), terrain: versTerrain(pos.x, pos.y, vue), tolerance: RAYON_TOUCHER / vue.echelle }) ?? [];
+        if (liste.length) {
+          const premier = liste[0];
+          trouve = { formes: [premier.forme], texte: `${premier.bulle}${liste.length > 1 ? ` · +${liste.length - 1}` : ''}`, x: pos.x, y: pos.y };
+        }
+      }
+      const avant = survolElements;
+      survolElements = trouve;
+      if (trouve || avant) dessinerSurvolElements();
+    });
   }
 
   // 0.415.0 (demande n° 70) : poignées des sommets (glisser) et « + » au milieu des côtés (ajouter), voir lirePoignees ;
@@ -2873,7 +2928,9 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     if (evenement.pointerType !== 'mouse' || evenement.buttons || geste) return;
     survoler(positionDansPlan(evenement));
     survolerCoupe(positionDansPlan(evenement));
+    survolerElements(positionDansPlan(evenement));
   });
+  svg.addEventListener('pointerleave', () => survolerElements(null));
   /** 0.438.0 (n° 112) : souris près du trait d'une coupe : la fenêtre Coupe montre cet endroit (à la perpendiculaire). */
   function survolerCoupe(position) {
     if (!quandSurvolCoupe || !vue) return;
@@ -3058,6 +3115,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
           tous: pointsSousLeDoigt(toucher),
           terrain: versTerrain(toucher.x, toucher.y, vue),
           tolerance: RAYON_TOUCHER / vue.echelle,
+          souris: dernierTypePointeur === 'mouse', // 0.478.0 : à la souris, un seul calque sous le clic ouvre « Calque touché »
           ecran: { x: cadre.getBoundingClientRect().left + toucher.x, y: cadre.getBoundingClientRect().top + toucher.y },
         })) {
           // 0.220.0 : fiche du point touché ouverte (toucher le plan ailleurs la ferme)

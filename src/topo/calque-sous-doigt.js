@@ -13,6 +13,23 @@ function distanceSegment(px, py, ax, ay, bx, by) {
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
+// 0.478.0 (n° 149, survol à la souris) : boîte englobante de chaque trait, calculée une fois : les traits loin du curseur
+// sont sautés sans calcul de distance.
+const boites = new WeakMap();
+function horsBoite(trait, x, y, rayon) {
+  let b = boites.get(trait);
+  if (!b || b.p !== trait.p) {
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i + 1 < trait.p.length; i += 2) {
+      x0 = Math.min(x0, trait.p[i]); x1 = Math.max(x1, trait.p[i]);
+      y0 = Math.min(y0, trait.p[i + 1]); y1 = Math.max(y1, trait.p[i + 1]);
+    }
+    b = { p: trait.p, x0, y0, x1, y1 };
+    boites.set(trait, b);
+  }
+  return x < b.x0 - rayon || x > b.x1 + rayon || y < b.y0 - rayon || y > b.y1 + rayon;
+}
+
 /**
  * Élément de plan le plus proche de position { est, nord } (à moins de rayon m), parmi les calques visibles des plans visibles.
  * Renvoie { planId, planNom, calque (n° dans plan.calques), calqueNom, distance, cle, forme } ou null.
@@ -43,7 +60,7 @@ export function calquesSousLeDoigt(plans, position, rayon) {
     const visible = (objet) => plan.calques?.[objet.c]?.visible !== false;
     const enMn95 = (px, py) => ({ est: px + plan.origine.est, nord: py + plan.origine.nord });
     (plan.contenu.traits ?? []).forEach((trait, rang) => {
-      if (!visible(trait)) return;
+      if (!visible(trait) || horsBoite(trait, x, y, rayon)) return;
       const p = trait.p;
       let plusProche = Infinity;
       for (let i = 0; i + 3 < p.length; i += 2) plusProche = Math.min(plusProche, distanceSegment(x, y, p[i], p[i + 1], p[i + 2], p[i + 3]));
