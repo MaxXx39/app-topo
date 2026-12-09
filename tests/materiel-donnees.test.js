@@ -4,7 +4,7 @@ import {
   lireDate, dateSuisse, lireMontant, montantSuisse, texteSurCouleur, ajouterCategorie, renommerCategorie, supprimerCategorie,
   deplacerCategorie, categoriesTriees, ajouterArticle, modifierArticle, supprimerArticle, deplacerArticle, articlesTries,
   champsDupliques, recolorerParc, valeurDuParc, filtrerArticles, ajouterChantier, modifierChantier, supprimerChantier,
-  chantiersTries, responsables, nomsPourTablettes, PALETTE_MATERIEL,
+  chantiersTries, responsables, nomsPourTablettes, PALETTE_MATERIEL, chantiersACreer, chantierDuNomDeProjet,
 } from '../src/materiel/donnees.js';
 
 /** Petit parc d'essai : 2 catégories, 3 articles, 2 chantiers. */
@@ -272,5 +272,27 @@ describe('couleurChantier', () => {
   });
   it('chantier inconnu : gris', () => {
     expect(couleurChantier(parc, 'zz')).toBe('#9CA3AF');
+  });
+});
+
+// 0.481.0 (n° 151) : lien projets ↔ chantiers dans les deux sens.
+describe('chantiers créés tout seuls depuis les projets', () => {
+  it('nom de projet → n° et nom du chantier', () => {
+    expect(chantierDuNomDeProjet('10 203 - Ofrou')).toEqual({ numero: '10 203', nom: 'Ofrou' });
+    expect(chantierDuNomDeProjet('8114 Gare')).toEqual({ numero: normaliserNumeroChantier('8114'), nom: 'Gare' });
+  });
+  it('seulement les projets avec un n°, sans chantier, et pas ceux dont le chantier a été supprimé exprès', () => {
+    const parc = parcVide();
+    ajouterChantier(parc, { numero: '10 203', nom: 'Ofrou' });
+    const sup = ajouterChantier(parc, { numero: '10 204', nom: 'Gare' });
+    supprimerChantier(parc, sup.id);
+    expect(parc.clesSansChantier).toEqual(['10204']);
+    expect(chantiersACreer(parc, ['10 203 - Ofrou', '10 204 - Gare', '10 205 - Pont', 'Essai'])).toEqual(['10 205 - Pont']);
+    // Recréé à la main : il n'est plus « refusé ».
+    ajouterChantier(parc, { numero: '10 204', nom: 'Gare' });
+    expect(parc.clesSansChantier).toEqual([]);
+  });
+  it('la liste des n° refusés passe par normaliserParc (Drive, appareil)', () => {
+    expect(normaliserParc({ chantiers: [], clesSansChantier: ['10204', 3, ''] }).clesSansChantier).toEqual(['10204']);
   });
 });

@@ -12,8 +12,8 @@ import {
   STATUTS, PALETTE_MATERIEL, normaliserParc, categoriesTriees, articlesTries, filtrerArticles, ajouterArticle,
   modifierArticle, supprimerArticle, deplacerArticle, champsDupliques, couleurProposee, recolorerParc, valeurDuParc,
   ajouterCategorie, renommerCategorie, supprimerCategorie, deplacerCategorie, ajouterChantier, modifierChantier,
-  supprimerChantier, chantiersTries, responsables, chantierDuProjet, projetsSansChantier, cleNumeroDuProjet,
-  normaliserNumeroChantier, dateSuisse, montantSuisse, texteSurCouleur, nouvelId,
+  supprimerChantier, chantiersTries, responsables, chantierDuProjet, projetsSansChantier, cleNumeroDuProjet, chantiersACreer, chantierDuNomDeProjet,
+  dateSuisse, montantSuisse, texteSurCouleur, nouvelId,
   marquesDuParc, modelesDuParc, designationArticle, definirLogoCategorie,
 } from './donnees.js';
 import { LOGOS, svgLogo, logoDeCle } from './logos.js';
@@ -68,9 +68,10 @@ function listeDeroulante(nom, titre, valeurs, courante, article) {
 /**
  * Ouvre la page Matériel. materiel : accès Drive (partage.materiel, voir partage.js) ou null ;
  * nomsProjets() : noms des projets connus (appareil et Drive), pour relier chantiers et projets ;
- * quandRetour() : après « ← » ; message(texte, durée, options) : message en haut de l'écran.
+ * quandRetour() : après « ← » ; message(texte, durée, options) : message en haut de l'écran ;
+ * creerProjetVide(numero, nom) (0.481.0, n° 151) : crée un projet vide sur l'appareil pour un nouveau chantier, rend son titre.
  */
-export async function ouvrirMateriel({ materiel = null, nomsProjets = async () => [], projetsDrive = null, quandRetour = null, message = () => {}, enregistrer = null }) {
+export async function ouvrirMateriel({ materiel = null, nomsProjets = async () => [], projetsDrive = null, quandRetour = null, message = () => {}, enregistrer = null, creerProjetVide = null }) {
   definirProjetsDrive(projetsDrive); // 0.398.0 : projets du Drive dans « Projets visibles » des utilisateurs
   const page = document.createElement('dialog');
   page.className = 'page-materiel';
@@ -656,12 +657,21 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
     });
     if (reponse !== 'oui') return;
     await changer((p) => {
-      for (const nom of sansChantier) {
-        const debut = String(nom).trim().match(/^\d[\d\s.'’]*/)[0];
-        const reste = String(nom).trim().slice(debut.length).replace(/^[\s\-–·:]+/, '').trim();
-        ajouterChantier(p, { numero: normaliserNumeroChantier(cleNumeroDuProjet(nom)), nom: reste || nom });
-      }
+      for (const nom of sansChantier) ajouterChantier(p, chantierDuNomDeProjet(nom));
     });
+    dessiner();
+  }
+
+  /** 0.481.0 (n° 151) : à l'ouverture, chaque projet qui commence par un n° a son chantier (créé tout seul). */
+  async function creerChantiersDesProjets() {
+    if (occupePar || !page.isConnected) return;
+    const liste = chantiersACreer(parc, projets);
+    if (!liste.length) return;
+    const { ok, resultat } = await changer((p) => liste.filter((nom) => {
+      try { ajouterChantier(p, chantierDuNomDeProjet(nom)); return true; } catch { return false; } // ex. même nom sans n° : on le laisse
+    }));
+    if (!ok || !resultat.length) return;
+    message(`${resultat.length} chantier${resultat.length > 1 ? 's' : ''} ajouté${resultat.length > 1 ? 's' : ''} depuis les projets : ${resultat.slice(0, 4).join(' · ')}${resultat.length > 4 ? ' …' : ''}`, 6000, { ok: true });
     dessiner();
   }
 
@@ -903,7 +913,17 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
       const champs = { ...Object.fromEntries(new FormData(formulaire).entries()), facturable: formulaire.facturable.checked, archive: formulaire.archive.checked };
       const { ok, resultat } = await changer((p) => (chantierEdite === 'nouveau' ? ajouterChantier(p, champs) : modifierChantier(p, chantierEdite, champs)));
       if (!ok) return;
-      message(`Chantier ${resultat.numero || resultat.nom} enregistré`, 3000, { ok: true });
+      // 0.481.0 (n° 151) : un nouveau chantier avec un n° crée son projet vide (s'il n'y en a pas déjà un avec ce n°).
+      let projetCree = '';
+      if (chantierEdite === 'nouveau' && resultat.cle && creerProjetVide && !projets.some((nom) => cleNumeroDuProjet(nom) === resultat.cle)) {
+        try {
+          projetCree = await creerProjetVide(resultat.numero, resultat.nom);
+          if (projetCree) projets = [...projets, projetCree];
+        } catch (erreur) {
+          message(`Chantier enregistré, mais le projet n'a pas pu être créé : ${erreur.message}`, 8000);
+        }
+      }
+      message(`Chantier ${resultat.numero || resultat.nom} enregistré${projetCree ? ` · projet « ${projetCree} » créé` : ''}`, projetCree ? 5000 : 3000, { ok: true });
       chantierEdite = null;
       return dessiner();
     }
@@ -1079,10 +1099,11 @@ export async function ouvrirMateriel({ materiel = null, nomsProjets = async () =
   }
 
   dessiner();
-  nomsProjets().then((noms) => {
+  const nomsPrets = nomsProjets().then((noms) => {
     projets = noms;
     if (partie === 'chantiers' && page.isConnected) dessiner();
   }).catch(() => {});
-  synchroniser().then(() => prendreLaMain());
+  // 0.481.0 (n° 151) : une fois le parc à jour (Drive) et la main prise, les chantiers des nouveaux projets.
+  synchroniser().then(() => prendreLaMain()).then(() => nomsPrets).then(() => creerChantiersDesProjets()).catch(() => {});
   return { fermer };
 }

@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.481.0 — Matériel : projets ↔ chantiers dans les deux sens (n° 151, réponse « A »)
+
+- Projet → chantier : à l'ouverture de Matériel, chaque projet dont le nom commence par un n° (« 10 203 - Ofrou ») et qui n'a pas encore de chantier a le sien, créé tout seul (n° 10 203, nom « Ofrou ») ; message « N chantier(s) ajouté(s) depuis les projets ».
+- Chantier → projet : un nouveau chantier avec un n° crée un projet vide « n° - nom » sur l'appareil (sans points ni plans), s'il n'y a pas déjà un projet avec ce n°.
+- Un chantier supprimé exprès ne revient pas tout seul (`parc.clesSansChantier`) ; « ＋ Depuis les projets » le refait. Renommer et archiver ne suivent pas (à faire des deux côtés).
+- Calculs : `chantiersACreer`, `chantierDuNomDeProjet` (materiel/donnees.js, avec tests) ; essai d'écran `lien-projets-chantiers.ecran.js`.
+
 ## 0.480.0 — Import des bâtiments : « Toit réel » par défaut (n° 59, essai pas OK)
 
 - Barre « Bâtiments autour » : la forme proposée au départ est maintenant « Toit réel » (au lieu de « Cube ») ; « Cube » reste au choix.

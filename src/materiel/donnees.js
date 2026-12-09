@@ -43,6 +43,8 @@ export function normaliserParc(lu) {
     if (Array.isArray(lu[cle])) parc[cle] = lu[cle].filter((x) => x && typeof x === 'object' && x.id);
   }
   parc.modifieLe = typeof lu.modifieLe === 'string' ? lu.modifieLe : null;
+  // 0.481.0 (n° 151) : n° des projets dont le chantier a été supprimé exprès (il n'est plus recréé tout seul)
+  if (Array.isArray(lu.clesSansChantier)) parc.clesSansChantier = lu.clesSansChantier.filter((c) => typeof c === 'string' && c);
   for (const a of parc.articles) {
     a.documents = Array.isArray(a.documents) ? a.documents : [];
     // 0.324.0 : la désignation est faite de Marque, Modèle et Autre ; l'ancienne désignation libre devient « Autre ».
@@ -130,6 +132,23 @@ export function projetsSansChantier(parc, nomsProjets) {
     vus.add(cle);
     return true;
   });
+}
+
+/**
+ * 0.481.0 (n° 151, lien dans les deux sens) : projets dont le chantier est à créer tout seul (projet qui commence par un n°,
+ * sans chantier, et dont le chantier n'a pas été supprimé exprès).
+ */
+export function chantiersACreer(parc, nomsProjets) {
+  const refuses = new Set(parc.clesSansChantier ?? []);
+  return projetsSansChantier(parc, nomsProjets).filter((nom) => !refuses.has(cleNumeroDuProjet(nom)));
+}
+
+/** Champs du chantier tiré d'un nom de projet : « 10 203 - Ofrou » → { numero: '10 203', nom: 'Ofrou' }. */
+export function chantierDuNomDeProjet(nomProjet) {
+  const n = String(nomProjet ?? '').trim();
+  const debut = n.match(/^\d[\d\s.'’]*/)?.[0] ?? '';
+  const reste = n.slice(debut.length).replace(/^[\s\-–·:]+/, '').trim();
+  return { numero: normaliserNumeroChantier(cleNumeroDuProjet(n)), nom: reste || n };
 }
 
 // --- Contrôle de ce qui est tapé ---
@@ -409,6 +428,7 @@ export function lireChantier(parc, champs, id = null) {
 export function ajouterChantier(parc, champs) {
   const chantier = { id: nouvelId('ch'), ...lireChantier(parc, champs) };
   parc.chantiers.push(chantier);
+  if (chantier.cle && parc.clesSansChantier) parc.clesSansChantier = parc.clesSansChantier.filter((c) => c !== chantier.cle);
   return chantier;
 }
 
@@ -424,7 +444,10 @@ export function supprimerChantier(parc, id) {
   if (parc.affectations.some((af) => af.chantierId === id)) {
     throw new Error('Ce chantier a des affectations : archivez-le plutôt (il reste dans l\'historique)');
   }
+  const supprime = parc.chantiers.find((c) => c.id === id);
   parc.chantiers = parc.chantiers.filter((c) => c.id !== id);
+  // 0.481.0 (n° 151) : supprimé exprès : il ne revient pas tout seul depuis le projet du même n°.
+  if (supprime?.cle) parc.clesSansChantier = [...new Set([...(parc.clesSansChantier ?? []), supprime.cle])];
 }
 
 /** Chantiers : actifs d'abord, ceux avec n° avant ceux sans, puis par n° et par nom. */

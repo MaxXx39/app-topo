@@ -2498,6 +2498,15 @@ function ouvrirMateriel() {
     quandRetour: () => navigation.ouvrirPage(),
     message: (texte, duree, options) => afficherMessage(texte, duree, options),
     enregistrer: enregistrerFichier,
+    // 0.481.0 (n° 151) : nouveau chantier dans Matériel = projet vide « n° - nom » sur cet appareil (sans points ni plans).
+    creerProjetVide: async (numero, nom) => {
+      const nouveau = creerProjet();
+      nouveau.cartouche.affaire = numero;
+      nouveau.cartouche.lieu = nom;
+      await stockage.enregistrerProjet(completerProjet(nouveau));
+      await rafraichirListe();
+      return titreProjet(nouveau);
+    },
   }).catch((erreur) => afficherMessage(`Matériel : ${erreur.message}`, 8000));
 }
 
