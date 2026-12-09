@@ -24,7 +24,7 @@ export function creerBatimentsAutour(outils) {
   let actif = false;
   let occupe = false;
   let rayonTape = String(Math.min(RAYON_DEPART * 2, RAYON_MAX_BATIMENTS));
-  let formeTapee = 'cube'; // 'cube' (toit plat au point le plus haut) ou 'reel' (vrai toit)
+  let formeTapee = 'reel'; // 'cube' (toit plat au point le plus haut) ou 'reel' (vrai toit) ; 0.480.0 (n° 59, essai pas OK) : « Toit réel » par défaut
   let barre = null;
 
   const rayonValide = () => {

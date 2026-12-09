@@ -2,6 +2,10 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.480.0 — Import des bâtiments : « Toit réel » par défaut (n° 59, essai pas OK)
+
+- Barre « Bâtiments autour » : la forme proposée au départ est maintenant « Toit réel » (au lieu de « Cube ») ; « Cube » reste au choix.
+
 ## 0.479.0 — Survol à la souris : bulle après un court arrêt ; aussi dans Plans de chantier, Métré et Plateformes (n° 149)
 
 - Essai 0.478.0 pas OK : la bulle n'apparaît plus dès qu'on passe : la souris doit rester un court instant (0,3 s) sur l'élément ; elle part dès qu'on le quitte. Plan de Topo et applis plein écran.
