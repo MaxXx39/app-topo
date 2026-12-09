@@ -12,27 +12,27 @@ export const MODES_ACCROCHE_DESSIN = ['point', 'sommet', 'milieu', 'ligne', 'cro
  * position { est, nord } ; accroches : Set des modes allumés ; points : points levés [{ est, nord }] ;
  * sources : { lignes, cercles, points } (voir sourcesDesPlans) ; dernier : point d'avant { est, nord } ou null ;
  * ortho : { actif, angle (degrés depuis l'Est, 0 = N S E O) }.
- * Renvoie { est, nord, mode } (mode = 'point', 'sommet'…, 'ortho') ou null (point libre).
+ * Renvoie { est, nord, altitude (celle de l'accroche, ou null), mode } (mode = 'point', 'sommet'…, 'ortho') ou null (point libre).
  */
 export function pointAccrocheDessin({ position, tolerance, accroches, points = [], sources = { lignes: [] }, dernier = null, ortho = null }) {
   if (accroches.has('point')) {
     const t = accrocher('point', position, tolerance, { points });
-    if (t) return { est: t.est, nord: t.nord, mode: 'point' };
+    if (t) return { est: t.est, nord: t.nord, altitude: t.altitude ?? null, mode: 'point' };
   }
   for (const mode of ['sommet', 'milieu', 'croisement', 'perpendiculaire', 'ligne']) {
     if (!accroches.has(mode)) continue;
     if (mode === 'perpendiculaire') {
       if (!dernier) continue;
       const pied = piedPerpendiculaire(dernier, position, tolerance, sources.lignes ?? []);
-      if (pied) return { est: pied.est, nord: pied.nord, mode };
+      if (pied) return { est: pied.est, nord: pied.nord, altitude: null, mode };
       continue;
     }
     const t = accrocher(mode, position, tolerance, sources);
-    if (t) return { est: t.est, nord: t.nord, mode };
+    if (t) return { est: t.est, nord: t.nord, altitude: t.altitude ?? null, mode };
   }
   if (ortho?.actif && dernier) {
     const o = pointOrthoDepuis(dernier, position, ortho.angle || 0);
-    if (o) return { est: o.est, nord: o.nord, mode: 'ortho' };
+    if (o) return { est: o.est, nord: o.nord, altitude: null, mode: 'ortho' };
   }
   return null;
 }

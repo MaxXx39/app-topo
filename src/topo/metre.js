@@ -135,3 +135,35 @@ export function traceDepuisMesureRapide(mr, sorte) {
   }
   return { erreur: 'Unité sans dessin : quantité tapée.' };
 }
+
+/**
+ * 0.483.0 (n° 153) : poignée d'une mesure dessinée sous le doigt (comme Plans de chantier) : un sommet (carré) ou le « + »
+ * au milieu d'un côté (longueur : n − 1 côtés ; surface : n côtés ; nombre : pas de « + »). mesures : [{ id, sorte, points }] ;
+ * pos [e, n] ; tolerance en m. Renvoie { id, index, plus } (plus : le nouveau point va après index) ou null. Les sommets d'abord.
+ */
+export function poigneeMesureSous(mesures, pos, tolerance) {
+  let meilleur = null;
+  const voir = (id, index, plus, p) => {
+    const d = Math.hypot(p[0] - pos[0], p[1] - pos[1]);
+    if (d <= tolerance && (!meilleur || d < meilleur.d - 1e-9)) meilleur = { id, index, plus, d };
+  };
+  for (const m of mesures) if (m.sorte !== 'tapee') (m.points ?? []).forEach((p, i) => voir(m.id, i, false, p));
+  if (meilleur) return { id: meilleur.id, index: meilleur.index, plus: false };
+  for (const m of mesures) {
+    for (const c of milieuxMesure(m)) voir(m.id, c.index, true, c.milieu);
+  }
+  return meilleur && { id: meilleur.id, index: meilleur.index, plus: true };
+}
+
+/** Milieux des côtés d'une mesure dessinée : [{ index (côté index → index + 1), milieu [e, n] }]. */
+export function milieuxMesure(m) {
+  const pts = m?.points ?? [];
+  if (!['longueur', 'surface'].includes(m?.sorte) || pts.length < 2) return [];
+  const cotes = m.sorte === 'surface' && pts.length >= 3 ? pts.length : pts.length - 1;
+  const res = [];
+  for (let i = 0; i < cotes; i += 1) {
+    const [a, b] = [pts[i], pts[(i + 1) % pts.length]];
+    res.push({ index: i, milieu: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] });
+  }
+  return res;
+}

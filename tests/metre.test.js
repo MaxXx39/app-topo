@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nouveauPoste, nouvelleMesure, quantiteMesure, totalPoste, ecartPoste, trierPostes, texteReferences, csvMetre, sorteDessinee, traceDepuisMesureRapide } from '../src/topo/metre.js';
+import { nouveauPoste, nouvelleMesure, quantiteMesure, totalPoste, ecartPoste, trierPostes, texteReferences, csvMetre, sorteDessinee, traceDepuisMesureRapide, milieuxMesure, poigneeMesureSous } from '../src/topo/metre.js';
 
 describe('Métré', () => {
   it('quantités des mesures', () => {
@@ -64,5 +64,22 @@ describe('traceDepuisMesureRapide (0.482.0, n° 153)', () => {
     expect(traceDepuisMesureRapide(carre, 'nombre').points).toHaveLength(4);
     expect(traceDepuisMesureRapide({ nom: 'x', points: [{ est: 0, nord: 0 }] }, 'longueur').erreur).toMatch(/2 points/);
     expect(traceDepuisMesureRapide({ nom: 'x', points: [{ est: 0, nord: 0 }, { est: 1, nord: 0 }] }, 'surface').erreur).toMatch(/3 points/);
+  });
+});
+
+describe('poignées des mesures (0.483.0, n° 153)', () => {
+  const l = { id: 'a', sorte: 'longueur', points: [[0, 0], [10, 0], [10, 10]] };
+  const s = { id: 'b', sorte: 'surface', points: [[20, 0], [30, 0], [30, 10]] };
+  it('milieux : longueur n − 1 côtés, surface n côtés, nombre aucun', () => {
+    expect(milieuxMesure(l)).toHaveLength(2);
+    expect(milieuxMesure(s)).toHaveLength(3);
+    expect(milieuxMesure(s)[2].milieu).toEqual([25, 5]);
+    expect(milieuxMesure({ sorte: 'nombre', points: [[0, 0], [1, 1]] })).toEqual([]);
+  });
+  it('sommet d\'abord, puis le « + »', () => {
+    expect(poigneeMesureSous([l, s], [10.2, 0.1], 0.5)).toEqual({ id: 'a', index: 1, plus: false });
+    expect(poigneeMesureSous([l, s], [5, 0.2], 0.5)).toEqual({ id: 'a', index: 0, plus: true });
+    expect(poigneeMesureSous([l, s], [25, 5], 0.5)).toEqual({ id: 'b', index: 2, plus: true });
+    expect(poigneeMesureSous([l, s], [50, 50], 0.5)).toBeNull();
   });
 });

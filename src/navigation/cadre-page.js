@@ -67,7 +67,12 @@ export function habillerPage(page, { couleur, titre, contenuBande = null, dossie
   // 0.327.0 : la page peut remplir la place à droite du bouton (ex. Plans de chantier : accroches, ortho, échelle…).
   page.majBandePage = () => {
     const zone = page.querySelector(':scope > .bande-page .zone-bande-page');
-    if (zone && contenuBande) zone.innerHTML = contenuBande();
+    if (!zone || !contenuBande) return;
+    // 0.483.0 : le bouton touché garde le clavier après la remise à jour (sinon F8, Échap… n'arrivent plus à la page).
+    const actif = zone.contains(document.activeElement) ? document.activeElement : null;
+    const cle = actif && ['accroche', 'action', 'construction', 'reglage'].map((k) => (actif.dataset[k] ? `[data-${k}="${CSS.escape(actif.dataset[k])}"]` : '')).join('');
+    zone.innerHTML = contenuBande();
+    if (actif) (zone.querySelector(cle || ':scope > *') ?? page).focus?.({ preventScroll: true });
   };
   // 0.357.0 : applis de PC (site, Topo Bureau, Topo Tablette) : tout plus compact, comme un logiciel de bureau (style.css « page-pc »).
   // Sur la tablette Android (APK), on garde les grandes tailles pour le doigt.

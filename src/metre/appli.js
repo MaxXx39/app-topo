@@ -20,7 +20,7 @@ import { creerOutilsConstruction } from '../plan/outils-construction.js';
 import { creerSurvolCalques, htmlBoutonSurvol, survolSourisActif } from '../plan/survol-calques.js';
 import {
   UNITES_METRE, texteUnite, sorteDessinee, nouveauPoste, nouvelleMesure, texteReferences, quantiteMesure, totalPoste,
-  ecartPoste, trierPostes, csvMetre, couleurLibre, totalValide, situationsCumulees, validationsPoste, traceDepuisMesureRapide,
+  ecartPoste, trierPostes, csvMetre, couleurLibre, totalValide, situationsCumulees, validationsPoste, traceDepuisMesureRapide, milieuxMesure, poigneeMesureSous,
 } from '../topo/metre.js';
 import { demanderChoix } from '../outils/choix.js';
 
@@ -304,8 +304,62 @@ export function ouvrirMetre({
       const pts = etat.curseur ? [...d.points, [etat.curseur.est, etat.curseur.nord]] : d.points;
       tracerMesure(ctx, d.sorte, pts, p?.couleur ?? '#dc2626', Number(p?.epaisseur) || 3, 1, true);
     }
-    if (etat.marque && (etat.dessin || constructions.actif())) barre.dessinerMarque(ctx, ecran(etat.marque.est, etat.marque.nord));
+    dessinerPoignees(ctx, ecran);
+    if (etat.marque && (etat.dessin || constructions.actif() || etat.poignee)) barre.dessinerMarque(ctx, ecran(etat.marque.est, etat.marque.nord));
     majConsigne();
+  }
+
+  // 0.483.0 (n° 153) : poignées des mesures du poste choisi, comme Plans de chantier : carré blanc = glisser le sommet,
+  // « + » au milieu d'un côté = y ajouter un sommet (en le glissant).
+  const poigneesPermises = () => !etat.dessin && !constructions.actif() && !gel.actif() && !barre.attendRepere() && !lectureSeule();
+  const mesuresDessinees = () => (choisi()?.mesures ?? []).filter((m) => m.sorte !== 'tapee' && (m.points ?? []).length);
+  function dessinerPoignees(ctx, ecran) {
+    if (!poigneesPermises()) return;
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#ea580c';
+    ctx.fillStyle = '#ffffff';
+    for (const m of mesuresDessinees()) {
+      for (const c of milieuxMesure(m)) {
+        const a = ecran(...m.points[c.index]);
+        const b = ecran(...m.points[(c.index + 1) % m.points.length]);
+        if (Math.hypot(b.x - a.x, b.y - a.y) < 36) continue;
+        const q = ecran(...c.milieu);
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 5, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(q.x - 2.8, q.y);
+        ctx.lineTo(q.x + 2.8, q.y);
+        ctx.moveTo(q.x, q.y - 2.8);
+        ctx.lineTo(q.x, q.y + 2.8);
+        ctx.stroke();
+      }
+      for (const p of m.points) {
+        const q = ecran(...p);
+        ctx.fillRect(q.x - 4, q.y - 4, 8, 8);
+        ctx.strokeRect(q.x - 4, q.y - 4, 8, 8);
+      }
+    }
+    ctx.restore();
+  }
+  /** Poignée sous le doigt (x, y écran) : { mesure, index, plus } ou null. */
+  function poigneeSous(x, y) {
+    if (!poigneesPermises() || !etat.vue) return null;
+    const pos = versTerrain(x, y, etat.vue);
+    const liste = mesuresDessinees();
+    const h = poigneeMesureSous(liste, [pos.est, pos.nord], 8 / etat.vue.echelle);
+    if (!h) return null;
+    // Un « + » trop petit à l'écran n'est pas dessiné : pas touchable non plus.
+    const m = liste.find((x2) => x2.id === h.id);
+    if (h.plus) {
+      const a = versEcran(...m.points[h.index], etat.vue);
+      const b = versEcran(...m.points[(h.index + 1) % m.points.length], etat.vue);
+      if (Math.hypot(b.x - a.x, b.y - a.y) < 36) return null;
+    }
+    return { mesure: m, index: h.index, plus: h.plus };
   }
 
   /** Fond swisstopo (photo pâlie, carte, cadastre), redessiné quand une tuile arrive. */
@@ -487,9 +541,26 @@ export function ouvrirMetre({
   // Gestes du plan : glisser = déplacer, molette = zoomer, clic = un point (pendant un dessin)
   dessus.addEventListener('pointerdown', (ev) => {
     dessus.setPointerCapture(ev.pointerId);
+    const h = poigneeSous(ev.offsetX, ev.offsetY);
+    if (h) {
+      // 0.483.0 (n° 153) : on prend une poignée : le sommet suit le doigt (accroches de la bande), lâcher = enregistré.
+      const avant = h.mesure.points.map((p) => [...p]);
+      if (h.plus) h.mesure.points.splice(h.index + 1, 0, [...milieuxMesure(h.mesure)[h.index].milieu]);
+      etat.poignee = { mesure: h.mesure, index: h.plus ? h.index + 1 : h.index, avant, bouge: Boolean(h.plus) };
+      return dessinerPlan();
+    }
     etat.glisse = { x: ev.offsetX, y: ev.offsetY, depart: etat.vue, bouge: false };
   });
   dessus.addEventListener('pointermove', (ev) => {
+    const ph = etat.poignee;
+    if (ph) {
+      const pts = ph.mesure.points;
+      const voisin = pts[ph.index - 1] ?? null;
+      pts[ph.index] = pointAccroche(ev.offsetX, ev.offsetY, voisin);
+      ph.bouge = true;
+      return dessinerPlan();
+    }
+    dessus.style.cursor = poigneeSous(ev.offsetX, ev.offsetY) ? 'move' : '';
     if (constructions.actif()) {
       constructions.apercu(pointAccroche(ev.offsetX, ev.offsetY));
       if (!etat.glisse?.bouge) dessinerPlan();
@@ -507,6 +578,17 @@ export function ouvrirMetre({
   });
   dessus.addEventListener('pointerleave', () => survolCalques.cacher());
   dessus.addEventListener('pointerup', (ev) => {
+    const ph = etat.poignee;
+    if (ph) {
+      etat.poignee = null;
+      etat.marque = null;
+      if (!ph.bouge) return dessinerPlan();
+      const r3 = (v) => Math.round(v * 1000) / 1000;
+      ph.mesure.points = ph.mesure.points.map(([e, n]) => [r3(e), r3(n)]);
+      const p = choisi();
+      message(`Mesure modifiée : ${f3(quantiteMesure(ph.mesure))} ${texteUnite(p?.unite)}`, 2500, { ok: true });
+      return enregistrerTout();
+    }
     const g = etat.glisse;
     etat.glisse = null;
     if (!g || g.bouge) return;
@@ -767,6 +849,13 @@ export function ouvrirMetre({
     if (ev.key === 'F8') {
       ev.preventDefault();
       return barre.cycler();
+    }
+    if (ev.key === 'Escape' && etat.poignee) { // 0.483.0 : Échap pendant une poignée = le sommet revient
+      ev.preventDefault();
+      ev.stopPropagation();
+      etat.poignee.mesure.points = etat.poignee.avant;
+      etat.poignee = null;
+      return dessinerPlan();
     }
     if (ev.key === 'Escape' && constructions.actif()) {
       ev.preventDefault();

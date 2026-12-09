@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.483.0 — Métré : poignées des mesures ; Plateformes : accroches et Ortho comme Plans de chantier (n° 153)
+
+- Métré : les mesures dessinées du poste choisi ont les poignées de Plans de chantier : carré blanc bordé d'orange à chaque sommet (le glisser = le bouger, avec les accroches de la bande), « + » au milieu de chaque côté assez long (le glisser = un sommet de plus). Lâcher = enregistré (message avec la nouvelle quantité) ; Échap pendant le glisser = le sommet revient. Curseur « déplacer » sur une poignée.
+- Plateformes : les boutons Ortho et accroches du ruban sont remplacés par la bande du bas de Plans de chantier et Métré : Accroche (6 boutons, Perpendiculaire en plus), Ortho (Ortho F8 : rien → N S E O → repère ; N S E O ; Repère = l'angle d'une ligne cliquée ; angle tapé), Survol, puis les lignes de construction. L'angle partagé avec une autre plateforme reste prioritaire.
+- Bande du bas des applis plein écran : le bouton touché garde le clavier après la remise à jour de la bande (F8, Échap continuent de marcher).
+- Calculs : `poigneeMesureSous`, `milieuxMesure` (topo/metre.js, avec tests) ; `pointAccrocheDessin` rend aussi l'altitude de l'accroche ; essais d'écran dans `metre-accroches.ecran.js`.
+
 ## 0.482.0 — Métré : accroches et Ortho comme Plans de chantier ; importer une Mesure rapide (n° 153)
 
 - Bande du bas de Métré : les groupes « Accroche » (Point, Sommet, Milieu, Ligne, Croisement, Perpendiculaire ; Point et Sommet allumés au départ) et « Ortho » (Ortho F8, N S E O, Repère = l'angle d'une ligne cliquée, angle tapé en degrés) de Plans de chantier, mêmes boutons et mêmes icônes ; carré orange sur le point accroché avant le clic. Le bouton Ortho des lignes de construction est remplacé par celui-ci (un seul Ortho).

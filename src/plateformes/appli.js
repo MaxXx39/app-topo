@@ -22,7 +22,9 @@ import { surfaceDecapee } from '../topo/decapage.js';
 import { creerOutilsConstruction } from '../plan/outils-construction.js';
 import { lignesPourAccroche } from '../topo/constructions.js';
 import { cadrerSurPoints, versEcran, versTerrain, deplacer, zoomer } from '../plan/vue.js';
-import { accrocher, sourcesDesPlans } from '../topo/accroche.js';
+import { sourcesDesPlans } from '../topo/accroche.js';
+import { segmentLePlusProche } from '../topo/plan-chantier.js';
+import { creerBarreDessin } from '../plan/barre-dessin.js';
 import { trianglerAvecContraintes, volumeEntreSurfaces, altitudeSurTriangle } from '../topo/volume.js';
 import { nouvelIdentifiant, avecPrefixe, PREFIXE_SURFACE } from '../topo/surface.js';
 import {
@@ -37,7 +39,6 @@ import { ajouterEtape, deplacerEtape, retirerEtape, etapeDeUnite, plateformesPar
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 import { trianglesHorsEmprise } from '../topo/emprise-3d.js';
 import { htmlPastilles, htmlMenuFond, cocherCasesPartielles } from '../plans-chantier/pastilles.js';
-import { pointOrthoDepuis } from '../topo/ortho.js';
 import { creerSurvolCalques, htmlBoutonSurvol, survolSourisActif } from '../plan/survol-calques.js';
 import { epaisseurTotale, quantitesStructure, texteStructure, surfaceDuContour, bermeDeSurLargeur, lireCouches, STRUCTURES_DEPART } from '../topo/plateforme-structure.js';
 
@@ -63,7 +64,14 @@ export function ouvrirPlateformes({
 }) {
   const page = document.createElement('dialog');
   page.className = 'page-plateformes';
-  habillerPage(page, { couleur: '#a21caf', titre: 'Plateformes' });
+  // 0.483.0 (n° 153) : bande du bas comme Plans de chantier et Métré : Accroche, Ortho (N S E O, Repère, angle), Survol, constructions.
+  let bandePrete = false;
+  const barre = creerBarreDessin({
+    message: (t, d) => message(t, d),
+    apres: () => majTout(),
+    extra: () => htmlBoutonSurvol(survolSourisActif('plateformes')),
+  });
+  habillerPage(page, { couleur: '#a21caf', titre: 'Plateformes', contenuBande: () => (bandePrete ? barre.html() + constructions.htmlBoutons() : '') });
   document.body.append(page);
   page.showModal();
 
@@ -88,7 +96,7 @@ export function ouvrirPlateformes({
     enregistrer: () => enregistrer(),
     message: (t, d) => message(t, d),
     peutModifier: () => avantChangement(),
-    orthoHote: () => etat?.ortho,
+    orthoHote: () => barre.orthoActif(),
   });
   // 0.302.0 : groupes de plateformes (une seule surface) et coupes (2 au plus) de la page.
   const groupes = () => (projet().groupesPlateformes ??= []);
@@ -112,7 +120,6 @@ export function ouvrirPlateformes({
     choisiId: liste()[0]?.id ?? null,
     outil: 'choisir', // choisir | plateforme | rupture | interieur | construction
     saisie: null, // dessin en cours : { points: [{ est, nord, alt, lien }] } (plateforme) ou { debut } (rupture, construction)
-    accroches: new Set(['point', 'sommet']),
     voir: { noms: true, alt: true, pentes: true, tri: true, talus: true },
     selPoint: null, selCote: null, // point / côté surlignés dans le tableau
     seul: false, // 0.451.0 (n° 124) : pastille « Seul » = seulement les plateformes (ni plans, ni points ; le fond reste, comme Lever)
@@ -447,7 +454,6 @@ export function ouvrirPlateformes({
     ['surprof', '<path d="M3 8h5l2 6h4l2-6h5"/>', 'Sur-prof.', 'Sur-profondeur ou sur-hauteur dans la plateforme choisie : cliquer son contour'],
     ['ouvrage', '<path d="M4 20V8h4v12M8 14h12"/><path d="M4 8h4"/>', 'Ouvrage', 'Mur (la ligne = face extérieure), radier ou dalle : pas de talus contre eux'],
   ];
-  const ACCROCHES = [['point', '<circle cx="12" cy="12" r="4"/>', 'Point', 'points levés'], ['sommet', '<rect x="8" y="8" width="8" height="8"/>', 'Sommet', 'plans et plateformes'], ['milieu', '<path d="M4 12h16M12 8l-4 8h8z"/>', 'Milieu', ''], ['ligne', '<path d="M4 18L20 6"/><path d="M10 10l4 4"/>', 'Sur ligne', ''], ['croisement', '<path d="M5 5L19 19M19 5L5 19"/>', 'Croisem.', '']];
   // 0.451.0 (n° 124) : plus de boutons Plans / Calques / Points / Photo / Carte / Cadastre / 3D dans le ruban : tout est dans les pastilles du plan.
   const VOIR = [['noms', '<path d="M5 18V6h5a3 3 0 010 6H5"/>', 'Noms'], ['alt', '<path d="M4 20l6-10 4 6 2-3 4 7z"/>', 'Altitudes'], ['pentes', '<path d="M4 18L20 8M15 8h5v5"/>', 'Pentes'], ['tri', '<path d="M3 20h18L12 4z M12 4v16"/>', 'Triangles'], ['talus', '<path d="M3 8h18M6 8v6M12 8v6M18 8v6"/>', 'Talus']];
 
@@ -463,8 +469,6 @@ export function ouvrirPlateformes({
           <div class="groupe-ruban"><div class="boutons-groupe">${OUTILS.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" data-outil="${c}" title="${echapper(aide)}">${ico(i)}<span>${t}</span></button>`).join('')}
             <button type="button" class="outil-ruban" data-action="annuler" title="Annuler (Ctrl+Z)">${ico('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>')}<span>Annuler</span></button>
             <button type="button" class="outil-ruban" data-action="effacer" title="Effacer la plateforme choisie">${ico('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}<span>Effacer</span></button></div></div>
-          <div data-zone="ruban-construction" class="zone-ruban-construction"></div>
-          <div class="groupe-ruban"><div class="boutons-groupe"><button type="button" class="outil-ruban" data-action="ortho" title="Ortho (F8) : le point suivant part horizontal ou vertical (E-O / N-S) du point d'avant">${ico('<path d="M5 19V5M5 19H19"/><path d="M5 9H9V5" opacity=".6"/>')}<span>Ortho</span></button>${htmlBoutonSurvol(survolSourisActif('plateformes'), { seul: true })}${ACCROCHES.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" data-accroche="${c}" title="Accroche : ${t}${aide ? ` (${aide})` : ''}">${ico(i)}<span>${t}</span></button>`).join('')}</div></div>
           <div class="groupe-ruban"><div class="boutons-groupe">${VOIR.map(([c, i, t]) => `<button type="button" class="outil-ruban" data-voir="${c}" title="Montrer / cacher : ${t}">${ico(i)}<span>${t}</span></button>`).join('')}
             <button type="button" class="outil-ruban" data-action="tout-voir" title="Tout voir">${ico('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}<span>Tout</span></button></div></div>
         </div>
@@ -568,14 +572,12 @@ export function ouvrirPlateformes({
 
   function majTout() {
     if (!page.isConnected) return;
-    const zc = page.querySelector('[data-zone="ruban-construction"]');
-    if (zc) zc.innerHTML = constructions.htmlBoutons();
+    bandePrete = true;
+    page.majBandePage?.();
     page.querySelectorAll('[data-outil]').forEach((b) => b.classList.toggle('actif', b.dataset.outil === etat.outil));
-    page.querySelectorAll('[data-accroche]').forEach((b) => b.classList.toggle('actif', etat.accroches.has(b.dataset.accroche)));
     page.querySelectorAll('[data-voir]').forEach((b) => b.classList.toggle('actif', etat.voir[b.dataset.voir]));
     page.querySelectorAll('[data-fond]').forEach((b) => b.classList.toggle('actif', fondPf()[b.dataset.fond] !== false && Boolean(fondPf()[b.dataset.fond] ?? b.dataset.fond === 'points')));
     page.querySelector('[data-action="annuler"]').disabled = pile.length === 0;
-    page.querySelector('[data-action="ortho"]')?.classList.toggle('actif', Boolean(etat.ortho));
     majPastilles();
     majBandeau();
     majTableau();
@@ -1500,7 +1502,7 @@ export function ouvrirPlateformes({
   function pointAccroche(pos) {
     const tol = tolerance();
     const src = sources(pos, tol);
-    if (etat.accroches.has('sommet')) {
+    if (barre.accroches().has('sommet')) {
       let meilleur = null;
       for (const p of src.sommetsPf) {
         const d = Math.hypot(p.est - pos.est, p.nord - pos.nord);
@@ -1508,18 +1510,22 @@ export function ouvrirPlateformes({
       }
       if (meilleur) return { est: meilleur.p.est, nord: meilleur.p.nord, altitude: meilleur.p.altitude, lien: { id: meilleur.p.pf, nom: meilleur.p.nom } };
     }
-    for (const mode of ['point', 'sommet', 'croisement', 'milieu', 'ligne']) {
-      if (!etat.accroches.has(mode)) continue;
-      const a = accrocher(mode, pos, tol, mode === 'point' ? { points: points().map((p) => ({ est: p.est, nord: p.nord, altitude: p.altitude ?? null, nom: p.nom })) } : src);
-      if (a) return { est: a.est, nord: a.nord, altitude: a.altitude ?? null };
-    }
-    // 0.374.0 : Ortho (F8) : point libre tiré horizontal / vertical depuis le point d'avant du dessin en cours.
+    // 0.483.0 (n° 153) : puis les accroches de la bande et l'Ortho (N S E O ou repère), la même règle que Plans de chantier.
     const avant = etat.saisie?.points?.at(-1) ?? etat.saisie?.debut ?? null;
-    if (etat.ortho && avant && Number.isFinite(avant.est)) {
-      const o = pointOrthoDepuis(avant, pos);
-      if (o) return { est: o.est, nord: o.nord, altitude: null, libre: true, ortho: true };
-    }
+    const a = barre.point({
+      position: pos, tolerance: tol, sources: src, dernier: avant && Number.isFinite(avant.est) ? avant : null,
+      points: points().map((p) => ({ est: p.est, nord: p.nord, altitude: p.altitude ?? null, nom: p.nom })),
+    });
+    if (a?.mode === 'ortho') return { est: a.est, nord: a.nord, altitude: null, libre: true, ortho: true };
+    if (a) return { est: a.est, nord: a.nord, altitude: a.altitude ?? null };
     return { est: pos.est, nord: pos.nord, altitude: null, libre: true };
+  }
+
+  /** Pendant « Repère » de l'Ortho : la ligne cliquée (plans, plateformes, ouvrages, constructions) donne l'angle. */
+  function choisirRepere(pos) {
+    const tol = tolerance();
+    const lignes = sources(pos, tol).lignes;
+    barre.choisirRepere(segmentLePlusProche(lignes, [pos.est, pos.nord], tol));
   }
 
   // --- Gestes ---
@@ -1668,6 +1674,7 @@ export function ouvrirPlateformes({
 
   function clic(pos, cible, ev) {
     if (gel.actif()) return gel.toucher(pos, tolerance());
+    if (barre.attendRepere()) return choisirRepere(pos);
     const pf = choisie();
     if (constructions.actif()) {
       const a = pointAccroche(pos);
@@ -2506,12 +2513,7 @@ export function ouvrirPlateformes({
       etat.saisie = null;
       return majTout();
     }
-    if (b.dataset.accroche) {
-      const c = b.dataset.accroche;
-      if (etat.accroches.has(c)) etat.accroches.delete(c);
-      else etat.accroches.add(c);
-      return majTout();
-    }
+    if (barre.clic(b.closest('[data-accroche], [data-action="ortho"], [data-action="ortho-zero"], [data-action="ortho-repere"]'))) return;
     if (b.dataset.voir) {
       etat.voir[b.dataset.voir] = !etat.voir[b.dataset.voir];
       return majTout();
@@ -2539,10 +2541,6 @@ export function ouvrirPlateformes({
     }
     if (b.dataset.action === 'fond-calques') {
       return ouvrirGestionCalques({ plans: () => plans().filter((p) => p.visible !== false && !(fondPf().plansCaches ?? []).includes(p.id)), plan: () => ({ fond: fondPf() }), avantChangement: () => true, enregistrer: () => modifie(), redessiner: () => redessiner() });
-    }
-    if (b.dataset.action === 'ortho') {
-      etat.ortho = !etat.ortho;
-      return majTout();
     }
     if (b.dataset.action === 'survol-souris') { // 0.479.0 (n° 149)
       const actif = survolCalques.basculer();
@@ -2717,6 +2715,7 @@ export function ouvrirPlateformes({
   document.addEventListener('topo-dossier-change', surDossier);
   async function changement(c) {
     if (!c.isConnected && !c.dataset) return;
+    if (barre.changer(c)) return;
     // 0.451.0 (n° 124) : menu « Plan » commun : case « tout » d'un type, couleur d'un plan, calques, fin d'une réglette « Trans. »
     if (c.dataset.pastilleTrans !== undefined) return modifie();
     if (changerMenuPlan(c, fondPf(), plans())) {
@@ -2904,10 +2903,9 @@ export function ouvrirPlateformes({
 
   page.addEventListener('keydown', (ev) => {
     const dansChamp = ev.target.matches?.('input, select, textarea');
-    if (ev.key === 'F8') { // 0.374.0 : Ortho
+    if (ev.key === 'F8') { // 0.374.0 : Ortho ; 0.483.0 : rien → N S E O → repère, comme Plans de chantier
       ev.preventDefault();
-      etat.ortho = !etat.ortho;
-      return majTout();
+      return barre.cycler();
     }
     if (ev.key.toLowerCase() === 'z' && (ev.ctrlKey || ev.metaKey) && !dansChamp) {
       ev.preventDefault();
