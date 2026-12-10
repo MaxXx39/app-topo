@@ -13,6 +13,7 @@ import {
   calculerPlanning, finDuPlanning, suivantesDe, ajouterJours, jourSemaine, calendrier, aujourdhuiIso, estDateIso,
   lireMsProjectXml, lireCsvPlanning, importerTaches, CAUSES_RETARD,
 } from '../topo/planning.js';
+import { CANTONS_FERIES, ajouterFeries } from '../topo/jours-feries.js';
 
 const COULEUR_APPLI = '#b45309';
 const COULEURS_ETAT = { fait: '#16a34a', encours: '#2563eb', retard: '#dc2626', avenir: '#94a3b8' };
@@ -251,7 +252,8 @@ export function ouvrirPlanning({
         <div class="ajout-ferie-planning">
           <input type="date" data-ferie="du" aria-label="Du"><input type="date" data-ferie="au" aria-label="Au (facultatif)">
           <input type="text" data-ferie="nom" placeholder="Nom (ex. Noël)" maxlength="60" aria-label="Nom du jour">
-          <button type="button" class="bouton-secondaire petit" data-action="ajouter-ferie">＋ Ajouter</button></div>`)}`;
+          <button type="button" class="bouton-secondaire petit" data-action="ajouter-ferie">＋ Ajouter</button></div>
+        <div class="feries-canton-planning">${Object.entries(CANTONS_FERIES).map(([cle, nom]) => `<button type="button" class="bouton-secondaire petit" data-action="feries-canton" data-canton="${cle}">＋ Fériés ${nom}</button>`).join('')}</div>`)}`;
   }
 
   // --- Actions ---
@@ -392,6 +394,23 @@ export function ouvrirPlanning({
       const g = planning().reglages;
       g.feries = g.feries.filter((f) => f.date !== b.dataset.date);
       return enregistrerTout();
+    }
+    if (a === 'feries-canton') {
+      // 0.496.0 (n° 170) : les jours fériés du canton, de l'année du début du planning à l'année qui suit sa fin.
+      if (!peutModifier()) return;
+      const p = planning();
+      let de = Number(aujourdhui().slice(0, 4));
+      let fin = de;
+      for (const r of calcul().values()) {
+        for (const d of [r.ps, r.pe, r.s, r.e]) {
+          if (!estDateIso(d)) continue;
+          de = Math.min(de, Number(d.slice(0, 4)));
+          fin = Math.max(fin, Number(d.slice(0, 4)));
+        }
+      }
+      const n = ajouterFeries(p.reglages.feries, b.dataset.canton, de, fin + 1);
+      message(n ? `${n} jour${n > 1 ? 's' : ''} férié${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} (${CANTONS_FERIES[b.dataset.canton]}, ${de} à ${fin + 1})` : `Les jours fériés de ${CANTONS_FERIES[b.dataset.canton]} y sont déjà`, 4000);
+      return n ? enregistrerTout() : undefined;
     }
     if (a === 'ajouter-ferie') {
       if (!peutModifier()) return;

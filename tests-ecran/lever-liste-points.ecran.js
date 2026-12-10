@@ -15,6 +15,7 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'c.topo.json', mimeType: 'application/json', buffer: Buffer.from(ecrireFichierProjet(creerProjet('Essai'))) });
     await page.locator('.tuile-appli[data-appli="lever"]').click();
     await page.locator('.bouton-nature[data-valeur="chantier"]').click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Sans étiquette' }).click(); // 0.496.0 (n° 169)
     await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
     await page.locator('.case-type-bandeau').click();
     await page.locator('.fenetre-type-leve button', { hasText: 'Bordure' }).first().click();
@@ -70,6 +71,7 @@ test('Menu rangé (Windows) : aucune info de Lever sur le plan', async ({ page }
   await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'c.topo.json', mimeType: 'application/json', buffer: Buffer.from(ecrireFichierProjet(creerProjet('Essai'))) });
   await page.locator('.tuile-appli[data-appli="lever"]').click();
   await page.locator('.bouton-nature[data-valeur="chantier"]').click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Sans étiquette' }).click(); // 0.496.0 (n° 169)
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   const enreg = page.getByRole('button', { name: /^Enreg\./ });
   await expect(enreg).toBeVisible();

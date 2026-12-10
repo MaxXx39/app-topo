@@ -229,13 +229,17 @@ export function creerEcranLeve(conteneur, actions) {
       });
       return;
     }
+    if (action === 'etiquetteLevee') { // 0.496.0 (n° 169)
+      choisirEtiquette(donnees.stock.id);
+      return;
+    }
     if (action === 'changerLevee') {
-      // Croix rouge (supprimer le levé et ses points) seulement en mode Expert.
+      // Croix rouge : range le levé dans les archives (Intermédiaire et Expert, 0.496.0).
       ouvrirChoixLevees({
         levees: donnees.stocks,
         actuel: donnees.stock.id,
         titres: Object.fromEntries(NATURES_TERRAIN),
-        supprimable: aAcces('expert'),
+        supprimable: aAcces('intermediaire'),
         choisir: (id) => id !== donnees.stock.id && actions.choisirStock(id),
         supprimer: (id) => actions.supprimerLevee(id),
       });
@@ -1278,10 +1282,32 @@ export function creerEcranLeve(conteneur, actions) {
     actions.nouvelleSurface(nature);
     const levee = donnees.stock;
     if (!levee) return;
-    if (estModeBase()) return; // 0.408.0 (n° 48)
-    demanderTexte({ titre: nature === 'stock' ? 'Nom du nouveau stock' : 'Nom du nouveau levé', valeur: levee.nom, prefixe: prefixeDuNom(levee) }).then((nom) => {
-      if (nom && nom !== levee.nom) actions.renommerLevee(levee.id, nom);
+    // 0.496.0 (n° 169) : l'étiquette du levé se choisit à la création (tous les modes ; pas pour un stock), puis le nom.
+    const etiquette = nature === 'stock' ? Promise.resolve() : choisirEtiquette(levee.id, { creation: true });
+    etiquette.then(() => {
+      if (estModeBase()) return; // 0.408.0 (n° 48)
+      demanderTexte({ titre: nature === 'stock' ? 'Nom du nouveau stock' : 'Nom du nouveau levé', valeur: levee.nom, prefixe: prefixeDuNom(levee) }).then((nom) => {
+        if (nom && nom !== levee.nom) actions.renommerLevee(levee.id, nom);
+      });
     });
+  }
+
+  /**
+   * Fenêtre « Étiquette » d'un levé (0.496.0, n° 169) : celles du projet, « ＋ Nouvelle étiquette… » et « Aucune ».
+   * creation : vrai juste après « + Nouveau levé » (le titre le dit, « Aucune » devient « Sans étiquette »).
+   */
+  async function choisirEtiquette(id, { creation = false } = {}) {
+    const levee = [donnees.stock, ...(donnees.levees ?? []), ...(donnees.stocks ?? [])].find((l) => l?.id === id);
+    const actuelle = levee?.etiquette ?? '';
+    const boutons = (donnees.etiquettesLeve ?? []).map((e) => ({ cle: `e:${e.nom}`, texte: e.nom, principal: e.nom === actuelle }));
+    boutons.push({ cle: 'nouvelle', texte: '＋ Nouvelle étiquette…' }, { cle: 'aucune', texte: creation ? 'Sans étiquette' : 'Aucune' });
+    if (!creation) boutons.push({ cle: 'annuler', texte: 'Annuler' });
+    const choix = await demanderChoix({ titre: creation ? 'Étiquette du nouveau levé' : 'Étiquette du levé', texte: creation ? '' : levee?.nom ?? '', boutons });
+    if (choix === 'nouvelle') {
+      const nom = await demanderTexte({ titre: 'Nouvelle étiquette', valeur: '' });
+      if (nom) actions.fixerEtiquetteLevee(id, nom, { nouvelle: true });
+    } else if (choix === 'aucune') actions.fixerEtiquetteLevee(id, '');
+    else if (choix?.startsWith('e:')) actions.fixerEtiquetteLevee(id, choix.slice(2));
   }
 
   /**
@@ -1289,37 +1315,39 @@ export function creerEcranLeve(conteneur, actions) {
    * tous les levés de l'appli, le plus récent en haut ; toucher un levé le reprend. Plus de choix de nature : Lever = un seul
    * levé (tous les types), le stock a son appli. Les anciens levés Terrain, Terrassement et Libre restent dans la liste de Lever.
    */
-  /** Roue ⚙ d'un levé de la page d'ouverture : archiver (Intermédiaire) ou supprimer (Expert), toujours confirmé. */
+  /** Roue ⚙ d'un levé de la page d'ouverture : « Supprimer » = ranger dans les archives, toujours confirmé (0.496.0, n° 166 : aussi en Expert). */
   async function gererLevee(id) {
     const levee = (donnees.levees ?? []).find((l) => l.id === id);
     if (!levee) return;
-    // Même règle que la page Gérer (boutonsArchive) : Intermédiaire, « Supprimer » range dans les archives ;
-    // Expert, « Archiver » et « Supprimer » pour de bon.
-    const expert = aAcces('expert');
-    const boutons = [{ cle: 'archiver', texte: expert ? 'Archiver' : 'Supprimer', detail: 'Va dans Contenu du projet › Archivés' }];
-    if (expert) boutons.push({ cle: 'supprimer', texte: 'Supprimer', detail: 'Définitif', classe: 'bouton-danger' });
-    boutons.push({ cle: 'annuler', texte: 'Annuler' });
-    const choix = await demanderChoix({ titre: levee.nom, texte: `${levee.points} point${levee.points > 1 ? 's' : ''}`, boutons });
-    if (choix === 'archiver') {
-      const ok = await demanderChoix({
-        titre: `${expert ? 'Archiver' : 'Supprimer'} « ${levee.nom} » ?`,
-        texte: 'Il quitte le projet (plan, volumes, exports) et part dans les archives.',
-        boutons: [{ cle: 'oui', texte: expert ? 'Archiver' : 'Supprimer', principal: true }, { cle: 'non', texte: 'Annuler' }],
-      });
-      if (ok === 'oui') actions.archiverLevee(id);
-    } else if (choix === 'supprimer') actions.supprimerLevee(id);
+    // 0.496.0 (n° 169) : la roue règle d'abord l'étiquette (tous les modes) ; « Supprimer » dès Intermédiaire.
+    if (!aAcces('intermediaire')) return choisirEtiquette(id);
+    const quoi = await demanderChoix({
+      titre: levee.nom,
+      texte: `${levee.points} point${levee.points > 1 ? 's' : ''}`,
+      // Un stock n'a pas d'étiquette (il a son appli).
+      boutons: [...(donnees.appliLevee === 'stock' ? [] : [{ cle: 'etiquette', texte: 'Étiquette', detail: levee.etiquette || 'Aucune', principal: true }]), { cle: 'supprimer', texte: 'Supprimer', detail: 'Va dans les archives' }, { cle: 'annuler', texte: 'Annuler' }],
+    });
+    if (quoi === 'etiquette') return choisirEtiquette(id);
+    if (quoi !== 'supprimer') return;
+    const ok = await demanderChoix({
+      titre: `Supprimer « ${levee.nom} » ?`,
+      texte: `${levee.points} point${levee.points > 1 ? 's' : ''}. Il quitte le projet (plan, volumes, exports) et part dans les archives (Contenu du projet › Archivés).`,
+      boutons: [{ cle: 'oui', texte: 'Supprimer', principal: true }, { cle: 'non', texte: 'Annuler' }],
+    });
+    if (ok === 'oui') actions.archiverLevee(id);
   }
 
   function choixNature() {
     const stock = donnees.appliLevee === 'stock';
     const levees = donnees.levees ?? [];
     const titres = Object.fromEntries(NATURES_TERRAIN);
-    // 0.494.0 (n° 158) : roue ⚙ à droite de chaque levé (Intermédiaire) : archiver ; Expert : aussi supprimer.
-    const roue = aAcces('intermediaire');
+    // 0.494.0 (n° 158) : roue ⚙ à droite de chaque levé. 0.496.0 : tous les modes (étiquette, n° 169) ; « Supprimer » (archives) dès Intermédiaire.
+    const roue = !stock || aAcces('intermediaire');
+    const pastille = (l) => (l.etiquette ? `<span class="etiquette-du-leve" style="--couleur-etiquette: ${echapper(l.couleurEtiquette)}">${echapper(l.etiquette)}</span>` : '');
     const ligne = (l) => `<div class="rang-levee-ouverture"><button type="button" class="ligne-levee-ouverture ${l.id === donnees.stock?.id ? 'actif' : ''}" data-action="continuerLeve" data-valeur="${echapper(l.id)}">
-        <span class="nom-levee-ouverture">${echapper(l.nom)}</span>
+        <span class="nom-levee-ouverture">${echapper(l.nom)}${pastille(l)}</span>
         <span class="detail-levee-ouverture">${echapper(l.jour || '')}${l.jour ? ' · ' : ''}${l.points} pt${l.points > 1 ? 's' : ''}${!stock && l.nature !== 'chantier' && titres[l.nature] ? ` · ${echapper(titres[l.nature])}` : ''}</span>
-      </button>${roue ? `<button type="button" class="roue-levee-ouverture" data-action="gererLevee" data-valeur="${echapper(l.id)}" title="Archiver ou supprimer" aria-label="Archiver ou supprimer ${echapper(l.nom)}">⚙</button>` : ''}</div>`;
+      </button>${roue ? `<button type="button" class="roue-levee-ouverture" data-action="gererLevee" data-valeur="${echapper(l.id)}" title="Étiquette, supprimer" aria-label="Régler ${echapper(l.nom)}">⚙</button>` : ''}</div>`;
     return `<div class="choix-nature ouverture-leve">
       <button type="button" class="bouton-nature bouton-leve-unique nature-${stock ? 'stock' : 'chantier'}" data-action="nouvelleSurface" data-valeur="${stock ? 'stock' : 'chantier'}"><span>${stock ? '+ Nouveau stock' : '+ Nouveau levé'}</span></button>
       ${levees.length ? `<p class="titre-choix">${stock ? 'Stocks du projet' : 'Levés du projet'} (${levees.length}) ${bulle('levesDuProjet')}</p>
@@ -1503,6 +1531,7 @@ export function creerEcranLeve(conteneur, actions) {
       <strong class="nom-levee-en-cours">${echapper(donnees.stock.nom)}</strong>
       <button type="button" class="bouton-crayon-levee" data-action="renommerLevee" title="Renommer" aria-label="Renommer le levé">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m14 6 4 4" /></svg></button>
+      ${nature === 'stock' ? '' : `<button type="button" class="bouton-etiquette-levee" data-action="etiquetteLevee" title="Étiquette du levé" aria-label="Étiquette du levé : ${echapper(donnees.stock.etiquette || 'aucune')} (changer)">${echapper(donnees.stock.etiquette || 'Étiquette')}</button>`}
       <span class="boutons-levee">
         <label class="bouton-secondaire bouton-photo-globale seulement-intermediaire" title="Photo de tout le levé (pas d'un point)" aria-label="Photo de tout le levé">
           <svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg>

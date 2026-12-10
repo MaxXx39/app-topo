@@ -21,6 +21,7 @@ import { lireDXF } from './topo/dxf-lecture.js';
 import { texteDuDxf, lirePlanDxf, estEnMn95 } from './topo/dxf-plan.js';
 import { bornesMaquette, couleurCalqueIfc } from './topo/ifc.js';
 import { estPlanIfc, lireChoixCoupeIfc, enregistrerChoixCoupeIfc, niveauxDesIfc, altitudeCoupeIfc, planIfcCoupe, arrondiRecepteur, objetsIfcSurCoupe, objetsIfcLeLong, signatureIfc, objetIfcEn, maquettesPourCoupe } from './plan/coupe-ifc.js';
+import { etiquettesDuProjet, couleurEtiquette, ajouterEtiquette, fixerEtiquette } from './topo/etiquettes-leve.js';
 import { nuageDriveRouge } from './topo/etat-drive.js';
 import { dansAffaire, pastillesVisibles, affairesDe, aPlusieursAffaires, ajouterAffaire, modifierAffaire, retirerAffaire, affaireChoisie, definirAffaire, rangerNouveauxDansAffaire, definirPastilles, pastillesDe, fusionnerProjet, numeroDeLAffaire, cartoucheActif, elementsDesAffaires, retenirAffaire, lireAffaireRetenue, categoriesAffaires, enregistrerCategoriesAffaires, nettoyerCategories, PRINCIPALE } from './topo/affaires.js';
 import { lireSousDossiers, enregistrerSousDossiers, ajouterSousDossierProjet, changerCouleurSousDossierProjet, retirerSousDossierProjet, estDossierDuProjet, COULEURS_CHOIX, nettoyerSousDossiers, sousDossiersUtilises, typesVersSousDossiers, basculerSousDossier, sousDossierChoisi, definirSousDossier, texteSur, retenirChoix, lireChoix, dansSousDossier, SANS_SOUS_DOSSIER, elementsRangeables, idsHorsSousDossier, estMontre, estDansSousDossier, definirFiltreApplications, suffixeDossiers, sousDossiersEffectifs } from './topo/sous-dossiers.js';
@@ -144,7 +145,6 @@ import {
   ligneEnCours,
   reprendreLigne,
   resumeStock,
-  supprimerLevee,
   pointsDeLaLevee,
 } from './topo/leve-direct.js';
 import { segmentCroise, supprimerSegment, ajouterPointExistant, horsDuContour, supprimerPointDuLevee, placeDuPoint, nomDeLigne, suitesLibres, creerLignesDepuisSuites } from './topo/lignes-levee.js';
@@ -581,7 +581,7 @@ function modeTerrainAppli() {
 function leveesDeLAppli() {
   return [...surfacesLevees(), ...projet.autres.filter((a) => !estAnnotation(a) && estMontre(projet, a, 'autre'))]
     .filter((l) => familleDeNature(l.nature) === 'leve' && leveeDeLAppli(l))
-    .map((l) => ({ id: l.id, nom: l.nom, jour: jourDuLeve(l.leveId), points: pointsDuLeve(l.leveId).length, nature: l.nature ?? 'stock' }))
+    .map((l) => ({ id: l.id, nom: l.nom, jour: jourDuLeve(l.leveId), points: pointsDuLeve(l.leveId).length, nature: l.nature ?? 'stock', etiquette: l.etiquette ?? '', couleurEtiquette: couleurEtiquette(projet, l.etiquette) }))
     .reverse();
 }
 
@@ -647,13 +647,14 @@ const RELAIS_BANDE = {
   'ligne-guidage-0': '#leve-direct [data-action="choisirLignesGuidage"][data-valeur="0"]',
   'ligne-guidage-1': '#leve-direct [data-action="choisirLignesGuidage"][data-valeur="1"]',
   'renommer-levee': '#leve-direct .levee-en-cours .bouton-crayon-levee',
+  'etiquette-levee': '#leve-direct .levee-en-cours [data-action="etiquetteLevee"]', // 0.496.0 (n° 169)
   // 0.162.0 : photo, Changer et + du levé en cours sont dans la bande (la rangée de l'écran est cachée).
   'photo-levee': '#leve-direct .levee-en-cours input[data-champ="photo-levee-globale"]',
   'changer-levee': '#leve-direct .levee-en-cours [data-action="changerLevee"]',
   'nouveau-levee': '#leve-direct .levee-en-cours [data-action="ouvrirChoixNature"]',
 };
 // Boutons de la bande qui ne cachent aucun bouton d'origine (body[data-relais] ne les note pas).
-const RELAIS_SANS_CACHE = ['ligne-guidage-0', 'ligne-guidage-1', 'renommer-levee', 'photo-levee', 'changer-levee', 'nouveau-levee'];
+const RELAIS_SANS_CACHE = ['ligne-guidage-0', 'ligne-guidage-1', 'renommer-levee', 'etiquette-levee', 'photo-levee', 'changer-levee', 'nouveau-levee'];
 const ICONE_PHOTO_BANDE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>';
 
 /**
@@ -716,7 +717,7 @@ function contenuBande() {
     const bloc = levee
       ? `<div class="cadre-levee">
           ${trouver('photo-levee') && aAcces('intermediaire') ? petit('photo-levee', ICONE_PHOTO_BANDE, 'Photo de tout le levé') : ''}
-          <div class="levee-bande levee-choix"><span class="titre-levee-bande">Levé en cours</span>
+          <div class="levee-bande levee-choix"><span class="rang-titre-levee"><span class="titre-levee-bande">Levé en cours</span>${trouver('etiquette-levee') ? `<button type="button" class="etiquette-du-leve etiquette-bande ${levee.etiquette ? '' : 'sans-etiquette'}" style="--couleur-etiquette: ${couleurEtiquette(projet, levee.etiquette)}" data-nav="action" data-cle="etiquette-levee" title="Étiquette du levé" aria-label="Étiquette du levé : ${echapper(levee.etiquette || 'aucune')} (changer)">${echapper(levee.etiquette || 'Étiquette')}</button>` : ''}</span>
           <button type="button" class="nom-levee-bande" data-nav="action" data-cle="renommer-levee" title="Renommer">${echapper(levee.nom)} ✎</button>
           ${trouver('changer-levee') ? `<button type="button" class="fleche-levee-bande" data-nav="action" data-cle="changer-levee" title="Changer de levé" aria-label="Changer de levé" ${trouver('changer-levee').disabled ? 'disabled' : ''}>▾</button>` : ''}</div>
           ${trouver('nouveau-levee') ? petit('nouveau-levee', '+', 'Nouveau levé') : ''}
@@ -3899,6 +3900,24 @@ function reglerChantier(champ, valeur, redessiner = true) {
   if (redessiner) recalculer();
 }
 
+/** Range un levé (et ses points) dans les archives ; vrai si c'est fait. Roue ⚙ de Lever et croix de « Changer ». */
+function archiverUneLevee(id) {
+  const { archive, erreur } = archiverLevee(projet, id);
+  if (erreur) {
+    afficherMessage(`Impossible d'archiver : ${erreur}`, 4000);
+    return false;
+  }
+  if (leveDirect.stockId === id) {
+    leveDirect.stockId = null;
+    reprendreLeveDirect();
+  }
+  editeurSurfaces.charger(projet.surfaces);
+  dernierPlan = null;
+  afficherMessage(`« ${archive.nom} » archivé (Contenu du projet › Archivés)`, 3500);
+  modifie({ recadrer: true });
+  return true;
+}
+
 const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       ouvrirRecepteur: () => boutonRecepteur?.ouvrir(),
       nouvelleSurface: (nature) => ajouterSurfaceLevee(nature),
@@ -3912,37 +3931,31 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         nommerListeDeLevee(projet, levee);
         modifie();
       },
-      // Croix rouge de « Changer » (Expert) : le levé et ses points, après confirmation.
+      // Croix rouge de « Changer » : 0.496.0 (n° 166), elle range le levé dans les archives (plus de vraie suppression ici).
       supprimerLevee: (id) => {
         const levee = [...projet.surfaces, ...projet.autres].find((s) => s.id === id);
         if (!levee) return false;
         const nombre = pointsDeLaLevee(projet, id).length;
-        if (!confirm(`Supprimer « ${levee.nom} » et ${nombre} point(s) ?\n\nLa suppression est définitive.`)) return false;
-        const resultat = supprimerLevee(projet, id);
-        if (leveDirect.stockId === id) {
-          leveDirect.stockId = null;
-          reprendreLeveDirect();
-        }
-        editeurSurfaces.charger(projet.surfaces);
-        afficherMessage(`« ${resultat.nom} » supprimé (${resultat.points} point(s))`, 3000);
-        modifie({ recadrer: true });
-        return true;
+        if (!confirm(`Supprimer « ${levee.nom} » et ${nombre} point(s) ?\n\nIl part dans les archives (Contenu du projet › Archivés).`)) return false;
+        return archiverUneLevee(id);
       },
       // 0.494.0 (n° 158) : roue ⚙ de la page d'ouverture de Lever / Stock (Intermédiaire) : archiver ce levé seul.
-      archiverLevee: (id) => {
-        const { archive, erreur } = archiverLevee(projet, id);
-        if (erreur) {
-          afficherMessage(`Impossible d'archiver : ${erreur}`, 4000);
-          return false;
+      archiverLevee: (id) => archiverUneLevee(id),
+      // 0.496.0 (n° 169) : étiquette d'un levé (« Chantier », « Terrain »… ou une nouvelle, ajoutée au projet) ; « » = aucune.
+      fixerEtiquetteLevee: (id, nom, { nouvelle = false } = {}) => {
+        const levee = [...projet.surfaces, ...projet.autres].find((l) => l.id === id);
+        if (!levee) return false;
+        let choisie = nom;
+        if (nouvelle) {
+          const { etiquette, erreur } = ajouterEtiquette(projet, nom);
+          if (erreur) {
+            afficherMessage(erreur, 4000);
+            return false;
+          }
+          choisie = etiquette.nom;
         }
-        if (leveDirect.stockId === id) {
-          leveDirect.stockId = null;
-          reprendreLeveDirect();
-        }
-        editeurSurfaces.charger(projet.surfaces);
-        dernierPlan = null;
-        afficherMessage(`« ${archive.nom} » archivé (Contenu du projet › Archivés)`, 3500);
-        modifie({ recadrer: true });
+        fixerEtiquette(levee, choisie);
+        modifie();
         return true;
       },
       choisirStock: (id) => choisirLevee(id),
@@ -9023,7 +9036,8 @@ function donneesCommunes() {
     famille: 'leve',
     stocks: [...surfacesLevees(), ...projet.autres]
       .filter((s) => familleDeNature(s.nature) === 'leve' && (terrain.mode !== 'lever' || leveeDeLAppli(s)))
-      .map((s) => ({ id: s.id, nom: `${s.nom} · ${jourDuLeve(s.leveId)}`, nature: s.nature ?? 'stock', points: pointsDuLeve(s.leveId).length })),
+      .map((s) => ({ id: s.id, nom: `${s.nom} · ${jourDuLeve(s.leveId)}`, nature: s.nature ?? 'stock', points: pointsDuLeve(s.leveId).length, etiquette: s.etiquette ?? '', couleurEtiquette: couleurEtiquette(projet, s.etiquette) })),
+    etiquettesLeve: etiquettesDuProjet(projet), // 0.496.0 (n° 169)
     libelles: lireLibelles(),
     libelleLigne: terrain.libelleLigne,
     libellePoint: terrain.libellePoint,
@@ -11164,7 +11178,7 @@ function mettreAJourEtatEntete() {
   mettreAJourPastilleAffaire();
 
   const drive = partage?.etat.connecte
-    ? { 'a-jour': 'Drive ✓', envoi: 'Drive …', repris: 'Drive', rendu: 'Drive : main rendue' }[partage.etat.etat] ?? 'Drive : en attente'
+    ? { 'a-jour': 'Drive ✓', 'a-envoyer': 'Drive : pas encore envoyé (dans 1 min au plus)', envoi: 'Drive …', repris: 'Drive', rendu: 'Drive : main rendue' }[partage.etat.etat] ?? 'Drive : en attente'
     : '';
   // 0.157.0 (demande du 08.11) : plus le nombre de points et de levés, seulement le sous-titre et Drive.
   document.querySelector('#etat').textContent = sousTitreProjet(projet);
@@ -11177,6 +11191,7 @@ function mettreAJourEtatEntete() {
   const etatDrive = partage?.etat.connecte ? partage.etat.etat : null;
   const SYMBOLES = {
     'a-jour': ['ok', '<path d="M8.6 14.2l2.4 2.4 4.6-4.8" />'],
+    'a-envoyer': ['envoi', '<path d="M12 17v-6M9.5 13.2L12 10.6l2.5 2.6" />'], // 0.496.0 (n° 167) : orange tant que ce n'est pas parti
     envoi: ['envoi', '<path d="M12 17v-6M9.5 13.2L12 10.6l2.5 2.6" />'],
     connexion: ['envoi', '<path d="M12 17v-6M9.5 13.2L12 10.6l2.5 2.6" />'],
     rendu: ['pause', '<path d="M10.2 11.5v5M13.8 11.5v5" />'],

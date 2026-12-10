@@ -16,6 +16,7 @@ test('n° 161 : « + » d\'une catégorie, nouveau type pour ce projet (Topo And
   const erreurs = await ouvrirProjet(page, 'android', 800, 1280);
   await page.locator('.tuile-appli[data-appli="lever"]').click();
   await page.getByRole('button', { name: '+ Nouveau levé' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Sans étiquette' }).click(); // 0.496.0 (n° 169)
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await page.locator('.case-type-bandeau').click();
   const fenetre = page.locator('.fenetre-type-leve');
@@ -42,6 +43,7 @@ test('n° 163 : languette de la liste des points à la couleur de Lever ; n° 16
   const erreurs = await ouvrirProjet(page, 'tablette-windows', 1280, 800);
   await page.locator('.tuile-appli[data-appli="lever"]').click();
   await page.getByRole('button', { name: '+ Nouveau levé' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Sans étiquette' }).click(); // 0.496.0 (n° 169)
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await expect(page.locator('.languette-points')).toHaveCSS('background-color', 'rgb(234, 179, 8)');
   expect(erreurs).toEqual([]);

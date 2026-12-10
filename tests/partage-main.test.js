@@ -177,4 +177,36 @@ describe('une seule main par projet', () => {
     const [apres] = await bureau.listerProjets();
     expect(apres.titre).toBe('Essai modifié');
   });
+
+  it('n° 167 : après une modification le nuage est orange (« a-envoyer ») jusqu\'à l\'envoi, 1 minute plus tard', async () => {
+    const { creerPartage } = await import('../src/partage/partage.js');
+    const { nommerAppareil } = await import('../src/partage/memoire.js');
+    nommerAppareil('Tablette Max');
+    const ouvert = creerProjet('Essai');
+    ouvert.modifieLe = '2026-10-27T08:00:00.000Z';
+    const partage = creerPartage({
+      obtenirProjet: () => ouvert,
+      titreDe: (p) => p.nom,
+      lireLocal: async () => ouvert,
+      ouvrirProjet: async () => {},
+      demanderPriseDeMain: async () => 'lecture',
+      autoriserPrise: async () => true,
+      quandMainPrise: () => {},
+      quandMainRendue: () => {},
+      quandChange: () => {},
+      message: () => {},
+    });
+    await partage.connecter();
+    await vi.advanceTimersByTimeAsync(3_000);
+    await attendre(() => partage.etat.etat === 'a-jour');
+    // Un point levé : le projet est enregistré sur la tablette, pas encore sur Drive.
+    ouvert.nom = 'Essai avec un point';
+    ouvert.modifieLe = '2026-10-27T08:05:00.000Z';
+    partage.projetEnregistre();
+    expect(partage.etat.etat).toBe('a-envoyer');
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(partage.etat.etat).toBe('a-envoyer');
+    await vi.advanceTimersByTimeAsync(2_000);
+    await attendre(() => partage.etat.etat === 'a-jour');
+  });
 });

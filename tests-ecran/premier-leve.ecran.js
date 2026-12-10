@@ -11,6 +11,7 @@ test('Intermédiaire : ouverture de Lever = « + Nouveau levé » et la liste, q
   await expect(page.locator('.ligne-levee-ouverture')).toHaveCount(0);
   // Un levé est créé, puis on recharge Topo (nouvelle session) : Lever montre la liste.
   await page.getByRole('button', { name: '+ Nouveau levé' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Sans étiquette' }).click(); // 0.496.0 (n° 169)
   const fenetre = page.locator('dialog[open]');
   if (await fenetre.count()) await fenetre.getByRole('button', { name: /OK|Valider|Enreg/ }).first().click();
   await expect(page.locator('.ouverture-leve')).toHaveCount(0);

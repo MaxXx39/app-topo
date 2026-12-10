@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.496.0 — Nuage orange, « Supprimer » = archives, étiquette des levés, jours fériés (n° 166, 167, 169, 170)
+
+- **Nuage de Drive (n° 167, tous les modes)** : dès qu'une modification attend son envoi, le nuage passe orange (état `a-envoyer` de `partage.js`) ; il ne redevient vert qu'une fois l'envoi réussi. Délai d'envoi : 1 minute après la dernière modification (30 s avant). Réglages › Drive : « pas encore envoyé (dans 1 min au plus) ».
+- **« Supprimer » = archives partout (n° 166)** : en Expert comme en Intermédiaire, « Supprimer » (page Gérer, roue ⚙ de Lever, croix de « Changer ») range dans les archives ; plus de bouton « Archiver » ni de « Supprimer » définitif à côté. La vraie suppression reste dans la page Archives (Expert). La croix de « Changer » est maintenant visible dès Intermédiaire. Pas changé : « Supprimer la liste » des points de contrôle, réseaux, annotations (pas d'archives pour eux).
+- **Étiquette d'un levé (n° 169, tous les modes)** : `levee.etiquette` (Chantier, Terrain, Recollement, Libre ; « ＋ Nouvelle étiquette… » l'ajoute au projet, `projet.etiquettesLeve`, une couleur chacune). Demandée à la création d'un levé (« Sans étiquette » possible ; pas pour un stock, ni pour le levé ouvert tout seul en Base) ; modifiable par la pastille à côté de « Levé en cours » (bande du bas) et par la roue ⚙ de la page des levés (visible dès Base). Montrée dans la page des levés, « Changer » et Projet › Gérer. Aucun calcul ne change. Calculs : `topo/etiquettes-leve.js`.
+- **Planning chantier : jours fériés (n° 170)** : ⚙ Calendrier › « ＋ Fériés Genève » / « ＋ Fériés Vaud » : remplit les jours fériés du canton de l'année du début du planning à l'année qui suit sa fin (sans doublon). Genève : Nouvel An, Vendredi saint, Lundi de Pâques, Ascension, Lundi de Pentecôte, 1er août, Jeûne genevois, Noël, 31 décembre. Vaud : Nouvel An, 2 janvier, Vendredi saint, Lundi de Pâques, Ascension, Lundi de Pentecôte, 1er août, Lundi du Jeûne fédéral, Noël. Calculs : `topo/jours-feries.js`.
+- Essais : `tests/jours-feries.test.js`, `tests/etiquettes-leve.test.js`, `tests/partage-main.test.js` (nuage orange), `tests-ecran/etiquette-leve.ecran.js`.
+
 ## 0.495.0 — Planning chantier, 1re étape : le Gantt (n° 152)
 
 - Nouvelle appli « Planning chantier » (Intermédiaire, les 4 applis, tuile ambre) : page plein écran comme Métré. Rangé dans le projet (`projet.planning`), part sur Drive avec lui.

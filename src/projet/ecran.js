@@ -333,6 +333,7 @@ const ETATS_PARTAGE = {
   deconnecte: ['non connecté', ''],
   connexion: ['connexion…', 'etat-attente'],
   'a-jour': ['à jour', 'etat-ok'],
+  'a-envoyer': ['pas encore envoyé (dans 1 min au plus)', 'etat-attente'],
   envoi: ['envoi…', 'etat-attente'],
   attente: ['pas envoyé (nouvel essai bientôt)', 'etat-attente'],
   repris: ['lecture seule (un autre appareil a la main)', 'etat-erreur'],

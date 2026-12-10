@@ -11,7 +11,7 @@ describe('nuage de Drive rouge (pastille « Hors ligne »)', () => {
     expect(nuageDriveRouge({ horsLigne: false, connecte: true, etat: 'attente' })).toBe(true);
   });
   it('pas rouge : à jour, envoi, main rendue, Google non connecté', () => {
-    for (const etat of ['a-jour', 'envoi', 'connexion', 'rendu', 'repris']) expect(nuageDriveRouge({ horsLigne: false, connecte: true, etat })).toBe(false);
+    for (const etat of ['a-jour', 'a-envoyer', 'envoi', 'connexion', 'rendu', 'repris']) expect(nuageDriveRouge({ horsLigne: false, connecte: true, etat })).toBe(false);
     expect(nuageDriveRouge({ horsLigne: false, connecte: false, etat: null })).toBe(false);
   });
 });

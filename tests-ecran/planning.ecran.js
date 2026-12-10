@@ -49,3 +49,17 @@ test('Planning chantier : tâches, retard et calendrier', async ({ page }) => {
   await expect(page.locator('dialog.page-planning')).toHaveCount(0);
   expect(erreurs).toEqual([]);
 });
+
+// 0.496.0 (n° 170) : ⚙ Calendrier › « ＋ Fériés Genève » / « ＋ Fériés Vaud » remplit les jours fériés du canton (2 années).
+test('Planning chantier : jours fériés de Genève et de Vaud', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 1280 });
+  const erreurs = await ouvrirTopo(page, { appli: 'android', mode: 'intermediaire' });
+  await page.locator('.tuile-appli[data-appli="planning"]').click();
+  const appli = page.locator('dialog.page-planning[open]');
+  await appli.locator('[data-action="feries-canton"][data-canton="ge"]').click();
+  await expect(appli).toContainText('Jeûne genevois');
+  await expect(appli).toContainText('Jours fériés et vacances (18)');
+  await appli.locator('[data-action="feries-canton"][data-canton="vd"]').click();
+  await expect(appli).toContainText('Lundi du Jeûne fédéral');
+  expect(erreurs).toEqual([]);
+});

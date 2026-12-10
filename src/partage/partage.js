@@ -1,5 +1,5 @@
 // Partage des projets par Google Drive, vu de l'appli : connexion, envoi automatique (environ
-// 30 s après une modification, et quand on quitte l'appli), verrou du projet ouvert, ouverture
+// 1 min après une modification, et quand on quitte l'appli), verrou du projet ouvert, ouverture
 // d'un projet de Drive (voir synchro.js).
 // main.js appelle : projetEnregistre(), avantDeChanger(), apresOuverture(), envoyerMaintenant(),
 // rendreLaMain() (main touchée, ou 5 minutes sans rien faire sur le site), reprendreApresRendu(),
@@ -28,7 +28,7 @@ import { nomsPourTablettes, normaliserParc } from '../materiel/donnees.js';
 import { lireNomsMateriel, retenirNomsMateriel } from '../materiel/noms-tablette.js';
 import { lireListesPartagees, ecrireListesPartagees, surChangementListes, fusionnerListes } from '../reglages/listes-partagees.js';
 
-const DELAI_ENVOI = 30_000; // après une modification (ms)
+const DELAI_ENVOI = 60_000; // après une modification (ms) ; 1 min depuis la 0.496.0 (n° 167)
 const DELAI_NOUVEL_ESSAI = 60_000; // après un échec (pas de réseau…)
 const VERIFICATION = 30_000; // le verrou du projet ouvert est relu toutes les 30 s
 const LISTES = 10 * 60_000; // listes partagées (adresses, swipos) relues toutes les 10 minutes
@@ -72,7 +72,8 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
   const etat = {
     possible: connexionPossible(),
     connecte: false,
-    // 'deconnecte', 'connexion', 'a-jour', 'envoi', 'attente' (hors ligne, nouvel essai bientôt),
+    // 'deconnecte', 'connexion', 'a-jour', 'a-envoyer' (modification pas encore partie : nuage orange, 0.496.0),
+    // 'envoi', 'attente' (hors ligne, nouvel essai bientôt),
     // 'repris' (un autre appareil a la main : lecture seule), 'rendu', 'erreur'
     etat: 'deconnecte',
     message: '',
@@ -98,6 +99,8 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
   let synchro = null;
   let minuterie = null;
   let envoiEnCours = null;
+  // 0.496.0 (n° 167) : vrai dès qu'une modification du projet ouvert attend son envoi (le nuage n'est vert qu'après).
+  let resteAEnvoyer = false;
 
   let dernierSigneDeVie = 0;
   // Numéro de l'ouverture en cours : un téléchargement fini après l'ouverture d'un autre projet
@@ -453,6 +456,7 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
       return false;
     }
     let parti = false;
+    if (ouvert()) resteAEnvoyer = false; // ce qui est modifié pendant l'envoi le remettra à vrai
     envoiEnCours = (async () => {
       changer('envoi', 'envoi…');
       try {
@@ -475,7 +479,7 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
         mettreAJourRecap();
         // Premier envoi de ce projet : il apparaît maintenant sur Drive (☁ dans la liste).
         if (!etat.projetsDrive.some((p) => p.projetId === projet.id)) await rafraichirListe().catch(() => {});
-        changer('a-jour');
+        changer(resteAEnvoyer && ouvert() ? 'a-envoyer' : 'a-jour');
       } catch (erreur) {
         derniereErreurEnvoi = erreur.message;
         changer('attente', erreur.message);
@@ -736,11 +740,13 @@ export function creerPartage({ obtenirProjet, titreDe, lireLocal, ouvrirProjet, 
       if (choixEnAttente) apresOuverture();
     },
 
-    /** Le projet ouvert vient d'être enregistré sur l'appareil : envoi dans 30 s. */
+    /** Le projet ouvert vient d'être enregistré sur l'appareil : envoi dans 1 min, nuage orange en attendant (0.496.0). */
     projetEnregistre() {
       if (choixEnAttente || silence || etat.repris?.projetId === obtenirProjet().id) return;
       // Main rendue : lecture seule, rien ne part (on la reprend en touchant la main grise, 0.80.0).
       if (etat.rendu?.projetId === obtenirProjet().id) return;
+      resteAEnvoyer = true;
+      if (etat.connecte && etat.etat === 'a-jour') changer('a-envoyer');
       planifier();
     },
 

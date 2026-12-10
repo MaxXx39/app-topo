@@ -17072,6 +17072,22 @@ body.clavier-topo-ouvert dialog[open] {
   color: var(--texte, #0f172a); font-size: 1.4rem; cursor: pointer;
 }
 
+/* 0.496.0 (n° 169) : petite étiquette d'un levé (page d'ouverture de Lever, Gérer) */
+.etiquette-du-leve {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: middle;
+  font-size: 0.75rem; font-weight: 600; line-height: 1.5; white-space: nowrap;
+  color: #ffffff; background: var(--couleur-etiquette, #64748b);
+}
+
+button.etiquette-du-leve { border: none; cursor: pointer; font-family: inherit; }
+.rang-titre-levee { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bande-appli button.etiquette-bande {
+  margin-left: 0; flex: 0 0 auto; padding: 1px 10px; font-size: 11px; font-weight: 700; line-height: 1.5;
+  color: #ffffff; background: var(--couleur-etiquette, #64748b); border-radius: 999px;
+}
+.bande-appli button.etiquette-bande.sans-etiquette { background: transparent; color: #2a1f05; outline: 1px dashed currentColor; outline-offset: -1px; opacity: 0.7; font-weight: 500; }
+.bouton-etiquette-levee { border: 1px solid var(--bordure, #94a3b8); border-radius: 999px; background: transparent; color: inherit; padding: 2px 10px; font-size: 0.8rem; cursor: pointer; }
+
 /* 0.495.0 (n° 152) : application Planning chantier : Gantt à gauche, fiche à droite (dessous sur tablette / téléphone). */
 dialog.page-planning[open] {
   position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
@@ -17117,6 +17133,7 @@ dialog.page-planning[open] {
 .case-planning input { min-height: 0 !important; }
 .ajout-ferie-planning { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
 .ajout-ferie-planning input[type="text"] { grid-column: 1 / -1; }
+.feries-canton-planning { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 @media (max-width: 900px) {
   .travail-planning { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .gantt-planning { max-height: 48vh; }

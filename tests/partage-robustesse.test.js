@@ -89,7 +89,7 @@ describe('partage Drive : robustesse', () => {
     expect(t.ouvert.id).toBe(cree.id);
 
     modifier(t, (p) => (p.nom = 'Modifié sur la tablette'));
-    await vi.advanceTimersByTimeAsync(31_000);
+    await vi.advanceTimersByTimeAsync(61_000);
     await attendre(() => t.partage.etat.derniereSynchro !== null && t.partage.etat.etat === 'a-jour');
     expect((await bureau.telecharger(dossierId)).projet.nom).toBe('Modifié sur la tablette');
   });
@@ -109,7 +109,7 @@ describe('partage Drive : robustesse', () => {
     expect(surDrive.verrou).toMatchObject({ nom: 'Tablette Max' });
 
     modifier(t, (p) => (p.nom = 'Travail du jour'));
-    await vi.advanceTimersByTimeAsync(31_000);
+    await vi.advanceTimersByTimeAsync(61_000);
     await attendre(() => t.partage.etat.etat === 'a-jour');
     await attendre(() => commun.drive.fichiers.get(surDrive.dossierId).appProperties.modifieLe === t.ouvert.modifieLe);
     expect((await bureau.telecharger(surDrive.dossierId)).projet.nom).toBe('Travail du jour');
@@ -189,7 +189,7 @@ describe('partage Drive : robustesse', () => {
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(t.ouvertures).toBe(ouvertures);
     modifier(t, (p) => (p.cartouche.lieu = 'Gland'));
-    await vi.advanceTimersByTimeAsync(31_000);
+    await vi.advanceTimersByTimeAsync(61_000);
     await attendre(() => t.partage.etat.etat === 'a-jour');
     const final = await bureau.telecharger(dossierId);
     expect(final.projet.nom).toBe('Travail du bureau');
@@ -272,7 +272,7 @@ describe('partage Drive : robustesse', () => {
     await t.partage.ouvrirDepuisDrive(dossierId);
     const ouvertures = t.ouvertures;
     modifier(t, (p) => (p.nom = 'Tablette'));
-    await vi.advanceTimersByTimeAsync(31_000);
+    await vi.advanceTimersByTimeAsync(61_000);
     await attendre(() => t.partage.etat.derniereSynchro !== null && t.partage.etat.etat === 'a-jour');
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(t.ouvertures).toBe(ouvertures);

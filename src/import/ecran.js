@@ -7,6 +7,7 @@
 //   point tapé ;
 // - la liste cochée est affichée sur le plan ; ses points se voient sous elle.
 // Le levé avec le récepteur se fait dans l'onglet Terrain (src/leve/ecran.js).
+import { etiquetteDeLaListe, couleurEtiquette } from '../topo/etiquettes-leve.js';
 import { ICONES_LIGNE } from '../outils/icones.js';
 import { echapper } from '../outils/echapper.js';
 import { formaterNombre } from '../topo/format.js';
@@ -493,15 +494,16 @@ export function blocContenu(projet, calquesOuverts, fermees, filtreDate = { ordr
     </div>`;
 }
 
-/** Boutons archiver / supprimer d'un élément (les mêmes règles de mode qu'avant : Intermédiaire = archiver, Expert = archiver + vraie suppression). */
-function boutonsArchive(type, id, actionSuppression = null) {
-  return `<button type="button" class="bouton-lien bouton-lien-neutre seulement-expert" data-action="archiver" data-type="${type}" data-id="${id}">Archiver</button>
-    <button type="button" class="bouton-lien archive-comme-suppression" data-action="archiver" data-type="${type}" data-id="${id}">Supprimer</button>
-    ${actionSuppression ? `<button type="button" class="bouton-lien suppression-vraie" data-action="${actionSuppression}" data-id="${id}">Supprimer</button>` : ''}`;
+/**
+ * Bouton « Supprimer » d'un élément. 0.496.0 (n° 166) : en Intermédiaire comme en Expert, il range dans les archives ;
+ * la vraie suppression ne se fait plus que dans la page Archives (Expert).
+ */
+function boutonsArchive(type, id) {
+  return `<button type="button" class="bouton-lien seulement-intermediaire" data-action="archiver" data-type="${type}" data-id="${id}">Supprimer</button>`;
 }
 
 /** Une ligne de la page « Gérer » : pastille de couleur, nom, nature, info, ⚙ qui déplie le menu de la ligne. */
-function ligneGerer({ cle, titre, nature = '', categorie = null, couleur = '#94a3b8', info = '', menu = '', ouverts, videEnBase = false, projet = null, genre = '', element = null }) {
+function ligneGerer({ cle, titre, nature = '', etiquette = '', categorie = null, couleur = '#94a3b8', info = '', menu = '', ouverts, videEnBase = false, projet = null, genre = '', element = null }) {
   const ouvert = ouverts.has(cle);
   // 0.251.0 : dossiers de la ligne : pastilles (tous les modes) et, dans le menu ⚙, cases pour la ranger (Expert).
   const dossiers = projet && element ? sousDossiersEffectifs(projet, element, genre) : [];
@@ -522,7 +524,7 @@ function ligneGerer({ cle, titre, nature = '', categorie = null, couleur = '#94a
   return `<div class="ligne-gerer ${ouvert ? 'ouverte' : ''}">
       <div class="entete-ligne-gerer">
         <span class="pastille-gerer" style="background: ${couleur}"></span>
-        <div class="texte-ligne-gerer"><strong>${titre}</strong>${categorie ? htmlEtiquetteNature(categorie) : nature ? `<span class="nature-ligne-gerer">${echapper(nature)}</span>` : ''}<span class="aide">${info}</span>${pastilles}</div>
+        <div class="texte-ligne-gerer"><strong>${titre}</strong>${categorie ? htmlEtiquetteNature(categorie) : nature ? `<span class="nature-ligne-gerer">${echapper(nature)}</span>` : ''}${etiquette ? `<span class="etiquette-du-leve" style="--couleur-etiquette: ${echapper(couleurEtiquette(projet, etiquette))}">${echapper(etiquette)}</span>` : ''}<span class="aide">${info}</span>${pastilles}</div>
         <button type="button" class="bouton-engrenage ${videEnBase ? 'seulement-intermediaire' : ''}" data-action="gerer-menu" data-cle="${echapper(cle)}" aria-expanded="${ouvert}" aria-label="Actions : ${echapper(titre)}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
         </button>
@@ -561,14 +563,14 @@ function pageGerer(projet, vue, ouverts) {
       const couleurListe = projet.couleursListes?.[leve.id] ?? couleurs.get(categorie);
       lignes.push(ligneGerer({
         projet, genre: 'leve', element: leve,
-        cle: `points:${leve.id}`, titre: echapper(leve.nom), nature: titres.get(categorie) ?? '', categorie, couleur: couleurListe, info: `${leve.points.length} points${date}`, ouverts, videEnBase: Boolean(leve.dediee) && photosDuLeve(projet, leve).length === 0,
+        cle: `points:${leve.id}`, titre: echapper(leve.nom), nature: titres.get(categorie) ?? '', categorie, etiquette: etiquetteDeLaListe(projet, leve.id), couleur: couleurListe, info: `${leve.points.length} points${date}`, ouverts, videEnBase: Boolean(leve.dediee) && photosDuLeve(projet, leve).length === 0,
         menu: `${leve.dediee ? '' : leve.nom.startsWith(PREFIXE_IMPORT) ? `<label class="champ-gerer">Renommer <span class="champ-prefixe"><span class="prefixe-nom">${echapper(PREFIXE_IMPORT)}</span><input type="text" class="nom-leve" data-champ="nom-leve" data-id="${leve.id}" value="${echapper(sansPrefixe(leve.nom, PREFIXE_IMPORT))}" aria-label="Nom de la liste (après ${echapper(PREFIXE_IMPORT)})" /></span></label>` : `<label class="champ-gerer">Renommer <input type="text" class="nom-leve" data-champ="nom-leve" data-id="${leve.id}" value="${echapper(leve.nom)}" aria-label="Nom de la liste" /></label>`}
           <div class="champ-gerer seulement-intermediaire">Couleur ${choixCouleur(leve.id, projet.couleursListes?.[leve.id])}</div>
           ${photosDesPoints(photosDuLeve(projet, leve))}
           <div class="actions-ligne-gerer">
             ${leve.manuelle ? `<button type="button" class="bouton-secondaire seulement-intermediaire" data-action="taper-points-liste" data-id="${leve.id}">Taper des points</button>` : ''}
             <button type="button" class="bouton-secondaire seulement-intermediaire" data-action="exporter-liste" data-type="leve" data-id="${leve.id}">Exporter</button>
-            ${boutonsArchive('leve', leve.id, 'supprimer-leve')}
+            ${boutonsArchive('leve', leve.id)}
           </div>`,
       }));
     }
@@ -592,7 +594,7 @@ function pageGerer(projet, vue, ouverts) {
             ${plan.batiments && !plan.contenu?.maquette ? `<button type="button" class="bouton-secondaire seulement-expert" data-action="demolir-batiment">Démolir un bâtiment</button>` : ''}
             ${plan.batiments && plan.demolis?.length ? `<button type="button" class="bouton-secondaire seulement-expert" data-action="remettre-batiments">Remettre (${plan.demolis.length})</button>` : ''}
             ${plan.pdf?.image || (plan.ifc && !plan.batiments) ? '' : `<button type="button" class="bouton-secondaire seulement-intermediaire" data-action="exporter-plan" data-id="${plan.id}">Exporter</button>`}
-            ${boutonsArchive('plan', plan.id, 'supprimer-plan')}
+            ${boutonsArchive('plan', plan.id)}
           </div>`,
       }));
     }
@@ -604,7 +606,7 @@ function pageGerer(projet, vue, ouverts) {
         menu: `<div class="champ-gerer">Couleur ${paletteCouleur({ couleur: couleurDuCadastre(planDxf), options: COULEURS_LISTES, attributs: `data-champ-couleur="couleur-liste" data-id="${leve.id}"`, nom: 'Couleur du cadastre' })}</div>
           <div class="actions-ligne-gerer">
             ${planDxf ? `<button type="button" class="bouton-secondaire" data-action="voir-plan" data-id="${planDxf.id}">Voir</button>` : ''}
-            ${boutonsArchive('cadastre', leve.id, 'supprimer-cadastre')}
+            ${boutonsArchive('cadastre', leve.id)}
           </div>`,
       }));
     }
@@ -633,7 +635,7 @@ function pageGerer(projet, vue, ouverts) {
         cle: `surfaces:${surface.id}`, titre: echapper(surface.nom), nature: origineSurface(surface) ?? '', couleur: '#7c3aed',
         info: `${[surface.nomFichier].filter(Boolean).map(echapper).join('')} · ${surface.faces?.length ?? 0} triangles`, ouverts,
         menu: `<label class="champ-gerer">Renommer <span class="champ-prefixe"><span class="prefixe-nom">${echapper(prefixeDuNom(surface))}</span><input type="text" class="nom-leve" data-champ="nom-surface-projet" data-id="${surface.id}" value="${echapper(sansPrefixe(surface.nom, prefixeDuNom(surface)))}" aria-label="Nom de la surface (après ${echapper(prefixeDuNom(surface))})" /></span></label>
-          <div class="actions-ligne-gerer">${boutonsArchive('surface', surface.id, 'supprimer-surface-projet')}</div>`,
+          <div class="actions-ligne-gerer">${boutonsArchive('surface', surface.id)}</div>`,
       }));
     }
   } else if (vue === 'archives') {

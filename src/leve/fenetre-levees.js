@@ -17,7 +17,7 @@ export function ouvrirChoixLevees({ levees, actuel, titres, supprimable, choisir
       <div class="liste-levees">
         ${liste.map((l) => `<div class="ligne-levee nature-${l.nature}">
           <button type="button" class="${l.id === actuel ? 'bouton' : 'bouton-secondaire'} choisir-levee" data-choisir="${l.id}">
-            <strong>${echapper(l.nom)}</strong><span>${[titres[l.nature], l.points != null ? `${l.points} pt${l.points > 1 ? 's' : ''}` : ''].filter(Boolean).map(echapper).join(' · ')}</span></button>
+            <strong>${echapper(l.nom)}</strong><span>${[l.etiquette || titres[l.nature], l.points != null ? `${l.points} pt${l.points > 1 ? 's' : ''}` : ''].filter(Boolean).map(echapper).join(' · ')}</span></button>
           ${supprimable ? `<button type="button" class="croix-levee" data-supprimer="${l.id}" title="Supprimer ce levé" aria-label="Supprimer ${echapper(l.nom)}">✕</button>` : ''}
         </div>`).join('')}
       </div>

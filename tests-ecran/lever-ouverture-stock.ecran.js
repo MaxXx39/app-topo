@@ -25,6 +25,7 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await expect(page.locator('.bouton-nature[data-valeur="stock"]')).toHaveCount(0);
     await expect(page.locator('.liste-levees-ouverture')).toHaveCount(0);
     await page.getByRole('button', { name: '+ Nouveau levé' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Sans étiquette' }).click(); // 0.496.0 (n° 169)
     await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
     await page.evaluate((e) => {
       window.AppliAndroid ??= {};
