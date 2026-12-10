@@ -21,7 +21,7 @@ import { demanderTexte } from '../outils/choix.js';
 const DIAMETRE_AUTRE = '__autre';
 import { ouvrirChoixLevees } from './fenetre-levees.js';
 import { ouvrirFenetreType } from './fenetre-type.js';
-import { ouvrirFenetreCategorie } from './fenetre-categorie.js';
+import { ouvrirBibliothequeTypes } from './bibliotheque-types.js';
 import { ouvrirFenetreSuites } from './fenetre-suites.js';
 import { htmlControle } from './controle-ecran.js';
 import { htmlLame, rafraichirLame } from './lame-ecran.js';
@@ -398,12 +398,13 @@ export function creerEcranLeve(conteneur, actions) {
       const ouvrirType = () => ouvrirFenetreType(conteneur, bouton.dataset.titre, {
         ajouterType: (saisie, pourTous) => actions.ajouterTypeChantier(saisie, pourTous),
         // 0.499.0 (n° 172) : roue ⚙ d'une catégorie (Expert) : ses types et ses listes ; ‹ revient à la fenêtre du type.
-        ouvrirCategorie: (cle) => ouvrirFenetreCategorie(cle, {
+        // 0.512.0 (n° 183) : la roue ⚙ ouvre la bibliothèque des types (une seule page, style de la fiche), à cette catégorie.
+        ouvrirCategorie: (cle) => ouvrirBibliothequeTypes({
           ajouterType: (saisie, pourTous) => actions.ajouterTypeChantier(saisie, pourTous),
           modifierType: (abreviation, saisie) => actions.modifierTypeChantier(abreviation, saisie),
+          retirerType: (abreviation) => actions.retirerTypeChantier(abreviation),
           apres: () => actions.redessiner?.(),
-          retour: () => conteneur.querySelector('.case-type-bandeau')?.click(),
-        }),
+        }, cle),
       });
       ouvrirType();
       return;

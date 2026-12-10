@@ -235,5 +235,9 @@ export function installerClavierTopo() {
       if (!champSaisissable(actif)) fermer(); // on a touché ailleurs : le clavier part (un autre champ le reprend)
     }, 120);
   });
+  // 0.512.0 : une fenêtre fermée pendant la frappe (ou le champ retiré de l'écran) : le clavier part aussi.
+  document.addEventListener('close', (ev) => {
+    if (champ && (!champ.isConnected || ev.target.contains?.(champ))) fermer();
+  }, true);
   return true;
 }

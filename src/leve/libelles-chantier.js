@@ -172,6 +172,11 @@ export function remplacerTypeCommun(type) {
   enregistrerBibliothequeChantier({ libelles: libellesCommuns().map((l) => (l.abreviation === type.abreviation ? type : l)), natures: lireNaturesChantier() });
 }
 
+/** 0.512.0 (n° 183) : un type retiré de la bibliothèque commune (✕ de la bibliothèque des types, Expert). */
+export function retirerTypeCommun(abreviation) {
+  enregistrerBibliothequeChantier({ libelles: libellesCommuns().filter((l) => l.abreviation !== abreviation), natures: lireNaturesChantier() });
+}
+
 /** 0.499.0 (n° 172) : les natures (réseaux, bordures, couleurs) modifiées dans l'onglet « Listes » d'une catégorie. */
 export function enregistrerNaturesChantier(natures) {
   enregistrerBibliothequeChantier({ libelles: libellesCommuns(), natures });

@@ -116,7 +116,7 @@ import { lireDossiers, ecrireDossiers, dossiersTries, dossierDuProjet, ajouterDo
 import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './photos/annotation.js';
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
-import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
+import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, retirerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
 import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
@@ -4259,6 +4259,22 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
           recalculer();
         }
         afficherMessage(`Type ${r.type.abreviation} · ${r.type.nom} modifié${duProjet ? ' (ce projet)' : ' pour tout le monde'}`, 4000);
+        return {};
+      },
+      // 0.512.0 (n° 183) : ✕ d'un type dans la bibliothèque des types (Expert). Les points déjà levés gardent leur type.
+      retirerTypeChantier: (abreviation) => {
+        if (!aAcces('expert')) return { erreur: 'réservé au mode Expert' };
+        const type = libellesAChoisir().find((l) => l.abreviation === abreviation);
+        if (!type || type.libre) return { erreur: 'ce type ne se retire pas' };
+        if (type.duProjet) {
+          if (lectureSeule()) return { erreur: 'projet en lecture seule' };
+          projet.typesChantier = (projet.typesChantier ?? []).filter((t) => t.abreviation !== abreviation);
+          definirTypesProjet(projet.typesChantier);
+          modifie();
+        } else retirerTypeCommun(abreviation);
+        if (terrain.chantier.libelle === abreviation) reglerChantier('libelle', '', false);
+        recalculer();
+        afficherMessage(`Type ${abreviation} · ${type.nom} retiré${type.duProjet ? ' (ce projet)' : ' pour tout le monde'}`, 4000);
         return {};
       },
       redessiner: () => recalculer(),

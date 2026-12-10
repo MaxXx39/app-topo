@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.512.0 — Bibliothèque des types sur une seule page (n° 183)
+
+- La roue ⚙ d'une catégorie de la fenêtre « Type du point » (Expert) ouvre la **bibliothèque des types** sur une seule page, au style de la fiche des types remplie le 10.12 (`src/leve/bibliotheque-types.js`) : une carte par catégorie (6, fixes) ; ses listes (choix tapés séparés par des virgules ; couleur de chaque nature ; listes de Topo avec leur sorte fixe ; listes ajoutées renommables et ✕) et « ＋ Liste » ; ses types en petites fiches (abréviation fixe, nom, point ou ligne, logo avec aperçu, couleur ou « selon Nature », listes à cocher, « Levé sur ») avec ✕ et « ＋ Type dans … ». Chaque changement est enregistré tout de suite (bibliothèque commune, Drive).
+- Remplace les fenêtres de catégorie (onglets Types / Listes, `fenetre-categorie.js` retiré).
+- Nouveau : retirer un type (`retirerTypeCommun`, action `retirerTypeChantier` ; les points déjà levés gardent leur type).
+- Clavier de Topo : une fenêtre fermée pendant la frappe range aussi le clavier (il restait « ouvert » et cachait la case Type de Lever).
+- Essais : `tests-ecran/bibliotheque-types.ecran.js` (600 et 800 de large), `types-fleches.ecran.js` revu.
+
 ## 0.511.0 — Lever : bandeaux retouchés (maquette du 10.12), Bordure FE / Arrière, Pavé, nouveaux logos
 
 - Maquette « Bandeaux de Lever, suite » validée avec remarques (10.12, n° 174) : case Type sans le mot « Type », pastille (CH, TUY…) et logo l'un sur l'autre à gauche, nom plus grand ; ID point plus grand ; toutes les flèches pareilles (rond jaune, chevron noir : type, ligne en cours, listes, levé en cours, ⌃ ⌄ d'Android, languette de Windows ; `chevron()` dans `outils/icones.js`) ; les deux bandeaux se touchent ; Topo Android : plus de marge entre le plan et les bandeaux, Enreg. collé au 1er bandeau ; Topo Tablette Windows : le plan va du bandeau du haut au 2e bandeau, nom du levé en gros à la suite de « Levé en cours ».
