@@ -1478,7 +1478,7 @@ function montrerEncadreAnnotation(nom) {
     photos: (liste.photos ?? []).filter((p) => p.point === nom),
   });
   const zone = document.querySelector('.panneau-plan')?.getBoundingClientRect();
-  boite.style.cssText = `position: fixed; z-index: 40; left: 8px; right: 8px; bottom: ${Math.max(8, window.innerHeight - (zone?.bottom ?? window.innerHeight) + 34)}px; display: flex; justify-content: center; pointer-events: none;`;
+  boite.style.cssText = `position: fixed; z-index: 40; left: 8px; right: 8px; bottom: ${Math.max(8, window.innerHeight - (zone?.bottom ?? window.innerHeight) + 34)}px; top: 8px; display: flex; justify-content: center; align-items: flex-end; pointer-events: none;`;
   boite.addEventListener('click', (evenement) => {
     const bouton = evenement.target.closest('[data-action]');
     if (!bouton) return;
@@ -1519,7 +1519,7 @@ function choisirCalques(mode) {
   const boite = document.createElement('div');
   boite.id = 'barre-selection-calques';
   const zone = document.querySelector('.panneau-plan')?.getBoundingClientRect();
-  boite.style.cssText = `position: fixed; z-index: 40; left: 8px; right: 8px; bottom: ${Math.max(8, window.innerHeight - (zone?.bottom ?? window.innerHeight) + 34)}px; display: flex; justify-content: center; pointer-events: none;`;
+  boite.style.cssText = `position: fixed; z-index: 40; left: 8px; right: 8px; bottom: ${Math.max(8, window.innerHeight - (zone?.bottom ?? window.innerHeight) + 34)}px; top: 8px; display: flex; justify-content: center; align-items: flex-end; pointer-events: none;`;
   boite.addEventListener('click', (evenement) => {
     const bouton = evenement.target.closest('[data-action]');
     if (!bouton) return;
@@ -1744,7 +1744,7 @@ function montrerFichePoint(point) {
     }
   });
   const zone = document.querySelector('.panneau-plan')?.getBoundingClientRect();
-  boite.style.cssText = `position: fixed; z-index: 40; left: 8px; right: 8px; bottom: ${Math.max(8, window.innerHeight - (zone?.bottom ?? window.innerHeight) + 34)}px; display: flex; justify-content: center; pointer-events: none;`;
+  boite.style.cssText = `position: fixed; z-index: 40; left: 8px; right: 8px; bottom: ${Math.max(8, window.innerHeight - (zone?.bottom ?? window.innerHeight) + 34)}px; top: 8px; display: flex; justify-content: center; align-items: flex-end; pointer-events: none;`;
   boite.addEventListener('click', (evenement) => {
     if (evenement.target.closest('[data-action="fermer-fiche"]')) fermerFichePoint();
     if (evenement.target.closest('[data-action="modifier-fiche"]')) {
@@ -3866,6 +3866,17 @@ function ajusterPlanAuContenu() {
   const part = (disponible - utile - hauteurBande - hauteurEnNord - 24) / disponible;
   const auto = partTerrainChoisie ? 0 : Math.min(PART_PLAN.max, Math.max(0, Math.round(part * 100) / 100));
   if (document.body.style.getPropertyValue('--part-plan-auto') !== String(auto)) document.body.style.setProperty('--part-plan-auto', String(auto));
+  // 0.504.0 (n° 174) : Topo Android, levé chantier : l'écran ne défile plus. Le plan prend tout ce qui reste entre l'en-tête
+  // et la liste des points (3 lignes, elle défile seule), elle-même posée sur les deux bandeaux.
+  const a5 = document.querySelector('#leve-direct .bandeaux-a5');
+  const plan = document.querySelector('.panneau-plan');
+  if (a5 && plan && listePoints && getComputedStyle(a5).position === 'fixed') {
+    // Le plan grandit (ou rétrécit) de la place libre entre le bas de la liste et le haut des bandeaux.
+    // 28 px gardés pour la ligne E / N, posée juste au-dessus des bandeaux (elle ne cache pas le bas de la liste).
+    const libre = a5.getBoundingClientRect().top - 28 - listePoints.getBoundingClientRect().bottom;
+    const hauteur = Math.max(160, Math.floor(plan.getBoundingClientRect().height + libre));
+    if (Math.abs(libre) > 1 && document.body.style.getPropertyValue('--hauteur-plan-a5') !== `${hauteur}px`) document.body.style.setProperty('--hauteur-plan-a5', `${hauteur}px`);
+  }
 }
 let ajustementPrevu = false;
 new ResizeObserver(() => {
@@ -3877,6 +3888,7 @@ new ResizeObserver(() => {
   });
 }).observe(document.querySelector('.colonne-gauche'));
 window.addEventListener('resize', () => requestAnimationFrame(ajusterPlanAuContenu));
+window.addEventListener('topo-bandeaux-lever', () => requestAnimationFrame(ajusterPlanAuContenu)); // 0.504.0
 
 // Lever existe aussi sur le site depuis 0.96.0 (sans récepteur : modifier les levés).
 /** Réglage du cadre du Levé chantier (libellé, nature, Ø…) ; changer de libellé remet les attributs propres au type. */
@@ -3897,7 +3909,9 @@ function reglerChantier(champ, valeur, redessiner = true) {
   }
   terrain.chantier[champ] = String(valeur ?? '');
   // 0.500.0 (n° 173) : changer de type ou de « Type levé » : les points déjà pris pour un centre sont oubliés.
-  if (champ === 'libelle' || champ === 'typeLeve') {
+  // 0.504.0 : un ouvrage passé en carré se lève par ses coins : plus de « Centre / 2 pts / 3 pts ».
+  if (champ === 'forme' && valeur === 'rect') terrain.chantier.typeLeve = 'centre';
+  if (champ === 'libelle' || champ === 'typeLeve' || champ === 'forme') {
     const enCours = stockEnCours();
     if (enCours?.centreEnCours) delete enCours.centreEnCours;
   }
@@ -8744,7 +8758,11 @@ function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
     try {
       const centre = centreDesPoints(attente.points);
       pointFinal = { est: centre.est, nord: centre.nord, altitude: centre.altitude, gnss: point.gnss, ...(point.utilisateur ? { utilisateur: point.utilisateur } : {}) };
-      if (centre.diametre != null) attributs = { ...attributs, diametreTronc: Math.round(centre.diametre * 1000) / 1000 };
+      // 0.504.0 (n° 174) : le Ø calculé (2 ou 3 points) est gardé pour tout élément rond ; l'arbre garde aussi « Ø tronc ».
+      if (centre.diametre != null) {
+        const d = Math.round(centre.diametre * 1000) / 1000;
+        attributs = { ...attributs, diametreCalcule: d, ...(attributs.libelle === 'ARB' || libelleChantier(attributs.libelle)?.champs?.includes('typeLeve') ? { diametreTronc: d } : {}) };
+      }
     } catch (erreur) {
       refuser(`Centre impossible : ${erreur.message}. Recommence les ${nbCentre} points`);
       modifie();
@@ -9009,6 +9027,7 @@ function donneesChantier(stock) {
       return {
         nom: p.nom, altitude: p.altitude, type: lib ? (lib.abreviation && lib.nom && lib.nom !== lib.abreviation ? `${lib.abreviation} · ${lib.nom}` : lib.nom || lib.abreviation) : '', nature: sansNat ? '' : (p.chantier.nature ?? ''), // 0.492.0 (n° 162) : type = abréviation + nom complet
         couleur: sansNat ? (lib ? couleurDuType(lib) : '#6b7280') : couleurNatureChantier(p.chantier.nature, toutesNatures.couleurs), remarque: p.chantier?.remarque ?? '', photo,
+        forme: lib?.forme ?? '', // 0.504.0 (n° 174) : le symbole du type dans la liste des points
       };
     }),
     coinsFaits: cadre?.coinsPris?.length ?? 0,

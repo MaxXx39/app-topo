@@ -272,7 +272,14 @@ describe('0.500.0 (n° 173) : arbre levé par 2 ou 3 points', async () => {
     expect(c.est).toBeCloseTo(E + 0.2, 6);
     expect(c.nord).toBeCloseTo(N + 0.1, 6);
     expect(c.altitude).toBeCloseTo(400.05, 6);
-    expect(c.diametre).toBeUndefined();
+    // 0.504.0 (n° 174, validé) : 2 points pris face à face : Ø = leur distance.
+    expect(c.diametre).toBeCloseTo(Math.hypot(0.4, 0.2), 6);
+  });
+  it('0.504.0 (n° 174) : un ouvrage rond garde « Levé par » 2 ou 3 points et le Ø calculé ; carré : rien', () => {
+    const chambre = { abreviation: 'CH', nom: 'Chambre', ouvrage: true, sansNature: true, modes: [], champs: [] };
+    expect(lireAttributsChantier(chambre, { typeLeve: '3points', diametreCalcule: 0.8 }).attributs).toMatchObject({ forme: 'ronde', typeLeve: '3points', diametreCalcule: 0.8 });
+    expect(lireAttributsChantier(chambre, { typeLeve: 'remarque' }).attributs.typeLeve).toBeUndefined();
+    expect(lireAttributsChantier(chambre, { forme: 'rect', typeLeve: '2points' }).attributs.typeLeve).toBeUndefined();
   });
   it('3 points : le centre du cercle qui passe par les trois, et son diamètre', () => {
     // Trois points sur un cercle de rayon 0,30 m autour de (E + 5, N + 7).

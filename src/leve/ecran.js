@@ -1419,6 +1419,8 @@ export function creerEcranLeve(conteneur, actions) {
           ↶ Effacer le dernier point${donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : ''}</button>
       </div>`;
     }
+    // 0.504.0 (n° 174) : tablette (pas le mode téléphone) : les deux bandeaux de la 5e maquette.
+    if (donnees.chantier && !document.body.classList.contains('mode-telephone')) return cadrePriseChantier();
     return `<div class="cadre-prise">
         <span class="titre-cadre-prise">Point</span>
         <div class="ligne-id-prendre">
@@ -1447,6 +1449,41 @@ export function creerEcranLeve(conteneur, actions) {
   }
 
   /**
+   * 0.504.0 (n° 174, 5e maquette validée le 10.12) : bandeaux du levé chantier sur tablette. 1er bandeau : Topo Android =
+   * deux rangées (type + Point | Ligne ; Photo, Annuler, Delta, ID point) et Enreg. à droite sur toute sa hauteur ;
+   * Topo Tablette Windows = une rangée (Photo, Annuler, Delta, type, Point | Ligne, ID point, Enreg.). Au-dessus, le
+   * 2e bandeau (nature, choix, Ø…). Enreg. est le bouton de la bande du bas (relais), posé à sa place par style.css.
+   * Téléphone et clavier ouvert : les mêmes cases, rangées dans le panneau.
+   */
+  function cadrePriseChantier() {
+    const deltaOuvert = donnees.delta?.ouvert || donnees.delta?.actif;
+    const dernier = donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : '';
+    return `<div class="cadre-prise cadre-a5">
+        <div class="ligne-position-delta"><div class="position-leve" data-vivant="position"></div></div>
+        ${ligneDelta()}
+        <div class="bandeaux-a5">
+          ${deuxiemeBandeau()}
+          <div class="b1-a5">
+            <div class="rg-type-a5">${caseTypeBandeau()}</div>
+            <div class="rg-outils-a5">
+              <label class="outil-a5 photo-a5 bouton-photo-levee" title="Photo du prochain point" aria-label="Photo du prochain point">
+                <em><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg></em><span>Photo point</span>
+                <input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden /></label>
+              <button type="button" class="outil-a5 annuler-a5" data-action="annulerDernierPoint" ${donnees.dernierPoint ? '' : 'disabled'}
+                title="Effacer le dernier point${dernier}" aria-label="Effacer le dernier point${dernier}"><em aria-hidden="true">↶</em><span>Annuler</span></button>
+              <button type="button" class="outil-a5 delta-a5 bouton-ouvrir-delta seulement-intermediaire ${deltaOuvert ? 'actif' : ''}" data-action="reglerDelta" data-champ-delta="ouvrir"
+                title="Décaler le prochain point (delta)" aria-label="Delta : décaler le prochain point"><em aria-hidden="true">Δ</em><span>Delta</span></button>
+              <label class="champ-id-point id-a5"><span>ID point</span>
+                <input type="text" class="nom-point" data-champ="nom-point" value="${echapper(donnees.nomPropose)}" autocomplete="off" autocapitalize="characters" aria-label="Nom du prochain point" /></label>
+            </div>
+            <button type="button" class="bouton bouton-prendre" data-action="prendre" title="Enregistrer le point" disabled><span>${estDansAppliWindows() ? 'Enreg.' : 'Enreg. (Vol. −)'}</span></button>
+          </div>
+        </div>
+        <p class="raison-leve" data-vivant="raison" hidden></p>
+      </div>`;
+  }
+
+  /**
    * 0.487.0 (n° 157, maquette 2 validée le 09.12) : type du prochain point (ou de la ligne) dans une case du bandeau,
    * entre l'ID point et Enreg. ; la toucher ouvre la fenêtre du type (fenetre-type.js). Montrée seulement sur tablette
    * (voir style.css) : la rangée des types du haut y est cachée. Rien pour un contour, ni sans libellés (Base, hors chantier).
@@ -1457,12 +1494,15 @@ export function creerEcranLeve(conteneur, actions) {
     let symbole = '';
     let nom = '';
     let couleurBande = '#6b7280';
+    let abreviation = '';
     if (donnees.chantier) {
       const c = donnees.chantier;
       // Couleur de la nature choisie ; type sans nature : sa couleur propre (0.488.1).
       const couleur = c.natures.length ? c.couleursNatures[c.nature] ?? '#6b7280' : couleurDuType(c.libelle);
       symbole = `<i class="symbole-libelle" style="color: ${couleur}">${symboleDeForme(c.libelle.forme)}</i>`;
       nom = c.libelle.nom;
+      // 0.504.0 (n° 174) : l'abréviation du type en plus de son nom (« CH Chambre »).
+      if (c.libelle.abreviation && c.libelle.abreviation !== c.libelle.nom) abreviation = c.libelle.abreviation;
       couleurBande = couleur;
     } else {
       if (!aAcces('intermediaire')) return '';
@@ -1475,7 +1515,7 @@ export function creerEcranLeve(conteneur, actions) {
     }
     // 0.501.0 (n° 174, maquette A) : le type vient en premier, en grand, avec une bande à sa couleur ; Point | Ligne est dedans.
     return `<div class="groupe-type-bandeau" style="--couleur-type: ${couleurBande}"><button type="button" class="case-type-bandeau" data-action="ouvrirTypeLeve" data-titre="${titre}" aria-label="${titre} : ${echapper(nom)} (changer)">
-        <small>Type</small><span class="nom-type-bandeau">${symbole}<span>${echapper(nom)}</span><b aria-hidden="true">▾</b></span></button>${caseRoleBandeau()}</div>`;
+        <small>Type</small><span class="nom-type-bandeau">${symbole}<span>${abreviation ? `<em class="abrev-type">${echapper(abreviation)}</em>` : ''}${echapper(nom)}</span><b aria-hidden="true">▾</b></span></button>${caseRoleBandeau()}</div>`;
   }
 
   /**
@@ -1520,6 +1560,15 @@ export function creerEcranLeve(conteneur, actions) {
       morceaux.push(`<span class="nature-bandeau2"><i style="background: ${c.couleursNatures[c.nature] ?? '#6b7280'}"></i>${liste('nature', 'Nature', c.natures.map((n) => [n, n]), c.nature, false)}</span>`);
     }
     if (l.ouvrage) morceaux.push(bascule('forme', [['ronde', 'Rond'], ['rect', 'Carré']], c.forme, 'Forme'));
+    // 0.504.0 (n° 174, calcul validé le 10.12) : ouvrage rond (chambre, grille ronde) levé au centre, par 2 points face à
+    // face ou par 3 points sur le bord : Topo calcule le centre et le Ø. L'arbre a la même case (« Type levé » d'avant).
+    const rondParPoints = l.ouvrage && c.forme === 'ronde';
+    if (rondParPoints || l.champs.includes('typeLeve')) {
+      const choixLeve = [['centre', 'Centre'], ['2points', '2 pts'], ['3points', '3 pts'], ...(l.champs.includes('typeLeve') ? [['remarque', 'Voir rem.']] : [])];
+      const total = pointsDuTypeLeve(c.typeLeve);
+      morceaux.push(bascule('typeLeve', choixLeve, choixLeve.some(([cle]) => cle === c.typeLeve) ? c.typeLeve : 'centre', l.champs.includes('typeLeve') ? 'Type levé' : 'Rond levé par'));
+      if (total > 1) morceaux.push(`<span class="champ-bandeau2 info-centre"><small>Points pris (Ø calculé au ${total}e)</small><b class="avance-centre" aria-label="Points pris pour le centre">${c.centrePris} / ${total}</b></span>`);
+    }
     if (l.modes.length > 1) morceaux.push(bascule('mode', l.modes.map((m) => [m, nomsMode[m]]), c.mode, 'Levé sur'));
     if (l.champs.includes('diametre')) {
       const diametres = c.listes.diametre.map((d) => [d, d]); // 0.501.0 : liste modifiable (⚙ Réseaux › Listes)
@@ -1536,17 +1585,18 @@ export function creerEcranLeve(conteneur, actions) {
       morceaux.push(liste('materiau', 'Matériau', avecValeur(c.listes.materiau, c.materiau).map((m) => [m, m]), c.materiau, false));
     }
     if (l.champs.includes('largeur')) morceaux.push(texte('largeur', 'Largeur', c.largeur, 'ex. 15 cm', 'text'));
-    // 0.500.0 (n° 173) : arbre : centre levé, ou calculé par 2 ou 3 points (« 1 / 3 » = points déjà pris).
-    if (l.champs.includes('typeLeve')) {
-      const total = pointsDuTypeLeve(c.typeLeve);
-      morceaux.push(`${liste('typeLeve', 'Type levé', TYPES_LEVE.map(([cle, t]) => [cle, t]), c.typeLeve, false)}${total > 1 ? `<span class="avance-centre" aria-label="Points pris pour le centre">${c.centrePris} / ${total}</span>` : ''}`);
-    }
+    // 0.500.0 (n° 173) : arbre : « Type levé » est plus haut (même case que l'ouvrage rond, 0.504.0).
     // 0.501.0 (n° 174) : listes ajoutées par l'entreprise (« + Nouvelle liste ») ; une liste supprimée n'est plus demandée.
     for (const p of listesPersoDuType(c)) morceaux.push(liste(`autre:${p.titre}`, echapper(p.titre), avecValeur(p.valeurs, c.autres[p.titre]).map((v) => [v, v]), c.autres[p.titre] ?? '', true));
     // 0.491.0 (essai 0.490.0) : le panneau ne garde que la liste des points : la remarque est toujours dans le 2e bandeau.
     if (morceaux.length === 0 && !l.champs.includes('remarque')) return '';
     // 0.490.0 : sur Android, le 2e bandeau peut tenir sur plusieurs lignes : chaque type de réglage reste entier.
-    if (l.champs.includes('remarque')) morceaux.push(texte('remarque', 'Remarque', c.remarque, 'facultatif', 'text', 'remarque-bandeau2'));
+    if (l.champs.includes('remarque')) {
+      // 0.504.0 (n° 174) : la remarque n'est jamais seule sur sa ligne : elle fait bloc avec la case d'avant.
+      const remarque = texte('remarque', 'Remarque', c.remarque, 'facultatif', 'text', 'remarque-bandeau2');
+      if (morceaux.length) morceaux.push(`<span class="grp-remarque">${morceaux.pop()}${remarque}</span>`);
+      else morceaux.push(remarque);
+    }
     return `<div class="bandeau-2" role="group" aria-label="Réglages du type ${echapper(l.nom)}">${morceaux.join('')}</div>`;
   }
 
@@ -1689,6 +1739,7 @@ export function creerEcranLeve(conteneur, actions) {
         ${l.champs.includes('materiau') ? `<label class="champ-chantier m"><select data-chantier="materiau" aria-label="Matériau">${materiaux.map((m) => `<option ${m === c.materiau ? 'selected' : ''}>${echapper(m)}</option>`).join('')}</select></label>` : ''}
         ${l.champs.includes('largeur') ? champ('largeur', 'Larg.', c.largeur, 'p', { mode: 'text', indice: 'ex. 15 cm' }) : ''}
         ${l.champs.includes('typeLeve') ? liste('typeLeve', 'Type levé', TYPES_LEVE.map(([cle, t]) => [cle, t]), c.typeLeve, 'm', false) : ''}
+        ${!l.champs.includes('typeLeve') && l.ouvrage && c.forme === 'ronde' ? liste('typeLeve', 'Levé par', TYPES_LEVE.filter(([cle]) => cle !== 'remarque').map(([cle, t]) => [cle, t]), c.typeLeve, 'm', false) : ''}
         ${listesPersoDuType(c).map((p) => liste(`autre:${p.titre}`, echapper(p.titre), avecValeur(p.valeurs, c.autres[p.titre]).map((v) => [v, v]), c.autres[p.titre] ?? '', 'm', true)).join('')}
         ${l.champs.includes('remarque') ? champ('remarque', 'Rem.', c.remarque, 'r', { mode: 'text', indice: 'facultatif' }) : ''}
         <label class="bouton-photo-levee photo-chantier" title="Photo du prochain point" aria-label="Photo du prochain point"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg><input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden /></label>
@@ -1735,14 +1786,14 @@ export function creerEcranLeve(conteneur, actions) {
   function listePointsChantier() {
     const points = donnees.chantier?.points ?? [];
     const lignes = points.map((p) => `<tr data-point-leve="${echapper(p.nom)}">
-        <td class="nom-pt" title="${echapper(p.nom)}"><i style="background: ${/^#[0-9a-f]{3,8}$/i.test(p.couleur) ? p.couleur : '#6b7280'}"></i>${echapper(p.nom)}</td>
+        <td class="nom-pt" title="${echapper(p.nom)}"><i class="symbole-libelle" style="color: ${/^#[0-9a-f]{3,8}$/i.test(p.couleur) ? p.couleur : '#6b7280'}">${symboleDeForme(p.forme ?? '')}</i>${echapper(p.nom)}</td>
         <td title="${echapper(p.type)}">${echapper(p.type)}</td><td title="${echapper(p.nature)}">${echapper(p.nature)}</td><td class="z-pt">${formaterNombre(p.altitude)}</td>
         <td class="rem-pt" title="${echapper(p.remarque)}">${echapper(p.remarque)}</td>
         <td class="photo-pt">${p.photo ? `<svg viewBox="0 0 24 24" role="img" aria-label="Photo">${ICONE_PHOTO}</svg>` : ''}</td>
       </tr>`).join('');
     const titre = listePointsRepliee ? 'Déplier la liste des points' : 'Replier la liste des points : plan plus grand';
     return `<div class="points-leve-chantier ${listePointsRepliee ? 'repliee' : ''}">
-      <button type="button" class="languette-bandeau languette-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}" title="${titre}" aria-label="${titre}">${listePointsRepliee ? '›' : '‹'}</button>
+      <button type="button" class="languette-bandeau languette-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}" title="${titre}" aria-label="${titre}"><span class="fleche-cote">${listePointsRepliee ? '›' : '‹'}</span><span class="fleche-haut" aria-hidden="true">${listePointsRepliee ? '⌃' : '⌄'}</span></button>
       <div class="titre-points-leve"><button type="button" class="bouton-titre-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}"><span class="fleche-points" aria-hidden="true">${listePointsRepliee ? '▸' : '▾'}</span>Points du levé (${points.length})</button>${bulle('pointsLeveChantier')}</div>
       ${listePointsRepliee ? '' : points.length === 0 ? '<p class="vide-points-leve">Aucun point</p>' : `<div class="tableau-points-leve"><table>
         <colgroup><col class="c-nom"><col class="c-type"><col class="c-nat"><col class="c-z"><col class="c-rem"><col class="c-photo"></colgroup>
@@ -1910,6 +1961,14 @@ export function creerEcranLeve(conteneur, actions) {
       const h = b2 && b2.getClientRects().length > 0 ? b2.offsetHeight : 0;
       if (h > 0) document.body.style.setProperty('--h-b2-mesuree', `${h}px`);
       else document.body.style.removeProperty('--h-b2-mesuree');
+      // 0.504.0 (n° 174) : bandeaux du levé chantier (5e maquette) : leur hauteur place le plan, E / N et le delta.
+      const a5 = conteneur.querySelector('.bandeaux-a5');
+      document.body.classList.toggle('lever-a5', Boolean(a5));
+      const h5 = a5 && getComputedStyle(a5).position === 'fixed' ? a5.offsetHeight : 0;
+      if (h5 > 0) document.body.style.setProperty('--h-a5', `${h5}px`);
+      else document.body.style.removeProperty('--h-a5');
+      // Les bandeaux sont posés par-dessus (fixes) : main.js recalcule la hauteur du plan.
+      window.dispatchEvent(new Event('topo-bandeaux-lever'));
     });
   }
   window.addEventListener('resize', () => mesurerBandeau2());

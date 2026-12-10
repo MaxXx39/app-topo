@@ -2,6 +2,16 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.504.0 — Lever chantier : les deux bandeaux de la 5e maquette (n° 174)
+
+- **Bandeaux du levé chantier sur tablette (n° 174, 5e maquette « Go » du 10.12, même mode qu'avant)** : 2e bandeau blanc (titres **en haut** des cases, Nature en grand avec bord à sa couleur, choix « Rond | Carré », « Centre | 2 pts | 3 pts », « Tampon | FE » dans un cadre pointillé orange, choix actif jaune) au-dessus du 1er bandeau jaune : **Type** en grand avec son abréviation (« **CH** Chambre ») et Point | Ligne, puis Photo point / Annuler / Delta et **ID point** en grand. `cadrePriseChantier` (`leve/ecran.js`), style `.bandeaux-a5`.
+  - **Topo Android (portrait)** : 1er bandeau sur deux rangées, **gros Enreg.** à sa droite, de sa hauteur (pas celle du 2e bandeau). **L'écran ne défile plus** : le plan remplit l'espace (`--hauteur-plan-a5`, `ajusterPlanAuContenu`), la liste des points montre 3 lignes et défile seule, elle se plie vers le bas par une **languette jaune** (⌄ / ⌃) posée sur le bord du plan ; plus de flèches ⌃ ⌄ de taille du plan.
+  - **Topo Tablette Windows / écran large** : 1er bandeau sur une rangée (Photo, Annuler, Delta, Type, Point | Ligne, ID point), Enreg. au bout comme avant.
+  - Téléphone : rien ne change. Clavier ouvert : les bandeaux reviennent dans le panneau.
+- **Élément rond levé par 2 ou 3 points (calcul validé le 10.12)** : chambre, grille ronde (tout ouvrage « Rond ») comme l'arbre : « Centre », « 2 pts » (centre au milieu, **Ø = distance** entre les deux points pris face à face) ou « 3 pts » (centre et Ø du cercle qui passe par les trois). Un seul point créé ; **Ø calculé** gardé (`diametreCalcule`, m) et montré dans la fiche (« Ø calculé (m) », arbre : « Ø tronc (m) »). Passer en Carré remet « Centre ». `centreDesPoints` (`topo/chantier.js`).
+- Liste des points : le symbole du type devant le nom (plus un simple rond). Fiche d'un point : ne sort plus de l'écran quand le plan est petit (elle défile).
+- Essais : `tests/chantier.test.js`, `tests-ecran/lever-bandeaux-a5.ecran.js` (600 × 960 et 1280 × 800) ; essais de Lever mis à jour.
+
 ## 0.503.0 — DXF + photo : une photo par groupe de données (n° 177) ; Réglages en plein écran sur les tablettes (n° 178)
 
 - **Export DXF + photo aérienne (n° 177, « Une photo par groupe », même mode qu'avant)** : avec des données éloignées, la photo couvrait tout le vide entre elles (fichier énorme ou refus). Le dessin est maintenant découpé en groupes : deux objets à moins de **100 m** (`ECART_GROUPES`) sont dans le même groupe, un objet reste toujours entier ; **une photo par groupe** (`emprisesDuDxf`, `export/dxf-image.js`), nommées `…_photo-1.jpg`, `…_photo-2.jpg`… avec leur `.jgw`, toutes liées dans le DXF. Un seul groupe : rien ne change (`…_photo.jpg`). Aussi pour le DXF + photo de Plans de chantier (même fonction).

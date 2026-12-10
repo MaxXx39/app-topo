@@ -16,10 +16,11 @@ test('Arbre : « 3 points » = un seul point au centre du cercle, logo d\'arbre'
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Arbre' }).click();
   const b2 = page.locator('.bandeau-2');
-  const liste = b2.locator('select[data-chantier="typeLeve"]');
-  await expect(liste.locator('option')).toHaveText(['Centre', '2 points', '3 points', 'Voir remarque']);
+  // 0.504.0 (n° 174) : « Type levé » = boutons côte à côte (comme Rond | Carré).
+  const choix = b2.locator('.bascule-bandeau2 [data-champ-chantier="typeLeve"]');
+  await expect(choix).toHaveText(['Centre', '2 pts', '3 pts', 'Voir rem.']);
   await expect(b2.locator('.avance-centre')).toHaveCount(0);
-  await liste.selectOption('3points');
+  await choix.filter({ hasText: '3 pts' }).click();
   await expect(b2.locator('.avance-centre')).toHaveText('0 / 3');
   // Trois points sur un cercle de rayon 0,30 m autour de (E + 5, N + 7).
   const angles = [0.2, 2.1, 4.4];

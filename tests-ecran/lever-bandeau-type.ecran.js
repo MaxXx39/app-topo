@@ -21,9 +21,9 @@ test('Topo Tablette Windows : type dans le bandeau, plan jusqu\'au bandeau, clav
   await ouvrirLeve(page, 'tablette-windows', 1113, 696);
   await expect(page.locator('.case-type-bandeau')).toBeVisible();
   await expect(page.locator('.chantier-leve .rangee-chantier').first()).toBeHidden();
-  await expect(page.locator('.legende-bandeau', { hasText: 'Photo point' })).toBeVisible();
-  await expect(page.locator('.legende-bandeau', { hasText: 'Annuler' })).toBeVisible();
-  await expect(page.locator('.legende-bandeau', { hasText: 'Delta' })).toBeVisible();
+  await expect(page.locator('.outil-a5', { hasText: 'Photo point' })).toBeVisible(); // 0.504.0 (5e maquette)
+  await expect(page.locator('.outil-a5', { hasText: 'Annuler' })).toBeVisible(); // 0.504.0 (5e maquette)
+  await expect(page.locator('.outil-a5', { hasText: 'Delta' })).toBeVisible(); // 0.504.0 (5e maquette)
   const plan = await page.locator('.panneau-plan').boundingBox();
   // 0.491.0 : la remarque est toujours dans le 2e bandeau : le plan descend jusqu'à lui.
   const bandeau = await page.locator('.bandeau-2').boundingBox();
@@ -70,8 +70,9 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   // 0.501.0 (n° 174, maquette A) : Point | Ligne est dans la case du type, qui vient avant l'ID point ; choix actif en jaune.
   await expect(page.locator('.groupe-type-bandeau .case-role-bandeau')).toBeVisible();
   await expect(page.locator('.bandeau-2 .case-role-bandeau')).toHaveCount(0);
+  // 0.504.0 (n° 174, 5e maquette) : sur Android, le type est sur la 1re rangée du bandeau, l'ID point dessous.
   const [xType, xId] = [await page.locator('.groupe-type-bandeau').boundingBox(), await page.locator('.champ-id-point').boundingBox()];
-  expect(xType.x + xType.width).toBeLessThanOrEqual(xId.x + 1);
+  expect(xType.y + xType.height).toBeLessThanOrEqual(xId.y + 1);
   expect(await page.locator('.case-role-bandeau button.actif').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(234, 179, 8)');
   // Le nom du point tient en entier dans sa case.
   expect(await page.locator('[data-champ="nom-point"]').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
@@ -95,7 +96,7 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   expect(fond).toBe('rgb(255, 255, 255)');
   // Le 2e bandeau est juste au-dessus du bandeau du point.
   const haut = await b2.boundingBox();
-  const bandeau = await page.locator('.ligne-id-prendre').boundingBox();
+  const bandeau = await page.locator('.b1-a5').boundingBox();
   expect(bandeau.y - (haut.y + haut.height)).toBeLessThan(12);
   expect(bandeau.y).toBeGreaterThan(haut.y);
   // Terrain naturel : point ; sur Android, le 2e bandeau ne garde que Point | Ligne et la remarque.

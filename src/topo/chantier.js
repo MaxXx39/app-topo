@@ -181,9 +181,14 @@ export function lireAttributsChantier(libelle, saisie = {}) {
   // 0.497.0 : largeur (bordure, caniveau), notée telle qu'elle est tapée.
   if (libelle.champs.includes('largeur') && String(saisie.largeur ?? '').trim()) attributs.largeur = String(saisie.largeur).trim();
   // 0.500.0 (n° 173) : comment le point a été levé (arbre : centre, milieu de 2 points, centre du cercle de 3 points).
-  if (libelle.champs.includes('typeLeve')) {
-    attributs.typeLeve = TYPES_LEVE.some(([cle]) => cle === saisie.typeLeve) ? saisie.typeLeve : 'centre';
+  // 0.504.0 (n° 174) : un ouvrage rond (chambre, grille ronde…) se lève aussi par Centre, 2 points ou 3 points.
+  const typeLeveOuvrage = libelle.ouvrage && attributs.forme === 'ronde';
+  if (libelle.champs.includes('typeLeve') || typeLeveOuvrage) {
+    const permis = libelle.champs.includes('typeLeve') ? TYPES_LEVE : TYPES_LEVE.filter(([cle]) => cle !== 'remarque');
+    attributs.typeLeve = permis.some(([cle]) => cle === saisie.typeLeve) ? saisie.typeLeve : 'centre';
     if (Number.isFinite(saisie.diametreTronc)) attributs.diametreTronc = saisie.diametreTronc;
+    if (Number.isFinite(saisie.diametreCalcule)) attributs.diametreCalcule = saisie.diametreCalcule;
+    if (typeLeveOuvrage && attributs.typeLeve === 'centre' && !libelle.champs.includes('typeLeve')) delete attributs.typeLeve;
   }
   // 0.501.0 (n° 174) : listes ajoutées par l'entreprise (« + Nouvelle liste ») : { titre de la liste : valeur choisie }.
   for (const titre of libelle.champs.filter(estListePerso).map(titreDeListe)) {
@@ -240,8 +245,8 @@ export const pointsDuTypeLeve = (typeLeve) => TYPES_LEVE.find(([cle]) => cle ===
 /**
  * Centre calculé à partir de points levés autour d'un tronc (calcul validé par l'utilisateur le 10.12, n° 173).
  * points : [{ est, nord, altitude }] (mètres, MN95). 2 points : le milieu des deux. 3 points : le centre du cercle qui
- * passe par les trois (et son diamètre, en mètres). Altitude = moyenne des altitudes connues (null si aucune).
- * Renvoie { est, nord, altitude, diametre (3 points seulement) } ; lance une erreur si le calcul est impossible.
+ * passe par les trois. Diamètre (m) : distance des 2 points, ou diamètre du cercle des 3. Altitude = moyenne des altitudes connues (null si aucune).
+ * Renvoie { est, nord, altitude, diametre } ; lance une erreur si le calcul est impossible.
  */
 export function centreDesPoints(points) {
   const alts = points.map((p) => p.altitude).filter((a) => Number.isFinite(a));
@@ -249,7 +254,8 @@ export function centreDesPoints(points) {
   if (points.length === 2) {
     const [a, b] = points;
     if (Math.hypot(b.est - a.est, b.nord - a.nord) < 0.005) throw new Error('les 2 points sont au même endroit');
-    return { est: (a.est + b.est) / 2, nord: (a.nord + b.nord) / 2, altitude };
+    // 0.504.0 (n° 174, validé) : 2 points pris face à face : le Ø est la distance entre eux.
+    return { est: (a.est + b.est) / 2, nord: (a.nord + b.nord) / 2, altitude, diametre: Math.hypot(b.est - a.est, b.nord - a.nord) };
   }
   if (points.length !== 3) throw new Error('il faut 2 ou 3 points');
   // Cercle par 3 points, calculé autour du 1er point (pour garder la précision avec les grandes coordonnées MN95).

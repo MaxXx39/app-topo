@@ -35,7 +35,9 @@ export function lignesFichePoint(point) {
     // 0.500.0 (n° 173) : arbre levé par 2 ou 3 points : comment, et le diamètre du tronc (cercle des 3 points).
     const typeLeve = TYPES_LEVE.find(([cle]) => cle === point.chantier.typeLeve);
     if (typeLeve && typeLeve[0] !== 'centre') lignes.push(['Type levé', typeLeve[1]]);
-    if (Number.isFinite(point.chantier.diametreTronc)) lignes.push(['Ø tronc (m)', point.chantier.diametreTronc.toFixed(2)]);
+    // 0.504.0 (n° 174) : Ø déduit des 2 ou 3 points, pour tout élément rond (arbre : « Ø tronc »).
+    const dCalcule = Number.isFinite(point.chantier.diametreCalcule) ? point.chantier.diametreCalcule : point.chantier.diametreTronc;
+    if (Number.isFinite(dCalcule)) lignes.push([point.chantier.libelle === 'ARB' ? 'Ø tronc (m)' : 'Ø calculé (m)', dCalcule.toFixed(2)]);
   }
   return lignes;
 }
@@ -82,6 +84,7 @@ export function htmlEditionPoint({ nom, liste, point, libelle = null, libelles =
     if (libelle.champs.includes('materiau')) lignes.push(champ('Matériau', texte('materiau', c.materiau)));
     if (libelle.champs.includes('largeur')) lignes.push(champ('Largeur', texte('largeur', c.largeur)));
     if (libelle.champs.includes('typeLeve')) lignes.push(champ('Type levé', choix('typeLeve', TYPES_LEVE.map(([cle, t]) => [cle, t]), c.typeLeve ?? 'centre')));
+    else if (libelle.ouvrage && c.forme !== 'rect') lignes.push(champ('Levé par', choix('typeLeve', TYPES_LEVE.filter(([cle]) => cle !== 'remarque').map(([cle, t]) => [cle, t]), c.typeLeve ?? 'centre')));
     // 0.501.0 (n° 174) : listes ajoutées par l'entreprise.
     for (const cle of libelle.champs.filter(estListePerso)) lignes.push(champ(titreDeListe(cle), texte(`autre:${titreDeListe(cle)}`, c[`autre:${titreDeListe(cle)}`] ?? c.autres?.[titreDeListe(cle)])));
     if (libelle.champs.includes('remarque')) lignes.push(champ('Remarque', texte('remarque', c.remarque)));

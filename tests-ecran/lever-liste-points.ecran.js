@@ -47,7 +47,8 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await page.locator('tr[data-point-leve="L-BORD-1-2"]').click();
     await expect(page.locator('#fiche-point-plan')).toContainText('L-BORD-1-2');
     await page.locator('#fiche-point-plan [data-action="fermer-fiche"]').first().click();
-    const plier = appli === 'tablette-windows' ? page.locator('.languette-points') : page.locator('.bouton-titre-points');
+    // 0.504.0 (n° 174) : Topo Android aussi : languette jaune (⌄ / ⌃) posée sur le bord du plan.
+    const plier = page.locator('.languette-points');
     await plier.click();
     await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(0);
     await plier.click();
