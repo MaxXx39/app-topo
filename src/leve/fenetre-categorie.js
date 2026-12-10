@@ -3,25 +3,24 @@
 // modifier ; « + Nouveau type dans … ») et « Listes » (les listes de la catégorie et leurs valeurs ; les natures et leurs
 // couleurs se modifient ici). Un type ne voit que les listes de sa catégorie.
 import { echapper } from '../outils/echapper.js';
-import { demanderTexte } from '../outils/choix.js';
+import { demanderTexte, demanderChoix } from '../outils/choix.js';
 import { symboleDeForme } from '../plan/formes.js';
-import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, couleurDeNature, listesDeCategorie, listesDuType, TITRES_LISTES, NOMS_MODES_LEVE, DIAMETRES_LEVER, MATERIAUX, NOMBRES_LISTE, TYPES_LEVE } from '../topo/chantier.js';
-import { lireLibellesChantier, libellesAChoisir, lireNaturesChantier, enregistrerNaturesChantier } from './libelles-chantier.js';
+import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, couleurDeNature, listesDeCategorie, listesDuType, titreDeListe, estListePerso, refusTitreListe, NOMS_MODES_LEVE, TYPES_LEVE } from '../topo/chantier.js';
+import { lireLibellesChantier, libellesAChoisir, lireNaturesChantier, enregistrerNaturesChantier, lireListesChantier, enregistrerListesChantier, retirerListePerso } from './libelles-chantier.js';
 import { ouvrirNouveauType } from './fenetre-type.js';
 
-/** Valeurs montrées pour une liste fixe ; null = on tape la valeur. */
+/** Listes dont les choix sont fixes (les calculs en dépendent) ; null = on tape la valeur. */
 const VALEURS_FIXES = {
   forme: ['Rond', 'Carré'],
   leveSur: Object.values(NOMS_MODES_LEVE),
-  diametre: [...DIAMETRES_LEVER, 'Autre…'],
-  materiau: MATERIAUX,
-  nombre: NOMBRES_LISTE,
   profondeur: null,
   gaine: null,
   largeur: null,
   typeLeve: TYPES_LEVE.map(([, t]) => t),
   remarque: null,
 };
+/** 0.501.0 (n° 174) : listes dont on change les valeurs ici (clé dans lireListesChantier) : question posée par « + valeur ». */
+const LISTES_A_VALEURS = { diametre: 'Nouveau Ø (mm)', materiau: 'Nouveau matériau', nombre: 'Nouveau nombre' };
 const INDICES = { profondeur: 'nombre tapé (ex. 1,25)', gaine: 'texte tapé (ex. 92 ou 80/92)', largeur: 'texte tapé (ex. 15 cm)', remarque: 'texte tapé' };
 
 /**
@@ -36,13 +35,13 @@ export function ouvrirFenetreCategorie(cle, actions, onglet = 'types') {
   let revenir = false;
 
   const types = () => libellesAChoisir(lireLibellesChantier()).filter((l) => categorieDuLibelle(l) === cle);
-  const listes = () => listesDeCategorie(cle);
+  const listes = () => listesDeCategorie(cle, lireListesChantier().perso);
 
   function htmlTypes() {
     const lignes = types().map((t) => `<div class="ligne-type-categorie">
         <i class="symbole-libelle" style="color: ${couleurDuType(t)}">${symboleDeForme(t.forme)}</i>
         <strong>${echapper(t.nom)}</strong><small class="abr-type-categorie">${echapper(t.abreviation)}</small>
-        <span class="pastilles-type-categorie"><span class="pastille-role">${t.libre ? 'Point' : t.ligne ? 'Ligne' : 'Point'}</span>${listesDuType(t).map((l) => `<span class="pastille-demande">${echapper(TITRES_LISTES[l])}</span>`).join('')}${t.duProjet ? '<span class="pastille-role">ce projet</span>' : ''}</span>
+        <span class="pastilles-type-categorie"><span class="pastille-role">${t.libre ? 'Point' : t.ligne ? 'Ligne' : 'Point'}</span>${listesDuType(t).map((l) => `<span class="pastille-demande">${echapper(titreDeListe(l))}</span>`).join('')}${t.duProjet ? '<span class="pastille-role">ce projet</span>' : ''}</span>
         ${t.libre ? '' : `<button type="button" class="crayon-type-categorie" data-modifier-type="${echapper(t.abreviation)}" aria-label="Modifier ${echapper(t.nom)}">✎</button>`}
       </div>`).join('');
     return `${lignes || '<p class="vide">Aucun type dans cette catégorie.</p>'}
@@ -51,16 +50,25 @@ export function ouvrirFenetreCategorie(cle, actions, onglet = 'types') {
 
   function htmlListes() {
     const natures = lireNaturesChantier();
+    const lesListes = lireListesChantier();
     return listes().map((l) => {
       if (l === 'nature') {
         const valeurs = natures[sorteNature].map((n) => `<span class="valeur-liste-categorie nature"><input type="color" data-couleur-nature="${echapper(n)}" value="${couleurDeNature(n, natures.couleurs)}" aria-label="Couleur de ${echapper(n)}">${echapper(n)}<button type="button" data-retirer-nature="${echapper(n)}" aria-label="Retirer ${echapper(n)}">✕</button></span>`).join('');
         return `<div class="liste-categorie"><div class="tete-liste-categorie"><strong>Nature</strong><span class="pastille-role">liste · donne la couleur du point</span></div>
           <div class="valeurs-liste-categorie">${valeurs}<button type="button" class="plus-valeur-liste" data-plus-nature>+ valeur</button></div></div>`;
       }
+      const puces = (liste, extra = '') => `<div class="valeurs-liste-categorie">${liste.map((v) => `<span class="valeur-liste-categorie modifiable">${echapper(v)}<button type="button" data-retirer-valeur="${echapper(v)}" data-liste="${echapper(l)}" aria-label="Retirer ${echapper(v)}">✕</button></span>`).join('')}${extra}<button type="button" class="plus-valeur-liste" data-plus-valeur="${echapper(l)}">+ valeur</button></div>`;
+      if (estListePerso(l)) {
+        const liste = lesListes.perso.find((p) => p.titre === titreDeListe(l));
+        return `<div class="liste-categorie"><div class="tete-liste-categorie"><strong>${echapper(liste.titre)}</strong><span class="pastille-role">liste ajoutée · ${liste.valeurs.length} choix</span><button type="button" class="retirer-liste-categorie" data-retirer-liste="${echapper(liste.titre)}" aria-label="Supprimer la liste ${echapper(liste.titre)}">✕</button></div>${puces(liste.valeurs)}</div>`;
+      }
+      if (LISTES_A_VALEURS[l]) {
+        return `<div class="liste-categorie"><div class="tete-liste-categorie"><strong>${echapper(titreDeListe(l))}</strong><span class="pastille-role">${lesListes[l].length} choix</span></div>${puces(lesListes[l], l === 'diametre' ? '<span class="valeur-liste-categorie tape">Autre… (tapé)</span>' : '')}</div>`;
+      }
       const valeurs = VALEURS_FIXES[l];
-      return `<div class="liste-categorie"><div class="tete-liste-categorie"><strong>${echapper(TITRES_LISTES[l])}</strong><span class="pastille-role">${valeurs ? `${valeurs.length} choix` : 'tapé'}</span></div>
+      return `<div class="liste-categorie"><div class="tete-liste-categorie"><strong>${echapper(titreDeListe(l))}</strong><span class="pastille-role">${valeurs ? 'choix fixes' : 'tapé'}</span></div>
         <div class="valeurs-liste-categorie">${valeurs ? valeurs.map((v) => `<span class="valeur-liste-categorie">${echapper(v)}</span>`).join('') : `<span class="valeur-liste-categorie tape">${INDICES[l]}</span>`}</div></div>`;
-    }).join('');
+    }).join('') + `<button type="button" class="bouton nouveau-type-categorie" data-nouvelle-liste>+ Nouvelle liste dans ${echapper(nomCategorie)}</button>`;
   }
 
   function dessiner() {
@@ -114,6 +122,51 @@ export function ouvrirFenetreCategorie(cle, actions, onglet = 'types') {
       const nom = bouton.dataset.retirerNature;
       if (lireNaturesChantier()[sorteNature].length <= 1) return dire('Il faut garder au moins une nature.');
       return changerNatures((n) => { n[sorteNature] = n[sorteNature].filter((v) => v !== nom); });
+    }
+    // 0.501.0 (n° 174) : valeurs des listes (Ø, matériau, nombre, listes ajoutées) et « + Nouvelle liste ».
+    if (bouton.dataset.plusValeur || bouton.dataset.retirerValeur) {
+      const cleListe = bouton.dataset.plusValeur ?? bouton.dataset.liste;
+      const lesListes = lireListesChantier();
+      const perso = estListePerso(cleListe) ? lesListes.perso.find((p) => p.titre === titreDeListe(cleListe)) : null;
+      const valeurs = perso ? perso.valeurs : lesListes[cleListe];
+      let suite;
+      if (bouton.dataset.retirerValeur) {
+        if (!perso && valeurs.length <= 1) return dire('Il faut garder au moins une valeur.');
+        suite = valeurs.filter((v) => String(v) !== bouton.dataset.retirerValeur);
+      } else {
+        const nombres = cleListe === 'diametre' || cleListe === 'nombre';
+        const tape = String((await demanderTexte({ titre: perso ? `Nouvelle valeur de « ${perso.titre} »` : LISTES_A_VALEURS[cleListe], valeur: '', clavier: nombres ? 'decimal' : '' })) ?? '').trim();
+        if (!tape) return undefined;
+        const n = Number(tape.replace(',', '.'));
+        if (cleListe === 'diametre' && !(n > 0)) return dire('Ø illisible : un nombre en millimètres (exemple : 315).');
+        if (cleListe === 'nombre' && !(Number.isInteger(n) && n >= 1)) return dire('Nombre illisible : un nombre entier (exemple : 8).');
+        const valeur = nombres ? n : tape;
+        if (valeurs.some((v) => String(v) === String(valeur))) return dire(`« ${tape} » est déjà dans la liste.`);
+        suite = [...valeurs, valeur];
+      }
+      if (perso) perso.valeurs = suite;
+      else lesListes[cleListe] = suite;
+      enregistrerListesChantier(lesListes);
+      actions.apres?.();
+      return dessiner();
+    }
+    if ('nouvelleListe' in bouton.dataset) {
+      const titre = String((await demanderTexte({ titre: `Nom de la nouvelle liste (${nomCategorie})`, valeur: '' })) ?? '').trim();
+      if (!titre) return undefined;
+      const lesListes = lireListesChantier();
+      const refus = refusTitreListe(titre, lesListes.perso);
+      if (refus) return dire(`Liste refusée : ${refus}.`);
+      lesListes.perso.push({ titre, categorie: cle, valeurs: [] });
+      enregistrerListesChantier(lesListes);
+      return dessiner();
+    }
+    if (bouton.dataset.retirerListe) {
+      const titre = bouton.dataset.retirerListe;
+      const choix = await demanderChoix({ titre: `Supprimer la liste « ${titre} » ?`, texte: 'Les types ne la demanderont plus. Les points déjà levés gardent leur valeur.', boutons: [{ cle: 'non', texte: 'Garder la liste', principal: true }, { cle: 'oui', texte: 'Supprimer la liste' }] });
+      if (choix !== 'oui') return undefined;
+      retirerListePerso(titre);
+      actions.apres?.();
+      return dessiner();
     }
     if ('plusNature' in bouton.dataset) {
       const nom = String((await demanderTexte({ titre: 'Nouvelle nature', valeur: '' })) ?? '').trim();

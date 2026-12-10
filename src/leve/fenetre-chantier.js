@@ -35,7 +35,8 @@ export function ouvrirFenetreChantier(apres) {
     ligne: tr.querySelector('[data-f="ligne"]').checked,
     ouvrage: tr.querySelector('[data-f="ouvrage"]').checked,
     modes: tr.querySelector('[data-f="modes"]').value.split(',').filter(Boolean),
-    champs: CHAMPS.map(([c]) => c).filter((c) => tr.querySelector(`[data-champ="${c}"]`).checked),
+    // 0.501.0 (n° 174) : les listes ajoutées (« perso:… », cochées dans la fenêtre du type) et le type levé sont gardés.
+    champs: [...CHAMPS.map(([c]) => c).filter((c) => tr.querySelector(`[data-champ="${c}"]`).checked), ...JSON.parse(tr.dataset.autresChamps || '[]')],
   }));
   const lireNatures = (cle) => [...fenetre.querySelectorAll(`[data-nature-groupe="${cle}"] [data-nat]`)]
     .map((r) => ({ nom: r.querySelector('[data-n="nom"]').value.trim(), couleur: r.querySelector('[data-n="couleur"]').value }))
@@ -53,7 +54,7 @@ export function ouvrirFenetreChantier(apres) {
       <h2>Bibliothèque des types du levé</h2>
       <div class="corps-chantier">
         <p class="aide-chantier">La <b>forme</b> du point sur le plan vient du libellé, sa <b>couleur</b> vient de la nature.</p>
-        ${libelles.map((l, i) => `<div class="ligne-bibliotheque" data-lib ${l.libre ? 'data-libre="1"' : ''}>
+        ${libelles.map((l, i) => `<div class="ligne-bibliotheque" data-lib ${l.libre ? 'data-libre="1"' : ''} data-autres-champs="${echapper(JSON.stringify(l.champs.filter((c) => !CHAMPS.some(([k]) => k === c))))}">
           <input data-f="nom" value="${echapper(l.nom)}" aria-label="Nom" placeholder="Nom" />
           <input data-f="court" value="${echapper(l.court ?? l.nom)}" maxlength="10" aria-label="Nom court (rangée de Lever)" placeholder="Nom court" />
           <input data-f="abreviation" value="${echapper(l.abreviation)}" maxlength="6" aria-label="Abréviation (début du nom des points)" placeholder="Abrév." autocapitalize="characters" />

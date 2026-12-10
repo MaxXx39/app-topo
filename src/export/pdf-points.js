@@ -14,7 +14,7 @@ const COLONNES = [
 ];
 // Levé chantier (0.175.0) : colonnes propres (total 277 mm), sans les précisions GNSS.
 // 0.492.0 (n° 162) : colonne « Type » (nom complet) après le libellé. 0.497.0 : colonne « Largeur » avant la remarque.
-const COLONNES_CHANTIER = [['g', 23], ['d', 22], ['d', 22], ['d', 19], ['g', 12], ['g', 16], ['g', 16], ['g', 13], ['d', 12], ['d', 10], ['d', 18], ['d', 16], ['d', 16], ['d', 15], ['g', 14], ['d', 9], ['g', 10], ['g', 14]];
+const COLONNES_CHANTIER = [['g', 23], ['d', 22], ['d', 22], ['d', 19], ['g', 12], ['g', 16], ['g', 16], ['g', 13], ['d', 12], ['d', 10], ['d', 18], ['d', 16], ['d', 16], ['d', 15], ['g', 14], ['d', 9], ['g', 10], ['g', 14], ['g', 20]]; // 0.501.0 : + « Autres listes » (les largeurs sont ramenées à 277 mm)
 // Annotations (0.180.0) : colonnes propres (total 277 mm), les remarques ont la plus grande place.
 const COLONNES_ANNOTATION = [['g', 30], ['d', 24], ['d', 24], ['d', 19], ['g', 20], ['g', 14], ['g', 20], ['d', 14], ['g', 112]];
 const TITRES_PDF_CHANTIER = [...TITRES_INFOS.slice(0, 4), ...TITRES_CHANTIER];
@@ -35,7 +35,7 @@ export function pdfPoints({ titre, points, roles = new Map(), cartouche = {}, ph
   const lignesDuTableau = points.map((p) => (annotation ? infosAnnotation(p) : chantier ? [...infosDuPoint(p, roles).slice(0, 4), ...infosChantier(p)] : [...infosDuPoint(p, roles), avecPhoto.has(p.nom) ? 'oui' : '']));
   // 0.245.0 (audit) : les colonnes vides pour tous les points sont retirées (nom, Est, Nord et altitude restent) ; les autres s'élargissent.
   const gardees = toutesColonnes.map((_, i) => i < 4 || lignesDuTableau.length === 0 || lignesDuTableau.some((l) => String(l[i] ?? '').trim() !== ''));
-  const largeurTotale = toutesColonnes.reduce((somme, [, largeur]) => somme + largeur, 0);
+  const largeurTotale = 277; // largeur utile de l'A4 paysage (mm)
   const largeurGardee = toutesColonnes.reduce((somme, [, largeur], i) => somme + (gardees[i] ? largeur : 0), 0);
   const facteur = largeurTotale / largeurGardee;
   const colonnes = toutesColonnes.filter((_, i) => gardees[i]).map(([aligne, largeur]) => [aligne, largeur * facteur]);

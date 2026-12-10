@@ -67,10 +67,18 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   await page.locator('.fenetre-type-leve button', { hasText: 'Tuyau' }).click();
   // Tuyau = ligne : la case passe sur « Ligne », le 2e bandeau montre Fin de ligne, la nature et Dessus | FE.
   await expect(page.locator('.case-role-bandeau button.actif')).toHaveText('Ligne');
-  // 0.490.0 : Topo Android : Point | Ligne côte à côte, en tête du 2e bandeau (qui passe sur plusieurs lignes).
-  await expect(page.locator('.bandeau-2 > .case-role-bandeau')).toBeVisible();
-  const [p1, p2] = await page.locator('.case-role-bandeau button').evaluateAll((l) => l.map((b) => b.getBoundingClientRect().top));
-  expect(Math.abs(p1 - p2)).toBeLessThan(2);
+  // 0.501.0 (n° 174, maquette A) : Point | Ligne est dans la case du type, qui vient avant l'ID point ; choix actif en jaune.
+  await expect(page.locator('.groupe-type-bandeau .case-role-bandeau')).toBeVisible();
+  await expect(page.locator('.bandeau-2 .case-role-bandeau')).toHaveCount(0);
+  const [xType, xId] = [await page.locator('.groupe-type-bandeau').boundingBox(), await page.locator('.champ-id-point').boundingBox()];
+  expect(xType.x + xType.width).toBeLessThanOrEqual(xId.x + 1);
+  expect(await page.locator('.case-role-bandeau button.actif').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(234, 179, 8)');
+  // Le nom du point tient en entier dans sa case.
+  expect(await page.locator('[data-champ="nom-point"]').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  // Tuyau levé sur le dessus sans Ø : la case du Ø est en rouge et le dit.
+  await expect(page.locator('.bandeau-2 .champ-bandeau2.manque small')).toHaveText('Ø obligatoire');
+  await expect(page.locator('.bandeau-2 .case-bascule2 small', { hasText: 'Levé sur' })).toBeVisible();
+  expect(await page.locator('.bandeau-2 .bascule-bandeau2 button.actif').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(234, 179, 8)');
   await expect(page.locator('.bandeau-2 .ligne-bandeau2 b')).toHaveText('L-TUY-1');
   // 0.488.2 : plus de cadre « Ligne en cours » en haut ; ses actions s'ouvrent depuis la case du 2e bandeau.
   await expect(page.locator('.element-en-cours.role-ligne .corps-element')).toBeHidden();

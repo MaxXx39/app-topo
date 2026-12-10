@@ -185,6 +185,12 @@ export function lireAttributsChantier(libelle, saisie = {}) {
     attributs.typeLeve = TYPES_LEVE.some(([cle]) => cle === saisie.typeLeve) ? saisie.typeLeve : 'centre';
     if (Number.isFinite(saisie.diametreTronc)) attributs.diametreTronc = saisie.diametreTronc;
   }
+  // 0.501.0 (n° 174) : listes ajoutées par l'entreprise (« + Nouvelle liste ») : { titre de la liste : valeur choisie }.
+  for (const titre of libelle.champs.filter(estListePerso).map(titreDeListe)) {
+    // saisie.autres (Lever) ou champ « autre:Titre » (formulaire de modification d'un point).
+    const valeur = String(saisie.autres?.[titre] ?? saisie[`autre:${titre}`] ?? '').trim();
+    if (valeur) attributs.autres = { ...attributs.autres, [titre]: valeur };
+  }
   if (libelle.champs.includes('remarque') && String(saisie.remarque ?? '').trim()) attributs.remarque = String(saisie.remarque).trim();
   return { attributs };
 }
@@ -339,8 +345,58 @@ export const NOMS_MODES_LEVE = { tampon: 'Tampon', dessus: 'Dessus tuyau', fe: '
 const ORDRE_MODES = ['tampon', 'dessus', 'fe'];
 const CHAMPS_DES_CASES = ['diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'largeur', 'typeLeve', 'remarque'];
 
-/** Listes de la catégorie (catégorie inconnue : seulement la remarque). */
-export const listesDeCategorie = (categorie) => LISTES_PAR_CATEGORIE[categorie] ?? ['remarque'];
+/**
+ * 0.501.0 (n° 174) : listes ajoutées par l'entreprise (« + Nouvelle liste » de l'onglet Listes d'une catégorie) :
+ * { titre, categorie, valeurs }. Dans les champs d'un type, une telle liste s'écrit « perso:Titre ».
+ */
+export const PREFIXE_LISTE_PERSO = 'perso:';
+export const estListePerso = (cle) => String(cle).startsWith(PREFIXE_LISTE_PERSO);
+export const cleListePerso = (titre) => `${PREFIXE_LISTE_PERSO}${titre}`;
+/** Titre d'une liste d'après sa clé (liste de Topo ou liste ajoutée). */
+export const titreDeListe = (cle) => (estListePerso(cle) ? String(cle).slice(PREFIXE_LISTE_PERSO.length) : TITRES_LISTES[cle] ?? String(cle));
+
+/** Listes de la catégorie (catégorie inconnue : seulement la remarque) ; perso = listes ajoutées (la remarque reste en dernier). */
+export function listesDeCategorie(categorie, perso = []) {
+  const base = LISTES_PAR_CATEGORIE[categorie] ?? ['remarque'];
+  const ajoutees = perso.filter((l) => l.categorie === categorie).map((l) => cleListePerso(l.titre));
+  return [...base.filter((c) => c !== 'remarque'), ...ajoutees, ...base.filter((c) => c === 'remarque')];
+}
+
+/** Valeurs de départ des listes à choix du levé (modifiables dans l'onglet Listes de la catégorie Réseaux). */
+const entierPositif = (v) => Number.isInteger(v) && v >= 1;
+/**
+ * 0.501.0 (n° 174) : remet en ordre les listes enregistrées : { diametre (mm, croissants), materiau, nombre (entiers,
+ * croissants), perso: [{ titre, categorie, valeurs }] }. Une liste vide ou absente = celle de départ.
+ */
+export function nettoyerListesChantier(brut = {}) {
+  const textes = (liste) => [...new Set((Array.isArray(liste) ? liste : []).map((t) => String(t ?? '').trim()).filter(Boolean))];
+  const nombres = (liste, garde) => [...new Set((Array.isArray(liste) ? liste : []).map((t) => Number(String(t).replace(',', '.'))).filter(garde))].sort((a, b) => a - b);
+  const diametre = nombres(brut?.diametre, (n) => Number.isFinite(n) && n > 0);
+  const materiau = textes(brut?.materiau);
+  const nombre = nombres(brut?.nombre, entierPositif);
+  const perso = [];
+  for (const l of Array.isArray(brut?.perso) ? brut.perso : []) {
+    const titre = String(l?.titre ?? '').trim();
+    if (!titre || !CATEGORIES_CHANTIER.some(([c]) => c === l?.categorie) || perso.some((p) => p.titre === titre)) continue;
+    perso.push({ titre, categorie: l.categorie, valeurs: textes(l.valeurs) });
+  }
+  return {
+    diametre: diametre.length ? diametre : [...DIAMETRES_LEVER],
+    materiau: materiau.length ? materiau : [...MATERIAUX],
+    nombre: nombre.length ? nombre : [...NOMBRES_LISTE],
+    perso,
+  };
+}
+
+/** Peut-on appeler une nouvelle liste « titre » ? Renvoie '' ou la raison du refus. */
+export function refusTitreListe(titre, perso = []) {
+  const t = String(titre ?? '').trim();
+  if (!t) return 'écris le nom de la liste';
+  if (t.length > 20) return 'nom trop long (20 lettres au plus)';
+  const pris = [...Object.values(TITRES_LISTES), ...perso.map((l) => l.titre)].map((n) => n.toLowerCase());
+  if (pris.includes(t.toLowerCase())) return `la liste « ${t} » existe déjà`;
+  return '';
+}
 
 /** Les listes qu'un type demande aujourd'hui (clés de CASES_NOUVEAU_TYPE, dans l'ordre). */
 export function listesDuType(type) {
@@ -350,16 +406,20 @@ export function listesDuType(type) {
   if (type.ouvrage) cles.push('forme');
   if (type.modes?.length) cles.push('leveSur');
   for (const c of CHAMPS_DES_CASES) if (type.champs?.includes(c)) cles.push(c);
-  return CASES_NOUVEAU_TYPE.map(([cle]) => cle).filter((cle) => cles.includes(cle));
+  const fixes = CASES_NOUVEAU_TYPE.map(([cle]) => cle).filter((cle) => cles.includes(cle));
+  // 0.501.0 : les listes ajoutées (« perso:Titre ») viennent avant la remarque.
+  return [...fixes.filter((c) => c !== 'remarque'), ...(type.champs ?? []).filter(estListePerso), ...fixes.filter((c) => c === 'remarque')];
 }
 
 /** Ce que les cases cochées donnent au type : { sansNature, ouvrage, modes, champs } ou { erreur }. */
-function reglagesDesCases(categorie, cases, modes) {
-  const permises = listesDeCategorie(categorie);
+function reglagesDesCases(categorie, cases, modes, perso = []) {
+  const permises = listesDeCategorie(categorie, perso);
   const coche = new Set((cases ?? []).filter((c) => permises.includes(c)));
   const lesModes = coche.has('leveSur') ? ORDRE_MODES.filter((m) => (modes ?? ['tampon', 'fe']).includes(m)) : [];
   if (coche.has('leveSur') && lesModes.length === 0) return { erreur: 'coche sur quoi on lève (tampon, dessus tuyau ou FE)' };
-  return { sansNature: !coche.has('nature'), ouvrage: coche.has('forme'), modes: lesModes, champs: CHAMPS_DES_CASES.filter((c) => coche.has(c)) };
+  const champs = CHAMPS_DES_CASES.filter((c) => coche.has(c));
+  const ajoutees = [...coche].filter(estListePerso);
+  return { sansNature: !coche.has('nature'), ouvrage: coche.has('forme'), modes: lesModes, champs: [...champs.filter((c) => c !== 'remarque'), ...ajoutees, ...champs.filter((c) => c === 'remarque')] };
 }
 
 /**
@@ -369,7 +429,7 @@ function reglagesDesCases(categorie, cases, modes) {
 export function modifierTypeChantier(type, saisie) {
   const nom = String(saisie.nom ?? '').trim();
   if (!nom) return { erreur: 'écris le nom du type' };
-  const r = reglagesDesCases(categorieDuLibelle(type), saisie.cases, saisie.modes);
+  const r = reglagesDesCases(categorieDuLibelle(type), saisie.cases, saisie.modes, saisie.perso);
   if (r.erreur) return r;
   const nouveau = {
     ...type,
@@ -411,14 +471,14 @@ export function abreviationDuNom(nom, prises = []) {
  * categorie, ligne (vrai = se lève en ligne), cases (clés de CASES_NOUVEAU_TYPE cochées) } ; prises = abréviations déjà
  * utilisées. Renvoie { type } (même forme que les types de départ) ou { erreur }.
  */
-export function creerTypeChantier({ nom, abreviation = '', categorie = 'divers', ligne = false, cases = [], modes = null, forme = '', couleur = '' }, prises = []) {
+export function creerTypeChantier({ nom, abreviation = '', categorie = 'divers', ligne = false, cases = [], modes = null, forme = '', couleur = '', perso = [] }, prises = []) {
   const n = String(nom ?? '').trim();
   if (!n) return { erreur: 'écris le nom du type' };
   const a = String(abreviation ?? '').replace(/[-\s]/g, '').trim().toUpperCase() || abreviationDuNom(n, prises);
   if (!a) return { erreur: 'écris une abréviation (lettres ou chiffres)' };
   if (prises.some((p) => String(p).toUpperCase() === a)) return { erreur: `l'abréviation ${a} est déjà prise` };
   const cat = CATEGORIES_CHANTIER.some(([c]) => c === categorie) ? categorie : 'divers';
-  const r = reglagesDesCases(cat, cases, modes);
+  const r = reglagesDesCases(cat, cases, modes, perso);
   if (r.erreur) return r;
   const type = {
     abreviation: a,

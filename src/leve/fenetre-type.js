@@ -5,8 +5,9 @@
 // chose qu'avant. 0.488.0 (n° 158) : levé chantier, une ligne par catégorie de la bibliothèque.
 import { echapper } from '../outils/echapper.js';
 import { aAcces } from '../reglages/reglages.js';
-import { CATEGORIES_CHANTIER, CASES_NOUVEAU_TYPE, abreviationDuNom, listesDeCategorie, listesDuType, NOMS_MODES_LEVE, COULEURS_CATEGORIES } from '../topo/chantier.js';
+import { CATEGORIES_CHANTIER, CASES_NOUVEAU_TYPE, abreviationDuNom, listesDeCategorie, listesDuType, titreDeListe, NOMS_MODES_LEVE, COULEURS_CATEGORIES } from '../topo/chantier.js';
 import { FORMES } from '../plan/formes.js';
+import { lireListesChantier } from './libelles-chantier.js';
 
 /** Vrais boutons des types dans l'écran de Lever (rangée du Levé chantier ou libellés des autres levés). */
 export function boutonsTypes(conteneur) {
@@ -88,7 +89,10 @@ export function ouvrirNouveauType(categorie, ajouterType, prises = [], { type = 
   let abreviationTouchee = false;
   const coches = new Set(type ? listesDuType(type) : []);
   const modes = new Set(type?.modes?.length ? type.modes : ['tampon', 'fe']);
-  const cases = CASES_NOUVEAU_TYPE.filter(([cle]) => listesDeCategorie(categorie).includes(cle));
+  // 0.501.0 (n° 174) : les listes ajoutées à la catégorie (« + Nouvelle liste ») se cochent comme les autres.
+  const perso = lireListesChantier().perso;
+  const titresLongs = new Map(CASES_NOUVEAU_TYPE);
+  const cases = listesDeCategorie(categorie, perso).map((cle) => [cle, titresLongs.get(cle) ?? titreDeListe(cle)]);
   fenetre.innerHTML = `
     <div class="titre-type-leve"><h2>${type ? `✎ ${echapper(type.nom)}` : '+ Nouveau type'} · ${echapper(nomCategorie)}</h2><button type="button" class="fermer-type-leve" data-fermer aria-label="Fermer">✕</button></div>
     <div class="corps-nouveau-type">
@@ -101,7 +105,7 @@ export function ouvrirNouveauType(categorie, ajouterType, prises = [], { type = 
         <label class="champ-nouveau-type">Couleur<input type="color" data-nt="couleur" value="${type?.couleur ?? COULEURS_CATEGORIES[categorie] ?? '#6b7280'}"></label>
       </div>
       <div class="titre-cases-type">Ce que le levé demande (listes de ${echapper(nomCategorie)})</div>
-      <div class="cases-nouveau-type">${cases.map(([cle, t]) => `<label class="case-nouveau-type ${coches.has(cle) ? 'actif' : ''}"><input type="checkbox" data-case="${cle}" ${coches.has(cle) ? 'checked' : ''}><span>${echapper(t)}</span></label>`).join('')}</div>
+      <div class="cases-nouveau-type">${cases.map(([cle, t]) => `<label class="case-nouveau-type ${coches.has(cle) ? 'actif' : ''}"><input type="checkbox" data-case="${echapper(cle)}" ${coches.has(cle) ? 'checked' : ''}><span>${echapper(t)}</span></label>`).join('')}</div>
       <div class="modes-nouveau-type" data-zone="modes" ${coches.has('leveSur') ? '' : 'hidden'}>
         <div class="titre-cases-type">Levé sur</div>
         <div class="cases-nouveau-type">${Object.entries(NOMS_MODES_LEVE).map(([cle, t]) => `<label class="case-nouveau-type ${modes.has(cle) ? 'actif' : ''}"><input type="checkbox" data-mode-type="${cle}" ${modes.has(cle) ? 'checked' : ''}><span>${echapper(t)}</span></label>`).join('')}</div>
@@ -149,6 +153,7 @@ export function ouvrirNouveauType(categorie, ajouterType, prises = [], { type = 
       couleur: champ('couleur').value,
       cases: [...fenetre.querySelectorAll('[data-case]:checked')].map((c) => c.dataset.case),
       modes: [...fenetre.querySelectorAll('[data-mode-type]:checked')].map((c) => c.dataset.modeType),
+      perso,
     };
     const r = (type ? modifier(saisie) : ajouterType(saisie, enreg.dataset.enreg === 'tous')) ?? {};
     if (r.erreur) fenetre.querySelector('[data-zone="erreur"]').textContent = r.erreur;

@@ -2,7 +2,7 @@
 // (coordonnées, date, tablette, précisions, qualité, satellites, HDOP, PDOP, âge des corrections, inclinaison, attributs du chantier).
 // Les valeurs viennent de l'export des points (export/points.js) : jamais rien d'inventé, ce qui est vide n'est pas montré.
 import { echapper } from '../outils/echapper.js';
-import { TYPES_LEVE } from '../topo/chantier.js';
+import { TYPES_LEVE, estListePerso, titreDeListe } from '../topo/chantier.js';
 import { TITRES_INFOS, TITRES_CHANTIER, infosDuPoint, infosChantier } from '../export/points.js';
 
 /** Colonnes de l'export qu'on ne répète pas dans la fiche (nom : en titre ; rôle : propre au tableau). */
@@ -26,10 +26,12 @@ export function lignesFichePoint(point) {
     const attributs = infosChantier(point);
     TITRES_CHANTIER.forEach((titre, i) => {
       if (titre === 'Type') return; // 0.492.0 (n° 162) : écrit avec l'abréviation (« CH · Chambre »)
+      if (titre === 'Autres listes') return; // 0.501.0 : une ligne par liste, plus bas
       let valeur = String(attributs[i] ?? '');
       if (titre === 'Libellé' && valeur && attributs[i + 1] && attributs[i + 1] !== valeur) valeur = `${valeur} · ${attributs[i + 1]}`;
       if (valeur !== '') lignes.push([titre, valeur]);
     });
+    for (const [titre, valeur] of Object.entries(point.chantier.autres ?? {})) lignes.push([titre, String(valeur)]);
     // 0.500.0 (n° 173) : arbre levé par 2 ou 3 points : comment, et le diamètre du tronc (cercle des 3 points).
     const typeLeve = TYPES_LEVE.find(([cle]) => cle === point.chantier.typeLeve);
     if (typeLeve && typeLeve[0] !== 'centre') lignes.push(['Type levé', typeLeve[1]]);
@@ -80,6 +82,8 @@ export function htmlEditionPoint({ nom, liste, point, libelle = null, libelles =
     if (libelle.champs.includes('materiau')) lignes.push(champ('Matériau', texte('materiau', c.materiau)));
     if (libelle.champs.includes('largeur')) lignes.push(champ('Largeur', texte('largeur', c.largeur)));
     if (libelle.champs.includes('typeLeve')) lignes.push(champ('Type levé', choix('typeLeve', TYPES_LEVE.map(([cle, t]) => [cle, t]), c.typeLeve ?? 'centre')));
+    // 0.501.0 (n° 174) : listes ajoutées par l'entreprise.
+    for (const cle of libelle.champs.filter(estListePerso)) lignes.push(champ(titreDeListe(cle), texte(`autre:${titreDeListe(cle)}`, c[`autre:${titreDeListe(cle)}`] ?? c.autres?.[titreDeListe(cle)])));
     if (libelle.champs.includes('remarque')) lignes.push(champ('Remarque', texte('remarque', c.remarque)));
   }
   return `<div class="encadre-annotation fiche-point edition-point" role="dialog" aria-label="Modifier ${echapper(nom)}">

@@ -2,7 +2,7 @@
 // (EU, EC… / Haute, Basse…), à part des libellés des autres levés, modifiables en Expert et partagées
 // par Drive (listes partagées, partie « chantier » = { libelles, natures: { reseau, bordure } }).
 // Sans rien de partagé : les listes de départ (topo/chantier.js).
-import { LIBELLES_CHANTIER_DEPART, LIBELLE_LIBRE, ANCIENNES_ABREVIATIONS, CATEGORIES_CHANTIER, categorieDuLibelle, NATURES_RESEAU_DEPART, NATURES_BORDURE_DEPART, couleurDeNature, COULEURS_NATURES_DEPART } from '../topo/chantier.js';
+import { nettoyerListesChantier, estListePerso, LIBELLES_CHANTIER_DEPART, LIBELLE_LIBRE, ANCIENNES_ABREVIATIONS, CATEGORIES_CHANTIER, categorieDuLibelle, NATURES_RESEAU_DEPART, NATURES_BORDURE_DEPART, couleurDeNature, COULEURS_NATURES_DEPART } from '../topo/chantier.js';
 import { FORMES } from '../plan/formes.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 
@@ -31,7 +31,7 @@ export function nettoyerLibelle(l) {
     ligne: typeof l?.ligne === 'boolean' ? l.ligne : (LIBELLES_CHANTIER_DEPART.find((d) => d.abreviation === abreviation)?.ligne ?? (!l?.ouvrage && !l?.libre)),
     ouvrage: Boolean(l?.ouvrage),
     modes: (l?.modes ?? []).filter((m) => modesPermis.includes(m)),
-    champs: (l?.champs ?? []).filter((c) => champsPermis.includes(c)),
+    champs: (l?.champs ?? []).filter((c) => champsPermis.includes(c) || estListePerso(c)),
   };
 }
 
@@ -116,10 +116,10 @@ export function lireNaturesChantier() {
 }
 
 /** Enregistre libellés et natures dans les listes partagées (envoyées sur Drive à tous les appareils). */
-export function enregistrerBibliothequeChantier({ libelles, natures }) {
+export function enregistrerBibliothequeChantier({ libelles, natures, listes = null }) {
   ecrireListesPartagees({
     ...lireListesPartagees(),
-    chantier: { libelles: libelles.filter((l) => !l.ancien && !l.duProjet).map(nettoyerLibelle).filter(Boolean), natures, typesV2: true, typesV3: true },
+    chantier: { libelles: libelles.filter((l) => !l.ancien && !l.duProjet).map(nettoyerLibelle).filter(Boolean), natures, listes: listes ?? lireListesChantier(), typesV2: true, typesV3: true },
   });
 }
 
@@ -150,4 +150,25 @@ export function remplacerTypeCommun(type) {
 /** 0.499.0 (n° 172) : les natures (réseaux, bordures, couleurs) modifiées dans l'onglet « Listes » d'une catégorie. */
 export function enregistrerNaturesChantier(natures) {
   enregistrerBibliothequeChantier({ libelles: libellesCommuns(), natures });
+}
+
+/**
+ * 0.501.0 (n° 174) : valeurs des listes du levé (Ø, matériaux, nombres) et listes ajoutées par l'entreprise :
+ * { diametre, materiau, nombre, perso: [{ titre, categorie, valeurs }] } ; sans rien d'enregistré : les listes de départ.
+ */
+export function lireListesChantier() {
+  return nettoyerListesChantier(lireListesPartagees().chantier?.listes);
+}
+
+/** Enregistre les listes (onglet « Listes » d'une catégorie) ; libelles : les types, si une liste retirée en a été ôtée. */
+export function enregistrerListesChantier(listes, libelles = libellesCommuns()) {
+  enregistrerBibliothequeChantier({ libelles, natures: lireNaturesChantier(), listes: nettoyerListesChantier(listes) });
+}
+
+/** Retire une liste ajoutée : elle disparaît aussi des types qui la demandaient (les points déjà levés gardent leur valeur). */
+export function retirerListePerso(titre) {
+  const listes = lireListesChantier();
+  listes.perso = listes.perso.filter((l) => l.titre !== titre);
+  const cle = `perso:${titre}`;
+  enregistrerListesChantier(listes, libellesCommuns().map((l) => ({ ...l, champs: l.champs.filter((c) => c !== cle) })));
 }
