@@ -17140,3 +17140,50 @@ dialog.page-planning[open] {
   .gantt-planning:has(.vide) { min-height: 0; }
   .grille-planning { --noms-planning: 140px; }
 }
+
+/* 0.499.0 (n° 172, maquettes T1 à T5) : fenêtre « Type du point » : chaque catégorie sur UNE ligne (on glisse la ligne si
+   elle a beaucoup de types), nombre de types sous le nom, roue ⚙ à droite (Expert) ; fenêtre d'une catégorie. */
+.fenetre-type-leve .nom-categorie-type { display: flex; flex-direction: column; opacity: 1; }
+.fenetre-type-leve .nom-categorie-type b { font-size: 13px; font-weight: 800; }
+.fenetre-type-leve .nom-categorie-type small { font-size: 11px; font-weight: 600; opacity: 0.65; }
+.fenetre-type-leve .categories-type-leve .types-categorie { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.fenetre-type-leve .categories-type-leve .types-categorie button { flex: none; min-width: 0; white-space: nowrap; }
+.fenetre-type-leve .roue-categorie-type { font-size: 22px; font-weight: 400; }
+@media (max-width: 560px) {
+  .fenetre-type-leve .nom-categorie-type { flex-direction: row; gap: 6px; align-items: baseline; }
+  .fenetre-type-leve .categorie-type-leve:has(.plus-type-leve) .nom-categorie-type { grid-column: 1 / -1; }
+}
+dialog.fenetre-categorie-leve { width: min(760px, calc(100vw - 24px)); }
+.fenetre-categorie-leve .titre-type-leve { gap: 10px; padding-left: 10px; }
+.fenetre-categorie-leve .titre-type-leve h2 { flex: 1; }
+.fenetre-categorie-leve .onglets-categorie { display: flex; gap: 6px; padding: 12px 14px 0; }
+.fenetre-categorie-leve .onglets-categorie button { flex: 1; min-height: 44px; border: 1px solid var(--bordure); border-radius: 10px; background: var(--surface, #fff); color: var(--encre); font-size: 15px; font-weight: 800; }
+.fenetre-categorie-leve .onglets-categorie button.actif { background: #1f2937; border-color: #1f2937; color: #fff; }
+.fenetre-categorie-leve .corps-categorie { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; }
+.fenetre-categorie-leve .ligne-type-categorie { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 6px 4px 10px; border: 1px solid var(--bordure); border-radius: 10px; }
+.fenetre-categorie-leve .ligne-type-categorie .symbole-libelle { flex: none; display: inline-flex; }
+.fenetre-categorie-leve .ligne-type-categorie .symbole-libelle svg { width: 22px; height: 22px; }
+.fenetre-categorie-leve .ligne-type-categorie strong { font-size: 16px; white-space: nowrap; }
+.fenetre-categorie-leve .abr-type-categorie { font-size: 12px; opacity: 0.6; }
+.fenetre-categorie-leve .pastilles-type-categorie { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.fenetre-categorie-leve .pastille-role, .fenetre-categorie-leve .pastille-demande { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.fenetre-categorie-leve .pastille-role { background: #e2e8f0; color: #334155; }
+.fenetre-categorie-leve .pastille-demande { background: #dbeafe; color: #1e3a8a; }
+.fenetre-categorie-leve .crayon-type-categorie { flex: none; width: 44px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: var(--encre); font-size: 18px; cursor: pointer; }
+.fenetre-categorie-leve .nouveau-type-categorie { min-height: 52px; font-size: 16px; font-weight: 800; background: #eab308; border-color: #eab308; color: #111827; }
+.fenetre-categorie-leve .liste-categorie { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--bordure); border-radius: 10px; }
+.fenetre-categorie-leve .tete-liste-categorie { display: flex; align-items: center; gap: 8px; }
+.fenetre-categorie-leve .valeurs-liste-categorie { display: flex; flex-wrap: wrap; gap: 6px; }
+.fenetre-categorie-leve .valeur-liste-categorie { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 10px; border: 1px solid var(--bordure); border-radius: 8px; font-size: 14px; font-weight: 700; }
+.fenetre-categorie-leve .valeur-liste-categorie.tape { border-style: dashed; font-weight: 500; opacity: 0.75; }
+.fenetre-categorie-leve .valeur-liste-categorie.nature { padding: 2px 2px 2px 4px; min-height: 40px; }
+.fenetre-categorie-leve .valeur-liste-categorie input[type="color"] { width: 28px; height: 28px; padding: 0; border: 0; background: none; }
+.fenetre-categorie-leve .valeur-liste-categorie button { width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; color: var(--encre); cursor: pointer; }
+.fenetre-categorie-leve .plus-valeur-liste { min-height: 40px; padding: 2px 12px; border: 1px dashed var(--bordure); border-radius: 8px; background: transparent; color: var(--encre); font-size: 14px; font-weight: 700; cursor: pointer; }
+.fenetre-categorie-leve .erreur { margin: 0 14px 10px; }
+.fenetre-categorie-leve .erreur:empty { display: none; }
+.fenetre-nouveau-type .logo-couleur-type { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; }
+.fenetre-nouveau-type .champ-nouveau-type select { min-height: 44px; padding: 6px 10px; font-size: 16px; border: 1px solid var(--bordure); border-radius: 10px; }
+.fenetre-nouveau-type .champ-nouveau-type input[type="color"] { padding: 2px; }
+.fenetre-nouveau-type .champ-nouveau-type input[readonly] { opacity: 0.6; }
+.fenetre-nouveau-type .corps-nouveau-type { overflow: auto; }

@@ -273,16 +273,85 @@ export function modifierPoint(point, saisie, libelleDe = null) {
 export const CASES_NOUVEAU_TYPE = [
   ['nature', 'Nature (EU, EC… ou haute, basse…)'],
   ['forme', 'Rond / carré (1 point ou 3 coins)'],
-  ['leveSur', 'Tampon / fil d\'eau'],
+  ['leveSur', 'Levé sur (tampon, dessus, fil d\'eau)'],
   ['diametre', 'Diamètre (mm)'],
   ['profondeur', 'Profondeur (m)'],
   ['materiau', 'Matériau'],
+  ['gaine', 'Ø gaine'],
   ['nombre', 'Nombre'],
+  ['largeur', 'Largeur'],
   ['remarque', 'Remarque'],
 ];
 
+/**
+ * 0.499.0 (n° 172, fiche du 10.12) : les listes de chaque catégorie (clés de CASES_NOUVEAU_TYPE). Un type ne peut
+ * demander que les listes de sa catégorie (une bordure ne voit pas les listes de réseau).
+ */
+export const LISTES_PAR_CATEGORIE = {
+  terrain: ['remarque'],
+  reseau: ['nature', 'forme', 'leveSur', 'diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'remarque'],
+  routes: ['nature', 'largeur', 'remarque'],
+  batiments: ['remarque'],
+  vegetation: ['remarque'],
+  divers: ['remarque'],
+};
+/** Nom court de chaque liste (pastilles de la fenêtre de la catégorie). */
+export const TITRES_LISTES = { nature: 'Nature', forme: 'Forme', leveSur: 'Levé sur', diametre: 'Ø', profondeur: 'Profondeur', materiau: 'Matériau', gaine: 'Ø gaine', nombre: 'Nombre', largeur: 'Largeur', remarque: 'Remarque' };
+export const NOMS_MODES_LEVE = { tampon: 'Tampon', dessus: 'Dessus tuyau', fe: 'FE' };
+const ORDRE_MODES = ['tampon', 'dessus', 'fe'];
+const CHAMPS_DES_CASES = ['diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'largeur', 'remarque'];
+
+/** Listes de la catégorie (catégorie inconnue : seulement la remarque). */
+export const listesDeCategorie = (categorie) => LISTES_PAR_CATEGORIE[categorie] ?? ['remarque'];
+
+/** Les listes qu'un type demande aujourd'hui (clés de CASES_NOUVEAU_TYPE, dans l'ordre). */
+export function listesDuType(type) {
+  if (!type) return [];
+  const cles = [];
+  if (!type.libre && !type.sansNature) cles.push('nature');
+  if (type.ouvrage) cles.push('forme');
+  if (type.modes?.length) cles.push('leveSur');
+  for (const c of CHAMPS_DES_CASES) if (type.champs?.includes(c)) cles.push(c);
+  return CASES_NOUVEAU_TYPE.map(([cle]) => cle).filter((cle) => cles.includes(cle));
+}
+
+/** Ce que les cases cochées donnent au type : { sansNature, ouvrage, modes, champs } ou { erreur }. */
+function reglagesDesCases(categorie, cases, modes) {
+  const permises = listesDeCategorie(categorie);
+  const coche = new Set((cases ?? []).filter((c) => permises.includes(c)));
+  const lesModes = coche.has('leveSur') ? ORDRE_MODES.filter((m) => (modes ?? ['tampon', 'fe']).includes(m)) : [];
+  if (coche.has('leveSur') && lesModes.length === 0) return { erreur: 'coche sur quoi on lève (tampon, dessus tuyau ou FE)' };
+  return { sansNature: !coche.has('nature'), ouvrage: coche.has('forme'), modes: lesModes, champs: CHAMPS_DES_CASES.filter((c) => coche.has(c)) };
+}
+
+/**
+ * 0.499.0 (n° 172) : modifier un type (✎ de la fenêtre de la catégorie). saisie = { nom, ligne, cases, modes, forme,
+ * couleur } ; l'abréviation et la catégorie ne changent pas (les points déjà levés les gardent). Renvoie { type } ou { erreur }.
+ */
+export function modifierTypeChantier(type, saisie) {
+  const nom = String(saisie.nom ?? '').trim();
+  if (!nom) return { erreur: 'écris le nom du type' };
+  const r = reglagesDesCases(categorieDuLibelle(type), saisie.cases, saisie.modes);
+  if (r.erreur) return r;
+  const nouveau = {
+    ...type,
+    nom,
+    court: nom === type.nom ? type.court : nom.length > 9 ? `${nom.slice(0, 8)}.` : nom,
+    ligne: Boolean(saisie.ligne),
+    forme: String(saisie.forme ?? type.forme ?? ''),
+    couleur: /^#[0-9a-f]{6}$/i.test(saisie.couleur ?? '') ? saisie.couleur : type.couleur,
+    reseau: categorieDuLibelle(type) === 'reseau' && !r.sansNature,
+    ouvrage: r.ouvrage,
+    modes: r.modes,
+    champs: r.champs,
+  };
+  delete nouveau.sansNature;
+  if (r.sansNature) nouveau.sansNature = true;
+  return { type: nouveau };
+}
+
 // Couleur de départ d'un nouveau type, d'après sa catégorie (modifiable ensuite dans la bibliothèque).
-const COULEURS_CATEGORIES = { terrain: '#65a30d', reseau: '#2563eb', routes: '#475569', batiments: '#7c2d12', vegetation: '#15803d', divers: '#1f2937' };
+export const COULEURS_CATEGORIES = { terrain: '#65a30d', reseau: '#2563eb', routes: '#475569', batiments: '#7c2d12', vegetation: '#15803d', divers: '#1f2937' };
 
 /**
  * Abréviation proposée pour un nom (« Talus » → « TA », « Regard eau claire » → « REC »), en majuscules, sans tiret
@@ -304,27 +373,28 @@ export function abreviationDuNom(nom, prises = []) {
  * categorie, ligne (vrai = se lève en ligne), cases (clés de CASES_NOUVEAU_TYPE cochées) } ; prises = abréviations déjà
  * utilisées. Renvoie { type } (même forme que les types de départ) ou { erreur }.
  */
-export function creerTypeChantier({ nom, abreviation = '', categorie = 'divers', ligne = false, cases = [] }, prises = []) {
+export function creerTypeChantier({ nom, abreviation = '', categorie = 'divers', ligne = false, cases = [], modes = null, forme = '', couleur = '' }, prises = []) {
   const n = String(nom ?? '').trim();
   if (!n) return { erreur: 'écris le nom du type' };
   const a = String(abreviation ?? '').replace(/[-\s]/g, '').trim().toUpperCase() || abreviationDuNom(n, prises);
   if (!a) return { erreur: 'écris une abréviation (lettres ou chiffres)' };
   if (prises.some((p) => String(p).toUpperCase() === a)) return { erreur: `l'abréviation ${a} est déjà prise` };
   const cat = CATEGORIES_CHANTIER.some(([c]) => c === categorie) ? categorie : 'divers';
-  const coche = new Set(cases);
+  const r = reglagesDesCases(cat, cases, modes);
+  if (r.erreur) return r;
   const type = {
     abreviation: a,
     nom: n,
     court: n.length > 9 ? `${n.slice(0, 8)}.` : n,
-    forme: '',
-    reseau: cat === 'reseau',
-    ouvrage: coche.has('forme'),
-    modes: coche.has('leveSur') ? ['tampon', 'fe'] : [],
-    champs: ['diametre', 'profondeur', 'materiau', 'nombre', 'remarque'].filter((c) => coche.has(c)),
+    forme: String(forme ?? ''),
+    reseau: cat === 'reseau' && !r.sansNature,
+    ouvrage: r.ouvrage,
+    modes: r.modes,
+    champs: r.champs,
     categorie: cat,
     ligne: Boolean(ligne),
-    couleur: COULEURS_CATEGORIES[cat] ?? '#6b7280',
+    couleur: /^#[0-9a-f]{6}$/i.test(couleur ?? '') ? couleur : COULEURS_CATEGORIES[cat] ?? '#6b7280',
   };
-  if (!coche.has('nature')) type.sansNature = true;
+  if (r.sansNature) type.sansNature = true;
   return { type };
 }

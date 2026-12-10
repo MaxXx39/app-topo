@@ -5,7 +5,8 @@
 // chose qu'avant. 0.488.0 (n° 158) : levé chantier, une ligne par catégorie de la bibliothèque.
 import { echapper } from '../outils/echapper.js';
 import { aAcces } from '../reglages/reglages.js';
-import { CATEGORIES_CHANTIER, CASES_NOUVEAU_TYPE, abreviationDuNom } from '../topo/chantier.js';
+import { CATEGORIES_CHANTIER, CASES_NOUVEAU_TYPE, abreviationDuNom, listesDeCategorie, listesDuType, NOMS_MODES_LEVE, COULEURS_CATEGORIES } from '../topo/chantier.js';
+import { FORMES } from '../plan/formes.js';
 
 /** Vrais boutons des types dans l'écran de Lever (rangée du Levé chantier ou libellés des autres levés). */
 export function boutonsTypes(conteneur) {
@@ -27,11 +28,12 @@ function boutonBibliotheque(conteneur) {
  * Ouvre la fenêtre ; titre = « Type du point » ou « Type de la ligne ». ajouterType(saisie, pourTous) (facultatif) :
  * 0.493.0 (n° 161) : un « + » par catégorie (Expert, levé chantier) ouvre la fenêtre « Nouveau type ».
  */
-export function ouvrirFenetreType(conteneur, titre, { ajouterType = null, prises = [] } = {}) {
+export function ouvrirFenetreType(conteneur, titre, { ajouterType = null, ouvrirCategorie = null } = {}) {
   const { liste, chantier } = boutonsTypes(conteneur);
   if (!liste.length) return;
   const bibliotheque = boutonBibliotheque(conteneur);
-  const plus = chantier && Boolean(ajouterType) && aAcces('expert');
+  // 0.499.0 (n° 172, maquette T1) : une roue ⚙ par catégorie (Expert) à la place du « + » : types et listes de la catégorie.
+  const plus = chantier && Boolean(ajouterType) && Boolean(ouvrirCategorie) && aAcces('expert');
   const fenetre = document.createElement('dialog');
   fenetre.className = 'fenetre-choix fenetre-type-leve';
   const contenu = (bouton) => {
@@ -47,7 +49,7 @@ export function ouvrirFenetreType(conteneur, titre, { ajouterType = null, prises
   const lignesParCategorie = () => `<div class="categories-type-leve">${CATEGORIES_CHANTIER.map(([cle, nom]) => {
     const boutons = liste.map((b, i) => [b, i]).filter(([b]) => (b.dataset.categorie || 'divers') === cle);
     if (!boutons.length && !plus) return '';
-    return `<div class="categorie-type-leve"><span class="nom-categorie-type">${echapper(nom)}</span><div class="types-categorie">${boutons.map(([b, i]) => boutonType(b, i)).join('')}</div>${plus ? `<button type="button" class="plus-type-leve" data-nouveau-type="${cle}" title="Ajouter un type dans ${echapper(nom)}" aria-label="Ajouter un type dans ${echapper(nom)}">+</button>` : ''}</div>`;
+    return `<div class="categorie-type-leve"><span class="nom-categorie-type"><b>${echapper(nom)}</b><small>${boutons.length} type${boutons.length > 1 ? 's' : ''}</small></span><div class="types-categorie">${boutons.map(([b, i]) => boutonType(b, i)).join('')}</div>${plus ? `<button type="button" class="plus-type-leve roue-categorie-type" data-categorie-type="${cle}" title="Types et listes de ${echapper(nom)}" aria-label="Types et listes de ${echapper(nom)}">⚙</button>` : ''}</div>`;
   }).join('')}</div>`;
   fenetre.innerHTML = `
     <div class="titre-type-leve"><h2>${echapper(titre)}</h2><button type="button" class="fermer-type-leve" data-fermer aria-label="Fermer">✕</button></div>
@@ -63,11 +65,13 @@ export function ouvrirFenetreType(conteneur, titre, { ajouterType = null, prises
     fenetre.close();
     if (bouton.dataset.type != null) liste[Number(bouton.dataset.type)]?.click();
     else if ('bibliotheque' in bouton.dataset) bibliotheque?.click();
-    else if (bouton.dataset.nouveauType) ouvrirNouveauType(bouton.dataset.nouveauType, ajouterType, prises);
+    else if (bouton.dataset.categorieType) ouvrirCategorie(bouton.dataset.categorieType);
   });
   fenetre.addEventListener('close', () => fenetre.remove());
   document.body.append(fenetre);
   fenetre.showModal();
+  // Une ligne par catégorie : le type en cours est amené dans la partie visible de sa ligne.
+  fenetre.querySelector('.types-categorie button.actif')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
 /**
@@ -75,36 +79,52 @@ export function ouvrirFenetreType(conteneur, titre, { ajouterType = null, prises
  * Point ou Ligne, et ce que le levé demandera (au départ rien : comme un point normal). Deux enregistrements (Expert) :
  * « Enreg. (ce projet) » et « Enreg. pour tout le monde » (bibliothèque commune). ajouterType renvoie { erreur } si refusé.
  */
-export function ouvrirNouveauType(categorie, ajouterType, prises = []) {
+export function ouvrirNouveauType(categorie, ajouterType, prises = [], { type = null, modifier = null, apres = null } = {}) {
+  // 0.499.0 (n° 172) : la même fenêtre modifie un type (type donné : abréviation fixe, un seul « Enreg. ») ; seules les
+  // listes de la catégorie sont proposées ; « Levé sur » demande sur quoi (tampon, dessus tuyau, FE) ; logo et couleur.
   const nomCategorie = CATEGORIES_CHANTIER.find(([c]) => c === categorie)?.[1] ?? '';
   const fenetre = document.createElement('dialog');
   fenetre.className = 'fenetre-choix fenetre-type-leve fenetre-nouveau-type'; // même allure que la fenêtre du type
-  let ligne = false;
+  let ligne = Boolean(type?.ligne);
   let abreviationTouchee = false;
+  const coches = new Set(type ? listesDuType(type) : []);
+  const modes = new Set(type?.modes?.length ? type.modes : ['tampon', 'fe']);
+  const cases = CASES_NOUVEAU_TYPE.filter(([cle]) => listesDeCategorie(categorie).includes(cle));
   fenetre.innerHTML = `
-    <div class="titre-type-leve"><h2>+ Nouveau type · ${echapper(nomCategorie)}</h2><button type="button" class="fermer-type-leve" data-fermer aria-label="Fermer">✕</button></div>
+    <div class="titre-type-leve"><h2>${type ? `✎ ${echapper(type.nom)}` : '+ Nouveau type'} · ${echapper(nomCategorie)}</h2><button type="button" class="fermer-type-leve" data-fermer aria-label="Fermer">✕</button></div>
     <div class="corps-nouveau-type">
-      <label class="champ-nouveau-type">Nom<input type="text" data-nt="nom" autocomplete="off" placeholder="ex. Talus"></label>
-      <label class="champ-nouveau-type">Abréviation<input type="text" data-nt="abreviation" autocomplete="off" autocapitalize="characters" placeholder="mise toute seule"></label>
+      <label class="champ-nouveau-type">Nom<input type="text" data-nt="nom" autocomplete="off" placeholder="ex. Talus" value="${echapper(type?.nom ?? '')}"></label>
+      <label class="champ-nouveau-type">Abréviation<input type="text" data-nt="abreviation" autocomplete="off" autocapitalize="characters" placeholder="mise toute seule" value="${echapper(type?.abreviation ?? '')}" ${type ? 'readonly' : ''}></label>
       <div class="titre-cases-type">Se lève en</div>
-      <div class="point-ligne-type" role="group" aria-label="Point ou ligne"><button type="button" class="actif" data-pl="point" aria-pressed="true">Point</button><button type="button" data-pl="ligne" aria-pressed="false">Ligne</button></div>
-      <div class="titre-cases-type">Ce que le levé demande</div>
-      <div class="cases-nouveau-type">${CASES_NOUVEAU_TYPE.map(([cle, t]) => `<label class="case-nouveau-type"><input type="checkbox" data-case="${cle}"><span>${echapper(t)}</span></label>`).join('')}</div>
+      <div class="point-ligne-type" role="group" aria-label="Point ou ligne"><button type="button" class="${ligne ? '' : 'actif'}" data-pl="point" aria-pressed="${!ligne}">Point</button><button type="button" class="${ligne ? 'actif' : ''}" data-pl="ligne" aria-pressed="${ligne}">Ligne</button></div>
+      <div class="logo-couleur-type">
+        <label class="champ-nouveau-type">Logo<select data-nt="forme">${FORMES.map(([cle, signe, nom]) => `<option value="${cle}" ${cle === (type?.forme ?? '') ? 'selected' : ''}>${signe} ${echapper(nom)}</option>`).join('')}</select></label>
+        <label class="champ-nouveau-type">Couleur<input type="color" data-nt="couleur" value="${type?.couleur ?? COULEURS_CATEGORIES[categorie] ?? '#6b7280'}"></label>
+      </div>
+      <div class="titre-cases-type">Ce que le levé demande (listes de ${echapper(nomCategorie)})</div>
+      <div class="cases-nouveau-type">${cases.map(([cle, t]) => `<label class="case-nouveau-type ${coches.has(cle) ? 'actif' : ''}"><input type="checkbox" data-case="${cle}" ${coches.has(cle) ? 'checked' : ''}><span>${echapper(t)}</span></label>`).join('')}</div>
+      <div class="modes-nouveau-type" data-zone="modes" ${coches.has('leveSur') ? '' : 'hidden'}>
+        <div class="titre-cases-type">Levé sur</div>
+        <div class="cases-nouveau-type">${Object.entries(NOMS_MODES_LEVE).map(([cle, t]) => `<label class="case-nouveau-type ${modes.has(cle) ? 'actif' : ''}"><input type="checkbox" data-mode-type="${cle}" ${modes.has(cle) ? 'checked' : ''}><span>${echapper(t)}</span></label>`).join('')}</div>
+      </div>
       <p class="erreur" data-zone="erreur"></p>
       <div class="pied-nouveau-type">
-        <button type="button" class="bouton" data-enreg="projet">Enreg. (ce projet)</button>
-        <button type="button" class="bouton-secondaire" data-enreg="tous">Enreg. pour tout le monde</button>
+        ${type ? '<button type="button" class="bouton" data-enreg="modifier">Enreg.</button>' : `<button type="button" class="bouton" data-enreg="projet">Enreg. (ce projet)</button>
+        <button type="button" class="bouton-secondaire" data-enreg="tous">Enreg. pour tout le monde</button>`}
       </div>
     </div>`;
   const champ = (cle) => fenetre.querySelector(`[data-nt="${cle}"]`);
   champ('nom').addEventListener('input', () => {
-    if (!abreviationTouchee) champ('abreviation').value = abreviationDuNom(champ('nom').value, prises);
+    if (!type && !abreviationTouchee) champ('abreviation').value = abreviationDuNom(champ('nom').value, prises);
   });
   champ('abreviation').addEventListener('input', () => { abreviationTouchee = champ('abreviation').value.trim() !== ''; });
   fenetre.addEventListener('change', (evenement) => {
-    const c = evenement.target.closest('[data-case]');
-    if (c) c.closest('.case-nouveau-type').classList.toggle('actif', c.checked);
+    const c = evenement.target.closest('[data-case], [data-mode-type]');
+    if (!c) return;
+    c.closest('.case-nouveau-type').classList.toggle('actif', c.checked);
+    if (c.dataset.case === 'leveSur') fenetre.querySelector('[data-zone="modes"]').hidden = !c.checked;
   });
+  let enregistre = false;
   fenetre.addEventListener('click', (evenement) => {
     if (evenement.target === fenetre || evenement.target.closest('[data-fermer]')) {
       fenetre.close();
@@ -126,14 +146,24 @@ export function ouvrirNouveauType(categorie, ajouterType, prises = []) {
       abreviation: champ('abreviation').value,
       categorie,
       ligne,
+      forme: champ('forme').value,
+      couleur: champ('couleur').value,
       cases: [...fenetre.querySelectorAll('[data-case]:checked')].map((c) => c.dataset.case),
+      modes: [...fenetre.querySelectorAll('[data-mode-type]:checked')].map((c) => c.dataset.modeType),
     };
-    const r = ajouterType(saisie, enreg.dataset.enreg === 'tous') ?? {};
+    const r = (type ? modifier(saisie) : ajouterType(saisie, enreg.dataset.enreg === 'tous')) ?? {};
     if (r.erreur) fenetre.querySelector('[data-zone="erreur"]').textContent = r.erreur;
-    else fenetre.close();
+    else {
+      enregistre = true;
+      fenetre.close();
+    }
   });
-  fenetre.addEventListener('close', () => fenetre.remove());
+  fenetre.addEventListener('close', () => {
+    fenetre.remove();
+    // Ouverte depuis la fenêtre d'une catégorie : on y revient (aussi après ✕).
+    apres?.(enregistre);
+  });
   document.body.append(fenetre);
   fenetre.showModal();
-  champ('nom').focus();
+  if (!type) champ('nom').focus(); // modifier un type : pas de clavier tout de suite
 }

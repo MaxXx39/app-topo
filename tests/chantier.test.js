@@ -237,3 +237,29 @@ describe('nouveau type (0.493.0, n° 161)', () => {
     expect(creerTypeChantier({ nom: 'X', categorie: 'inconnue' }).type.categorie).toBe('divers');
   });
 });
+
+describe('0.499.0 (n° 172) : listes par catégorie, modifier un type', async () => {
+  const { LIBELLES_CHANTIER_DEPART, listesDuType, listesDeCategorie, modifierTypeChantier, creerTypeChantier } = await import('../src/topo/chantier.js');
+  const de = (a) => LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === a);
+  it('ce que chaque type demande', () => {
+    expect(listesDuType(de('CH'))).toEqual(['nature', 'forme', 'leveSur', 'diametre', 'profondeur', 'remarque']);
+    expect(listesDuType(de('GRIL'))).toEqual(['forme', 'leveSur', 'diametre', 'profondeur', 'remarque']);
+    expect(listesDuType(de('BORD'))).toEqual(['nature', 'largeur', 'remarque']);
+    expect(listesDuType(de('REF'))).toEqual([]);
+  });
+  it('un type ne voit que les listes de sa catégorie', () => {
+    expect(listesDeCategorie('routes')).toEqual(['nature', 'largeur', 'remarque']);
+    const mur = creerTypeChantier({ nom: 'Muret', categorie: 'batiments', cases: ['nature', 'diametre', 'remarque'] }).type;
+    expect(mur).toMatchObject({ sansNature: true, reseau: false, champs: ['remarque'] });
+    const bord = creerTypeChantier({ nom: 'Pavé', categorie: 'routes', cases: ['nature', 'largeur'] }).type;
+    expect(bord.sansNature).toBeUndefined();
+    expect(bord).toMatchObject({ reseau: false, champs: ['largeur'] });
+  });
+  it('modifier : nom, point / ligne, listes, « Levé sur », couleur ; l\'abréviation reste', () => {
+    const r = modifierTypeChantier(de('CAP'), { nom: 'Vanne', ligne: false, cases: ['nature', 'leveSur', 'profondeur'], modes: ['fe', 'dessus'], forme: 'losange', couleur: '#123456' });
+    expect(r.type).toMatchObject({ abreviation: 'CAP', nom: 'Vanne', court: 'Vanne', reseau: true, modes: ['dessus', 'fe'], champs: ['profondeur'], forme: 'losange', couleur: '#123456' });
+    expect(modifierTypeChantier(de('CH'), { nom: 'Chambre', cases: ['remarque'] }).type).toMatchObject({ sansNature: true, reseau: false, ouvrage: false, modes: [], court: 'Chamb.' });
+    expect(modifierTypeChantier(de('CH'), { nom: ' ', cases: [] }).erreur).toMatch(/nom/);
+    expect(modifierTypeChantier(de('CH'), { nom: 'Chambre', cases: ['leveSur'], modes: [] }).erreur).toMatch(/lève/);
+  });
+});

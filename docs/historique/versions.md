@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.499.0 — Type du point : une ligne par catégorie, roue ⚙ (types et listes) (n° 172, 1re étape)
+
+- **Fenêtre « Type du point » (maquette T1)** : chaque catégorie tient sur une ligne (on glisse la ligne si elle a beaucoup de types), le nombre de types sous le nom ; en **Expert**, une **roue ⚙** à droite remplace le « + ».
+- **Fenêtre de la catégorie** (`leve/fenetre-categorie.js`, maquettes T2 / T3) : onglet **Types** (logo, nom, abréviation, Point / Ligne, pastilles de ce que le type demande ; **✎** modifie le type ; « + Nouveau type dans … ») et onglet **Listes** (les listes de la catégorie et leurs valeurs ; **Nature** : couleur par valeur, ✕, « + valeur »). « ‹ » revient à la fenêtre du type.
+- **Nouveau type / modifier un type (T4 / T5)** : la même fenêtre (`ouvrirNouveauType`, option `type`) ; seules les listes de la catégorie sont proposées (`LISTES_PAR_CATEGORIE` : Réseau = 9 listes, Route = Nature, Largeur, Remarque, les autres = Remarque) ; « Levé sur » demande Tampon / Dessus tuyau / FE ; logo et couleur. Modifier : abréviation fixe ; type du projet → projet, type commun → bibliothèque commune (`remplacerTypeCommun`). Calculs : `modifierTypeChantier`, `listesDuType`, `listesDeCategorie` (`topo/chantier.js`).
+- Reste pour la n° 172 : modifier les valeurs des autres listes, « + Nouvelle liste », puis le bandeau A.
+- Essais : `tests/chantier.test.js`, `tests-ecran/types-fleches.ecran.js`.
+
 ## 0.498.0 — Exporter › Photos : les photos des points en ZIP (n° 171)
 
 - **Nouveau format « Photos »** de la page Exporter (Intermédiaire, comme les exports PDF / DXF) : un fichier ZIP avec chaque photo de point en JPG, nommée comme son point (`P-CH-1.jpg`, puis `P-CH-1-2.jpg` ; dessins incrustés ; une photo de tout le levé = `<liste>_photo.jpg`), et **`photos.csv`** (Fichier, Liste, Point, Est, Nord, Altitude, Type, Nature, Remarque, Légende ; séparateur « ; », s'ouvre dans Excel). « Quoi ? » : les listes de points et les points de contrôle cochés. Pas de réglages. Rien de coché avec photo : « Aucune photo de point dans ce qui est coché. »

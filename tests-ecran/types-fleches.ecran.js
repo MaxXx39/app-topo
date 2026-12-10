@@ -20,11 +20,23 @@ test('n° 161 : « + » d\'une catégorie, nouveau type pour ce projet (Topo And
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await page.locator('.case-type-bandeau').click();
   const fenetre = page.locator('.fenetre-type-leve');
-  await expect(fenetre.locator('.nom-categorie-type')).toHaveText(['Terrain', 'Réseau', 'Route, bordure', 'Bâtiment, mur', 'Végétation', 'Divers / géomètre']);
-  await expect(fenetre.locator('.plus-type-leve')).toHaveCount(6);
-  await fenetre.locator('.plus-type-leve[data-nouveau-type="terrain"]').click();
+  await expect(fenetre.locator('.nom-categorie-type b')).toHaveText(['Terrain', 'Réseau', 'Route, bordure', 'Bâtiment, mur', 'Végétation', 'Divers / géomètre']);
+  await expect(fenetre.locator('.nom-categorie-type small').first()).toHaveText('3 types');
+  // 0.499.0 (n° 172) : une ligne par catégorie (les types ne passent plus à la ligne), une roue ⚙ à droite.
+  const hauteurs = await fenetre.locator('.types-categorie').evaluateAll((l) => l.map((e) => e.clientHeight));
+  expect(Math.max(...hauteurs)).toBeLessThan(70);
+  await expect(fenetre.locator('.roue-categorie-type')).toHaveCount(6);
+  await fenetre.locator('.roue-categorie-type[data-categorie-type="terrain"]').click();
+  const categorie = page.locator('.fenetre-categorie-leve');
+  await expect(categorie.locator('h2')).toHaveText('Terrain');
+  await expect(categorie.locator('.ligne-type-categorie')).toHaveCount(3);
+  await expect(categorie.locator('.ligne-type-categorie').nth(1)).toContainText('Talus haut');
+  await expect(categorie.locator('.ligne-type-categorie').nth(1).locator('.pastille-role')).toHaveText('Ligne');
+  await categorie.getByRole('button', { name: '+ Nouveau type dans Terrain' }).click();
   const nouveau = page.locator('.fenetre-nouveau-type');
   await expect(nouveau).toContainText('Nouveau type · Terrain');
+  // Terrain : seule la liste « Remarque » est proposée (pas les listes de réseau).
+  await expect(nouveau.locator('[data-case]')).toHaveCount(1);
   await nouveau.locator('[data-nt="nom"]').fill('Talus');
   await expect(nouveau.locator('[data-nt="abreviation"]')).toHaveValue('TA');
   await expect(nouveau.locator('[data-case]:checked')).toHaveCount(0);
@@ -32,10 +44,35 @@ test('n° 161 : « + » d\'une catégorie, nouveau type pour ce projet (Topo And
   await nouveau.locator('[data-case="remarque"]').check();
   await nouveau.getByRole('button', { name: 'Enreg. (ce projet)' }).click();
   await expect(nouveau).toHaveCount(0);
-  await expect(page.locator('.case-type-bandeau')).toContainText('Talus');
+  // Retour dans la catégorie : le nouveau type y est ; ✎ le modifie (abréviation fixe).
+  await expect(categorie.locator('.ligne-type-categorie')).toHaveCount(4);
+  await categorie.locator('[data-modifier-type="TA"]').click();
+  await expect(nouveau.locator('[data-nt="abreviation"]')).toHaveAttribute('readonly', '');
+  await nouveau.locator('[data-nt="nom"]').fill('Talus milieu');
+  await nouveau.getByRole('button', { name: 'Enreg.', exact: true }).click();
+  await expect(categorie.locator('.ligne-type-categorie').last()).toContainText('Talus milieu');
+  await categorie.locator('[data-fermer]').click();
+  await expect(page.locator('.case-type-bandeau')).toContainText('Talus milieu');
   await expect(page.locator('.case-role-bandeau [data-role="ligne"]')).toHaveClass(/actif/);
+  // Réseau : ses listes ; les natures se modifient (une valeur ajoutée) ; un type commun se modifie pour tout le monde.
   await page.locator('.case-type-bandeau').click();
-  await expect(page.locator('.fenetre-type-leve .categorie-type-leve').first()).toContainText('Talus');
+  await page.locator('.fenetre-type-leve .roue-categorie-type[data-categorie-type="reseau"]').click();
+  await categorie.getByRole('tab', { name: /Listes/ }).click();
+  await expect(categorie.locator('.liste-categorie')).toHaveCount(9);
+  await categorie.locator('[data-plus-nature]').click();
+  await page.locator('dialog[open] input[data-champ="texte"]').fill('Fibre');
+  await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
+  await expect(categorie.locator('.valeur-liste-categorie.nature')).toContainText(['EU', 'EC', 'ESP', 'Swisscom', 'Gaz', 'Elec', 'CAD', 'Éclairage', 'Autre', 'Fibre']);
+  await categorie.getByRole('tab', { name: /Types/ }).click();
+  await categorie.locator('[data-modifier-type="CAP"]').click();
+  await expect(nouveau.locator('[data-case]')).toHaveCount(9);
+  await nouveau.locator('[data-case="leveSur"]').check();
+  await expect(nouveau.locator('[data-mode-type]:checked')).toHaveCount(2);
+  await nouveau.getByRole('button', { name: 'Enreg.', exact: true }).click();
+  await expect(categorie.locator('.ligne-type-categorie', { hasText: 'Cap de vanne' })).toContainText('Levé sur');
+  // ‹ revient à la fenêtre du type.
+  await categorie.locator('[data-retour]').click();
+  await expect(page.locator('.fenetre-type-leve .categorie-type-leve').first()).toContainText('Talus milieu');
   expect(erreurs).toEqual([]);
 });
 

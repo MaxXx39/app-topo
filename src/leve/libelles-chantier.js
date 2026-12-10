@@ -141,3 +141,13 @@ export function ajouterTypePourTous(type) {
   const communs = libellesCommuns().filter((l) => l.abreviation !== type.abreviation);
   enregistrerBibliothequeChantier({ libelles: [...communs, type], natures: lireNaturesChantier() });
 }
+
+/** 0.499.0 (n° 172) : un type de la bibliothèque commune modifié (✎ de la fenêtre de la catégorie, Expert). */
+export function remplacerTypeCommun(type) {
+  enregistrerBibliothequeChantier({ libelles: libellesCommuns().map((l) => (l.abreviation === type.abreviation ? type : l)), natures: lireNaturesChantier() });
+}
+
+/** 0.499.0 (n° 172) : les natures (réseaux, bordures, couleurs) modifiées dans l'onglet « Listes » d'une catégorie. */
+export function enregistrerNaturesChantier(natures) {
+  enregistrerBibliothequeChantier({ libelles: libellesCommuns(), natures });
+}
