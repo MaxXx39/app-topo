@@ -3989,6 +3989,35 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         stock.categorieStock = { nom: String(categorie.nom), couleur: String(categorie.couleur ?? '#6b7280') };
         modifie();
       },
+      // 0.514.0 (n° 158, étape 2) : la 3D avec seulement ce stock, couleurs selon l'altitude (sans changer les réglages 3D).
+      vue3dStock: (id) => {
+        const stock = projet.surfaces.find((s) => s.id === id);
+        if (!stock) return;
+        if (!roleStockPermis(stock, 'ligne')) {
+          afficherMessage('Pas encore de 3D : lève d\'abord le contour du stock (3 points au moins)', 5000);
+          return;
+        }
+        if (!webglDisponible()) {
+          afficherMessage('Cet appareil ne sait pas dessiner la vraie 3D (WebGL)', 5000);
+          return;
+        }
+        fenetre3d.ouvrir({ seulement: { ids: [stock.id], titre: `3D : ${titreStock(stock)}`, couleurs: 'altitude' } });
+      },
+      // 0.514.0 : la fenêtre Exporter commune, réglée sur ce stock : plan 2D (PDF), volume, levé, image 3D ;
+      // la photo aérienne (orthophoto) se coche dans « Fond du plan ».
+      exporterStock: (id) => {
+        const stock = projet.surfaces.find((s) => s.id === id);
+        if (!stock) return;
+        const titre = `3D : ${titreStock(stock)}`;
+        const vues3d = roleStockPermis(stock, 'ligne') && webglDisponible() ? [{
+          id: 'vue3d:stock', nom: `Vue 3D de ${titreStock(stock)}`, detail: 'image, couleurs selon l\'altitude', defaut: true,
+          fabriquer: {
+            pdf: () => fenetre3d.imageSeulement({ ids: [stock.id], titre, couleurs: 'altitude' }, 'pdf'),
+            png: () => fenetre3d.imageSeulement({ ids: [stock.id], titre, couleurs: 'altitude' }, 'png'),
+          },
+        }] : [];
+        ouvrirExporter({ format: 'pdf', ids: [stock.id, calculDuPlan(stock)?.id, stock.leveId, ...vues3d.map((v) => v.id)].filter(Boolean), extras: { vues3d } });
+      },
       // Renommer le levé en cours (surface ou levé libre) : les noms des points ne changent pas.
       renommerLevee: (id, nom) => {
         const levee = [...projet.surfaces, ...projet.autres].find((s) => s.id === id);

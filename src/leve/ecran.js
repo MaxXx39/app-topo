@@ -261,6 +261,15 @@ export function creerEcranLeve(conteneur, actions) {
       });
       return;
     }
+    // 0.514.0 (n° 158, étape 2) : 3D du stock seul (couleurs selon l'altitude) et export (2D, photo, 3D, volume).
+    if (action === 'vue3dStock') {
+      actions.vue3dStock?.(donnees.stock.id);
+      return;
+    }
+    if (action === 'exporterStock') {
+      actions.exporterStock?.(donnees.stock.id);
+      return;
+    }
     if (action === 'etiquetteLevee') { // 0.496.0 (n° 169)
       choisirEtiquette(donnees.stock.id);
       return;
@@ -1547,6 +1556,7 @@ export function creerEcranLeve(conteneur, actions) {
       morceaux.push(`<button type="button" class="ligne-bandeau2" data-action="menuLigne" aria-label="Ligne en cours : actions"><small>Ligne en cours</small><b>${echapper(donnees.ligne.nom ?? '')}</b><em>${donnees.ligne.nbPoints} pt(s)${donnees.ligne.fermee ? ' · fermée' : ''}</em><i class="chev-rond">${chevron()}</i></button>
         <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>Fin de ligne</button>`);
     }
+    morceaux.push(`<span class="boutons-stock-bandeau2"><button type="button" class="bouton-stock-bandeau2" data-action="vue3dStock" ${s.contourFerme ? '' : 'aria-disabled="true"'} aria-label="Vue 3D du stock">3D</button><button type="button" class="bouton-stock-bandeau2" data-action="exporterStock" aria-label="Exporter le stock">Exporter</button></span>`);
     return `<div class="bandeau-2 bandeau-2-stock" role="group" aria-label="Stock en cours">${morceaux.join('')}</div>`;
   }
 

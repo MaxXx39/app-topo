@@ -12,7 +12,11 @@ async function ouvrirLeve(page, appli, w, h, nature = 'chantier') {
   await page.locator(`.tuile-appli[data-appli="${nature === 'stock' ? 'stock' : 'lever'}"]`).click(); // 0.492.0 : appli Stock
   await page.locator(`.bouton-nature[data-valeur="${nature}"]`).click();
   if (nature !== 'stock') await page.locator('dialog[open]').getByRole('button', { name: 'Sans étiquette' }).click(); // 0.496.0 (n° 169)
-  else await page.locator('.fenetre-categorie-stock').getByRole('button', { name: 'Sans catégorie' }).click(); // 0.513.0 (n° 158)
+  else {
+    await page.locator('.fenetre-categorie-stock').getByRole('button', { name: 'Sans catégorie' }).click(); // 0.513.0 (n° 158)
+    // Puis le nom du stock : attendre que sa fenêtre soit ouverte (elle vient juste après la catégorie).
+    await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
+  }
   const f = page.locator('dialog[open]');
   if (await f.count()) await f.getByRole('button', { name: /OK|Valider|Enreg/ }).first().click();
   await page.waitForTimeout(500);

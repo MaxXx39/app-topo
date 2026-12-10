@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.514.0 — Stock : boutons 3D et Exporter (n° 158, étape 2)
+
+- Au bout du 2e bandeau du stock : « 3D » ouvre la 3D avec ce stock seul, couleurs selon l'altitude (sans changer les réglages de la 3D) ; grisé (il dit pourquoi) tant que le contour n'a pas 3 points.
+- « Exporter » : la fenêtre Exporter commune, en PDF, déjà cochée sur le stock (plan 2D), son volume, son levé et « Vue 3D de S1 · … » (image de la 3D) ; « Photo aérienne swisstopo » (orthophoto sous le plan) se coche dans « Fond du plan ».
+- 3D : `seulement.couleurs` et `imageSeulement()` (image / PDF de la 3D de quelques surfaces, pour les exports), `src/vue3d/fenetre.js`.
+
 ## 0.513.0 — Stock : catégorie, noms S1-C, bandeaux comme Lever, contrôle et volume en direct (n° 158, étape 1)
 
 - « + Nouveau stock » : fenêtre « Nouveau stock : catégorie » en tuiles de couleur (Horizon A, B, C, Déblais, Fraisat, Grave, Autres, « ＋ Nouvelle catégorie… » commune par les listes partagées `categoriesStock`, « Sans catégorie ») ; la catégorie ne change plus ensuite (`src/leve/fenetre-categorie-stock.js`, `src/topo/categories-stock.js`).

@@ -79,7 +79,7 @@ function signatureDe(d) {
  * - obtenirProjet() : projet ouvert (projet.vues3d : vues enregistrées, partagées par Drive avec le projet, 0.373.0) ;
  *   lectureSeule() : vrai si le projet ne peut pas être modifié (dit pourquoi) ; quandChange() : après une modification ;
  *   auteur() : nom de l'appareil ou de l'utilisateur (noté dans la vue)
- * Renvoie { ouvrir(), fermer(), rafraichir(), estOuverte() }.
+ * Renvoie { ouvrir(), fermer(), rafraichir(), imageSeulement(), estOuverte() }.
  */
 export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDonnees, altitudeReference, obtenirCartouche = () => ({}), message = () => {}, obtenirProjet = () => null, lectureSeule = () => false, quandChange = () => {}, auteur = () => '', ouvrirExporter = null }) {
   let fenetre = null;
@@ -224,7 +224,8 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
    * surfaces, avec « Tout afficher » pour revenir à la 3D complète ; sans : tout ce qui est montré sur le plan.
    */
   function ouvrir(options = {}) {
-    seulement = options.seulement ? { ids: new Set(options.seulement.ids), titre: options.seulement.titre ?? '' } : null;
+    // 0.514.0 (n° 158) : seulement.couleurs (« altitude ») : les couleurs de ces surfaces, sans changer les réglages gardés.
+    seulement = options.seulement ? { ids: new Set(options.seulement.ids), titre: options.seulement.titre ?? '', couleurs: options.seulement.couleurs ?? null } : null;
     signature = '';
     return afficher();
   }
@@ -414,7 +415,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
         message('Les modèles réalistes n\'ont pas pu être chargés (hors ligne ?) : modèles simples gardés.');
       }).finally(() => { chargementRealiste = null; });
     }
-    moteur.mettre(elements, elements.cadre, { couleurs: reglages.couleurs, realiste: veutRealiste ? realiste : null });
+    moteur.mettre(elements, elements.cadre, { couleurs: seulement?.couleurs ?? reglages.couleurs, realiste: veutRealiste ? realiste : null });
     appliquerReglages();
     montrerBandeauSeulement();
     poserImages();
@@ -779,6 +780,35 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
    * Exporter (0.373.0) : image PNG ou PDF de ce que l'on voit, ou DXF 3D (MN95) des éléments montrés.
    * 0.404.0 (demande n° 39, étape 2) : dans la fenêtre Exporter commune (catégorie « Vues 3D »), réglée sur l'image.
    */
+  /** PDF d'une page avec l'image de la vue 3D (cartouche de l'appli). */
+  async function pdfDeLaVue(titre, note = '') {
+    const png = await moteur.imagePng();
+    const image = await new Promise((resoudre) => {
+      const lecteur = new FileReader();
+      lecteur.onload = () => resoudre(lecteur.result);
+      lecteur.readAsDataURL(png);
+    });
+    const toile = fenetre.querySelector('.toile-vue3d');
+    const { creerPdfVue3d } = await import('../export/pdf.js');
+    return creerPdfVue3d({ image, largeur: toile.width, hauteur: toile.height, cartouche: obtenirCartouche() ?? {}, titre, note }).output('blob');
+  }
+
+  /**
+   * 0.514.0 (n° 158) : image de la 3D de quelques surfaces seulement (stock de l'appli Stock, couleurs selon l'altitude),
+   * pour l'export : ouvre la 3D comme « Vue 3D » (seulement : { ids, titre, couleurs }), attend le dessin, puis rend le
+   * PDF (format 'pdf') ou le PNG (format 'png'). Renvoie null si la 3D n'a pas pu s'ouvrir.
+   */
+  async function imageSeulement(options, format = 'pdf') {
+    const dejaOuverte = Boolean(fenetre?.open);
+    await ouvrir({ seulement: options });
+    if (!moteur) return null;
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+    const fichier = await (format === 'png' ? moteur.imagePng() : pdfDeLaVue(options.titre || 'Vue 3D'));
+    // La 3D ouverte seulement pour l'image se referme (elle ne reste pas devant la fenêtre Exporter).
+    if (!dejaOuverte) fermer();
+    return fichier;
+  }
+
   function exporter() {
     const imagePng = () => moteur.imagePng();
     const vue = {
@@ -789,22 +819,11 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
       fabriquer: {
         png: imagePng,
         dxf: () => genererDxf3d(elements, new Set(reglages.cachees)),
-        pdf: async () => {
-          const png = await imagePng();
-          const image = await new Promise((resoudre) => {
-            const lecteur = new FileReader();
-            lecteur.onload = () => resoudre(lecteur.result);
-            lecteur.readAsDataURL(png);
-          });
-          const toile = fenetre.querySelector('.toile-vue3d');
-          const { creerPdfVue3d } = await import('../export/pdf.js');
-          const doc = creerPdfVue3d({ image, largeur: toile.width, hauteur: toile.height, cartouche: obtenirCartouche() ?? {}, titre: 'Vue 3D', note: reglages.exageration > 1 ? `Hauteurs ×${reglages.exageration}.` : '' });
-          return doc.output('blob');
-        },
+        pdf: () => pdfDeLaVue('Vue 3D', reglages.exageration > 1 ? `Hauteurs ×${reglages.exageration}.` : ''),
       },
     };
     ouvrirExporter?.({ format: 'png', ids: [vue.id], extras: { vues3d: [vue] } });
   }
 
-  return { ouvrir, fermer, rafraichir, estOuverte: () => Boolean(fenetre?.open) };
+  return { ouvrir, fermer, rafraichir, imageSeulement, estOuverte: () => Boolean(fenetre?.open) };
 }

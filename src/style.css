@@ -17762,3 +17762,7 @@ body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain
 @media (max-width: 899px) {
   body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct:has(.b1-stock) { padding-bottom: calc(var(--h-a5, 260px) + 24px) !important; }
 }
+/* 0.514.0 (n° 158, étape 2) : boutons 3D et Exporter du stock, au bout du 2e bandeau. */
+#leve-direct .bandeaux-a5 .boutons-stock-bandeau2 { display: flex; flex: 0 0 auto; gap: 6px; align-items: stretch; padding: 6px; }
+#leve-direct .bandeaux-a5 .bouton-stock-bandeau2 { min-width: 64px; padding: 0 10px; border: 2px solid #374151; border-radius: 8px; background: #fff; color: #111827; font-size: 15px; font-weight: 900; cursor: pointer; }
+#leve-direct .bandeaux-a5 .bouton-stock-bandeau2[aria-disabled='true'] { opacity: 0.45; }
