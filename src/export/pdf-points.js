@@ -3,22 +3,22 @@
 // que nécessaire. Option : des feuilles de photos à la suite (les photos rattachées aux points).
 import { jsPDF } from 'jspdf';
 import { cartouchePiedDePage } from './feuille-commune.js';
-import { TITRES_INFOS, TITRES_CHANTIER, TITRES_ANNOTATION, infosDuPoint, avecChantier, infosChantier, avecAnnotation, infosAnnotation } from './points.js';
+import { TITRES_INFOS, TITRES_CHANTIER, TITRES_ANNOTATION, infosDuPoint, avecChantier, infosChantier, avecAnnotation, infosAnnotation, TITRES_QUI, infosQui } from './points.js';
 import { appliquerFormat, dessinerPagePhotos, PHOTOS_PAR_PAGE, COULEURS } from './pdf.js';
 
 const MARGE = 10; // mm
 const HAUTEUR_LIGNE = 5.2;
 // Largeur et alignement des colonnes (mm ; total 277 = largeur utile de l'A4 paysage). g = gauche, d = droite.
 const COLONNES = [
-  ['g', 27], ['d', 24], ['d', 24], ['d', 19], ['g', 27], ['g', 17], ['g', 16], ['d', 14], ['d', 14], ['g', 17], ['d', 11], ['d', 11], ['d', 11], ['d', 15], ['d', 13], ['g', 17],
+  ['g', 27], ['d', 24], ['d', 24], ['d', 19], ['g', 27], ['g', 17], ['g', 16], ['d', 14], ['d', 14], ['g', 17], ['d', 11], ['d', 11], ['d', 11], ['d', 15], ['d', 13], ['g', 17], ['g', 22], ['g', 26], // 0.502.0 : + Utilisateur, Appareil (largeurs ramenées à 277 mm)
 ];
 // Levé chantier (0.175.0) : colonnes propres (total 277 mm), sans les précisions GNSS.
 // 0.492.0 (n° 162) : colonne « Type » (nom complet) après le libellé. 0.497.0 : colonne « Largeur » avant la remarque.
-const COLONNES_CHANTIER = [['g', 23], ['d', 22], ['d', 22], ['d', 19], ['g', 12], ['g', 16], ['g', 16], ['g', 13], ['d', 12], ['d', 10], ['d', 18], ['d', 16], ['d', 16], ['d', 15], ['g', 14], ['d', 9], ['g', 10], ['g', 14], ['g', 20]]; // 0.501.0 : + « Autres listes » (les largeurs sont ramenées à 277 mm)
+const COLONNES_CHANTIER = [['g', 23], ['d', 22], ['d', 22], ['d', 19], ['g', 12], ['g', 16], ['g', 16], ['g', 13], ['d', 12], ['d', 10], ['d', 18], ['d', 16], ['d', 16], ['d', 15], ['g', 14], ['d', 9], ['g', 10], ['g', 14], ['g', 20], ['g', 22], ['g', 26]]; // 0.502.0 : + Utilisateur, Appareil ; 0.501.0 : + « Autres listes » (les largeurs sont ramenées à 277 mm)
 // Annotations (0.180.0) : colonnes propres (total 277 mm), les remarques ont la plus grande place.
 const COLONNES_ANNOTATION = [['g', 30], ['d', 24], ['d', 24], ['d', 19], ['g', 20], ['g', 14], ['g', 20], ['d', 14], ['g', 112]];
-const TITRES_PDF_CHANTIER = [...TITRES_INFOS.slice(0, 4), ...TITRES_CHANTIER];
-const TITRES = [...TITRES_INFOS.map((t) => t.replace('Précision', 'Préc.').replace('Âge corrections', 'Âge corr.').replace('Satellites', 'Sat.')), 'Photo'];
+const TITRES_PDF_CHANTIER = [...TITRES_INFOS.slice(0, 4), ...TITRES_CHANTIER, ...TITRES_QUI];
+const TITRES = [...TITRES_INFOS.map((t) => t.replace('Précision', 'Préc.').replace('Âge corrections', 'Âge corr.').replace('Satellites', 'Sat.')), 'Photo', ...TITRES_QUI];
 
 /**
  * Crée le PDF. { titre (nom de la liste), points, roles (Map nom → rôle), cartouche ({ affaire, date }),
@@ -32,7 +32,7 @@ export function pdfPoints({ titre, points, roles = new Map(), cartouche = {}, ph
   const chantier = !annotation && avecChantier(points);
   const toutesColonnes = annotation ? COLONNES_ANNOTATION : chantier ? COLONNES_CHANTIER : COLONNES;
   const tousTitres = annotation ? TITRES_ANNOTATION : chantier ? TITRES_PDF_CHANTIER : TITRES;
-  const lignesDuTableau = points.map((p) => (annotation ? infosAnnotation(p) : chantier ? [...infosDuPoint(p, roles).slice(0, 4), ...infosChantier(p)] : [...infosDuPoint(p, roles), avecPhoto.has(p.nom) ? 'oui' : '']));
+  const lignesDuTableau = points.map((p) => (annotation ? infosAnnotation(p) : chantier ? [...infosDuPoint(p, roles).slice(0, 4), ...infosChantier(p), ...infosQui(p)] : [...infosDuPoint(p, roles), avecPhoto.has(p.nom) ? 'oui' : '', ...infosQui(p)]));
   // 0.245.0 (audit) : les colonnes vides pour tous les points sont retirées (nom, Est, Nord et altitude restent) ; les autres s'élargissent.
   const gardees = toutesColonnes.map((_, i) => i < 4 || lignesDuTableau.length === 0 || lignesDuTableau.some((l) => String(l[i] ?? '').trim() !== ''));
   const largeurTotale = 277; // largeur utile de l'A4 paysage (mm)

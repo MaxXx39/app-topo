@@ -25,12 +25,20 @@ describe('export d\'une liste de points', () => {
 
   it('CSV : en-tête, rôle, date, heure, précisions, qualité RTK, satellites…', () => {
     const lignes = csvPoints(points, new Map([['C-Stock-1-1', 'contour']])).trim().split('\r\n');
-    expect(lignes[0]).toBe('Nom;Est (m);Nord (m);Altitude (m);Rôle;Date;Heure;Précision H (m);Précision V (m);Qualité;Satellites;HDOP;PDOP;Âge corrections (s);Inclinaison (°)');
+    expect(lignes[0]).toBe('Nom;Est (m);Nord (m);Altitude (m);Rôle;Date;Heure;Précision H (m);Précision V (m);Qualité;Satellites;HDOP;PDOP;Âge corrections (s);Inclinaison (°);Utilisateur;Appareil');
     const champs = lignes[1].split(';');
     expect(champs.slice(0, 5)).toEqual(['C-Stock-1-1', '2500000.123', '1150000.500', '400.250', 'contour']);
-    expect(champs.slice(7)).toEqual(['0.012', '0.018', 'RTK fixe', '21', '0.6', '1.5', '1.2', '3.4']);
+    expect(champs.slice(7)).toEqual(['0.012', '0.018', 'RTK fixe', '21', '0.6', '1.5', '1.2', '3.4', '', '']);
     // Un nom avec un point-virgule est mis entre guillemets.
     expect(lignes[2].startsWith('"P;1";2500010.000;1150010.000;;')).toBe(true);
+  });
+
+  it('CSV : qui a levé le point et avec quelle tablette (0.502.0, n° 176)', () => {
+    const leve = { nom: 'P1', est: 1, nord: 2, altitude: 3, utilisateur: 'GOYARD Maxime', gnss: { appareil: 'Tablette 4' } };
+    const ajoute = { nom: 'P2', est: 1, nord: 2, altitude: 3, creePar: 'Tablette 2' };
+    const lignes = csvPoints([leve, ajoute]).trim().split('\r\n');
+    expect(lignes[1].split(';').slice(-2)).toEqual(['GOYARD Maxime', 'Tablette 4']);
+    expect(lignes[2].split(';').slice(-2)).toEqual(['', 'Tablette 2']);
   });
 
   it('DXF : les points et leurs noms', () => {

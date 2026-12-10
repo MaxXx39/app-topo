@@ -17254,3 +17254,19 @@ body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'
 body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre .groupe-type-bandeau .nom-type-bandeau { font-size: 20px; gap: 6px; }
 body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre:has(.groupe-type-bandeau) .nom-point { font-size: 24px; }
 body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise .ligne-id-prendre:has(.groupe-type-bandeau) .champ-id-point { padding-left: 8px; padding-right: 4px; }
+
+/* ==========================================================================
+   0.502.0 (n° 175, maquette A validée le 10.12) : Implanter : le type (point, ligne, surface, altitude, talus) se voit
+   mieux : bouton de la bande à la couleur du type, avec son logo, plus large ; cadre du plan de la même couleur.
+   ========================================================================== */
+.partie-sous.type-colore {
+  background: var(--couleur-type) !important; color: #fff; min-width: 128px; justify-content: center;
+  padding: 0 18px; gap: 8px; font-size: 19px; box-shadow: inset 0 0 0 3px #fff;
+}
+.partie-sous.type-colore.ouverte { background: color-mix(in srgb, var(--couleur-type) 70%, #000) !important; }
+.partie-sous.type-colore svg, .bande-appli .choix-sous-appli button.type-colore svg { width: 26px; height: 26px; stroke-width: 2.4; }
+.bande-appli .choix-sous-appli button.type-colore { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.bande-appli .choix-sous-appli button.type-colore.actif { background: var(--couleur-type); color: #fff; }
+body.mode-telephone .partie-sous.type-colore { min-width: 0; padding: 0 10px; font-size: 16px; }
+body.mode-telephone .partie-sous.type-colore svg, body.mode-telephone .bande-appli .choix-sous-appli button.type-colore svg { width: 20px; height: 20px; }
+body[data-type-implanter][data-onglet='terrain'] .panneau-plan .plan-cadre { outline: 4px solid var(--couleur-type-implanter); outline-offset: -4px; }

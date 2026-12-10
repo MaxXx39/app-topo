@@ -80,6 +80,13 @@ function champ(valeur) {
   return /[;"\r\n]/.test(texte) ? `"${texte.replaceAll('"', '""')}"` : texte;
 }
 
+// 0.502.0 (n° 176) : qui a levé le point et avec quel appareil, en fin de tableau (CSV et PDF des points).
+export const TITRES_QUI = ['Utilisateur', 'Appareil'];
+/** Utilisateur et appareil d'un point, en texte, dans l'ordre de TITRES_QUI (vide si le point ne les garde pas). */
+export function infosQui(p) {
+  return [p.utilisateur ?? p.gnss?.utilisateur ?? '', p.gnss?.appareil ?? p.creePar ?? p.appareil ?? ''];
+}
+
 /** Toutes les infos d'un point, en texte, dans l'ordre de TITRES_INFOS (CSV et PDF). */
 export function infosDuPoint(p, roles = new Map()) {
   const g = p.gnss ?? {};
@@ -110,7 +117,7 @@ export function infosDuPoint(p, roles = new Map()) {
 export function csvPoints(points, roles = new Map()) {
   if (avecAnnotation(points)) return [TITRES_ANNOTATION, ...points.map(infosAnnotation)].map((ligne) => ligne.map(champ).join(';')).join('\r\n') + '\r\n';
   const chantier = avecChantier(points);
-  const lignes = [chantier ? [...TITRES_INFOS, ...TITRES_CHANTIER] : TITRES_INFOS, ...points.map((p) => (chantier ? [...infosDuPoint(p, roles), ...infosChantier(p)] : infosDuPoint(p, roles)))];
+  const lignes = [[...TITRES_INFOS, ...(chantier ? TITRES_CHANTIER : []), ...TITRES_QUI], ...points.map((p) => [...infosDuPoint(p, roles), ...(chantier ? infosChantier(p) : []), ...infosQui(p)])];
   return lignes.map((ligne) => ligne.map(champ).join(';')).join('\r\n') + '\r\n';
 }
 

@@ -48,6 +48,18 @@ function titreAbrege(appli, titre) {
   return `<span class="t-long">${echapper(titre)}</span><span class="t-court">${echapper(appli.court)}</span>`;
 }
 
+/**
+ * 0.502.0 (n° 175, maquette A validée le 10.12) : couleur et logo de chaque type d'implantation (bouton de la bande,
+ * choix déroulés, cadre du plan). Les couleurs ne ressemblent pas au vert d'Implanter.
+ */
+export const TYPES_IMPLANTER = {
+  point: { couleur: '#ea580c', logo: '<circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" />' },
+  ligne: { couleur: '#2563eb', logo: '<path d="M4 18 10 9l5 5 5-8" /><circle cx="4" cy="18" r="1.6" fill="currentColor" /><circle cx="20" cy="6" r="1.6" fill="currentColor" />' },
+  surface: { couleur: '#16a34a', logo: '<path d="M4 17 8 6l10 2 2 10z" />' },
+  altitude: { couleur: '#7c3aed', logo: '<path d="M12 20V5M6 11l6-6 6 6M5 20h14" />' },
+  talus: { couleur: '#b45309', logo: '<path d="M3 18h5l8-10h5" />' },
+};
+
 export function creerNavigation(nav, actions) {
   let pageOuverte = false;
   let deroulee = false;
@@ -582,6 +594,17 @@ export function creerNavigation(nav, actions) {
     if (document.activeElement?.tagName === 'INPUT' && nav.contains(document.activeElement)) return;
     derniereSignature = signature;
     const active = sous.find((s) => s.actif) ?? null;
+    // 0.502.0 (n° 175, maquette A) : Implanter : le type (point, ligne…) a sa couleur et son logo dans le bouton, plus large,
+    // et le plan prend un cadre de la même couleur (style.css, body[data-type-implanter]).
+    const typeImplanter = courante === 'implanter' && active ? TYPES_IMPLANTER[active.cle] ?? null : null;
+    if (typeImplanter) {
+      document.body.dataset.typeImplanter = active.cle;
+      document.body.style.setProperty('--couleur-type-implanter', typeImplanter.couleur);
+    } else {
+      delete document.body.dataset.typeImplanter;
+      document.body.style.removeProperty('--couleur-type-implanter');
+    }
+    const logoType = (cle) => (courante === 'implanter' && TYPES_IMPLANTER[cle] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${TYPES_IMPLANTER[cle].logo}</svg>` : '');
     const partieAppli = appli
       ? `<button type="button" class="partie-appli" data-nav="appli" title="Menu des applications (appui long : favoris)">${svg(ICONE_LISTE)}<span>${titreAbrege(appli, actions.titre?.(appli) ?? appli.titre)}</span></button>`
       : `<button type="button" class="partie-appli applis" data-nav="appli" title="Revenir">${svg(ICONE_APPLIS)}<span>Applications</span></button>`;
@@ -590,11 +613,11 @@ export function creerNavigation(nav, actions) {
     const partieSous = infoSeule
       ? (active ? `<span class="partie-sous info"><span>${echapper(active.titre)}</span></span>` : '')
       : sous.length > 0
-      ? `<button type="button" class="partie-sous ${deroulee ? 'ouverte' : ''}" data-nav="sous" aria-expanded="${deroulee}">
-          <span>${echapper(active?.titre ?? 'Choisir')}</span><span class="fleche-sous">${deroulee ? '▸' : '▾'}</span></button>`
+      ? `<button type="button" class="partie-sous ${deroulee ? 'ouverte' : ''} ${typeImplanter ? 'type-colore' : ''}" data-nav="sous" aria-expanded="${deroulee}" ${typeImplanter ? `style="--couleur-type: ${typeImplanter.couleur}"` : ''}>
+          ${typeImplanter ? logoType(active.cle) : ''}<span>${echapper(active?.titre ?? 'Choisir')}</span><span class="fleche-sous">${deroulee ? '▸' : '▾'}</span></button>`
       : '';
     const milieu = deroulee
-      ? `<div class="choix-sous-appli" role="group">${sous.map((s) => `<button type="button" class="${s.actif ? 'actif' : ''}" data-nav="choix-sous" data-cle="${echapper(s.cle)}">${echapper(s.titre)}</button>`).join('')}</div>`
+      ? `<div class="choix-sous-appli" role="group">${sous.map((s) => `<button type="button" class="${s.actif ? 'actif' : ''} ${logoType(s.cle) ? 'type-colore' : ''}" data-nav="choix-sous" data-cle="${echapper(s.cle)}" ${logoType(s.cle) ? `style="--couleur-type: ${TYPES_IMPLANTER[s.cle].couleur}"` : ''}>${logoType(s.cle)}${echapper(s.titre)}</button>`).join('')}</div>`
       : (vide ? '' : `<div class="zone-info-appli">${info}</div>`);
     nav.style.setProperty('--couleur-appli', appli?.couleur ?? '#1b2b36');
     nav.style.setProperty('--texte-appli', appli?.texte ?? '#ffffff');

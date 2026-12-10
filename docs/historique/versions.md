@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.502.0 — Implanter : type en couleur avec logo et cadre du plan (n° 175) ; exports de points : Utilisateur et Appareil (n° 176)
+
+- **Implanter (n° 175, maquette A, tous les modes)** : dans la bande du bas, le bouton du type prend **la couleur et le logo du type** et il est plus large : Point orange, Ligne bleu, Surface vert, Altitude violet, Talus brun (`TYPES_IMPLANTER`, `navigation/bande.js`) ; les choix déroulés ont le même logo ; le **plan a un cadre de la même couleur** (`body[data-type-implanter]`). Rien d'autre ne change dans Implanter.
+- **Exports de listes de points (n° 176, même mode que chaque export)** : deux colonnes de plus à la fin du **CSV** et du **PDF** des points : **Utilisateur** (qui a levé le point) et **Appareil** (nom de la tablette) (`TITRES_QUI`, `infosQui`, `export/points.js`). Vides pour les points importés.
+- Essais : `tests/export-points.test.js`, `tests-ecran/implanter-type.ecran.js` (Android 600 × 960 et 800 × 1280, Tablette Windows 1280 × 800).
+
 ## 0.501.0 — Listes des catégories modifiables, « + Nouvelle liste » ; bandeaux de Lever selon la maquette A (n° 174)
 
 - **Onglet « Listes » d'une catégorie (roue ⚙ de Type du point, Expert)** : les valeurs de **Ø**, **Matériau** et **Nombre** se retirent (✕) et s'ajoutent (« + valeur » ; Ø et nombres rangés par ordre croissant ; au moins une valeur) ; Forme, Levé sur et Type levé restent fixes (les calculs en dépendent). **« + Nouvelle liste dans … »** : une liste propre à la catégorie (nom de 20 lettres au plus, pas un nom déjà pris), avec ses valeurs ; elle se coche dans les types de la catégorie (✎) ; ✕ la supprime (les types ne la demandent plus, les points levés gardent leur valeur). Enregistré dans les listes partagées (`chantier.listes` = `{ diametre, materiau, nombre, perso: [{ titre, categorie, valeurs }] }`, `nettoyerListesChantier`, `lireListesChantier`) ; dans un type, une liste ajoutée s'écrit `perso:Titre` (champs) ; valeur du point : `chantier.autres = { Titre: valeur }` ; fiche du point (une ligne par liste, modifiable), exports CSV / Excel / PDF : colonne « Autres listes ».
