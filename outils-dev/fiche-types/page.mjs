@@ -3,14 +3,16 @@
 // Lancer : node outils-dev/fiche-types/page.mjs <dossier de sortie>   (écrit index.html ; outil de Claude, pas dans l'appli)
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { LIBELLES_CHANTIER_DEPART, CATEGORIES_CHANTIER, categorieDuLibelle, NATURES_RESEAU_DEPART, NATURES_BORDURE_DEPART, MATERIAUX } from '../../src/topo/chantier.js';
+import { LIBELLES_CHANTIER_DEPART, CATEGORIES_CHANTIER, categorieDuLibelle, NATURES_RESEAU_DEPART, NATURES_BORDURE_DEPART, MATERIAUX, COULEURS_NATURES_DEPART } from '../../src/topo/chantier.js';
 import { FORMES } from '../../src/plan/formes.js';
 
 const NOMS_CHAMPS = { diametre: 'Ø', gaine: 'Ø gaine', nombre: 'Nombre', profondeur: 'Profondeur', materiau: 'Matériau', remarque: 'Remarque' };
 const NOMS_MODES = { tampon: 'Tampon', dessus: 'Dessus', fe: 'FE' };
+// Règle du 10.12 (n° 168) : un type qui demande une liste « qui donne la couleur » (Nature) prend la couleur du choix, pas la sienne.
+const couleursDe = (noms) => Object.fromEntries(noms.map((n) => [n, COULEURS_NATURES_DEPART[n] ?? '#6b7280']));
 const LISTES = {
   reseau: [
-    { nom: 'Nature', sorte: 'choix', valeurs: NATURES_RESEAU_DEPART.join(', ') },
+    { nom: 'Nature', sorte: 'choix', valeurs: NATURES_RESEAU_DEPART.join(', '), donneCouleur: true, couleurs: couleursDe(NATURES_RESEAU_DEPART) },
     { nom: 'Forme', sorte: 'choix', valeurs: 'Rond, Carré' },
     { nom: 'Levé sur', sorte: 'choix', valeurs: 'Tampon, Dessus, FE, Dessous' },
     { nom: 'Ø', sorte: 'nombre', valeurs: '' },
@@ -20,7 +22,7 @@ const LISTES = {
     { nom: 'Nombre', sorte: 'nombre', valeurs: '' },
     { nom: 'Remarque', sorte: 'texte', valeurs: '' },
   ],
-  routes: [{ nom: 'Nature', sorte: 'choix', valeurs: NATURES_BORDURE_DEPART.join(', ') }, { nom: 'Remarque', sorte: 'texte', valeurs: '' }],
+  routes: [{ nom: 'Nature', sorte: 'choix', valeurs: NATURES_BORDURE_DEPART.join(', '), donneCouleur: true, couleurs: couleursDe(NATURES_BORDURE_DEPART) }, { nom: 'Remarque', sorte: 'texte', valeurs: '' }],
 };
 const categories = CATEGORIES_CHANTIER.map(([cle, nom]) => ({
   cle,
@@ -63,9 +65,14 @@ input[type="text"], select, textarea { background: var(--fond); border: 1px soli
 input[type="color"] { width: 44px; height: 38px; padding: 2px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); }
 :focus-visible { outline: 3px solid var(--lever); outline-offset: 1px; }
 .liste { display: grid; grid-template-columns: minmax(110px, 1fr) 130px minmax(140px, 3fr) 40px; gap: 6px; margin-bottom: 6px; align-items: center; }
+.couleurs-liste { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 12px; padding: 8px 10px; border-left: 4px solid var(--lever); background: var(--lever-pale); border-radius: 0 8px 8px 0; font-size: 14px; }
+.couleurs-liste label { display: inline-flex; align-items: center; gap: 5px; }
+.couleurs-liste input[type="color"] { width: 34px; height: 28px; }
+.selon { font-size: 12px; color: var(--doux); border: 1px dashed var(--trait); border-radius: 8px; padding: 4px 6px; line-height: 1.2; }
 .types { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
 .type { border: 1px solid var(--trait); border-left: 8px solid var(--c, #888); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rang { display: flex; gap: 6px; align-items: center; min-width: 0; }
+span.champ { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--doux); }
 .rang .abr { flex: 0 0 76px; font-weight: 700; text-transform: uppercase; }
 label.champ { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--doux); flex: 1 1 0; min-width: 0; }
 .cases { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -84,6 +91,7 @@ button.principal { background: var(--lever); border-color: var(--lever); color: 
   <h1>Fiche des types de Lever</h1>
   <p>La fiche est remplie avec ce que Topo a aujourd'hui. Corrige, ajoute, retire. Ce que tu changes est gardé sur cet appareil. À la fin : « Copier ma réponse », puis colle-la dans la fiche n° 168 de l'Atelier (✎ Écrire…).</p>
   <p>Une <b>liste</b> appartient à sa catégorie. Sorte « Choix » : écris les choix séparés par des virgules. Sorte « Nombre » ou « Texte » : on tape la valeur sur le terrain. Pour chaque <b>type</b>, coche les listes que Topo doit demander.</p>
+  <p>Couleur : si une liste « donne la couleur du point » (Nature, pour les réseaux) et que le type la demande, le point prend la <b>couleur du choix</b> (EU rouge, EC bleu…), pas celle du type. La couleur du type ne sert que s'il ne demande pas cette liste.</p>
   <div id="categories"></div>
   <button type="button" class="plus" id="plus-categorie">＋ Catégorie</button>
   <div class="categorie"><h2 style="margin-top:0">Remarques libres</h2><textarea id="remarques" rows="4" placeholder="Tout ce que la fiche ne permet pas de dire"></textarea></div>
@@ -98,6 +106,9 @@ const CLE = 'fiche-types-lever-168';
 let fiche;
 try { fiche = JSON.parse(localStorage.getItem(CLE)) || null; } catch { fiche = null; }
 if (!fiche || !Array.isArray(fiche.categories)) fiche = structuredClone(DEPART);
+// Fiche commencée avant le 10.12 : les listes « Nature » reçoivent leurs couleurs de départ (rien d'autre ne change).
+for (const c of fiche.categories) for (const l of c.listes) if (l.donneCouleur === undefined) { const d = DEPART.categories.find((x) => x.cle === c.cle)?.listes.find((x) => x.nom === l.nom); l.donneCouleur = Boolean(d?.donneCouleur); l.couleurs = { ...(d?.couleurs ?? {}) }; }
+const choixDe = (l) => String(l.valeurs ?? '').split(',').map((v) => v.trim()).filter(Boolean);
 const e = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const zone = document.querySelector('#categories');
 function garder() {
@@ -112,15 +123,16 @@ function dessiner() {
       <input type="text" id="c\${i}-l\${j}-nom" data-c="\${i}" data-l="\${j}" data-champ="nom" value="\${e(l.nom)}" aria-label="Nom de la liste">
       <select id="c\${i}-l\${j}-sorte" data-c="\${i}" data-l="\${j}" data-champ="sorte" aria-label="Sorte de liste">\${[['choix', 'Choix'], ['nombre', 'Nombre'], ['texte', 'Texte']].map(([v, n]) => \`<option value="\${v}" \${l.sorte === v ? 'selected' : ''}>\${n}</option>\`).join('')}</select>
       <input type="text" class="valeurs" id="c\${i}-l\${j}-valeurs" data-c="\${i}" data-l="\${j}" data-champ="valeurs" value="\${e(l.valeurs)}" placeholder="\${l.sorte === 'choix' ? 'Choix séparés par des virgules' : 'Valeur tapée sur le terrain'}" \${l.sorte === 'choix' ? '' : 'disabled'} aria-label="Choix de la liste">
-      <button type="button" class="croix" data-retirer-liste="\${i}:\${j}" aria-label="Retirer la liste \${e(l.nom)}">✕</button></div>\`).join('')}
+      <button type="button" class="croix" data-retirer-liste="\${i}:\${j}" aria-label="Retirer la liste \${e(l.nom)}">✕</button></div>
+      \${l.sorte === 'choix' ? \`<div class="couleurs-liste"><label><input type="checkbox" id="c\${i}-l\${j}-donne" data-c="\${i}" data-l="\${j}" data-donne="1" \${l.donneCouleur ? 'checked' : ''}> « \${e(l.nom)} » donne la couleur du point</label>\${l.donneCouleur ? choixDe(l).map((v, n) => \`<label><input type="color" id="c\${i}-l\${j}-coul\${n}" data-c="\${i}" data-l="\${j}" data-couleur-de="\${e(v)}" value="\${e(l.couleurs?.[v] ?? '#6b7280')}">\${e(v)}</label>\`).join('') : ''}</div>\` : ''}\`).join('')}
     <button type="button" class="plus" data-plus-liste="\${i}">＋ Liste</button>
     <h2>Types</h2>
-    <div class="types">\${c.types.map((t, k) => \`<div class="type" style="--c: \${e(t.couleur)}">
+    <div class="types">\${c.types.map((t, k) => \`<div class="type" style="--c: \${c.listes.some((l) => l.sorte === 'choix' && l.donneCouleur && t.listes.includes(l.nom)) ? 'var(--trait)' : e(t.couleur)}">
       <div class="rang"><input type="text" class="abr" id="c\${i}-t\${k}-abr" data-c="\${i}" data-t="\${k}" data-champ="abr" value="\${e(t.abr)}" maxlength="6" aria-label="Abréviation"><input type="text" id="c\${i}-t\${k}-nom" data-c="\${i}" data-t="\${k}" data-champ="nom" value="\${e(t.nom)}" aria-label="Nom du type"><button type="button" class="croix" style="flex:0 0 36px" data-retirer-type="\${i}:\${k}" aria-label="Retirer le type \${e(t.nom)}">✕</button></div>
       <div class="rang">
         <label class="champ">Point ou ligne<select id="c\${i}-t\${k}-role" data-c="\${i}" data-t="\${k}" data-champ="role"><option value="point" \${t.role === 'point' ? 'selected' : ''}>Point</option><option value="ligne" \${t.role === 'ligne' ? 'selected' : ''}>Ligne</option></select></label>
         <label class="champ">Logo sur le plan<select id="c\${i}-t\${k}-forme" data-c="\${i}" data-t="\${k}" data-champ="forme">\${FORMES.map(([v, n]) => \`<option value="\${v}" \${t.forme === v ? 'selected' : ''}>\${e(n)}</option>\`).join('')}<option value="autre" \${t.forme === 'autre' ? 'selected' : ''}>Autre (le dire en remarque)</option></select></label>
-        <label class="champ" style="flex:0 0 50px">Couleur<input type="color" id="c\${i}-t\${k}-couleur" data-c="\${i}" data-t="\${k}" data-champ="couleur" value="\${e(t.couleur)}"></label>
+        \${(() => { const d = c.listes.find((l) => l.sorte === 'choix' && l.donneCouleur && t.listes.includes(l.nom)); return d ? \`<span class="champ" style="flex:0 0 78px"><span>Couleur</span><span class="selon">selon \${e(d.nom)}</span></span>\` : \`<label class="champ" style="flex:0 0 50px">Couleur<input type="color" id="c\${i}-t\${k}-couleur" data-c="\${i}" data-t="\${k}" data-champ="couleur" value="\${e(t.couleur)}"></label>\`; })()}
       </div>
       <div class="cases" role="group" aria-label="Listes demandées">\${c.listes.map((l, j) => \`<label><input type="checkbox" id="c\${i}-t\${k}-case\${j}" data-c="\${i}" data-t="\${k}" data-case="\${e(l.nom)}" \${t.listes.includes(l.nom) ? 'checked' : ''}>\${e(l.nom)}</label>\`).join('') || '<span style="color:var(--doux);font-size:14px">Aucune liste dans cette catégorie</span>'}</div>
       \${t.listes.includes('Levé sur') ? \`<label class="champ">Choix de « Levé sur » pour ce type<input type="text" id="c\${i}-t\${k}-levesur" data-c="\${i}" data-t="\${k}" data-champ="leveSur" value="\${e(t.leveSur)}" placeholder="ex. Tampon, FE"></label>\` : ''}
@@ -141,6 +153,8 @@ zone.addEventListener('change', (ev) => {
     t.listes = ev.target.checked ? [...new Set([...t.listes, d.case])] : t.listes.filter((n) => n !== d.case);
     return dessiner();
   }
+  if (d.donne !== undefined) { const l = cible(d); l.donneCouleur = ev.target.checked; l.couleurs ??= {}; return dessiner(); }
+  if (d.couleurDe !== undefined) { const l = cible(d); l.couleurs = { ...(l.couleurs ?? {}), [d.couleurDe]: ev.target.value }; return dessiner(); }
   if (!d.champ) return;
   const objet = cible(d);
   const avant = objet[d.champ];
@@ -152,7 +166,7 @@ zone.addEventListener('change', (ev) => {
 zone.addEventListener('click', (ev) => {
   const d = ev.target.closest('button')?.dataset;
   if (!d) return;
-  if (d.plusListe !== undefined) fiche.categories[Number(d.plusListe)].listes.push({ nom: 'Nouvelle liste', sorte: 'choix', valeurs: '' });
+  if (d.plusListe !== undefined) fiche.categories[Number(d.plusListe)].listes.push({ nom: 'Nouvelle liste', sorte: 'choix', valeurs: '', donneCouleur: false, couleurs: {} });
   else if (d.plusType !== undefined) fiche.categories[Number(d.plusType)].types.push({ abr: '', nom: 'Nouveau type', role: 'point', couleur: '#6b7280', forme: 'rond', listes: [], leveSur: '' });
   else if (d.retirerListe) { const [i, j] = d.retirerListe.split(':').map(Number); const [l] = fiche.categories[i].listes.splice(j, 1); for (const t of fiche.categories[i].types) t.listes = t.listes.filter((n) => n !== l.nom); }
   else if (d.retirerType) { const [i, k] = d.retirerType.split(':').map(Number); fiche.categories[i].types.splice(k, 1); }
