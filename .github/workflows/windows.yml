@@ -100,15 +100,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          gh release delete windows-test --cleanup-tag --yes || true
           cp sortie/TopoTabletteTest.exe TopoTabletteTest.exe
           cp sortie/TopoTabletteTest.exe "TopoTabletteTest-${VERSION}.exe"
           cp sortie-bureau/TopoBureauTest.exe TopoBureauTest.exe
           cp sortie-bureau/TopoBureauTest.exe "TopoBureauTest-${VERSION}.exe"
-          gh release create windows-test TopoTabletteTest.exe "TopoTabletteTest-${VERSION}.exe" TopoBureauTest.exe "TopoBureauTest-${VERSION}.exe" --prerelease \
-            --target "${{ github.sha }}" \
-            --title "Topo Tablette Windows Test et Topo Bureau Test (${VERSION}, n° ${{ github.run_number }}, ${{ github.ref_name }})" \
-            --notes "VERSIONS DE TEST, ${VERSION} (${{ github.run_number }}, pas encore publiées) : TopoTabletteTest.exe (tablette Windows) et TopoBureauTest.exe (PC du bureau). Elles tournent à côté des vraies applis, avec leurs propres projets (rien n'est mélangé)."
+          # 10.12 (0.515.0) : GitHub a répondu « erreur 500 » en effaçant la release : la fabrication échouait (et envoyait des mails).
+          # On efface ; si GitHub refuse, on remplace les fichiers de la release qui existe (sans l'effacer).
+          if gh release delete windows-test --cleanup-tag --yes; then
+            gh release create windows-test TopoTabletteTest.exe "TopoTabletteTest-${VERSION}.exe" TopoBureauTest.exe "TopoBureauTest-${VERSION}.exe" --prerelease \
+              --target "${{ github.sha }}" \
+              --title "Topo Tablette Windows Test et Topo Bureau Test (${VERSION}, n° ${{ github.run_number }}, ${{ github.ref_name }})" \
+              --notes "VERSIONS DE TEST, ${VERSION} (${{ github.run_number }}, pas encore publiées) : TopoTabletteTest.exe (tablette Windows) et TopoBureauTest.exe (PC du bureau). Elles tournent à côté des vraies applis, avec leurs propres projets (rien n'est mélangé)."
+          else
+            gh release upload windows-test TopoTabletteTest.exe "TopoTabletteTest-${VERSION}.exe" TopoBureauTest.exe "TopoBureauTest-${VERSION}.exe" --clobber
+            gh release edit windows-test --prerelease --title "Topo Tablette Windows Test et Topo Bureau Test (${VERSION}, n° ${{ github.run_number }}, ${{ github.ref_name }})" --notes "VERSIONS DE TEST, ${VERSION} (${{ github.run_number }}, pas encore publiées) : TopoTabletteTest.exe (tablette Windows) et TopoBureauTest.exe (PC du bureau). Elles tournent à côté des vraies applis, avec leurs propres projets (rien n'est mélangé)."
+            for ancien in $(gh release view windows-test --json assets --jq '.assets[].name' | grep -E '^Topo(Tablette|Bureau)Test-' | grep -v -- "-${VERSION}\."); do
+              gh release delete-asset windows-test "$ancien" --yes || true
+            done
+          fi
 
       - name: Publier « Topo Tablette Windows - dernière version » et « Topo Bureau - dernière version » (Releases, main seulement)
         if: env.TOPO_TEST != '1'

@@ -68,12 +68,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          gh release delete apk-test --cleanup-tag --yes || true
           cp TopoTest.apk "TopoTest-${VERSION}.apk"
-          gh release create apk-test TopoTest.apk "TopoTest-${VERSION}.apk" --prerelease \
-            --target "${{ github.sha }}" \
-            --title "Topo Android Test (${VERSION}, n° ${{ github.run_number }}, ${{ github.ref_name }})" \
-            --notes "VERSION DE TEST de Topo pour Android, ${VERSION} (${{ github.run_number }}, pas encore publiée). Elle s'installe à côté de la vraie appli Topo, avec ses propres projets (rien n'est mélangé). Sur la tablette d'essai : touchez TopoTest.apk pour le télécharger, puis ouvrez-le pour l'installer."
+          # 10.12 (0.515.0) : GitHub a répondu « erreur 500 » en effaçant la release : la fabrication échouait (et envoyait des mails).
+          # On efface ; si GitHub refuse, on remplace les fichiers de la release qui existe (sans l'effacer).
+          if gh release delete apk-test --cleanup-tag --yes; then
+            gh release create apk-test TopoTest.apk "TopoTest-${VERSION}.apk" --prerelease \
+              --target "${{ github.sha }}" \
+              --title "Topo Android Test (${VERSION}, n° ${{ github.run_number }}, ${{ github.ref_name }})" \
+              --notes "VERSION DE TEST de Topo pour Android, ${VERSION} (${{ github.run_number }}, pas encore publiée). Elle s'installe à côté de la vraie appli Topo, avec ses propres projets (rien n'est mélangé). Sur la tablette d'essai : touchez TopoTest.apk pour le télécharger, puis ouvrez-le pour l'installer."
+          else
+            gh release upload apk-test TopoTest.apk "TopoTest-${VERSION}.apk" --clobber
+            gh release edit apk-test --prerelease --title "Topo Android Test (${VERSION}, n° ${{ github.run_number }}, ${{ github.ref_name }})" --notes "VERSION DE TEST de Topo pour Android, ${VERSION} (${{ github.run_number }}, pas encore publiée). Elle s'installe à côté de la vraie appli Topo, avec ses propres projets (rien n'est mélangé). Sur la tablette d'essai : touchez TopoTest.apk pour le télécharger, puis ouvrez-le pour l'installer."
+            for ancien in $(gh release view apk-test --json assets --jq '.assets[].name' | grep -E '^TopoTest-' | grep -v -- "-${VERSION}\."); do
+              gh release delete-asset apk-test "$ancien" --yes || true
+            done
+          fi
 
       - name: Publier « Topo Android - dernière version » (Releases, main seulement)
         if: env.TOPO_TEST != '1'

@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.515.0 — Menu de départ plus lisible : deux cadres Terrain / Bureau (n° 184)
+
+- Page Applications (tous les modes) : plus de titre « Applications », moins de marge en haut ; ligne du projet plus haute (nom plus grand, « Ouvrir » et « + » plus gros).
+- Applications rangées en deux cadres, titre penché à gauche : Terrain (Lever, Implanter, Stock, Annotation) et Bureau (les autres) (`groupesApplis`, `APPLIS_TERRAIN`, `src/navigation/applis.js`) ; l'appui long déplace une tuile dans son cadre.
+- En bas : plus de fond gris derrière Réglages / Fermer, boutons plus bas avec un trait fin ; le « ? » de l'aide du menu est à gauche de Réglages.
+- PC et Topo Tablette Windows : plus de cadre gris (ombre, coins) autour du menu, marges rognées.
+- Fabrications de test (`apk.yml`, `windows.yml`) : si GitHub refuse d'effacer la release de test (« erreur 500 » du 10.12), ses fichiers sont remplacés au lieu d'échouer.
+
 ## 0.514.0 — Stock : boutons 3D et Exporter (n° 158, étape 2)
 
 - Au bout du 2e bandeau du stock : « 3D » ouvre la 3D avec ce stock seul, couleurs selon l'altitude (sans changer les réglages de la 3D) ; grisé (il dit pourquoi) tant que le contour n'a pas 3 points.

@@ -335,6 +335,21 @@ export function ordonner(applis, ordre) {
   return applis.map((a, depart) => ({ a, depart })).sort((x, y) => rang(x.a) - rang(y.a) || x.depart - y.depart).map(({ a }) => a);
 }
 
+// --- Deux cadres de la page Applications (0.515.0, n° 184, maquette validée le 10.12) ---
+
+/** Applications du cadre « Terrain » ; toutes les autres vont dans « Bureau ». */
+export const APPLIS_TERRAIN = ['lever', 'implanter', 'stock', 'annotation'];
+
+/**
+ * Range les applications (déjà dans l'ordre de l'utilisateur) en deux cadres : [{ cle, titre, applis }].
+ * Un cadre vide n'est pas rendu.
+ */
+export function groupesApplis(applis) {
+  const terrain = applis.filter((a) => APPLIS_TERRAIN.includes(a.cle));
+  const bureau = applis.filter((a) => !APPLIS_TERRAIN.includes(a.cle));
+  return [{ cle: 'terrain', titre: 'Terrain', applis: terrain }, { cle: 'bureau', titre: 'Bureau', applis: bureau }].filter((g) => g.applis.length > 0);
+}
+
 // --- Applications masquées (0.219.0 : appui long sur une tuile › Masquer), gardées par tablette ---
 
 export const CLE_MASQUEES = 'topo-applis-masquees';

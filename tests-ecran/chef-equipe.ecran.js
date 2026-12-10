@@ -58,7 +58,10 @@ test('Intermédiaire : Implanter s\'ouvre sur Point, rôle de Lever gardé, « F
   await expect(nom).toHaveValue(new RegExp(`${date}-Stock`)); // n° 51
   await page.locator('dialog[open]').getByRole('button', { name: /OK|Enreg/ }).first().click();
   // 0.513.0 (n° 158) : un stock sans contour fermé reste sur « Contour » (Point refusé) : il revient sur « Contour ».
-  await page.locator('[data-action="role"][data-role="isole"]:visible').first().click({ force: true });
+  // 0.515.0 : attendre le bouton Point du bandeau du stock (sinon le bouton caché du panneau était pris).
+  const pointStock = page.locator('.role-stock[data-role="isole"]');
+  await expect(pointStock).toBeVisible();
+  await pointStock.click({ force: true });
   await page.locator('[data-nav="appli"]').first().click();
   await page.locator('.tuile-appli[data-appli="implanter"]').click();
   await page.waitForTimeout(500);

@@ -11,7 +11,7 @@
 import { echapper } from '../outils/echapper.js';
 import { aUneEntreprise, entreprise, couleursEntreprise } from '../topo/entreprise.js';
 import { bulle } from '../aide/bulles.js';
-import { appliDeCle, favorisVisibles, lireFavoris, ecrireFavoris, basculerFavori, MAX_FAVORIS, lireOrdre, ecrireOrdre, ordonner, lireMasquees, ecrireMasquees, changerMasquee, sansMasquees } from './applis.js';
+import { appliDeCle, favorisVisibles, lireFavoris, ecrireFavoris, basculerFavori, MAX_FAVORIS, lireOrdre, ecrireOrdre, ordonner, lireMasquees, ecrireMasquees, changerMasquee, sansMasquees, groupesApplis } from './applis.js';
 import { demanderChoix } from '../outils/choix.js';
 
 const DUREE_APPUI_LONG = 500; // ms avant que la roue des favoris s'ouvre
@@ -484,9 +484,12 @@ export function creerNavigation(nav, actions) {
         ${comptes ? `<p class="comptes-projet-applis">${echapper(comptes)}</p>` : ''}
       </div>
       <div class="zone-tuiles-applis">
-      <h2 class="titre-applis">Applications ${bulle('applications')}</h2>
-      <div class="tuiles-applis">
-        ${ordonner(sansMasquees(actions.applis(), lireMasquees()), lireOrdre()).map((a) => `
+      <!-- 0.515.0 (n° 184) : plus de titre « Applications » ; deux cadres Terrain / Bureau, titre penché à gauche. -->
+      ${groupesApplis(ordonner(sansMasquees(actions.applis(), lireMasquees()), lireOrdre())).map((g) => `
+      <div class="groupe-applis groupe-applis-${g.cle}" role="group" aria-label="${g.titre}">
+        <span class="titre-groupe-applis" aria-hidden="true">${g.titre}</span>
+        <div class="tuiles-applis">
+        ${g.applis.map((a) => `
           <div class="tuile-appli ${a.cle === courante ? 'en-cours' : ''}" data-appli="${a.cle}" role="button" tabindex="0"
             style="--couleur-appli: ${a.couleur}; --texte-appli: ${a.texte}">
             <span class="tete-tuile">
@@ -500,11 +503,13 @@ export function creerNavigation(nav, actions) {
             <button type="button" class="coche-favori ${favoris.includes(a.cle) ? 'coche' : ''}" data-favori="${a.cle}"
               aria-pressed="${favoris.includes(a.cle)}" aria-label="Favori de la roue">★</button>
           </div>`).join('')}
-      </div>
+        </div>
+      </div>`).join('')}
       ${lireMasquees().length > 0 ? `<button type="button" class="bouton-masquees" data-pied="masquees">Applications masquées (${lireMasquees().length})</button>` : ''}
       </div>
       <div class="pied-applis">
         <!-- 0.408.0 (n° 55) : « Fermer l'appli » à droite, jamais sous le ☰ (en bas à gauche) ; 0.436.0 (n° 105) : Réduire = logo seul -->
+        ${bulle('applications')}
         <button type="button" class="bouton-pied-applis" data-pied="reglages">${svg(ICONE_REGLAGES)}Réglages</button>
         ${actions.reduireAppli ? `<button type="button" class="bouton-pied-applis reduire" data-pied="reduire" aria-label="Réduire" title="Réduire">${svg('<path d="M5 19h14" /><path d="M12 4v10M7 9l5 5 5-5" />')}</button>` : ''}
         ${actions.fermerAppli ? `<button type="button" class="bouton-pied-applis fermer" data-pied="fermer">${svg('<path d="M12 3v9" /><path d="M6.3 7.3a8 8 0 1 0 11.4 0" />')}Fermer l'appli</button>` : ''}
