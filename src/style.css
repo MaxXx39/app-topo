@@ -17187,3 +17187,22 @@ dialog.fenetre-categorie-leve { width: min(760px, calc(100vw - 24px)); }
 .fenetre-nouveau-type .champ-nouveau-type input[type="color"] { padding: 2px; }
 .fenetre-nouveau-type .champ-nouveau-type input[readonly] { opacity: 0.6; }
 .fenetre-nouveau-type .corps-nouveau-type { overflow: auto; }
+
+/* 0.500.0 (essai 0.499.0 pas OK, n° 172) : chaque catégorie a son fond de couleur (bande de couleur à gauche) pour bien
+   les séparer ; les types d'une catégorie passent sur plusieurs lignes (plus de glissement vers la droite). */
+.fenetre-type-leve .categories-type-leve { gap: 6px; }
+.fenetre-type-leve .categories-type-leve .categorie-type-leve { padding: 8px 8px 8px 10px; border-bottom: none; border-left: 6px solid var(--couleur-categorie, #64748b); border-radius: 10px; background: var(--fond-categorie, #f1f5f9); }
+.fenetre-type-leve .categories-type-leve .categorie-type-leve:last-child { padding-bottom: 8px; }
+.fenetre-type-leve .categorie-type-leve[data-categorie-ligne="terrain"] { --couleur-categorie: #65a30d; --fond-categorie: #ecfccb; }
+.fenetre-type-leve .categorie-type-leve[data-categorie-ligne="reseau"] { --couleur-categorie: #2563eb; --fond-categorie: #dbeafe; }
+.fenetre-type-leve .categorie-type-leve[data-categorie-ligne="routes"] { --couleur-categorie: #475569; --fond-categorie: #e2e8f0; }
+.fenetre-type-leve .categorie-type-leve[data-categorie-ligne="batiments"] { --couleur-categorie: #c2410c; --fond-categorie: #ffedd5; }
+.fenetre-type-leve .categorie-type-leve[data-categorie-ligne="vegetation"] { --couleur-categorie: #0f766e; --fond-categorie: #ccfbf1; }
+.fenetre-type-leve .categorie-type-leve[data-categorie-ligne="divers"] { --couleur-categorie: #7c3aed; --fond-categorie: #ede9fe; }
+.fenetre-type-leve .categories-type-leve .nom-categorie-type { color: #0f172a; }
+.fenetre-type-leve .categories-type-leve .types-categorie { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; }
+.fenetre-type-leve .categories-type-leve .types-categorie button { background: #ffffff; color: #0f172a; min-height: 48px; }
+.fenetre-type-leve .categories-type-leve .types-categorie button.actif { background: #1f2937; color: #fff; }
+.fenetre-type-leve .categories-type-leve .roue-categorie-type { background: #ffffff; color: #0f172a; align-self: start; }
+/* 0.500.0 (n° 173) : arbre par 2 ou 3 points : « 1 / 3 » à côté de la liste « Type levé ». */
+.bandeau-2 .avance-centre { align-self: center; padding: 4px 10px; border-radius: 999px; background: #eab308; color: #111827; font-size: 15px; font-weight: 800; white-space: nowrap; }

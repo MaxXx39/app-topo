@@ -31,7 +31,7 @@ import { formaterNombre } from '../topo/format.js';
 import { correctionsTropAnciennes, texteAgeCorrections } from '../topo/age-corrections.js';
 import { ROLES_LEVE, debutDeNom } from '../topo/leve-direct.js';
 import { prefixeDuNom } from '../topo/surface.js';
-import { DIAMETRES_LEVER, NOMBRES_LISTE, MATERIAUX, categorieDuLibelle, couleurDuType } from '../topo/chantier.js';
+import { DIAMETRES_LEVER, TYPES_LEVE, pointsDuTypeLeve, NOMBRES_LISTE, MATERIAUX, categorieDuLibelle, couleurDuType } from '../topo/chantier.js';
 import { svgCoupeDirecte, controlesEchelleCoupe } from './coupe-directe.js';
 import { svgCoupeTalus } from './coupe-talus.js';
 import { svgCroquisTalus } from './croquis-talus.js';
@@ -1535,6 +1535,11 @@ export function creerEcranLeve(conteneur, actions) {
       morceaux.push(liste('materiau', 'Matériau', materiaux.map((m) => [m, m]), c.materiau, false));
     }
     if (l.champs.includes('largeur')) morceaux.push(texte('largeur', 'Largeur', c.largeur, 'ex. 15 cm', 'text'));
+    // 0.500.0 (n° 173) : arbre : centre levé, ou calculé par 2 ou 3 points (« 1 / 3 » = points déjà pris).
+    if (l.champs.includes('typeLeve')) {
+      const total = pointsDuTypeLeve(c.typeLeve);
+      morceaux.push(`${liste('typeLeve', 'Type levé', TYPES_LEVE.map(([cle, t]) => [cle, t]), c.typeLeve, false)}${total > 1 ? `<span class="avance-centre" aria-label="Points pris pour le centre">${c.centrePris} / ${total}</span>` : ''}`);
+    }
     // 0.491.0 (essai 0.490.0) : le panneau ne garde que la liste des points : la remarque est toujours dans le 2e bandeau.
     if (morceaux.length === 0 && !l.champs.includes('remarque')) return '';
     // 0.490.0 : sur Android, le 2e bandeau peut tenir sur plusieurs lignes : chaque type de réglage reste entier.
@@ -1680,6 +1685,7 @@ export function creerEcranLeve(conteneur, actions) {
         ${l.champs.includes('profondeur') && (c.mode === 'tampon' || l.modes.length === 0) ? champ('profondeur', 'Prof.', c.profondeur, 'p', { indice: '1,25 m' }) : ''}
         ${l.champs.includes('materiau') ? `<label class="champ-chantier m"><select data-chantier="materiau" aria-label="Matériau">${materiaux.map((m) => `<option ${m === c.materiau ? 'selected' : ''}>${echapper(m)}</option>`).join('')}</select></label>` : ''}
         ${l.champs.includes('largeur') ? champ('largeur', 'Larg.', c.largeur, 'p', { mode: 'text', indice: 'ex. 15 cm' }) : ''}
+        ${l.champs.includes('typeLeve') ? liste('typeLeve', 'Type levé', TYPES_LEVE.map(([cle, t]) => [cle, t]), c.typeLeve, 'm', false) : ''}
         ${l.champs.includes('remarque') ? champ('remarque', 'Rem.', c.remarque, 'r', { mode: 'text', indice: 'facultatif' }) : ''}
         <label class="bouton-photo-levee photo-chantier" title="Photo du prochain point" aria-label="Photo du prochain point"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg><input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden /></label>
       </div>

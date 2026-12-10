@@ -49,7 +49,7 @@ export function ouvrirFenetreType(conteneur, titre, { ajouterType = null, ouvrir
   const lignesParCategorie = () => `<div class="categories-type-leve">${CATEGORIES_CHANTIER.map(([cle, nom]) => {
     const boutons = liste.map((b, i) => [b, i]).filter(([b]) => (b.dataset.categorie || 'divers') === cle);
     if (!boutons.length && !plus) return '';
-    return `<div class="categorie-type-leve"><span class="nom-categorie-type"><b>${echapper(nom)}</b><small>${boutons.length} type${boutons.length > 1 ? 's' : ''}</small></span><div class="types-categorie">${boutons.map(([b, i]) => boutonType(b, i)).join('')}</div>${plus ? `<button type="button" class="plus-type-leve roue-categorie-type" data-categorie-type="${cle}" title="Types et listes de ${echapper(nom)}" aria-label="Types et listes de ${echapper(nom)}">⚙</button>` : ''}</div>`;
+    return `<div class="categorie-type-leve" data-categorie-ligne="${cle}"><span class="nom-categorie-type"><b>${echapper(nom)}</b><small>${boutons.length} type${boutons.length > 1 ? 's' : ''}</small></span><div class="types-categorie">${boutons.map(([b, i]) => boutonType(b, i)).join('')}</div>${plus ? `<button type="button" class="plus-type-leve roue-categorie-type" data-categorie-type="${cle}" title="Types et listes de ${echapper(nom)}" aria-label="Types et listes de ${echapper(nom)}">⚙</button>` : ''}</div>`;
   }).join('')}</div>`;
   fenetre.innerHTML = `
     <div class="titre-type-leve"><h2>${echapper(titre)}</h2><button type="button" class="fermer-type-leve" data-fermer aria-label="Fermer">✕</button></div>
@@ -70,8 +70,7 @@ export function ouvrirFenetreType(conteneur, titre, { ajouterType = null, ouvrir
   fenetre.addEventListener('close', () => fenetre.remove());
   document.body.append(fenetre);
   fenetre.showModal();
-  // Une ligne par catégorie : le type en cours est amené dans la partie visible de sa ligne.
-  fenetre.querySelector('.types-categorie button.actif')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  fenetre.querySelector('.types-categorie button.actif')?.scrollIntoView({ block: 'nearest' });
 }
 
 /**

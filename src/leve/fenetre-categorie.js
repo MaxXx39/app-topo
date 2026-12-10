@@ -5,7 +5,7 @@
 import { echapper } from '../outils/echapper.js';
 import { demanderTexte } from '../outils/choix.js';
 import { symboleDeForme } from '../plan/formes.js';
-import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, couleurDeNature, listesDeCategorie, listesDuType, TITRES_LISTES, NOMS_MODES_LEVE, DIAMETRES_LEVER, MATERIAUX, NOMBRES_LISTE } from '../topo/chantier.js';
+import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, couleurDeNature, listesDeCategorie, listesDuType, TITRES_LISTES, NOMS_MODES_LEVE, DIAMETRES_LEVER, MATERIAUX, NOMBRES_LISTE, TYPES_LEVE } from '../topo/chantier.js';
 import { lireLibellesChantier, libellesAChoisir, lireNaturesChantier, enregistrerNaturesChantier } from './libelles-chantier.js';
 import { ouvrirNouveauType } from './fenetre-type.js';
 
@@ -19,6 +19,7 @@ const VALEURS_FIXES = {
   profondeur: null,
   gaine: null,
   largeur: null,
+  typeLeve: TYPES_LEVE.map(([, t]) => t),
   remarque: null,
 };
 const INDICES = { profondeur: 'nombre tapé (ex. 1,25)', gaine: 'texte tapé (ex. 92 ou 80/92)', largeur: 'texte tapé (ex. 15 cm)', remarque: 'texte tapé' };

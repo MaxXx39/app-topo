@@ -22,9 +22,11 @@ test('n° 161 : « + » d\'une catégorie, nouveau type pour ce projet (Topo And
   const fenetre = page.locator('.fenetre-type-leve');
   await expect(fenetre.locator('.nom-categorie-type b')).toHaveText(['Terrain', 'Réseau', 'Route, bordure', 'Bâtiment, mur', 'Végétation', 'Divers / géomètre']);
   await expect(fenetre.locator('.nom-categorie-type small').first()).toHaveText('3 types');
-  // 0.499.0 (n° 172) : une ligne par catégorie (les types ne passent plus à la ligne), une roue ⚙ à droite.
-  const hauteurs = await fenetre.locator('.types-categorie').evaluateAll((l) => l.map((e) => e.clientHeight));
-  expect(Math.max(...hauteurs)).toBeLessThan(70);
+  // 0.500.0 (essai 0.499.0) : chaque catégorie a son fond de couleur ; les types passent à la ligne (rien à glisser vers la droite).
+  const fonds = await fenetre.locator('.categorie-type-leve').evaluateAll((l) => l.map((e) => getComputedStyle(e).backgroundColor));
+  expect(new Set(fonds).size).toBe(6);
+  const deborde = await fenetre.locator('.types-categorie').evaluateAll((l) => l.some((e) => e.scrollWidth > e.clientWidth + 1));
+  expect(deborde).toBe(false);
   await expect(fenetre.locator('.roue-categorie-type')).toHaveCount(6);
   await fenetre.locator('.roue-categorie-type[data-categorie-type="terrain"]').click();
   const categorie = page.locator('.fenetre-categorie-leve');

@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.500.0 — Arbre par 2 ou 3 points ; Type du point : fonds de couleur, plusieurs lignes, logo d'arbre (n° 173, n° 172)
+
+- **Arbre levé par 2 ou 3 points (n° 173, tous les modes comme Lever ; calcul validé le 10.12)** : le type Arbre demande la liste **« Type levé »** (Centre, 2 points, 3 points, Voir remarque ; champ `typeLeve`). « 2 points » : Topo garde le milieu ; « 3 points » : le centre du cercle qui passe par les trois, et son diamètre (`chantier.diametreTronc`, mètres) ; altitude = moyenne des points levés. Les points pris attendent dans `stock.centreEnCours` (pastille « 1 / 3 » dans le 2e bandeau) ; au dernier, UN seul point est créé. Points alignés ou confondus : refusé avec la raison. Changer de type ou de « Type levé » oublie les points en attente. Calcul : `centreDesPoints` (`topo/chantier.js`).
+- **Type du point (essai 0.499.0 pas OK, n° 172)** : chaque catégorie a son fond de couleur et une bande de couleur à gauche ; les types d'une catégorie passent sur plusieurs lignes (plus de glissement vers la droite) ; **logo « Arbre »** (forme `arbre` : feuillage rond sur un tronc), mis sur le type Arbre.
+- Essais : `tests/chantier.test.js`, `tests-ecran/arbre-centre.ecran.js`, `tests-ecran/types-fleches.ecran.js`.
+
 ## 0.499.0 — Type du point : une ligne par catégorie, roue ⚙ (types et listes) (n° 172, 1re étape)
 
 - **Fenêtre « Type du point » (maquette T1)** : chaque catégorie tient sur une ligne (on glisse la ligne si elle a beaucoup de types), le nombre de types sous le nom ; en **Expert**, une **roue ⚙** à droite remplace le « + ».

@@ -263,3 +263,36 @@ describe('0.499.0 (n° 172) : listes par catégorie, modifier un type', async ()
     expect(modifierTypeChantier(de('CH'), { nom: 'Chambre', cases: ['leveSur'], modes: [] }).erreur).toMatch(/lève/);
   });
 });
+
+describe('0.500.0 (n° 173) : arbre levé par 2 ou 3 points', async () => {
+  const { centreDesPoints, pointsDuTypeLeve, lireAttributsChantier, LIBELLES_CHANTIER_DEPART } = await import('../src/topo/chantier.js');
+  const E = 2500000, N = 1117000;
+  it('2 points : le milieu, altitude moyenne', () => {
+    const c = centreDesPoints([{ est: E, nord: N, altitude: 400 }, { est: E + 0.4, nord: N + 0.2, altitude: 400.1 }]);
+    expect(c.est).toBeCloseTo(E + 0.2, 6);
+    expect(c.nord).toBeCloseTo(N + 0.1, 6);
+    expect(c.altitude).toBeCloseTo(400.05, 6);
+    expect(c.diametre).toBeUndefined();
+  });
+  it('3 points : le centre du cercle qui passe par les trois, et son diamètre', () => {
+    // Trois points sur un cercle de rayon 0,30 m autour de (E + 5, N + 7).
+    const sur = (angle, altitude) => ({ est: E + 5 + 0.3 * Math.cos(angle), nord: N + 7 + 0.3 * Math.sin(angle), altitude });
+    const c = centreDesPoints([sur(0.2, 401), sur(2.1, 401.03), sur(4.4, 400.97)]);
+    expect(c.est).toBeCloseTo(E + 5, 4);
+    expect(c.nord).toBeCloseTo(N + 7, 4);
+    expect(c.diametre).toBeCloseTo(0.6, 4);
+    expect(c.altitude).toBeCloseTo(401, 6);
+  });
+  it('calcul impossible : dit pourquoi', () => {
+    expect(() => centreDesPoints([{ est: E, nord: N }, { est: E + 1, nord: N }, { est: E + 2, nord: N }])).toThrow(/alignés/);
+    expect(() => centreDesPoints([{ est: E, nord: N }, { est: E, nord: N }])).toThrow(/même endroit/);
+    expect(centreDesPoints([{ est: E, nord: N }, { est: E + 1, nord: N }]).altitude).toBeNull();
+  });
+  it('l\'arbre demande le « Type levé » (centre par défaut)', () => {
+    const arbre = LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === 'ARB');
+    expect(arbre).toMatchObject({ forme: 'arbre', champs: ['typeLeve', 'remarque'] });
+    expect(lireAttributsChantier(arbre, {}).attributs.typeLeve).toBe('centre');
+    expect(lireAttributsChantier(arbre, { typeLeve: '3points', diametreTronc: 0.6 }).attributs).toMatchObject({ typeLeve: '3points', diametreTronc: 0.6 });
+    expect([pointsDuTypeLeve('centre'), pointsDuTypeLeve('2points'), pointsDuTypeLeve('3points'), pointsDuTypeLeve('remarque')]).toEqual([1, 2, 3, 1]);
+  });
+});

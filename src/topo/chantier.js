@@ -102,7 +102,7 @@ export const LIBELLES_CHANTIER_DEPART = [
   type('MUR', 'Mur', 'Mur', 'batiments', true, 'carre-vide', '#57534e', ['remarque'], SANS),
   type('CLOT', 'Clôture', 'Clôt.', 'batiments', true, 'croix-45', '#0f766e', ['remarque'], SANS),
   type('PORT', 'Portail', 'Portail', 'batiments', false, 'carre', '#008015', ['remarque'], SANS),
-  type('ARB', 'Arbre', 'Arbre', 'vegetation', false, 'etoile', '#15803d', ['remarque'], SANS),
+  type('ARB', 'Arbre', 'Arbre', 'vegetation', false, 'arbre', '#15803d', ['typeLeve', 'remarque'], SANS),
   type('HAIE', 'Haie', 'Haie', 'vegetation', true, 'croix-45', '#00e01a', ['remarque'], SANS),
   type('BORNE', 'Borne', 'Borne', 'divers', false, 'rond-vide', '#f20202', ['remarque'], SANS),
   type('REF', 'Points references', 'Réf.', 'divers', false, '', '#b80000', [], SANS),
@@ -180,6 +180,11 @@ export function lireAttributsChantier(libelle, saisie = {}) {
   if (libelle.champs.includes('materiau') && String(saisie.materiau ?? '').trim()) attributs.materiau = String(saisie.materiau).trim();
   // 0.497.0 : largeur (bordure, caniveau), notée telle qu'elle est tapée.
   if (libelle.champs.includes('largeur') && String(saisie.largeur ?? '').trim()) attributs.largeur = String(saisie.largeur).trim();
+  // 0.500.0 (n° 173) : comment le point a été levé (arbre : centre, milieu de 2 points, centre du cercle de 3 points).
+  if (libelle.champs.includes('typeLeve')) {
+    attributs.typeLeve = TYPES_LEVE.some(([cle]) => cle === saisie.typeLeve) ? saisie.typeLeve : 'centre';
+    if (Number.isFinite(saisie.diametreTronc)) attributs.diametreTronc = saisie.diametreTronc;
+  }
   if (libelle.champs.includes('remarque') && String(saisie.remarque ?? '').trim()) attributs.remarque = String(saisie.remarque).trim();
   return { attributs };
 }
@@ -219,6 +224,38 @@ export function cadreDeTroisCoins(points) {
     longueur: Math.max(c.cote1, c.cote2), largeur: Math.min(c.cote1, c.cote2),
     direction, tampon: c.tampon, ecartAngleDroit: c.ecartAngleDroit,
   };
+}
+
+/** 0.500.0 (n° 173) : liste « Type levé » (fiche du 10.12) : [clé, texte, nombre de points à lever]. */
+export const TYPES_LEVE = [['centre', 'Centre', 1], ['2points', '2 points', 2], ['3points', '3 points', 3], ['remarque', 'Voir remarque', 1]];
+/** Nombre de points à lever pour ce « Type levé » (1 si inconnu). */
+export const pointsDuTypeLeve = (typeLeve) => TYPES_LEVE.find(([cle]) => cle === typeLeve)?.[2] ?? 1;
+
+/**
+ * Centre calculé à partir de points levés autour d'un tronc (calcul validé par l'utilisateur le 10.12, n° 173).
+ * points : [{ est, nord, altitude }] (mètres, MN95). 2 points : le milieu des deux. 3 points : le centre du cercle qui
+ * passe par les trois (et son diamètre, en mètres). Altitude = moyenne des altitudes connues (null si aucune).
+ * Renvoie { est, nord, altitude, diametre (3 points seulement) } ; lance une erreur si le calcul est impossible.
+ */
+export function centreDesPoints(points) {
+  const alts = points.map((p) => p.altitude).filter((a) => Number.isFinite(a));
+  const altitude = alts.length ? alts.reduce((s, a) => s + a, 0) / alts.length : null;
+  if (points.length === 2) {
+    const [a, b] = points;
+    if (Math.hypot(b.est - a.est, b.nord - a.nord) < 0.005) throw new Error('les 2 points sont au même endroit');
+    return { est: (a.est + b.est) / 2, nord: (a.nord + b.nord) / 2, altitude };
+  }
+  if (points.length !== 3) throw new Error('il faut 2 ou 3 points');
+  // Cercle par 3 points, calculé autour du 1er point (pour garder la précision avec les grandes coordonnées MN95).
+  const [a, b, c] = points;
+  const bx = b.est - a.est, by = b.nord - a.nord, cx = c.est - a.est, cy = c.nord - a.nord;
+  const d = 2 * (bx * cy - by * cx);
+  const plusLong = Math.max(Math.hypot(bx, by), Math.hypot(cx, cy), Math.hypot(cx - bx, cy - by));
+  // Points presque alignés (triangle très plat) : pas de cercle fiable.
+  if (plusLong < 0.005 || Math.abs(d) / 2 < 0.02 * plusLong * plusLong) throw new Error('les 3 points sont alignés ou trop proches');
+  const ux = (cy * (bx * bx + by * by) - by * (cx * cx + cy * cy)) / d;
+  const uy = (bx * (cx * cx + cy * cy) - cx * (bx * bx + by * by)) / d;
+  return { est: a.est + ux, nord: a.nord + uy, altitude, diametre: 2 * Math.hypot(ux, uy) };
 }
 
 /** Texte court écrit à côté d'un point sur le plan et dans le DXF : « Ø300 · FE 432.150 », « Prof. 2.40 · Radier 429.800 ». */
@@ -280,6 +317,7 @@ export const CASES_NOUVEAU_TYPE = [
   ['gaine', 'Ø gaine'],
   ['nombre', 'Nombre'],
   ['largeur', 'Largeur'],
+  ['typeLeve', 'Type levé (centre, 2 ou 3 points)'],
   ['remarque', 'Remarque'],
 ];
 
@@ -292,14 +330,14 @@ export const LISTES_PAR_CATEGORIE = {
   reseau: ['nature', 'forme', 'leveSur', 'diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'remarque'],
   routes: ['nature', 'largeur', 'remarque'],
   batiments: ['remarque'],
-  vegetation: ['remarque'],
+  vegetation: ['typeLeve', 'remarque'],
   divers: ['remarque'],
 };
 /** Nom court de chaque liste (pastilles de la fenêtre de la catégorie). */
-export const TITRES_LISTES = { nature: 'Nature', forme: 'Forme', leveSur: 'Levé sur', diametre: 'Ø', profondeur: 'Profondeur', materiau: 'Matériau', gaine: 'Ø gaine', nombre: 'Nombre', largeur: 'Largeur', remarque: 'Remarque' };
+export const TITRES_LISTES = { nature: 'Nature', forme: 'Forme', leveSur: 'Levé sur', diametre: 'Ø', profondeur: 'Profondeur', materiau: 'Matériau', gaine: 'Ø gaine', nombre: 'Nombre', largeur: 'Largeur', typeLeve: 'Type levé', remarque: 'Remarque' };
 export const NOMS_MODES_LEVE = { tampon: 'Tampon', dessus: 'Dessus tuyau', fe: 'FE' };
 const ORDRE_MODES = ['tampon', 'dessus', 'fe'];
-const CHAMPS_DES_CASES = ['diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'largeur', 'remarque'];
+const CHAMPS_DES_CASES = ['diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'largeur', 'typeLeve', 'remarque'];
 
 /** Listes de la catégorie (catégorie inconnue : seulement la remarque). */
 export const listesDeCategorie = (categorie) => LISTES_PAR_CATEGORIE[categorie] ?? ['remarque'];

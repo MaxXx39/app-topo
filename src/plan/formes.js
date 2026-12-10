@@ -20,6 +20,7 @@ export const FORMES = [
   ['croix-45', '✖', 'Croix tournée'],
   ['etoile', '★', 'Étoile'],
   ['grille', '▥', 'Grille (carré rayé)'], // 0.497.0 (n° 168) : grilles et caniveaux à grille
+  ['arbre', '♣', 'Arbre'], // 0.500.0 (n° 172) : feuillage rond sur un tronc
 ];
 
 /** Vrai si la forme se dessine en trait seulement (vide, croix, bulle). */
@@ -100,6 +101,12 @@ export function cheminForme(forme, x, y, r) {
       // Carré rayé (0.497.0) : le contour du carré et 3 barreaux verticaux, comme une grille de route.
       const barreaux = [-0.5, 0, 0.5].map((k) => `M${f(x + k * r)} ${f(y - r)}L${f(x + k * r)} ${f(y + r)}`).join('');
       return `${polygone([[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]])}${barreaux}`;
+    }
+    case 'arbre': {
+      // Arbre (0.500.0) : un feuillage rond (12 côtés) au-dessus d'un petit tronc ; le pied du tronc est sous le point.
+      const feuillage = [];
+      for (let i = 0; i < 12; i++) feuillage.push([x + r * 1.05 * Math.cos((i * Math.PI) / 6), y - r * 0.35 + r * 1.05 * Math.sin((i * Math.PI) / 6)]);
+      return `${polygone(feuillage)}${polygone([[x - r * 0.28, y + r * 0.5], [x + r * 0.28, y + r * 0.5], [x + r * 0.28, y + r * 1.5], [x - r * 0.28, y + r * 1.5]])}`;
     }
     case 'croix':
       return `M${f(x - r * 1.3)} ${f(y)}L${f(x + r * 1.3)} ${f(y)}M${f(x)} ${f(y - r * 1.3)}L${f(x)} ${f(y + r * 1.3)}`;

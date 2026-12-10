@@ -115,7 +115,7 @@ import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './phot
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun } from './leve/libelles-chantier.js';
-import { couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
+import { couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
 import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
@@ -345,7 +345,7 @@ const terrain = {
   ...lireReglagesTerrain(),
 };
 // Levé chantier (0.175.0) : derniers choix (libellé, nature, mode d'altitude, forme, Ø, matériau…) gardés d'un point à l'autre.
-terrain.chantier = { libelle: 'LIB', nature: 'EU', mode: '', forme: 'ronde', diametre: '', gaine: '', nombre: '1', profondeur: '', materiau: 'PVC', largeur: '', remarque: '', ...terrain.chantier };
+terrain.chantier = { libelle: 'LIB', nature: 'EU', mode: '', forme: 'ronde', diametre: '', gaine: '', nombre: '1', profondeur: '', materiau: 'PVC', largeur: '', typeLeve: 'centre', remarque: '', ...terrain.chantier };
 // 0.497.0 : un type renommé par la fiche du 10.12 (T → TUY…) : le choix gardé suit le nouveau nom.
 if (ANCIENNES_ABREVIATIONS[terrain.chantier.libelle]) terrain.chantier.libelle = ANCIENNES_ABREVIATIONS[terrain.chantier.libelle];
 // Orientation (0.90.1) : toujours le cap du GNSS (la direction de marche sert en secours, sans le dire).
@@ -3887,6 +3887,11 @@ function reglerChantier(champ, valeur, redessiner = true) {
     return;
   }
   terrain.chantier[champ] = String(valeur ?? '');
+  // 0.500.0 (n° 173) : changer de type ou de « Type levé » : les points déjà pris pour un centre sont oubliés.
+  if (champ === 'libelle' || champ === 'typeLeve') {
+    const enCours = stockEnCours();
+    if (enCours?.centreEnCours) delete enCours.centreEnCours;
+  }
   // Changer de libellé : les natures et les champs changent, on repart avec la forme ronde.
   if (champ === 'libelle') {
     terrain.chantier.forme = 'ronde';
@@ -3895,6 +3900,7 @@ function reglerChantier(champ, valeur, redessiner = true) {
     terrain.chantier.gaine = '';
     terrain.chantier.profondeur = '';
     terrain.chantier.largeur = '';
+    terrain.chantier.typeLeve = 'centre';
     const libelle = libelleChantier(valeur);
     const natures = lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'];
     if (!libelle.libre && !libelle.sansNature && !natures.includes(terrain.chantier.nature)) terrain.chantier.nature = natures[0];
@@ -8709,8 +8715,34 @@ function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
     }
     pointFinal = { est: mesures.centre.est, nord: mesures.centre.nord, altitude: mesures.tampon, gnss: point.gnss, ...(point.utilisateur ? { utilisateur: point.utilisateur } : {}) };
   }
+  // 0.500.0 (n° 173, calcul validé le 10.12) : arbre levé par 2 ou 3 points autour du tronc : les points pris sont
+  // gardés en attente ; au dernier, UN seul point est créé au centre (milieu, ou centre du cercle), à l'altitude moyenne.
+  const nbCentre = rect ? 1 : pointsDuTypeLeve(attributs.typeLeve);
+  if (nbCentre > 1) {
+    if (stock.centreEnCours?.libelle !== attributs.libelle || stock.centreEnCours?.typeLeve !== attributs.typeLeve) stock.centreEnCours = { libelle: attributs.libelle, typeLeve: attributs.typeLeve, points: [] };
+    const attente = stock.centreEnCours;
+    attente.points.push({ est: point.est, nord: point.nord, altitude: point.altitude });
+    if (attente.points.length < nbCentre) {
+      noterJournal({ type: 'point', controleRecent: controleRecentIci() });
+      vibrer(60);
+      sonValidation();
+      afficherMessage(`Point ${attente.points.length} sur ${nbCentre} pris`, 2500, { ok: true });
+      modifie();
+      return;
+    }
+    delete stock.centreEnCours;
+    try {
+      const centre = centreDesPoints(attente.points);
+      pointFinal = { est: centre.est, nord: centre.nord, altitude: centre.altitude, gnss: point.gnss, ...(point.utilisateur ? { utilisateur: point.utilisateur } : {}) };
+      if (centre.diametre != null) attributs = { ...attributs, diametreTronc: Math.round(centre.diametre * 1000) / 1000 };
+    } catch (erreur) {
+      refuser(`Centre impossible : ${erreur.message}. Recommence les ${nbCentre} points`);
+      modifie();
+      return;
+    }
+  }
   const alt = altitudesDuPoint(pointFinal.altitude, attributs);
-  const role = rect ? 'isole' : leveDirect.role;
+  const role = rect || nbCentre > 1 ? 'isole' : leveDirect.role;
   const finir = (roleFinal) => {
     const nom = (roleFinal === role && nomVoulu.trim()) || prochainNom(projet, stock, roleFinal, attributs.libelle);
     const resultat = ajouterPointDirect(leve, stock, roleFinal, {
@@ -8956,7 +8988,7 @@ function donneesChantier(stock) {
   const dernier = (stock.cadres ?? []).filter((c) => c.coins).at(-1);
   return {
     libelles: libellesAChoisir(libelles), libelle, natures, nature, mode, couleursNatures: Object.fromEntries(natures.map((n) => [n, couleurNatureChantier(n, toutesNatures.couleurs)])), forme: libelle.ouvrage ? terrain.chantier.forme : 'ronde',
-    diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, largeur: terrain.chantier.largeur ?? '', remarque: terrain.chantier.remarque,
+    diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, largeur: terrain.chantier.largeur ?? '', typeLeve: terrain.chantier.typeLeve ?? 'centre', centrePris: stock.centreEnCours?.libelle === libelle.abreviation ? stock.centreEnCours.points.length : 0, remarque: terrain.chantier.remarque,
     // 0.489.0 (n° 158) : liste des points du levé (à gauche sur Windows, sous le plan sur Android), le dernier en haut.
     points: pointsDuLeve(stock.leveId).slice().reverse().map((p) => {
       const photo = (stock.photos ?? []).some((ph) => ph.point === p.nom);
