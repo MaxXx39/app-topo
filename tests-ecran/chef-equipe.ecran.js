@@ -16,7 +16,7 @@ test('Base : Lever ouvre un levé chantier du jour, sans « appui long = durée 
   await expect(page.getByText('Que lèves-tu ?')).toHaveCount(0);
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   const date = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; });
-  await expect(page.locator('#leve-direct')).toContainText(`LV-${date}-Chantier`);
+  await expect(page.locator('#leve-direct')).toContainText(`LV-${date}`);
   // n° 50 : récepteur en flottant, inclinaison prête : « pas en FIXE » seulement.
   await recepteur(page, { qualite: 5, inclinaisonPrete: true, autorise: false });
   const enreg = page.locator('[data-nav="action"][data-cle="prendre"]').first();

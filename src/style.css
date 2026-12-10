@@ -17261,7 +17261,7 @@ body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'
    ========================================================================== */
 .partie-sous.type-colore {
   background: var(--couleur-type) !important; color: #fff; min-width: 128px; justify-content: center;
-  padding: 0 18px; gap: 8px; font-size: 19px; box-shadow: inset 0 0 0 3px #fff;
+  padding: 0 18px; gap: 8px; font-size: 19px; box-shadow: none; /* 0.505.0 (essai 0.502.0) : plus de cadre blanc */
 }
 .partie-sous.type-colore.ouverte { background: color-mix(in srgb, var(--couleur-type) 70%, #000) !important; }
 .partie-sous.type-colore svg, .bande-appli .choix-sous-appli button.type-colore svg { width: 26px; height: 26px; stroke-width: 2.4; }
@@ -17500,3 +17500,12 @@ body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain
 body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeaux-a5) #leve-direct .ligne-position-delta {
   bottom: calc(var(--bas-bandeau-point) + var(--h-a5, 150px) + 4px);
 }
+
+/* 0.505.0 (essai 0.503.0, n° 178) : Réglages en page sur les tablettes : marges du haut et du bas réduites ; version et
+   « Chercher une mise à jour » sur une seule ligne ; plus de pied vide. */
+body:is(.tablette-windows, :not(.appli-windows)) dialog.fenetre-reglages.en-page[open] { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+dialog.fenetre-reglages.en-page .titre-reglages { margin-bottom: 4px; }
+dialog.fenetre-reglages.en-page .pied-reglages:empty, dialog.fenetre-reglages.en-page .pied-reglages:not(:has(*)) { display: none; }
+dialog.fenetre-reglages.en-page .version-reglages { margin: 4px 0 0; }
+dialog.fenetre-reglages.en-page .mise-a-jour-reglages { margin: 0; justify-content: center; }
+dialog.fenetre-reglages.en-page .mise-a-jour-reglages .bouton-lien { min-height: 32px; padding: 2px 6px; }

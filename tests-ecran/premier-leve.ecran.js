@@ -26,7 +26,7 @@ test('Intermédiaire : ouverture de Lever = « + Nouveau levé » et la liste, q
   const ligne = page.locator('.ligne-levee-ouverture');
   await expect(ligne).toHaveCount(1);
   await expect(ligne).toContainText('LV-');
-  await expect(ligne).toContainText('Chantier');
+  await expect(ligne).not.toContainText('-Chantier'); // 0.505.0 (n° 169) : la date seule
   await ligne.click();
   await expect(page.locator('.ouverture-leve')).toHaveCount(0);
   expect(erreurs).toEqual([]);

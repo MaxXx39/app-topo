@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.505.0 — Essais : cadre blanc d'Implanter (n° 175), Réglages (n° 178), nom des levés (n° 169) ; clic sans accroche (n° 180)
+
+- **Implanter (essai 0.502.0, n° 175)** : le bouton du type (Point, Ligne…) n'a plus de cadre blanc autour.
+- **Réglages en page (essai 0.503.0, n° 178)** : « Boutons de la tablette » est dans la page Affichage, qui défile (plus fixé en bas) ; marges du haut et du bas réduites (version et « Chercher une mise à jour » serrés, plus de pied vide).
+- **Nom des levés (essai 0.496.0, n° 169)** : un nouveau levé s'appelle seulement par sa date, « LV-20261210 » (puis -2, -3…), plus « -Chantier » (`nomDepartLeve`). Stock garde « -Stock ».
+- **Clic sans accroche à la souris (n° 180, Intermédiaire)** : Topo Web / Topo Bureau, Mesure rapide et Réseaux › Créer : si rien n'accroche sous la souris, ou si aucune accroche n'est allumée, le point est pris exactement sous le clic (avant : message « Rien à accrocher »). Métré, Plateformes et Plans de chantier le faisaient déjà. Tablettes : rien ne change. Calage : inchangé (on clique des points sur deux plans).
+- Essais : `tests/nom-depart-leve.test.js`, `tests-ecran/mesure-rapide-souris.ecran.js`.
+
 ## 0.504.0 — Lever chantier : les deux bandeaux de la 5e maquette (n° 174)
 
 - **Bandeaux du levé chantier sur tablette (n° 174, 5e maquette « Go » du 10.12, même mode qu'avant)** : 2e bandeau blanc (titres **en haut** des cases, Nature en grand avec bord à sa couleur, choix « Rond | Carré », « Centre | 2 pts | 3 pts », « Tampon | FE » dans un cadre pointillé orange, choix actif jaune) au-dessus du 1er bandeau jaune : **Type** en grand avec son abréviation (« **CH** Chambre ») et Point | Ligne, puis Photo point / Annuler / Delta et **ID point** en grand. `cadrePriseChantier` (`leve/ecran.js`), style `.bandeaux-a5`.

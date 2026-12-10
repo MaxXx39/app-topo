@@ -239,6 +239,11 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
         <span><strong>Clavier de Topo</strong><span class="aide">chiffres et lettres à nous, au lieu du clavier du système</span></span></label>` : ''}
       <label class="case-reglage"><input type="checkbox" data-reglage="aide" ${aideActive ? 'checked' : ''} />
         <span><strong>Bulles d'aide « ? »</strong></span></label>
+      <!-- 0.505.0 (essai 0.503.0, n° 178) : dans la page qui défile, plus fixé en bas. -->
+      ${boutonsTabletteDisponibles() ? `<div class="case-reglage seulement-expert boutons-tablette-reglages">
+        <span><strong>Boutons de la tablette</strong> ${bulle('boutonsTablette')}</span>
+        <div class="liste-boutons-tablette" data-zone="boutons-tablette"></div>
+      </div>` : ''}
       </div>
       <div class="page-reglages" data-page="libelles">
       <div class="case-reglage listes-reglages seulement-expert">
@@ -270,10 +275,6 @@ export function ouvrirReglages({ aideActive, basculerAide, fermerAppli, partage,
       </div>
       ${recepteur ? `<div class="page-reglages" data-page="recepteur">
         <button type="button" class="bouton-secondaire bouton-large" data-action="recepteur">Récepteur GNSS, corrections, hauteur de canne…</button>
-      </div>` : ''}
-      ${boutonsTabletteDisponibles() ? `<div class="case-reglage seulement-expert boutons-tablette-reglages">
-        <span><strong>Boutons de la tablette</strong> ${bulle('boutonsTablette')}</span>
-        <div class="liste-boutons-tablette" data-zone="boutons-tablette"></div>
       </div>` : ''}
       <p class="aide version-reglages">Version de l'appli : ${__VERSION_APPLI__}${estDansAppliBureau() ? ' (Topo Bureau)' : estDansAppliWindows() ? ' (Topo Tablette Windows)' : recepteur ? ' (Topo Android)' : ' (Topo Web)'}</p>
       ${recepteur || estDansAppliBureau() ? `<div class="mise-a-jour-reglages">

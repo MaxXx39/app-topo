@@ -105,7 +105,8 @@ export function dateDuJourCollee(date = new Date()) {
 }
 
 /** Mot de la nature dans le nom de départ d'un levé (0.408.0, demande n° 51). */
-const MOTS_NATURE = { stock: 'Stock', terrain: 'Terrain', terrassement: 'Terrass', chantier: 'Chantier', autres: 'Libre' };
+// 0.505.0 (essai 0.496.0, n° 169) : un levé chantier s'appelle seulement par sa date (« LV-20261210 », puis -2, -3…).
+const MOTS_NATURE = { stock: 'Stock', terrain: 'Terrain', terrassement: 'Terrass', autres: 'Libre' };
 
 /**
  * Nom de départ d'un nouveau levé (0.408.0, demande n° 51) : date collée + nature, ex. « LV-20261203-Stock », pour que deux

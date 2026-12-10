@@ -996,6 +996,8 @@ function pointAccrocheMesure(position, tolerance, avant = mesureRapideEtat.point
   if (objetsMesurePc()) { // 0.484.0 (n° 156) : accroches de la bande (plusieurs à la fois) puis Ortho, comme Plans de chantier
     const src = avecToutesLesLignes('croisement', sourcesDesPlans(plansAccrochables(), position, tolerance));
     const a = barreMesure.point({ position, tolerance, points: pointsDuProjet(), sources: src, dernier: avant ?? null });
+    // 0.505.0 (n° 180, Intermédiaire) : à la souris, rien d'accroché (ou aucune accroche allumée) : le point est pris sous le clic.
+    if (!a && aAcces('intermediaire')) return { point: { nom: '', est: position.est, nord: position.nord, altitude: null }, texte: 'Libre' };
     if (!a) return { message: barreMesure.accroches().size ? 'Rien à accrocher sous la souris (accroches allumées)' : 'Aucune accroche allumée : touchez Point, Sommet… en haut de la Mesure rapide' };
     const texte = a.nom || { point: 'Point', sommet: 'Sommet', milieu: 'Milieu', ligne: 'Sur ligne', croisement: 'Croisement', centre: 'Centre', perpendiculaire: 'Perpendiculaire', ortho: 'Ortho' }[a.mode] || '';
     return { point: { nom: a.nom ?? '', est: a.est, nord: a.nord, altitude: a.altitude ?? null }, texte };
@@ -2026,6 +2028,7 @@ const reseaux = creerReseaux({
     if (sourisPc()) { // 0.484.0 (n° 156) : à la souris, accroches de la bande (plusieurs) puis Ortho, comme Plans de chantier
       const src = avecToutesLesLignes('croisement', sourcesDesPlans(plansAccrochables(), position, tolerance));
       const a = barreReseau.point({ position, tolerance, points: pointsDuProjet(), sources: src, dernier });
+      if (!a && aAcces('intermediaire')) return { nom: '', est: position.est, nord: position.nord, altitude: null }; // 0.505.0 (n° 180) : sous le clic
       return a ? { nom: a.nom ?? '', est: a.est, nord: a.nord, altitude: a.altitude ?? null } : null;
     }
     const sources = mode === 'point' ? { points: pointsDuProjet(), lignes: [], cercles: [] } : sourcesDesPlans(plansAccrochables(), position, tolerance);
@@ -9037,7 +9040,7 @@ function donneesChantier(stock) {
 
 /**
  * 0.408.0 (demande n° 48) : en Base, Lever = levé chantier seulement ; sans levé en cours, on en ouvre un tout de suite
- * (nom du jour, « LV-20261203-Chantier », renommable avec ✎) au lieu de « Que lèves-tu ? » puis la fenêtre du nom.
+ * (nom du jour, « LV-20261203 » depuis la 0.505.0, renommable avec ✎) au lieu de « Que lèves-tu ? » puis la fenêtre du nom.
  * Fait juste après l'affichage (pas pendant), une seule fois à la fois.
  */
 // 0.492.0 (n° 162) : nom complet du type des points levés avant la 0.492.0 (lu dans la bibliothèque des types).

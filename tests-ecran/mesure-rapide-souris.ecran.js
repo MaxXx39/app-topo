@@ -47,6 +47,23 @@ test.describe('PC', () => {
   });
 });
 
+test.describe('PC sans accroche', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  test('0.505.0 (n° 180) : Topo Web, rien d\'accroché ou aucune accroche allumée : le point est pris sous le clic', async ({ page }) => {
+    const erreurs = await ouvrirMesure(page, 'web', 'intermediaire');
+    const ecran = page.locator('#mesure-rapide');
+    const barre = ecran.locator('.barre-dessin-mesure');
+    // Accroche Point allumée, clic dans le vide : point libre.
+    await cliquer(page, 820, 420);
+    await expect(ecran).toContainText('Points (1)');
+    // Plus aucune accroche allumée : le clic pose quand même le point.
+    while (await barre.locator('button[data-accroche].actif').count()) await barre.locator('button[data-accroche].actif').first().click();
+    await cliquer(page, 900, 470);
+    await expect(ecran).toContainText('Points (2)');
+    expect(erreurs).toEqual([]);
+  });
+});
+
 test('Topo Android : la Mesure rapide garde ses accroches de tablette', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 1280 });
   const erreurs = await ouvrirMesure(page, 'android');
