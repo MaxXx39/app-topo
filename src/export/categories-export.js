@@ -9,16 +9,17 @@ export const FORMATS_EXPORT = [
   ['dxf', 'DXF', 'dessin AutoCAD', 'intermediaire'],
   ['csv', 'CSV / TXT', 'tableaux', ''],
   ['png', 'Image', 'PNG', ''],
+  ['photos', 'Photos', 'ZIP : photos des points', 'intermediaire'], // 0.498.0 (demande n° 171)
   ['landxml', 'LandXML', 'surfaces', 'expert'],
   ['paquet', 'Paquet', 'cadastre · swisstopo', 'expert'],
   ['projet', 'Projet', '.topo.json', 'expert'],
   ['transfert', 'Transférer', 'vers un autre projet', 'expert'], // 0.430.0 (demande n° 98)
 ];
 /** Formats qui ont une liste « Quoi ? » (Paquet et Projet ont leur propre panneau). */
-export const FORMATS_AVEC_LISTE = ['pdf', 'dxf', 'csv', 'txt', 'png', 'landxml', 'transfert'];
+export const FORMATS_AVEC_LISTE = ['pdf', 'dxf', 'csv', 'txt', 'png', 'photos', 'landxml', 'transfert'];
 
 /** Titre d'un format (TXT : « TXT », sinon le titre de sa tuile). */
-export const titreFormat = (format) => (format === 'txt' ? 'TXT' : format === 'csv' ? 'CSV' : format === 'png' ? 'image' : FORMATS_EXPORT.find(([c]) => c === format)?.[1] ?? format);
+export const titreFormat = (format) => (format === 'txt' ? 'TXT' : format === 'csv' ? 'CSV' : format === 'png' ? 'image' : format === 'photos' ? 'photos' : FORMATS_EXPORT.find(([c]) => c === format)?.[1] ?? format);
 
 /**
  * Catégories, dans l'ordre de la liste. formats : { format: mode minimum } (absent = impossible dans ce format) ;
@@ -29,12 +30,12 @@ export const CATEGORIES_EXPORT = [
   { cle: 'fond', titre: 'Fond du plan', niveau: 'intermediaire', mot: 'plan', formats: { pdf: '', dxf: '' } },
   // 0.409.0 (demande n° 57, Essai 33) : les plans calés (appli Calage) ont leur catégorie, à part des plans du fond.
   { cle: 'cales', titre: 'Plans calés', niveau: 'intermediaire', mot: 'plan-cale', formats: { pdf: '', dxf: '' } },
-  { cle: 'listes', titre: 'Listes de points', niveau: 'intermediaire', mot: 'points', formats: { pdf: '', dxf: '', csv: '', txt: '' } },
+  { cle: 'listes', titre: 'Listes de points', niveau: 'intermediaire', mot: 'points', formats: { pdf: '', dxf: '', csv: '', txt: '', photos: '' } },
   { cle: 'volumes', titre: 'Volumes et surfaces', niveau: 'intermediaire', mot: 'volumes', formats: { pdf: '', dxf: '', csv: 'expert', landxml: 'expert' } },
   // 0.405.0 (étape 3) : mesures de Calculs (longueurs, aires), réseaux, métré.
   { cle: 'longueurs', titre: 'Mesures (longueurs, aires)', niveau: 'intermediaire', mot: 'mesures', formats: { pdf: '', dxf: '', csv: 'expert' } },
   { cle: 'dessins', titre: 'Dessins', niveau: 'intermediaire', mot: 'dessins', formats: { pdf: '', dxf: '', csv: '', txt: '' } },
-  { cle: 'controles', titre: 'Contrôles', niveau: '', mot: 'controles', formats: { pdf: '', csv: '' } },
+  { cle: 'controles', titre: 'Contrôles', niveau: '', mot: 'controles', formats: { pdf: '', csv: '', photos: '' } },
   { cle: 'implantations', titre: 'Implantations', niveau: 'expert', mot: 'implantations', formats: { csv: '' } },
   { cle: 'reseaux', titre: 'Réseaux', niveau: 'expert', mot: 'reseaux', formats: { dxf: '', csv: '' } },
   { cle: 'metre', titre: 'Métré', niveau: 'intermediaire', mot: 'metre', formats: { csv: '' } },

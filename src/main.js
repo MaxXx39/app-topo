@@ -5083,7 +5083,7 @@ function donneesListe(type, id) {
     titre = 'Points de contrôle';
     photos = (projet.photosControle ?? []).filter((ph) => points.some((p) => p.id === ph.pointId)).map((ph) => {
       const point = points.find((p) => p.id === ph.pointId);
-      return { ...ph, surface: titre, legende: [ph.point, point.altitude == null ? null : `H ${formaterNombre(point.altitude)}`, ph.legende].filter(Boolean).join(' · ') };
+      return { ...ph, surface: titre, legendePhoto: ph.legende ?? '', legende: [ph.point, point.altitude == null ? null : `H ${formaterNombre(point.altitude)}`, ph.legende].filter(Boolean).join(' · ') };
     });
   } else if (type === 'dessin') {
     const dessin = dessinDe(id);
@@ -5102,10 +5102,10 @@ function donneesListe(type, id) {
     photos = (proprietaire?.photos ?? []).filter((ph) => ph.point && parNom.has(ph.point)).map((ph) => ({
       ...ph,
       surface: leve.nom,
-      legende: [ph.point, parNom.get(ph.point).altitude == null ? null : `H ${formaterNombre(parNom.get(ph.point).altitude)}`, ph.legende].filter(Boolean).join(' · '),
+      legendePhoto: ph.legende ?? '', legende: [ph.point, parNom.get(ph.point).altitude == null ? null : `H ${formaterNombre(parNom.get(ph.point).altitude)}`, ph.legende].filter(Boolean).join(' · '),
     }));
     // Photos de tout le levé (0.140.0) : d'abord, avec « levé » devant la légende.
-    const globales = (proprietaire?.photos ?? []).filter((ph) => !ph.point && !ph.attentePoint).map((ph) => ({ ...ph, surface: leve.nom, legende: ['Photo du levé', ph.legende].filter(Boolean).join(' · ') }));
+    const globales = (proprietaire?.photos ?? []).filter((ph) => !ph.point && !ph.attentePoint).map((ph) => ({ ...ph, surface: leve.nom, legendePhoto: ph.legende ?? '', legende: ['Photo du levé', ph.legende].filter(Boolean).join(' · ') }));
     photos = [...globales, ...photos];
   }
   // Levé chantier : lignes et cadres par libellé et nature dans le DXF.

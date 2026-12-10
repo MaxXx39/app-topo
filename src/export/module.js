@@ -142,7 +142,7 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
       return;
     }
     const sel = selection();
-    const extension = { pdf: 'pdf', dxf: 'dxf', csv: 'csv', txt: 'txt', png: 'png', landxml: 'xml' }[format];
+    const extension = { pdf: 'pdf', dxf: 'dxf', csv: 'csv', txt: 'txt', png: 'png', photos: 'zip', landxml: 'xml' }[format];
     const nom = actions.sources.nomFichier(contenuDuNom(categories(), sel), lireCartouche(conteneur).date);
     zone('nom-fichier').innerHTML = sel.size ? `Fichier : <strong>${echapper(nom)}.${extension}</strong>` : '<span class="aide">Rien de coché</span>';
   }
@@ -158,7 +158,7 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
     for (const b of conteneur.querySelectorAll('[data-sous-format]')) b.classList.toggle('actif', b.dataset.sousFormat === format);
     const avecListe = FORMATS_AVEC_LISTE.includes(format);
     zone('quoi').hidden = !avecListe;
-    zone('reglages').hidden = !avecListe || format === 'png' || format === 'transfert'; // l'image n'a pas de réglages : telle qu'à l'écran
+    zone('reglages').hidden = !avecListe || format === 'png' || format === 'photos' || format === 'transfert'; // l'image n'a pas de réglages : telle qu'à l'écran
     zone('transfert').hidden = format !== 'transfert';
     zone('sous-titre-quoi').textContent = format === 'transfert' ? 'copié dans un autre projet' : 'tout dans un seul fichier';
     conteneur.querySelector('[data-action="exporter"]').textContent = format === 'transfert' ? 'Transférer' : 'Exporter';

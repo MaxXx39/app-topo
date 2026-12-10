@@ -62,8 +62,34 @@ export async function fabriquerExport({ format, selection, categories, conteneur
   if (format === 'dxf') return fabriquerDxf();
   if (format === 'csv' || format === 'txt') return fabriquerTableaux();
   if (format === 'png') return fabriquerImage();
+  if (format === 'photos') return fabriquerPhotos();
   if (format === 'landxml') return fabriquerLandXml();
   throw new Error('Ce format ne se fabrique pas ici.');
+
+  /**
+   * 0.498.0 (n° 171) : photos des points des listes cochées (et des points de contrôle) : un ZIP avec chaque photo en
+   * JPG, nommée comme son point (dessins incrustés), et « photos.csv » (point, Est, Nord, altitude, type, remarque…).
+   */
+  async function fabriquerPhotos() {
+    const lesListes = [...listes(), ...(coches('controles').length ? [sources.liste('controle:points')] : [])].filter((l) => l?.photos?.length);
+    if (!lesListes.length) throw new Error('Aucune photo de point dans ce qui est coché.');
+    dire('Préparation des photos…');
+    const { preparerExportPhotos, octetsDeLImage } = await import('../topo/export-photos.js');
+    const { zipper } = await import('../recap/xlsx.js');
+    for (const l of lesListes) l.photos = await sources.photosAvecDessins(l.photos);
+    const { fichiers, csv } = preparerExportPhotos(lesListes);
+    const dansLeZip = [];
+    let illisibles = 0;
+    for (const f of fichiers) {
+      const octets = octetsDeLImage(f.photo.image);
+      if (octets) dansLeZip.push([f.nom, octets]);
+      else illisibles += 1;
+    }
+    if (!dansLeZip.length) throw new Error('Aucune photo lisible dans ce qui est coché.');
+    if (illisibles) avertissements.push(`${illisibles} photo(s) illisible(s), pas dans le fichier.`);
+    dansLeZip.push(['photos.csv', new TextEncoder().encode('\ufeff' + csv)]);
+    return { blob: new Blob([zipper(dansLeZip)], { type: 'application/zip' }), nom: `${nom}.zip`, resume: `${dansLeZip.length - 1} photo(s) et le tableau photos.csv`, avertissement: avertissement() };
+  }
 
   async function fabriquerPdf() {
     const morceaux = [];

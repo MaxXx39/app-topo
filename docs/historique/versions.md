@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.498.0 — Exporter › Photos : les photos des points en ZIP (n° 171)
+
+- **Nouveau format « Photos »** de la page Exporter (Intermédiaire, comme les exports PDF / DXF) : un fichier ZIP avec chaque photo de point en JPG, nommée comme son point (`P-CH-1.jpg`, puis `P-CH-1-2.jpg` ; dessins incrustés ; une photo de tout le levé = `<liste>_photo.jpg`), et **`photos.csv`** (Fichier, Liste, Point, Est, Nord, Altitude, Type, Nature, Remarque, Légende ; séparateur « ; », s'ouvre dans Excel). « Quoi ? » : les listes de points et les points de contrôle cochés. Pas de réglages. Rien de coché avec photo : « Aucune photo de point dans ce qui est coché. »
+- Code : `topo/export-photos.js` (`preparerExportPhotos`, `nomDeFichierSur`, `octetsDeLImage`), `fabriquerPhotos` dans `export/fabrication.js`, format `photos` dans `export/categories-export.js` ; `donneesListe` garde la légende tapée (`legendePhoto`).
+- Essais : `tests/export-photos.test.js`, `tests-ecran/export-photos.ecran.js`.
+
 ## 0.497.0 — Types de Lever : la fiche remplie le 10.12 (n° 168, 1re étape)
 
 - **Bibliothèque de départ = la fiche de l'utilisateur** (`LIBELLES_CHANTIER_DEPART`, `topo/chantier.js`) : Libre, TN, Talus haut / bas, Chambre (rond vide, avec nature), **Grille** (`GRIL`, sans nature, forme « grille » = carré rayé), Tuyau (`TUY`), Cap de vanne (`CAP`, Ø, profondeur, matériau), **Borne Hydrante** (`BH`), Fourreau (`FOUR`), Câble (`CAB`, matériau en plus), **Caniveau Grille** (`CANGRI`), Bordures (`BORD`, largeur), **Caniveau** (`CANI`, largeur), Angle de bâtiment, Mur, Clôture (`CLOT`), **Portail**, Arbre, **Haie**, **Borne**, **Points references**. Catégorie « Divers / géomètre ».
