@@ -17541,3 +17541,34 @@ svg.plan .etiquettes-points .etiquette-point { cursor: move; touch-action: none;
 svg.plan .etiquettes-points text { font-family: system-ui, sans-serif; paint-order: normal; stroke: none; }
 
 .fenetre-etiquettes .titre-type-leve { position: sticky; top: 0; z-index: 1; }
+
+/* 0.507.0 (essai 0.505.0, n° 169) : Topo Android : le 2e bandeau ne prend jamais plus de 2 lignes : cases plus basses,
+   boutons plus serrés, textes un peu plus petits. La valeur d'exemple d'une case est plus pâle (« ex. 1,25 »). */
+#leve-direct .bandeaux-a5 .champ-bandeau2 :is(input)::placeholder { color: #b6bcc6; font-weight: 500; font-style: italic; }
+@media (max-width: 999px) {
+  #leve-direct .bandeaux-a5 > .bandeau-2 { gap: 4px; padding: 4px; }
+  #leve-direct .bandeaux-a5 > .bandeau-2 > *, #leve-direct .bandeaux-a5 .grp-remarque > *,
+  #leve-direct .bandeaux-a5 .ligne-bandeau2, #leve-direct .bandeaux-a5 .fin-ligne-bandeau2 { min-height: 50px; }
+  #leve-direct .bandeaux-a5 .grp-remarque { gap: 4px; }
+  #leve-direct .bandeaux-a5 .champ-bandeau2 { gap: 3px; padding: 4px 7px 3px; }
+  #leve-direct .bandeaux-a5 .champ-bandeau2 > small { font-size: 10px; }
+  #leve-direct .bandeaux-a5 .champ-bandeau2 :is(select, input) { font-size: 15px; }
+  #leve-direct .bandeaux-a5 .champ-bandeau2 input { width: 5em; }
+  #leve-direct .bandeaux-a5 .remarque-bandeau2 { flex: 1 1 90px; min-width: 90px; }
+  #leve-direct .bandeaux-a5 .nature-bandeau2 > .champ-bandeau2 { padding-left: 16px; }
+  #leve-direct .bandeaux-a5 .nature-bandeau2 > i { width: 9px; }
+  #leve-direct .bandeaux-a5 .nature-bandeau2 select { font-size: 19px; max-width: 96px; padding-right: 14px; }
+  #leve-direct .bandeaux-a5 .case-bascule2 { padding: 3px 4px; }
+  #leve-direct .bandeaux-a5 .bascule-bandeau2 { gap: 3px; }
+  #leve-direct .bandeaux-a5 .bascule-bandeau2 button { min-width: 0; min-height: 30px; padding: 2px 7px; font-size: 14px; }
+  #leve-direct .bandeaux-a5 .ligne-bandeau2 b { font-size: 19px; }
+  #leve-direct .bandeaux-a5 .ligne-bandeau2 em { font-size: 12px; }
+  #leve-direct .bandeaux-a5 .fin-ligne-bandeau2 { padding: 2px 8px; font-size: 14px; }
+  #leve-direct .bandeaux-a5 .info-centre .avance-centre { font-size: 15px; }
+}
+.info-centre .court-a5 { display: none; }
+@media (max-width: 999px) {
+  #leve-direct .bandeaux-a5 .info-centre .long-a5 { display: none; }
+  #leve-direct .bandeaux-a5 .info-centre .court-a5 { display: inline; }
+  #leve-direct .bandeaux-a5 .info-centre .avance-centre { padding: 3px 7px; }
+}

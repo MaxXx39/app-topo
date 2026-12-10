@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.507.0 — Essai 0.505.0 (n° 169) : 2e bandeau de Lever sur 2 lignes au plus (Topo Android), exemples pâles
+
+- Topo Android (moins de 1000 px de large) : le 2e bandeau de Lever est resserré (cases plus basses, boutons plus étroits, textes un peu plus petits) : il tient sur **2 lignes au plus** pour tous les types de la bibliothèque, aussi Chambre ronde levée par 2 ou 3 points (« Points pris » devient « Pris »). Mesuré à 600 × 960 pour les 22 types.
+- Les deux tablettes : les valeurs d'exemple des cases ne ressemblent plus à une vraie valeur : « ex. 1,25 » (Prof.), « ex. 80/92 » (Ø gaine), en gris pâle et en italique.
+- Maquette n° 158 (lever un stock : catégorie en tuiles, Contour | Ligne | Point) ajoutée à la page « Maquettes Topo » (rien de codé).
+
 ## 0.506.0 — Étiquettes des points par règles (n° 179, Intermédiaire)
 
 - Plan : nouveau bouton **« Étiquettes »** (Intermédiaire, dans toutes les applis qui montrent le plan). Interrupteur « Montrer les étiquettes » + liste de règles (œil pour cacher une règle, ✎ pour la régler).

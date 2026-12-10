@@ -1567,7 +1567,7 @@ export function creerEcranLeve(conteneur, actions) {
       const choixLeve = [['centre', 'Centre'], ['2points', '2 pts'], ['3points', '3 pts'], ...(l.champs.includes('typeLeve') ? [['remarque', 'Voir rem.']] : [])];
       const total = pointsDuTypeLeve(c.typeLeve);
       morceaux.push(bascule('typeLeve', choixLeve, choixLeve.some(([cle]) => cle === c.typeLeve) ? c.typeLeve : 'centre', l.champs.includes('typeLeve') ? 'Type levé' : 'Rond levé par'));
-      if (total > 1) morceaux.push(`<span class="champ-bandeau2 info-centre"><small>Points pris (Ø calculé au ${total}e)</small><b class="avance-centre" aria-label="Points pris pour le centre">${c.centrePris} / ${total}</b></span>`);
+      if (total > 1) morceaux.push(`<span class="champ-bandeau2 info-centre"><small><span class="long-a5">Points pris (Ø calculé au ${total}e)</span><span class="court-a5">Pris</span></small><b class="avance-centre" aria-label="Points pris pour le centre">${c.centrePris} / ${total}</b></span>`);
     }
     if (l.modes.length > 1) morceaux.push(bascule('mode', l.modes.map((m) => [m, nomsMode[m]]), c.mode, 'Levé sur'));
     if (l.champs.includes('diametre')) {
@@ -1578,9 +1578,9 @@ export function creerEcranLeve(conteneur, actions) {
       morceaux.push(liste('diametre', manque ? 'Ø obligatoire' : 'Ø (mm)', diametres, c.diametre, true, manque ? 'manque' : ''));
     }
     // 0.497.0 (fiche du 10.12) : Ø de gaine tapé à la main (« 92 » ou « 80/92 »).
-    if (l.champs.includes('gaine')) morceaux.push(texte('gaine', 'Ø gaine', c.gaine, '80/92', 'text'));
+    if (l.champs.includes('gaine')) morceaux.push(texte('gaine', 'Ø gaine', c.gaine, 'ex. 80/92', 'text'));
     if (l.champs.includes('nombre')) morceaux.push(liste('nombre', 'Nb', avecValeur(c.listes.nombre, c.nombre).map((n) => [n, n]), c.nombre, false));
-    if (l.champs.includes('profondeur') && (c.mode === 'tampon' || l.modes.length === 0)) morceaux.push(texte('profondeur', 'Prof.', c.profondeur, '1,25'));
+    if (l.champs.includes('profondeur') && (c.mode === 'tampon' || l.modes.length === 0)) morceaux.push(texte('profondeur', 'Prof.', c.profondeur, 'ex. 1,25'));
     if (l.champs.includes('materiau')) {
       morceaux.push(liste('materiau', 'Matériau', avecValeur(c.listes.materiau, c.materiau).map((m) => [m, m]), c.materiau, false));
     }
@@ -1735,7 +1735,7 @@ export function creerEcranLeve(conteneur, actions) {
         ${l.champs.includes('diametre') ? liste('diametre', l.ouvrage ? 'Ø tuyau' : 'Ø', diametres, c.diametre, `d ${diametreRequis && diametreVide ? 'manque' : ''}`, true) : ''}
         ${l.champs.includes('gaine') ? champ('gaine', 'Ø gaine', c.gaine, `g ${diametreRequis && !c.gaine ? 'manque' : ''}`, { mode: 'text', indice: '80/92' }) : ''}
         ${l.champs.includes('nombre') ? liste('nombre', 'Nb', avecValeur(c.listes.nombre, c.nombre).map((n) => [n, n]), c.nombre, 'n', false) : ''}
-        ${l.champs.includes('profondeur') && (c.mode === 'tampon' || l.modes.length === 0) ? champ('profondeur', 'Prof.', c.profondeur, 'p', { indice: '1,25 m' }) : ''}
+        ${l.champs.includes('profondeur') && (c.mode === 'tampon' || l.modes.length === 0) ? champ('profondeur', 'Prof.', c.profondeur, 'p', { indice: 'ex. 1,25 m' }) : ''}
         ${l.champs.includes('materiau') ? `<label class="champ-chantier m"><select data-chantier="materiau" aria-label="Matériau">${materiaux.map((m) => `<option ${m === c.materiau ? 'selected' : ''}>${echapper(m)}</option>`).join('')}</select></label>` : ''}
         ${l.champs.includes('largeur') ? champ('largeur', 'Larg.', c.largeur, 'p', { mode: 'text', indice: 'ex. 15 cm' }) : ''}
         ${l.champs.includes('typeLeve') ? liste('typeLeve', 'Type levé', TYPES_LEVE.map(([cle, t]) => [cle, t]), c.typeLeve, 'm', false) : ''}
