@@ -111,8 +111,8 @@ export const COULEURS = {
  * { document, echelle, format, messageFond } : document jsPDF, échelle utilisée, format de la
  * première feuille ('a4' ou 'a3'), et un message (fond non mis, plan coupé...) ou null.
  */
-export async function creerPdf({ stocks, resultats, points, cartouche, echelleImposee = null, papier = 'auto', orientation = 'paysage', calques = {}, comparaisons = [], photos = [], coupes = [], dessins = [], levesSeuls = [], parcelles = [] }) {
-  const choix = { ...CALQUES_PDF, ...calques };
+export async function creerPdf({ stocks, resultats, points, cartouche, echelleImposee = null, papier = 'auto', orientation = 'paysage', calques = {}, comparaisons = [], photos = [], coupes = [], dessins = [], levesSeuls = [], parcelles = [], etiquettesPoints = [] }) {
+  const choix = { ...CALQUES_PDF, ...calques, etiquettesRegles: etiquettesPoints };
   // Remblai / déblai et couleurs selon l'altitude ne se lisent pas l'un sur l'autre.
   if (choix.ecarts) choix.couleurs = false;
   const messages = [];
@@ -607,6 +607,16 @@ export function dessinerPointsPdf(doc, pointsMontres, versPapier, echelle, choix
     doc.setFillColor(...(couleur ? hexEnRvb(couleur) : COULEURS.texte));
     doc.circle(x, y, 0.3, 'F');
   });
+  // 0.506.0 (n° 179) : étiquettes par règles (comme sur le plan) : ces points n'ont plus leur nom habituel.
+  const regles = choix.etiquettesRegles ?? [];
+  if (regles.length) {
+    const sur = (e) => pointsMontres.some((p) => Math.abs(p.est - e.est) < 0.0005 && Math.abs(p.nord - e.nord) < 0.0005);
+    const dessinees = regles.filter(sur);
+    dessinerEtiquettesReglesPdf(doc, dessinees, versPapier);
+    const faits = new Set(dessinees.map((e) => `${e.est.toFixed(3)},${e.nord.toFixed(3)}`));
+    pointsMontres = pointsMontres.filter((p) => !faits.has(`${p.est.toFixed(3)},${p.nord.toFixed(3)}`));
+    positions.splice(0, positions.length, ...pointsMontres.map(versPapier));
+  }
   // 0.377.0 : étiquettes réglées dans la mise en page commune (infos choisies, style, taille)
   const et = miseCommune()?.etiquettes;
   if (et?.actif) return dessinerEtiquettesPdf(doc, pointsMontres, positions, et);
@@ -639,6 +649,57 @@ export function dessinerPointsPdf(doc, pointsMontres, versPapier, echelle, choix
     });
     doc.setTextColor(...COULEURS.texte);
   }
+}
+
+/**
+ * 0.506.0 (n° 179) : étiquettes par règles dans le PDF, comme à l'écran (styles A Cadre, B Trait, C Bulle). Le décalage
+ * gardé à l'écran (pixels) devient des mm (1 px = 0,2 mm) ; texte en 6 pt.
+ */
+export function dessinerEtiquettesReglesPdf(doc, etiquettes, versPapier) {
+  const MM = 0.2;
+  const taille = 6;
+  const h = taille * 0.3528;
+  const interligne = h * 1.25;
+  const marge = 0.8;
+  for (const e of etiquettes) {
+    const p = versPapier({ est: e.est, nord: e.nord });
+    doc.setFontSize(taille);
+    const largeurs = e.lignes.map((t, i) => { doc.setFont('helvetica', i === 0 ? 'bold' : 'normal'); return doc.getTextWidth(t); });
+    const l = Math.max(...largeurs) + 2 * marge;
+    const haut = h + (e.lignes.length - 1) * interligne + 2 * marge;
+    const x0 = p.x + (e.dx >= 0 ? e.dx * MM : e.dx * MM - l);
+    const y0 = p.y + e.dy * MM - haut / 2;
+    const couleur = hexEnRvb(e.couleur);
+    const bord = { x: Math.max(x0, Math.min(p.x, x0 + l)), y: Math.max(y0, Math.min(p.y, y0 + haut)) };
+    const attache = bord.x === x0 || bord.x === x0 + l ? { x: bord.x, y: y0 + haut / 2 } : { x: x0 + l / 2, y: bord.y };
+    if (e.style === 'B') {
+      const yTrait = y0 + marge + h + 0.3;
+      trait(doc, couleur, 0.25);
+      doc.line(p.x, p.y, e.dx >= 0 ? x0 : x0 + l, yTrait);
+      doc.line(x0, yTrait, x0 + l, yTrait);
+    } else {
+      trait(doc, e.style === 'A' ? COULEURS.texte : couleur, 0.2);
+      doc.line(p.x, p.y, attache.x, attache.y);
+      if (e.style === 'A') {
+        const a = Math.atan2(attache.y - p.y, attache.x - p.x);
+        const q = (d) => [p.x + Math.cos(a + d) * 1.4, p.y + Math.sin(a + d) * 1.4];
+        doc.setFillColor(...COULEURS.texte);
+        doc.triangle(p.x, p.y, ...q(0.35), ...q(-0.35), 'F');
+      }
+    }
+    if (e.style === 'A') { doc.setFillColor(255, 255, 255); trait(doc, COULEURS.texte, 0.15); doc.rect(x0, y0, l, haut, 'FD'); }
+    if (e.style === 'C') {
+      doc.setFillColor(255, 255, 255); trait(doc, couleur, 0.25); doc.rect(x0, y0, l, haut, 'FD');
+      doc.setFillColor(...couleur); doc.rect(x0, y0, l, h + 2 * marge * 0.8, 'F');
+    }
+    e.lignes.forEach((t, k) => {
+      doc.setFont('helvetica', k === 0 ? 'bold' : 'normal');
+      doc.setTextColor(...(e.style === 'C' && k === 0 ? [255, 255, 255] : COULEURS.texte));
+      doc.text(t, x0 + marge, y0 + marge + h * 0.85 + k * interligne);
+    });
+  }
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(...COULEURS.texte);
 }
 
 /**

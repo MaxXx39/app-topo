@@ -11,6 +11,7 @@ import { dessinerMesureRapide, dessinerMesuresEnregistrees } from './mesure-rapi
 import { pointsDuCote } from '../topo/mesure-rapide.js';
 import { dessinerReseaux } from './reseaux.js';
 import { placerEtiquettes, pointInterieur } from './etiquettes.js';
+import { dessinerEtiquettesPoints } from './etiquettes-points.js';
 import { texteDuPoint, couleurDuType } from '../topo/chantier.js';
 // Couleur des nuages d'Annotation (vert sarcelle de l'application ; au choix dans « Afficher »).
 const COULEUR_ANNOTATION = '#7c4a1e';
@@ -214,6 +215,10 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         </button>
         <button type="button" class="puce seulement-intermediaire" data-action="vue-3d" title="Vue 3D des levés et surfaces montrés">3D</button>
         <button type="button" class="puce seulement-intermediaire" data-action="coupes" title="Coupes : profils le long de lignes tracées sur le plan">Coupe</button>
+        <button type="button" class="puce seulement-intermediaire" data-action="etiquettes-points" title="Étiquettes des points (par règles)" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="8.5" r="1.5" /></svg>
+          Étiquettes
+        </button>
         ${bulle('plan')}
         </div>
         <div class="menu-plans-dxf" hidden></div>
@@ -477,12 +482,15 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     });
   }
 
+  let etiquettesPoints = null; // 0.506.0 : { lister, deplacer, ouvrir } (main.js)
   function dessiner() {
     dessinPrevu = false;
     if (geste) return; // redessiné à la fin du geste
     dessinerCouches();
     // 0.207.0 : les lignes (levé, implantation, mesures) passent sous les points, puis les noms passent au-dessus.
     for (const element of svg.querySelectorAll('.points, .points-controle, .points-legers, .noms')) svg.append(element);
+    // 0.506.0 (n° 179) : étiquettes des points par règles, par-dessus tout ; elles se déplacent au doigt.
+    if (vue && etiquettesPoints) dessinerEtiquettesPoints(svg, etiquettesPoints.lister(), (est, nord) => versEcran(est, nord, vue), etiquettesPoints.deplacer);
   }
 
   function dessinerCouches() {
@@ -647,7 +655,9 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       // 0.245.0 (audit, lot 8, tous les modes) : de loin (plus de SEUIL_NOMS_CACHES points à l'écran), les noms et altitudes sont cachés,
       // sauf ceux des points de la liste en cours ; ils reviennent en zoomant.
       const deLoin = visibles.length > SEUIL_NOMS_CACHES;
-      const textes = visibles.map(({ point, prioritaire }) => deLoin && !prioritaire ? [] :
+      // 0.506.0 : un point qui a une étiquette (règles) n'a plus son nom en double.
+      const etiquetes = new Set(etiquettesPoints ? etiquettesPoints.lister().map((e) => e.cle) : []);
+      const textes = visibles.map(({ point, prioritaire }) => etiquetes.has(`${listeDesPoints.get(point)}|${point.nom}`) || (deLoin && !prioritaire) ? [] :
         [montrerNom(point) ? point.nom : null, montrerAltitude(point) && point.altitude != null ? formaterNombre(point.altitude) : null, montrerAttributs(point) && point.chantier ? texteDuPoint(point.chantier, point.chantier) : null].filter(Boolean),
       );
       // 0.208.0 : les noms évitent les 📷 des photos (sinon l'icône cache le nom).
@@ -3239,7 +3249,19 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     else dessiner();
   }).observe(svg);
 
+  const boutonEtiquettes = conteneur.querySelector('[data-action="etiquettes-points"]');
+  boutonEtiquettes.addEventListener('click', () => etiquettesPoints?.ouvrir?.());
+
   return {
+    /**
+     * 0.506.0 (n° 179) : étiquettes des points par règles : lister() = étiquettes à dessiner (voir etiquettes-points.js),
+     * deplacer(cle, dx, dy) garde un glisser, ouvrir() ouvre la fenêtre des règles (bouton « Étiquettes » du plan).
+     */
+    definirEtiquettesPoints(source) {
+      etiquettesPoints = source;
+      boutonEtiquettes.hidden = !source?.ouvrir;
+      dessinerBientot();
+    },
     /** 0.438.0 (n° 112) : montre l'endroit du curseur de la fenêtre Coupe ({ est, nord, couleur }), ou rien (null). */
     montrerPointCoupe(point) {
       const avant = pointCoupe;

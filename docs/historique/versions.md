@@ -2,6 +2,15 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.506.0 — Étiquettes des points par règles (n° 179, Intermédiaire)
+
+- Plan : nouveau bouton **« Étiquettes »** (Intermédiaire, dans toutes les applis qui montrent le plan). Interrupteur « Montrer les étiquettes » + liste de règles (œil pour cacher une règle, ✎ pour la régler).
+- **Règle** = quels points (levé / liste, catégorie, type, nature ; « Tous » par défaut) + quoi écrire (Nom, Type + nature, Z, Ø / matériau, Est / Nord, Remarque, Date, Texte libre) + allure (style **A Cadre**, **B Trait**, **C Bulle** ; couleur : celle du point, noir ou autre).
+- **« Toucher des points »** : règle faite à la main, on touche les points sur le plan (bandeau « Terminer »).
+- Une étiquette se **glisse** au doigt ou à la souris : sa place est gardée dans le projet (`projet.etiquettesPoints`, décalage par point).
+- Un point étiqueté n'a plus son nom normal en double (plan et PDF). Les étiquettes vont dans le **PDF** du plan, à la même place (`dessinerEtiquettesReglesPdf`).
+- Calculs : `src/topo/regles-etiquettes.js` (+ tests) ; dessin : `src/plan/etiquettes-points.js` ; fenêtre : `src/plan/fenetre-etiquettes.js` (barre de titre sombre comme les types de Lever). Essai d'écran : `tests-ecran/etiquettes-regles.ecran.js`.
+
 ## 0.505.0 — Essais : cadre blanc d'Implanter (n° 175), Réglages (n° 178), nom des levés (n° 169) ; clic sans accroche (n° 180)
 
 - **Implanter (essai 0.502.0, n° 175)** : le bouton du type (Point, Ligne…) n'a plus de cadre blanc autour.

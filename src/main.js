@@ -22,6 +22,8 @@ import { texteDuDxf, lirePlanDxf, estEnMn95 } from './topo/dxf-plan.js';
 import { bornesMaquette, couleurCalqueIfc } from './topo/ifc.js';
 import { estPlanIfc, lireChoixCoupeIfc, enregistrerChoixCoupeIfc, niveauxDesIfc, altitudeCoupeIfc, planIfcCoupe, arrondiRecepteur, objetsIfcSurCoupe, objetsIfcLeLong, signatureIfc, objetIfcEn, maquettesPourCoupe } from './plan/coupe-ifc.js';
 import { etiquettesDuProjet, couleurEtiquette, ajouterEtiquette, fixerEtiquette } from './topo/etiquettes-leve.js';
+import { reglageEtiquettes, etiquettesAMontrer, clePoint, regleValide } from './topo/regles-etiquettes.js';
+import { ouvrirFenetreEtiquettes } from './plan/fenetre-etiquettes.js';
 import { nuageDriveRouge } from './topo/etat-drive.js';
 import { dansAffaire, pastillesVisibles, affairesDe, aPlusieursAffaires, ajouterAffaire, modifierAffaire, retirerAffaire, affaireChoisie, definirAffaire, rangerNouveauxDansAffaire, definirPastilles, pastillesDe, fusionnerProjet, numeroDeLAffaire, cartoucheActif, elementsDesAffaires, retenirAffaire, lireAffaireRetenue, categoriesAffaires, enregistrerCategoriesAffaires, nettoyerCategories, PRINCIPALE } from './topo/affaires.js';
 import { lireSousDossiers, enregistrerSousDossiers, ajouterSousDossierProjet, changerCouleurSousDossierProjet, retirerSousDossierProjet, estDossierDuProjet, COULEURS_CHOIX, nettoyerSousDossiers, sousDossiersUtilises, typesVersSousDossiers, basculerSousDossier, sousDossierChoisi, definirSousDossier, texteSur, retenirChoix, lireChoix, dansSousDossier, SANS_SOUS_DOSSIER, elementsRangeables, idsHorsSousDossier, estMontre, estDansSousDossier, definirFiltreApplications, suffixeDossiers, sousDossiersEffectifs } from './topo/sous-dossiers.js';
@@ -115,7 +117,7 @@ import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './phot
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
-import { couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
+import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
 import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
@@ -1660,6 +1662,7 @@ function ouvrirCalqueTouche(trouve) {
 /** Un point touché sur le plan : sa fiche, ou le choix s'il y a plusieurs éléments. Vrai si quelque chose s'est ouvert. */
 function toucherPointDuPlan(point, sousLeDoigt) {
   fermerChoixSousLeDoigt();
+  if (regleAToucher && toucherPointEtiquette(point)) return true; // 0.506.0 (n° 179) : « Toucher des points »
   const elements = elementsSousLeDoigt(point, sousLeDoigt);
   // Un seul élément : la fiche du point ; un calque seul : à la souris (0.478.0, n° 149), la fenêtre « Calque touché » ;
   // au doigt, rien (comme avant).
@@ -9930,6 +9933,77 @@ const plan = creerPlan(document.querySelector('#plan'), {
   },
 });
 
+// 0.506.0 (demande n° 179, Intermédiaire) : étiquettes des points par règles (bouton « Étiquettes » du plan).
+/** Listes de points montrées sur le plan, pour les étiquettes : [{ id, nom, points }]. */
+function listesPourEtiquettes() {
+  return [
+    ...projet.leves.filter((l) => estMontre(projet, l, 'leve')).map((l) => ({ id: l.id, nom: l.nom, points: l.points })),
+    { id: '__implanter', nom: 'À implanter', points: projet.aImplanter },
+    { id: '__controle', nom: 'Points de contrôle', points: projet.pointsControle },
+  ].filter((l) => l.points?.length);
+}
+/** Catégorie, type, nature et couleur d'un point (points du levé chantier ; les autres : gris, sans type). */
+function infosPourEtiquette(point) {
+  if (!point.chantier) return { couleur: '#6b7280' };
+  const lib = libelleChantier(point.chantier.libelle);
+  const sansNat = !lib || lib.libre || lib.sansNature;
+  return {
+    categorie: lib ? categorieDuLibelle(lib) : '', type: lib?.abreviation ?? point.chantier.libelle ?? '', nature: sansNat ? '' : point.chantier.nature ?? '',
+    couleur: sansNat ? (lib ? couleurDuType(lib) : '#6b7280') : couleurNatureChantier(point.chantier.nature, lireNaturesChantier().couleurs),
+  };
+}
+let regleAToucher = null; // « Toucher des points » en cours : id de la règle « à la main »
+function finirToucherEtiquettes() {
+  regleAToucher = null;
+  document.querySelector('.bandeau-toucher-etiquettes')?.remove();
+}
+/** Toucher un point pendant « Toucher des points » : il entre dans la règle à la main (ou en sort). */
+function toucherPointEtiquette(point) {
+  const liste = listesPourEtiquettes().find((l) => l.points.some((p) => p.nom === point.nom && p.est === point.est && p.nord === point.nord));
+  if (!liste) return false;
+  const reglage = reglageEtiquettes(projet);
+  const regle = reglage.regles.find((r) => r.id === regleAToucher);
+  if (!regle) { finirToucherEtiquettes(); return false; }
+  const cle = clePoint(liste.id, point.nom);
+  regle.points = regle.points.includes(cle) ? regle.points.filter((c) => c !== cle) : [...regle.points, cle];
+  projet.etiquettesPoints = { ...reglage, regles: reglage.regles.map(regleValide) };
+  modifie();
+  const n = regle.points.length;
+  const texte = document.querySelector('.bandeau-toucher-etiquettes span');
+  if (texte) texte.textContent = `Touche les points à étiqueter · ${n} choisi(s)`;
+  plan.redessinerEtiquettes?.();
+  return true;
+}
+plan.definirEtiquettesPoints({
+  lister: () => (aAcces('intermediaire') ? etiquettesAMontrer(reglageEtiquettes(projet), listesPourEtiquettes(), infosPourEtiquette) : []),
+  deplacer: (cle, dx, dy) => {
+    const reglage = reglageEtiquettes(projet);
+    projet.etiquettesPoints = { ...reglage, decalages: { ...reglage.decalages, [cle]: [dx, dy] } };
+    modifie();
+  },
+  ouvrir: () => ouvrirFenetreEtiquettes({
+    projet: () => projet,
+    modifie: () => modifie(),
+    listes: listesPourEtiquettes,
+    infosDe: infosPourEtiquette,
+    noms: () => ({
+      categories: Object.fromEntries(CATEGORIES_CHANTIER),
+      types: Object.fromEntries(lireLibellesChantier().map((l) => [l.abreviation, l.nom])),
+    }),
+    message: (texte) => afficherMessage(texte, 3000),
+    toucherPoints: (id) => {
+      finirToucherEtiquettes();
+      regleAToucher = id;
+      const bandeau = document.createElement('div');
+      bandeau.className = 'bandeau-toucher-etiquettes';
+      const n = reglageEtiquettes(projet).regles.find((r) => r.id === id)?.points.length ?? 0;
+      bandeau.innerHTML = `<span>Touche les points à étiqueter · ${n} choisi(s)</span><button type="button" class="bouton">Terminer</button>`;
+      bandeau.querySelector('button').addEventListener('click', finirToucherEtiquettes);
+      document.body.append(bandeau);
+    },
+  }),
+});
+
 // 0.301.0 : DAO supprimée (décision du 24.11).
 
 /**
@@ -10372,6 +10446,8 @@ function donneesPlanExport(selection) {
   const creees = affichees.filter((s) => !estImportee(s));
   return {
     nomProjet: titreProjet(projet),
+    // 0.506.0 (n° 179) : étiquettes des points par règles (comme sur le plan), pour le PDF du plan.
+    etiquettesPoints: aAcces('intermediaire') ? etiquettesAMontrer(reglageEtiquettes(projet), listesPourEtiquettes(), infosPourEtiquette) : [],
     stocks: principaux.map(({ calcul }) => ({ ...surfaceDe(calcul.surface1Id), nom: nom(calcul), description: descriptionCalcul(calcul, projet.surfaces) })),
     resultats: principaux.map(({ resultat }) => resultat),
     comparaisons: calculsReussis()
