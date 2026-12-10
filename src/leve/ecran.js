@@ -24,6 +24,7 @@ import { ouvrirFenetreType } from './fenetre-type.js';
 import { ouvrirBibliothequeTypes } from './bibliotheque-types.js';
 import { choisirCategorieStock } from './fenetre-categorie-stock.js';
 import { ouvrirFenetreSuites } from './fenetre-suites.js';
+import { ouvrirPhotoNord } from './photo-nord.js';
 import { htmlControle } from './controle-ecran.js';
 import { htmlLame, rafraichirLame } from './lame-ecran.js';
 import { bulle } from '../aide/bulles.js';
@@ -385,6 +386,20 @@ export function creerEcranLeve(conteneur, actions) {
     if (action === 'reglerChantier') {
       if (bouton.dataset.champChantier === 'nature') naturesOuvertes = false;
       actions.reglerChantier(bouton.dataset.champChantier, bouton.dataset.valeur);
+      return;
+    }
+    if (action === 'photoNord') {
+      // La fenêtre de la boussole d'abord ; au toucher de son bouton, l'appareil photo s'ouvre (champ caché).
+      ouvrirPhotoNord({
+        prendre: (infos) => {
+          actions.noterPhotoNord?.(infos);
+          conteneur.querySelector('.bandeaux-a5 input[data-champ="photo-levee"]')?.click();
+        },
+      });
+      return;
+    }
+    if (action === 'ouvrirChambres') {
+      actions.ouvrirChambres?.();
       return;
     }
     if (action === 'reglerDelta') {
@@ -1515,9 +1530,14 @@ export function creerEcranLeve(conteneur, actions) {
           <div class="b1-a5 ${stock ? 'b1-stock' : ''}">
             <div class="rg-type-a5">${stock ? rolesStock() : caseTypeBandeau()}</div>
             <div class="rg-outils-a5">
-              <label class="outil-a5 photo-a5 bouton-photo-levee" title="Photo du prochain point" aria-label="Photo du prochain point">
+              ${!stock && donnees.chantier?.photoNord
+                // 0.517.0 (n° 185, tous les modes) : chambre, grille… : « Photo Nord » (la boussole d'abord, puis l'appareil photo).
+                ? `<button type="button" class="outil-a5 photo-a5 bouton-photo-levee bouton-photo-nord" data-action="photoNord" title="Photo du prochain point, vers le Nord" aria-label="Photo vers le Nord">
+                <em><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg></em><span>Photo Nord</span></button>
+                <input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden />`
+                : `<label class="outil-a5 photo-a5 bouton-photo-levee" title="Photo du prochain point" aria-label="Photo du prochain point">
                 <em><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg></em><span>Photo point</span>
-                <input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden /></label>
+                <input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden /></label>`}
               <button type="button" class="outil-a5 annuler-a5" data-action="annulerDernierPoint" ${donnees.dernierPoint ? '' : 'disabled'}
                 title="Effacer le dernier point${dernier}" aria-label="Effacer le dernier point${dernier}"><em aria-hidden="true">↶</em><span>Annuler</span></button>
               <button type="button" class="outil-a5 delta-a5 bouton-ouvrir-delta seulement-intermediaire ${deltaOuvert ? 'actif' : ''}" data-action="reglerDelta" data-champ-delta="ouvrir"
@@ -1645,9 +1665,9 @@ export function creerEcranLeve(conteneur, actions) {
     if (!r.ouvrage) return `<div class="bandeau-3">${languette}<span class="champ-bandeau2 info-raccords"><small>Chambre</small><b>à lever d'abord</b></span></div>`;
     const sens = [['', 'Chambre'], ['arrivee', 'Arrivée'], ['sortie', 'Sortie']];
     return `<div class="bandeau-3" role="group" aria-label="Arrivées et sorties">${languette}
-      <label class="champ-bandeau2 ouvrage-raccords"><small>Chambre</small><select data-chantier="raccordOuvrage" data-redessiner="1" aria-label="Chambre des arrivées et sorties">${r.ouvrages.map((nom) => `<option value="${echapper(nom)}" ${nom === r.ouvrage ? 'selected' : ''}>${echapper(nom)}</option>`).join('')}</select></label>
+      <label class="champ-bandeau2 ouvrage-raccords ${r.tampon == null ? 'manque' : ''}"><small>Chambre · ${r.tampon == null ? 'tampon inconnu' : `T ${formaterNombre(r.tampon)}`}</small><select data-chantier="raccordOuvrage" data-redessiner="1" aria-label="Chambre des arrivées et sorties">${r.ouvrages.map((nom) => `<option value="${echapper(nom)}" ${nom === r.ouvrage ? 'selected' : ''}>${echapper(nom)}</option>`).join('')}</select></label>
       <span class="champ-bandeau2 case-bascule2"><small>Je lève</small><span class="bascule-bandeau2">${sens.map(([v, t]) => `<button type="button" class="${v === r.sens ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="raccordSens" data-valeur="${v}" aria-pressed="${v === r.sens}">${t}</button>`).join('')}</span></span>
-      ${r.tampon == null ? '<span class="champ-bandeau2 info-raccords manque"><small>Tampon</small><b>inconnu</b></span>' : `<span class="champ-bandeau2 info-raccords"><small>Tampon</small><b>${formaterNombre(r.tampon)}</b></span>`}
+      <button type="button" class="bouton-chambres-bandeau" data-action="ouvrirChambres" aria-label="Fiches des chambres du levé">Chambres</button>
     </div>`;
   }
 

@@ -18,6 +18,7 @@ import { formaterNombre } from '../topo/format.js';
 import { lireLibelles, couleurDuNom, couleurDeLigne, aciDeCouleurLibelle } from '../leve/libelles.js';
 import { lireLibellesChantier } from '../leve/libelles-chantier.js';
 import { texteDuPoint, calqueChantier } from '../topo/chantier.js';
+import { dessinDuTuyau } from '../topo/chambres.js';
 import { nomsDeLaMesure } from '../topo/mesure.js';
 import { lignesEtiquette, texteMorceau, placeEtiquetteMesure, aciDeMesure } from '../mesures/valeurs.js';
 
@@ -31,7 +32,7 @@ const COULEURS = { POINTS: 7, NOMS: 8, ALTITUDES: 5, CONTOURS: 1, LIGNES_RUPTURE
  * - surfaces : liste de { nom, triangles }
  * - equidistance : équidistance des courbes de niveau (m), ou null pour ne pas en mettre
  * - chantier : Levé chantier (0.175.0) { lignes: [{ noms, fermee, libelle, nature }], cadres: [{ coins, libelle, nature }] } : un calque
- *   CHANT_<libellé>_<nature> par libellé et nature (lignes 3D, cadres), et CHANT_…_TXT pour le texte « Ø300 · FE 432.150 » à côté des points
+ *   CHANT_<libellé>_<nature> par libellé et nature (lignes 3D, cadres ; 0.517.0 : tuyaux: [{ de, a, par, pieces }] entre chambres), et CHANT_…_TXT pour le texte « Ø300 · FE 432.150 » à côté des points
  * - dessins : [{ ferme, lignes (vrai : relier les sommets), points: [{ nom, est, nord, altitude }] }]
  *   (Calculs › Dessin ; altitude inconnue écrite à 0)
  * - parcelles : [{ numero, est, nord }] numéros du cadastre importé (0.249.0), calque PARCELLES (magenta), à part du reste
@@ -197,6 +198,20 @@ function ecrireChantierDxf({ points, chantier, calques, entites }) {
     const nomCalque = calque(cadre.libelle, cadre.nature);
     ajouter(nomCalque, 30);
     entites.push(...polyligne3D(cadre.coins.map((k) => ({ ...k, altitude: cadre.tampon ?? 0 })), true, nomCalque));
+  }
+  // 0.517.0 (n° 185) : tuyaux raccordés entre deux chambres : ligne 3D (aux FE) sur CHANT_TUYAU_<nature>, texte
+  // « Ø250 PVC · 1.8 % » et pièces posées sur CHANT_TUYAU_<nature>_TXT.
+  for (const tuyau of chantier?.tuyaux ?? []) {
+    const dessin = dessinDuTuyau(tuyau, parNom);
+    if (!dessin) continue;
+    const nomCalque = calqueChantier('Tuyau', parNom.get(tuyau.de)?.chantier?.nature);
+    ajouter(nomCalque, 30);
+    const sommets = [tuyau.de, ...(tuyau.par ?? []), tuyau.a].map((nom) => parNom.get(nom)).filter(Boolean);
+    entites.push(...polyligne3D(sommets, false, nomCalque));
+    ajouter(`${nomCalque}_TXT`, 8);
+    const milieu = dessin.fleche ?? dessin.sommets[0];
+    if (dessin.texte) entites.push(['0', 'TEXT', '8', `${nomCalque}_TXT`, ...xyz({ est: milieu.est + 0.2, nord: milieu.nord + 0.3, altitude: 0 }, 0), '40', '0.25', '1', dessin.texte]);
+    for (const piece of dessin.pieces) entites.push(['0', 'TEXT', '8', `${nomCalque}_TXT`, ...xyz({ est: piece.est + 0.1, nord: piece.nord + 0.1, altitude: 0 }, 0), '40', '0.25', '1', piece.nom]);
   }
 }
 

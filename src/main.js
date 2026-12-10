@@ -118,6 +118,8 @@ import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, retirerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
 import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
+import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres } from './topo/chambres.js';
+import { ouvrirFenetreChambres } from './leve/fenetre-chambres.js';
 import { SENS_RACCORD, pointSurContour, filEauDuRaccord, tamponDeLOuvrage, numeroDuRaccord, nomDuRaccord, lireRaccord, amorceDuRaccord } from './topo/raccords-chambre.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
@@ -1665,6 +1667,7 @@ function ouvrirCalqueTouche(trouve) {
 /** Un point touché sur le plan : sa fiche, ou le choix s'il y a plusieurs éléments. Vrai si quelque chose s'est ouvert. */
 function toucherPointDuPlan(point, sousLeDoigt) {
   fermerChoixSousLeDoigt();
+  if (raccordementPlan && toucherPourRaccorder(point)) return true; // 0.517.0 (n° 185) : « Raccorder sur le plan »
   if (regleAToucher && toucherPointEtiquette(point)) return true; // 0.506.0 (n° 179) : « Toucher des points »
   const elements = elementsSousLeDoigt(point, sousLeDoigt);
   // Un seul élément : la fiche du point ; un calque seul : à la souris (0.478.0, n° 149), la fenêtre « Calque touché » ;
@@ -1735,7 +1738,9 @@ function montrerFichePoint(point) {
   const controle = aAcces('expert') && !point.annotation ? (dejaControle ? 'retirer' : liste || point.nom ? 'ajouter' : null) : null;
   // 0.377.0 (demande du 30.11, Expert) : « ✎ Modifier » un point d'une liste (altitude ; attributs du levé chantier).
   const modifiable = aAcces('expert') && Boolean(liste) && !point.annotation;
-  boite.innerHTML = htmlFichePoint({ nom: point.nom, liste: liste?.nom ?? '', lignes: lignesFichePoint(point), controle, modifiable });
+  // 0.517.0 (n° 185, Expert) : chambre ou arrivée / sortie : bouton « Fiche de la chambre ».
+  const chambre = aAcces('expert') && chantierDuPoint(point) ? chambreDuPoint(point) : null;
+  boite.innerHTML = htmlFichePoint({ nom: point.nom, liste: liste?.nom ?? '', lignes: lignesFichePoint(point), controle, modifiable, chambre });
   let edition = null; // saisie en cours (libellé changé = formulaire refait)
   const montrerEdition = () => {
     const libelles = lireLibellesChantier();
@@ -1755,6 +1760,11 @@ function montrerFichePoint(point) {
   boite.style.cssText = `position: fixed; z-index: 40; left: 8px; right: 8px; bottom: ${Math.max(8, window.innerHeight - (zone?.bottom ?? window.innerHeight) + 34)}px; top: 8px; display: flex; justify-content: center; align-items: flex-end; pointer-events: none;`;
   boite.addEventListener('click', (evenement) => {
     if (evenement.target.closest('[data-action="fermer-fiche"]')) fermerFichePoint();
+    if (evenement.target.closest('[data-action="chambre-fiche"]')) {
+      fermerFichePoint();
+      ouvrirChambres(chantierDuPoint(point), chambre);
+      return;
+    }
     if (evenement.target.closest('[data-action="modifier-fiche"]')) {
       if (refuserEnLectureSeule()) return;
       edition = null;
@@ -4139,8 +4149,12 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         const levee = leveeEnCours();
         if (!levee || refuserEnLectureSeule()) return;
         // 0.96.0 : la photo attend le prochain point enregistré, et prend son nom (voir rangerPointPris).
-        ajouterPhotos(levee, fichiers, { attentePoint: true, dessiner: levee.nature === 'chantier' });
+        // 0.517.0 (n° 185) : photo vers le Nord : ce que la boussole a dit est gardé avec la photo.
+        const plus = photoNordEnAttente;
+        photoNordEnAttente = null;
+        ajouterPhotos(levee, fichiers, { attentePoint: true, dessiner: levee.nature === 'chantier', plus });
       },
+      noterPhotoNord: (infos) => { photoNordEnAttente = infos; },
       // Photo de tout le levé (0.140.0, Intermédiaire, bandeau « Lever en cours ») : sans point.
       ajouterPhotosLeveeGlobale: (fichiers) => {
         const levee = leveeEnCours();
@@ -4346,6 +4360,7 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       },
       modifierLibelles: (sorte) => modifierLibellesDeSorte(sorte, recalculer),
       modifierChantier: () => ouvrirFenetreChantier(recalculer),
+      ouvrirChambres: () => ouvrirChambres(stockEnCours()), // 0.517.0 (n° 185)
       choisirMode: choisirModeTerrain,
       // --- Guidage de lame (mode Lame) ---
       choisirSurfaceLame: (id) => {
@@ -5261,6 +5276,7 @@ function donneesListe(type, id) {
     ? {
         lignes: chantierDuLeve.lignesRupture.filter((l) => l.noms.length >= 2).map((l) => ({ noms: l.noms, fermee: Boolean(l.fermee), libelle: l.libelle, nature: parNomChantier.get(l.noms[0])?.chantier?.nature ?? '' })),
         cadres: (chantierDuLeve.cadres ?? []).filter((c) => c.coins),
+        tuyaux: chantierDuLeve.tuyaux ?? [], // 0.517.0 (n° 185)
       }
     : null;
   return { titre, points, roles, photos, chantier };
@@ -5345,6 +5361,13 @@ function formesDuChantier() {
     }
     for (const cadre of chantier.cadres ?? []) {
       if (cadre.coins) formes.push({ id: chantier.id, coins: cadre.coins, couleur: couleurDe(cadre.libelle, cadre.nature) });
+    }
+    // 0.517.0 (n° 185) : tuyaux raccordés : tracé, Ø, pente en %, flèche du FE haut vers le FE bas, pièces posées.
+    const parNom = new Map(points.map((p) => [p.nom, p]));
+    for (const tuyau of chantier.tuyaux ?? []) {
+      const dessin = dessinDuTuyau(tuyau, parNom);
+      const c = parNom.get(tuyau.de)?.chantier;
+      if (dessin) formes.push({ id: chantier.id, tuyau: dessin, couleur: couleurDe(c?.libelle, c?.nature) });
     }
   }
   return formes;
@@ -8914,6 +8937,159 @@ function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
   });
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// 0.517.0 (n° 185, Expert) : fiche et liste des chambres, tuyaux raccordés (une sortie → une arrivée), pièces posées.
+// Les tuyaux sont gardés dans le levé chantier : stock.tuyaux = [{ id, de, a, par: [noms], pieces: [{ id, type, t }] }].
+// ---------------------------------------------------------------------------------------------------------------
+/** Le levé chantier (objet de projet.autres) qui contient ce point, ou null. */
+function chantierDuPoint(point) {
+  const leve = projet.leves.find((l) => l.points.some((p) => p.nom === point.nom && p.est === point.est && p.nord === point.nord));
+  return leve ? projet.autres.find((a) => a.nature === 'chantier' && a.leveId === leve.id) ?? null : null;
+}
+
+/** Vrai si ce point est une chambre à arrivées / sorties, ou une de ses arrivées / sorties : renvoie le nom de la chambre. */
+function chambreDuPoint(point) {
+  const c = point?.chantier;
+  if (!c) return null;
+  if (c.raccord) return c.raccord.ouvrage;
+  return lireLibellesChantier().find((l) => l.abreviation === c.libelle)?.champs.includes('arrivees') ? point.nom : null;
+}
+
+/** Données de la fenêtre « Chambres » pour ce levé chantier (relues après chaque changement). */
+function donneesChambres(stock) {
+  const points = pointsDuLeve(stock.leveId);
+  const libelles = lireLibellesChantier();
+  const tuyaux = nettoyerTuyaux(stock.tuyaux, new Set(points.map((p) => p.nom)));
+  const parNom = new Map(points.map((p) => [p.nom, p]));
+  return {
+    chambres: chambresDuLeve(points, { estOuvrage: (a) => Boolean(libelles.find((l) => l.abreviation === a)?.champs.includes('arrivees')), photos: stock.photos ?? [], tuyaux }),
+    tuyaux: tuyaux.map((t) => ({ id: t.id, texte: dessinDuTuyau(t, parNom)?.texte ?? '', pieces: t.pieces ?? [] })),
+    nomLeve: stock.nom ?? '',
+  };
+}
+
+/** Raccorde deux points (une sortie et une arrivée) par un tuyau ; par : pièces levées touchées en chemin. Renvoie '' ou le refus. */
+function raccorderTuyau(stock, nom1, nom2, par = []) {
+  const v = verifierRaccordement(pointsDuLeve(stock.leveId), stock.tuyaux, nom1, nom2);
+  if (v.erreur) return v.erreur;
+  // Le tracé va de la sortie vers l'arrivée : les pièces touchées sont remises dans ce sens.
+  stock.tuyaux = [...(stock.tuyaux ?? []), { id: nouvelIdentifiant(), de: v.de, a: v.a, par: v.de === nom1 ? [...par] : [...par].reverse(), pieces: [] }];
+  modifie();
+  return '';
+}
+
+/** Ouvre la fenêtre « Chambres » du levé chantier : une seule chambre (seule = son nom) ou toutes. */
+function ouvrirChambres(stock, seule = null) {
+  if (!stock) return;
+  const leTuyau = (id) => (stock.tuyaux ?? []).find((t) => t.id === id);
+  const fichier = (contenu) => nomFichierExport(cartoucheActif(projet)?.affaire || nomDeFichierProjet(projet), contenu);
+  ouvrirFenetreChambres({
+    lire: () => donneesChambres(stock),
+    seule,
+    lectureSeule: !aAcces('expert'),
+    actions: {
+      lier: (nom, autre) => (refuserEnLectureSeule() ? 'projet en lecture seule' : raccorderTuyau(stock, nom, autre)),
+      detacher: (id) => {
+        if (refuserEnLectureSeule()) return 'projet en lecture seule';
+        stock.tuyaux = (stock.tuyaux ?? []).filter((t) => t.id !== id);
+        modifie();
+        return '';
+      },
+      // Pièces posées sans levé : réparties à égale distance le long du tuyau (pas de position levée).
+      ajouterPiece: (id, type) => {
+        const t = leTuyau(id);
+        if (!t || refuserEnLectureSeule()) return 'projet en lecture seule';
+        t.pieces = [...(t.pieces ?? []), { id: nouvelIdentifiant(), type }];
+        t.pieces.forEach((p, i) => { p.t = (i + 1) / (t.pieces.length + 1); });
+        modifie();
+        return '';
+      },
+      retirerPiece: (id, idPiece) => {
+        const t = leTuyau(id);
+        if (!t || refuserEnLectureSeule()) return 'projet en lecture seule';
+        t.pieces = (t.pieces ?? []).filter((p) => p.id !== idPiece);
+        t.pieces.forEach((p, i) => { p.t = (i + 1) / (t.pieces.length + 1); });
+        modifie();
+        return '';
+      },
+      raccorderSurPlan: (nom) => commencerRaccordementPlan(stock, nom),
+      voir: (nom) => {
+        const point = pointsDuLeve(stock.leveId).find((p) => p.nom === nom);
+        if (point) montrerFichePoint(point);
+      },
+      csv: () => telecharger(new Blob(['﻿', csvDesChambres(donneesChambres(stock).chambres)], { type: 'text/csv;charset=utf-8' }), `${fichier('chambres')}.csv`),
+      pdf: async () => {
+        const { pdfDesChambres } = await import('./export/pdf-chambres.js');
+        telecharger(pdfDesChambres(donneesChambres(stock).chambres, { affaire: cartoucheActif(projet)?.affaire ?? '', leve: stock.nom ?? '', date: new Date().toLocaleDateString('fr-CH') }), `${fichier('chambres')}.pdf`);
+      },
+    },
+  });
+}
+
+// « Raccorder sur le plan » : on touche une sortie, puis (pièces levées en chemin, puis) une arrivée ; ✕ pour finir.
+let photoNordEnAttente = null; // 0.517.0 : { nord, cap, boussole } de la fenêtre « Photo vers le Nord », pour la photo qui suit
+let raccordementPlan = null; // { stockId, premier (nom ou null), par: [noms] }
+function barreRaccordement() {
+  let barre = document.querySelector('#barre-raccorder');
+  if (!raccordementPlan) {
+    barre?.remove();
+    return;
+  }
+  if (!barre) {
+    barre = document.createElement('div');
+    barre.id = 'barre-raccorder';
+    barre.className = 'barre-raccorder';
+    barre.setAttribute('role', 'status');
+    barre.addEventListener('click', (evenement) => {
+      if (!evenement.target.closest('[data-action="finir-raccorder"]')) return;
+      raccordementPlan = null;
+      barreRaccordement();
+    });
+    document.body.append(barre);
+  }
+  const r = raccordementPlan;
+  const texte = r.premier ? `${r.premier}${r.par.length ? ` + ${r.par.length} pièce(s)` : ''} : touche l'autre bout` : 'Raccorder : touche une sortie, puis une arrivée';
+  barre.innerHTML = `<span>${echapper(texte)}</span><button type="button" data-action="finir-raccorder" aria-label="Finir de raccorder">✕</button>`;
+}
+function commencerRaccordementPlan(stock, premier = null) {
+  if (refuserEnLectureSeule()) return;
+  fermerFichePoint();
+  raccordementPlan = { stockId: stock.id, premier, par: [] };
+  barreRaccordement();
+}
+/** Un point touché pendant « Raccorder sur le plan ». Vrai si le toucher a servi (pas de fiche du point). */
+function toucherPourRaccorder(point) {
+  const r = raccordementPlan;
+  const stock = r ? projet.autres.find((a) => a.id === r.stockId) : null;
+  if (!stock) {
+    raccordementPlan = null;
+    barreRaccordement();
+    return false;
+  }
+  const duLeve = pointsDuLeve(stock.leveId).find((p) => p.nom === point.nom && p.est === point.est && p.nord === point.nord);
+  if (!duLeve?.chantier) {
+    afficherMessage('Touche une sortie ou une arrivée de ce levé', 3000);
+    return true;
+  }
+  if (duLeve.chantier.raccord) {
+    if (!r.premier) r.premier = duLeve.nom;
+    else if (duLeve.nom === r.premier) Object.assign(r, { premier: null, par: [] }); // retouché : on recommence
+    else {
+      const refus = raccorderTuyau(stock, r.premier, duLeve.nom, r.par);
+      if (refus) afficherMessage(`Pas raccordé : ${refus}`, 4000);
+      else {
+        afficherMessage(`${r.premier} raccordé à ${duLeve.nom}`, 2500, { ok: true });
+        Object.assign(r, { premier: null, par: [] });
+      }
+    }
+  } else if (r.premier && !chambreDuPoint(duLeve)) {
+    // Une pièce levée en chemin (coude, Y…) : le tracé passera par ce point.
+    if (!r.par.includes(duLeve.nom)) r.par.push(duLeve.nom);
+  } else afficherMessage(r.premier ? 'Touche l\'arrivée ou la sortie de l\'autre chambre (pas la chambre)' : 'Touche d\'abord une sortie ou une arrivée', 3500);
+  barreRaccordement();
+  return true;
+}
+
 /** 0.516.0 (n° 185) : chambres du levé qui peuvent avoir des arrivées / sorties (case du type), la dernière levée en premier. */
 function ouvragesARaccords(stock) {
   const libelles = lireLibellesChantier();
@@ -9061,6 +9237,7 @@ function montrerPhoto(id) {
       <h2>${ICONES_LIGNE.photo} ${echapper(photo.point ?? 'Photo du levé')}</h2>
       <img src="${photo.image}" alt="${echapper(photo.legende || photo.point || 'photo')}" />
       ${photo.legende ? `<p>${echapper(photo.legende)}</p>` : ''}
+      ${photo.nord ? `<p class="nord-photo">Vers le Nord${photo.cap != null ? ` (cap ${Math.round(photo.cap)}°)` : ''}${photo.boussole === 'peu-sure' ? ' · ⚠ boussole peu sûre' : photo.boussole === 'absente' ? ' · sans boussole' : ''}</p>` : ''}
       <div class="ligne-outils"><button class="bouton">Fermer</button><button type="button" class="bouton-secondaire seulement-intermediaire" data-cle="dessiner">✎ Dessiner</button>${deControle ? '<button type="button" class="bouton-lien" data-cle="supprimer">supprimer la photo</button>' : ''}</div>
     </form>`;
   // Dessins (0.124.0, Intermédiaire) : cercle, flèche, trait ; la photo d'origine reste intacte.
@@ -9229,6 +9406,7 @@ function donneesChantier(stock) {
   const rac = raccordEnCours(stock);
   const tc = terrain.chantier;
   return {
+    photoNord: libelle.champs.includes('arrivees'), // 0.517.0 (n° 185, tous les modes) : « Photo Nord » pour les chambres
     // 0.516.0 (n° 185, Expert) : bandeau « Arrivées / sorties » (null : pas pour ce type).
     raccords: rac ? { ouvert: rac.ouvert, sens: rac.sens, ouvrages: rac.ouvrages.map((p) => p.nom), ouvrage: rac.ouvrage?.nom ?? '', tampon: rac.ouvrage ? tamponDeLOuvrage(rac.ouvrage) : null, principale: tc.raccordPrincipale === '1', chute: tc.raccordChute === '1', prof: tc.raccordProf, diametre: tc.raccordDiametre, materiau: tc.raccordMateriau } : null,
     sansType: !libelles.some((l) => l.abreviation === terrain.chantier.libelle), // 0.509.0 : type à choisir
@@ -10231,7 +10409,7 @@ plan.definirEtiquettesPoints({
  * Ajoute des photos (réduites) à une surface ou à une mesure : objet.photos. attentePoint : la photo
  * sera rattachée au prochain point enregistré dans ce levé (photo.point = son nom).
  */
-async function ajouterPhotos(objet, fichiers, { attentePoint = false, dessiner = false } = {}) {
+async function ajouterPhotos(objet, fichiers, { attentePoint = false, dessiner = false, plus = null } = {}) {
   // La conversion d'une photo HEIC prend quelques secondes : le message reste affiché jusqu'à la fin.
   afficherMessage('Préparation de la photo…', null);
   const erreurs = [];
@@ -10239,6 +10417,8 @@ async function ajouterPhotos(objet, fichiers, { attentePoint = false, dessiner =
     try {
       const photo = await preparerPhoto(fichier);
       if (attentePoint) photo.attentePoint = true;
+      // 0.517.0 : { nord, cap, boussole } d'une photo vers le Nord.
+      if (plus) Object.assign(photo, { nord: Boolean(plus.nord), ...(plus.cap != null ? { cap: plus.cap } : {}), boussole: plus.boussole });
       objet.photos = [...(objet.photos ?? []), photo];
       // 0.188.0 (Levé chantier) : l'éditeur de dessin s'ouvre juste après la photo (fermé sans dessin : la photo reste telle quelle).
       if (dessiner) {

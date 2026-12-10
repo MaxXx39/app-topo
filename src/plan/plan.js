@@ -969,6 +969,43 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     }
     // Levé chantier (0.175.0) : ouvrage rond = cercle de 60 cm (arbitraire), rectangulaire = son cadre à l'échelle.
     for (const forme of implantation.chantiers ?? []) {
+      // 0.517.0 (n° 185) : tuyau raccordé entre deux chambres : tracé, flèche du sens de l'eau, « Ø250 PVC · 1.8 % », pièces.
+      if (forme.tuyau) {
+        const t = forme.tuyau;
+        const ecran = t.sommets.map((s) => versEcran(s.est, s.nord, vue));
+        const trace = creerElement('path', { d: tracePar(ecran, false), class: 'tuyau-chambre' });
+        trace.style.stroke = forme.couleur;
+        autres.append(trace);
+        if (t.fleche) {
+          const f = versEcran(t.fleche.est, t.fleche.nord, vue);
+          // Angle pris à l'écran (le plan peut être tourné vers le cap).
+          const v = versEcran(t.fleche.vers.est, t.fleche.vers.nord, vue);
+          const fleche = creerElement('path', { d: 'M9 0 -6 -6 -2 0 -6 6z', class: 'fleche-tuyau', transform: `translate(${f.x} ${f.y}) rotate(${(Math.atan2(v.y - f.y, v.x - f.x) * 180) / Math.PI})` });
+          fleche.style.fill = forme.couleur;
+          autres.append(fleche);
+          if (t.texte) {
+            // Tuyau plutôt vertical à l'écran : le texte passe à droite du trait (sinon au-dessus).
+            const debout = Math.abs(v.y - f.y) > Math.abs(v.x - f.x);
+            const texte = creerElement('text', debout ? { x: f.x + 12, y: f.y + 4, class: 'texte-tuyau' } : { x: f.x, y: f.y - 11, 'text-anchor': 'middle', class: 'texte-tuyau' });
+            texte.textContent = t.texte;
+            autres.append(texte);
+          }
+        } else if (t.texte) {
+          const m = ecran[Math.floor((ecran.length - 1) / 2)], n = ecran[Math.ceil((ecran.length - 1) / 2)] ?? m;
+          const texte = creerElement('text', { x: (m.x + n.x) / 2, y: (m.y + n.y) / 2 - 8, 'text-anchor': 'middle', class: 'texte-tuyau' });
+          texte.textContent = t.texte;
+          autres.append(texte);
+        }
+        for (const piece of t.pieces) {
+          const p = versEcran(piece.est, piece.nord, vue);
+          const rond = creerElement('circle', { cx: p.x, cy: p.y, r: 8, class: 'piece-tuyau-plan' });
+          rond.style.stroke = forme.couleur;
+          const lettre = creerElement('text', { x: p.x, y: p.y + 3.5, 'text-anchor': 'middle', class: 'lettre-piece-tuyau' });
+          lettre.textContent = piece.lettre;
+          autres.append(rond, lettre);
+        }
+        continue;
+      }
       const element = forme.coins
         ? creerElement('path', { d: tracePar(forme.coins.map((c) => versEcran(c.est, c.nord, vue)), true), class: 'ouvrage-reseau' })
         : (() => {

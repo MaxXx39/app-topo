@@ -42,7 +42,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['tablette-windows', 1280, 8
     // La chambre : centre levé au tampon (412.480).
     await prendre(page, E, N, 412.48);
     await expect(page.locator('.bandeau-3 .ouvrage-raccords select')).toHaveValue('P-CH-1');
-    await expect(page.locator('.bandeau-3 .info-raccords')).toContainText('412.480');
+    await expect(page.locator('.bandeau-3 .ouvrage-raccords')).toContainText('412.480');
     // Arrivée : sans profondeur, refusée.
     await page.locator('.bandeau-3 [data-champ-chantier="raccordSens"][data-valeur="arrivee"]').click();
     await expect(page.locator('.id-a5 input')).toHaveValue('P-CH-1-A1');

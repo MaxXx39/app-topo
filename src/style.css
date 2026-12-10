@@ -17821,3 +17821,71 @@ body.appli-windows .cadre-projet-applis .boutons-bandeau-projet .bouton-bandeau-
 #leve-direct .bandeaux-a5 .info-raccords.manque > b { color: #dc2626; }
 #leve-direct .bandeaux-a5 .ouvrage-raccords { min-width: 110px; }
 #leve-direct .bandeaux-a5 > .bandeau-3 .bascule-bandeau2 button { min-width: 0; padding: 4px 8px; }
+
+/* ==========================================================================
+   0.517.0 (n° 185, Expert) : fiche et liste des chambres, tuyaux raccordés sur le plan, barre « Raccorder ».
+   ========================================================================== */
+.tuyau-chambre { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.fleche-tuyau { stroke: #fff; stroke-width: 1; }
+.texte-tuyau { font-size: 12px; font-weight: 700; fill: #111827; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.piece-tuyau-plan { fill: #fff; stroke-width: 2.5; }
+.lettre-piece-tuyau { font-size: 10px; font-weight: 800; fill: #111827; }
+.barre-raccorder {
+  position: fixed; z-index: 45; top: calc(var(--hauteur-entete, 96px) + 56px); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px);
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 999px; background: #1f2937; color: #fff;
+  font-size: 15px; font-weight: 700; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+.barre-raccorder button { min-width: 36px; min-height: 36px; border-radius: 50%; border: 0; background: #374151; color: #fff; font-size: 16px; box-shadow: none; }
+dialog.fenetre-chambres { width: min(760px, calc(100vw - 16px)); max-height: calc(100vh - 24px); }
+.fenetre-chambres h2 .sous-titre-chambres { font-size: 13px; font-weight: 600; color: #6b7280; }
+.fenetre-chambres .liste-chambres { display: flex; flex-direction: column; gap: 12px; overflow: auto; max-height: calc(100vh - 210px); }
+.fenetre-chambres .fiche-chambre { border: 1.5px solid #d1d5db; border-radius: 12px; padding: 8px 10px; background: #fff; }
+.fenetre-chambres .fiche-chambre h3 { margin: 0 0 2px; font-size: 17px; }
+.fenetre-chambres .fiche-chambre h3 .bouton-lien { font-size: 17px; font-weight: 800; padding: 0; min-height: 0; }
+.fenetre-chambres .fiche-chambre h3 span { font-weight: 600; color: #374151; font-size: 14px; }
+.fenetre-chambres .resume-chambre { margin: 0 0 6px; font-size: 13px; color: #374151; }
+.fenetre-chambres .manque-nord { color: #b45309; font-weight: 700; }
+.fenetre-chambres .table-chambre { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fenetre-chambres .table-chambre :is(th, td) { text-align: left; padding: 4px 6px; border-top: 1px solid #e5e7eb; vertical-align: middle; white-space: nowrap; }
+.fenetre-chambres .table-chambre thead th { border-top: 0; font-size: 11px; color: #6b7280; }
+.fenetre-chambres .table-chambre td.lien-chambre { white-space: normal; }
+.fenetre-chambres .table-chambre select { min-height: 34px; font-size: 13px; padding: 2px 6px; max-width: 150px; }
+.fenetre-chambres .table-chambre .bouton-lien { min-height: 34px; font-size: 13px; padding: 2px 4px; }
+.fenetre-chambres .piece-tuyau { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding: 1px 4px 1px 8px; border-radius: 999px; background: #e5e7eb; font-weight: 700; }
+.fenetre-chambres .piece-tuyau button { min-width: 26px; min-height: 26px; padding: 0; border: 0; background: none; box-shadow: none; color: #374151; }
+.fenetre-chambres .refus-chambres { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-weight: 700; }
+.fenetre-chambres .ligne-outils { flex-wrap: wrap; }
+#leve-direct .bandeaux-a5 .bouton-chambres-bandeau {
+  min-height: 58px; padding: 4px 12px; border: 1.5px solid #d1d5db; border-radius: 10px; background: #fff; color: #111827; font-size: 15px; font-weight: 800; box-shadow: none;
+}
+/* Topo Android (portrait) : le bandeau « Arrivées / sorties » tient sur une rangée. */
+@media (max-width: 999.98px) {
+  #leve-direct .bandeaux-a5 > .bandeau-3 { gap: 4px; padding: 5px; }
+  #leve-direct .bandeaux-a5 > .bandeau-3 > .champ-bandeau2 { padding: 5px 6px 4px; }
+  #leve-direct .bandeaux-a5 > .bandeau-3 .ouvrage-raccords { min-width: 86px; }
+  #leve-direct .bandeaux-a5 > .bandeau-3 .bascule-bandeau2 { gap: 3px; }
+  #leve-direct .bandeaux-a5 > .bandeau-3 .bascule-bandeau2 button { padding: 4px 6px; font-size: 15px; }
+  #leve-direct .bandeaux-a5 .bouton-chambres-bandeau { padding: 4px 8px; font-size: 14px; }
+  #leve-direct .bandeaux-a5 .languette-raccords[aria-expanded='true'] { padding: 4px 6px; gap: 4px; }
+}
+
+/* ==========================================================================
+   0.517.0 (n° 185, tous les modes) : fenêtre « Photo vers le Nord » (réglette de boussole, bouton vert au Nord).
+   ========================================================================== */
+dialog.fenetre-photo-nord { width: min(420px, calc(100vw - 16px)); }
+.fenetre-photo-nord .reglette-nord { display: block; width: 100%; height: auto; margin: 4px 0 2px; }
+.fenetre-photo-nord .reglette-nord .zone-nord { fill: #86efac; stroke: #15803d; stroke-width: 1.5; }
+.fenetre-photo-nord .reglette-nord .traits-nord line { stroke: #374151; stroke-width: 2; stroke-linecap: round; }
+.fenetre-photo-nord .reglette-nord text { font-size: 12px; font-weight: 800; fill: #374151; }
+.fenetre-photo-nord .reglette-nord .lettre-nord { fill: #15803d; }
+.fenetre-photo-nord .reglette-nord .repere-nord { fill: #dc2626; stroke: #fff; stroke-width: 1.5; }
+.fenetre-photo-nord .reglette-nord .repere-nord.ok { fill: #15803d; }
+.fenetre-photo-nord .message-nord { margin: 4px 0 8px; font-size: 16px; font-weight: 800; text-align: center; color: #b45309; }
+.fenetre-photo-nord .message-nord.ok { color: #15803d; }
+.fenetre-photo-nord .message-nord.refus { color: #dc2626; }
+.fenetre-photo-nord .avertissement-nord { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: #fffbeb; color: #92400e; font-size: 13px; font-weight: 700; }
+.fenetre-photo-nord .boutons-photo-nord { display: flex; flex-direction: column; gap: 8px; }
+.fenetre-photo-nord .bouton-nord { min-height: 64px; font-size: 18px; background: #9ca3af; border-color: #6b7280; color: #fff; }
+.fenetre-photo-nord .bouton-nord.ok { background: #16a34a; border-color: #15803d; }
+.fenetre-photo .nord-photo { margin: 4px 0; font-size: 13px; font-weight: 700; color: #15803d; }
+#leve-direct .bandeaux-a5 .bouton-photo-nord { border: 0; background: none; box-shadow: none; font: inherit; cursor: pointer; }

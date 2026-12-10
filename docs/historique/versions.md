@@ -2,6 +2,16 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.517.0 — Chambres : fiche, liste, tuyaux raccordés avec pente et flèche, pièces, exports (n° 185, 2e étape, Expert)
+
+- **Fenêtre « Chambres »** (`leve/fenetre-chambres.js`) : ouverte par le bouton « Chambres » du bandeau « Arrivées / sorties » ou par « Fiche de la chambre » dans la fiche d'un point touché sur le plan (aussi au bureau). Une fiche par chambre : tampon, profondeur, FE, photos (dont Nord), puis ses arrivées et ses sorties (Ø, matériau, profondeur, FE, chute et sa hauteur = FE de l'arrivée − FE de la chambre, raccordée à).
+- **Raccorder** : par la liste « Raccorder à… » de chaque ligne, ou « sur le plan » (barre en haut : toucher une sortie, puis une arrivée ; un point levé touché entre les deux = pièce levée en chemin ; ✕ pour finir). Une sortie et une arrivée, de deux chambres différentes (`verifierRaccordement`). Tuyaux gardés dans le levé : `tuyaux: [{ id, de, a, par, pieces }]`.
+- **Plan** : tuyau tracé à la couleur de la nature, « Ø250 PVC · 1.8 % », flèche du FE haut vers le FE bas. Pente validée le 10.12 : (FE haut − FE bas) / longueur en plan × 100, 1 décimale (`penteDuTrace` ; avec des pièces levées en chemin : longueur du tracé).
+- **Pièces posées** (Y, coude, té, réduction) : « ＋ Pièce… » sur un tuyau raccordé ; sans levé, elles sont réparties à égale distance sur le tuyau (rond avec une lettre sur le plan).
+- **Exports** : « Tableau (CSV) » et « PDF » (un tableau par chambre, `export/pdf-chambres.js`) par la fenêtre Exporter de Topo ; DXF du levé : tuyaux en lignes 3D aux FE (calque `CHANT_TUYAU_<nature>`), texte et pièces sur `…_TXT`.
+- **Photo vers le Nord** (tous les modes, types avec « Arrivées / sorties », bandeaux de la tablette) : le bouton « Photo Nord » ouvre une réglette de boussole (`leve/photo-nord.js`) ; dans la case verte (± 15°, `TOLERANCE_NORD`), « Photo vers le Nord » ouvre l'appareil photo du système et la photo garde `nord`, `cap`, `boussole`. Boussole instable (plus de 10° d'écart en 1 s) : photo notée « boussole peu sûre ». Sans boussole : « Je suis face au Nord ». « Autre photo » = photo normale. Calculs : `topo/cap-photo.js` (tests `tests/cap-photo.test.js`), essai `tests-ecran/photo-nord-0517.ecran.js`. Pas de caméra dans l'appli (il faudrait une autorisation caméra côté Android).
+- Calculs : `src/topo/chambres.js` (tests `tests/chambres.test.js`) ; essai d'écran `tests-ecran/chambres-0517.ecran.js`.
+
 ## 0.516.0 — Lever : arrivées et sorties d'une chambre (n° 185, 1re étape, Expert)
 
 - **Bandeau « Arrivées / sorties »** (Expert, tablettes) : une languette au-dessus des deux bandeaux de Lever, à déplier avec sa flèche, pour les types qui ont la case « Arrivées / sorties » (Chambre et Grille au départ ; case dans la bibliothèque des types, catégorie Réseau). Dépliée : la chambre (la dernière levée, ou une autre du levé), « Je lève » Chambre | Arrivée | Sortie, l'altitude du tampon.
