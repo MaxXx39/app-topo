@@ -12,6 +12,7 @@ async function ouvrirLeve(page, appli, w, h, nature = 'chantier') {
   await page.locator(`.tuile-appli[data-appli="${nature === 'stock' ? 'stock' : 'lever'}"]`).click(); // 0.492.0 : appli Stock
   await page.locator(`.bouton-nature[data-valeur="${nature}"]`).click();
   if (nature !== 'stock') await page.locator('dialog[open]').getByRole('button', { name: 'Sans étiquette' }).click(); // 0.496.0 (n° 169)
+  else await page.locator('.fenetre-categorie-stock').getByRole('button', { name: 'Sans catégorie' }).click(); // 0.513.0 (n° 158)
   const f = page.locator('dialog[open]');
   if (await f.count()) await f.getByRole('button', { name: /OK|Valider|Enreg/ }).first().click();
   await page.waitForTimeout(500);
@@ -41,15 +42,11 @@ test('Topo Tablette Windows : type dans le bandeau, plan jusqu\'au bandeau, clav
   expect(clavier.width).toBeGreaterThan(1100);
 });
 
-test('Topo Android : levé Stock, type du point et touches du clavier plus hautes', async ({ page }) => {
+test('Topo Android : levé Stock, touches du clavier plus hautes', async ({ page }) => {
   await ouvrirLeve(page, 'android', 800, 1280, 'stock');
-  await page.getByRole('button', { name: 'Point', exact: true }).first().click();
-  await expect(page.locator('.libelles-terrain')).toBeHidden();
-  await expect(page.locator('.roles-leve .photo-roles')).toBeVisible();
-  await page.locator('.case-type-bandeau').click();
-  await page.locator('.fenetre-type-leve button', { hasText: 'TN' }).click();
-  await expect(page.locator('.case-type-bandeau')).toContainText('TN');
-  await page.locator('[data-champ="nom-point"]').click();
+  // 0.513.0 (n° 158) : un stock numéroté n'a plus de type de point (noms S1-C-1…) : Contour | Ligne | Point.
+  await expect(page.locator('.case-type-bandeau:visible')).toHaveCount(0);
+  await page.locator('[data-champ="nom-point"]:visible').click();
   const touche = await page.locator('.clavier-topo-lettres .clavier-topo-touche').first().boundingBox();
   expect(Math.round(touche.height)).toBe(62);
 });

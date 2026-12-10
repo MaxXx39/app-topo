@@ -47,16 +47,18 @@ test('Intermédiaire : Implanter s\'ouvre sur Point, rôle de Lever gardé, « F
   await page.waitForTimeout(900);
   await page.mouse.up();
   await expect(page.getByText(/points sont (cachés|remontrés)/).first()).toBeVisible();
-  // n° 56 : Stock : on choisit « Point », on va ailleurs, on revient : toujours « Point ».
+  // n° 56 : Stock : le rôle est retenu quand on va ailleurs et qu'on revient (0.513.0 : sans contour, « Contour »).
   await page.locator('[data-nav="appli"]').first().click();
   await page.locator('.tuile-appli[data-appli="stock"]').click(); // 0.492.0 (n° 160) : appli Stock
   await page.waitForTimeout(800);
   await page.locator('[data-action="nouvelleSurface"][data-valeur="stock"]').click();
+  await page.locator('.fenetre-categorie-stock').getByRole('button', { name: 'Sans catégorie' }).click(); // 0.513.0
   const nom = page.locator('dialog[open] input[type="text"]');
   const date = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; });
   await expect(nom).toHaveValue(new RegExp(`${date}-Stock`)); // n° 51
   await page.locator('dialog[open]').getByRole('button', { name: /OK|Enreg/ }).first().click();
-  await page.locator('[data-action="role"][data-role="isole"]').first().click();
+  // 0.513.0 (n° 158) : un stock sans contour fermé reste sur « Contour » (Point refusé) : il revient sur « Contour ».
+  await page.locator('[data-action="role"][data-role="isole"]:visible').first().click({ force: true });
   await page.locator('[data-nav="appli"]').first().click();
   await page.locator('.tuile-appli[data-appli="implanter"]').click();
   await page.waitForTimeout(500);
@@ -64,7 +66,7 @@ test('Intermédiaire : Implanter s\'ouvre sur Point, rôle de Lever gardé, « F
   await page.locator('.tuile-appli[data-appli="stock"]').click();
   await page.waitForTimeout(500);
   await page.locator('.ligne-levee-ouverture').first().click(); // 0.492.0 (n° 158) : chaque ouverture = la liste
-  await expect(page.locator('[data-action="role"][data-role="isole"]').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-action="role"][data-role="contour"]:visible').first()).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
   await page.waitForTimeout(1500);
   await page.getByRole('button', { name: /Continuer sur/ }).click().catch(() => {});
@@ -72,7 +74,7 @@ test('Intermédiaire : Implanter s\'ouvre sur Point, rôle de Lever gardé, « F
   await page.waitForTimeout(800);
   // 0.492.0 (n° 158) : l'ouverture montre la liste ; toucher le stock le reprend.
   await page.locator('.ligne-levee-ouverture').first().click();
-  await expect(page.locator('[data-action="role"][data-role="isole"]').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-action="role"][data-role="contour"]:visible').first()).toHaveAttribute('aria-pressed', 'true');
   expect(erreurs).toEqual([]);
 });
 

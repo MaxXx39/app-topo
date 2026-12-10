@@ -2,6 +2,15 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.513.0 — Stock : catégorie, noms S1-C, bandeaux comme Lever, contrôle et volume en direct (n° 158, étape 1)
+
+- « + Nouveau stock » : fenêtre « Nouveau stock : catégorie » en tuiles de couleur (Horizon A, B, C, Déblais, Fraisat, Grave, Autres, « ＋ Nouvelle catégorie… » commune par les listes partagées `categoriesStock`, « Sans catégorie ») ; la catégorie ne change plus ensuite (`src/leve/fenetre-categorie-stock.js`, `src/topo/categories-stock.js`).
+- Chaque nouveau stock a son numéro dans le projet (`numeroStock` : S1, S2… ; un stock archivé garde le sien) ; noms courts `S1-C-5`, `S1-L2-3`, `S1-P-4` (`prefixeStock`, `numeroStockLibre`). Les anciens stocks gardent leurs noms (C-Stock-1-1…).
+- Tablettes : les deux bandeaux de Lever. 2e bandeau : stock en cours (« S1 · Horizon B », à sa couleur), Contrôle (contour fermé dès 3 points, lignes, points, dernier refus), volume en direct, ligne en cours + « Fin de ligne ». 1er bandeau : Contour (rouge), Ligne (bleu), Point (vert), grisés (touchables, ils disent pourquoi) tant que le contour n'a pas 3 points ; Photo, Annuler, Delta, ID point, Enreg.
+- Un point hors du contour est refusé (dit dans Contrôle) ; une ligne qui croise : la question d'avant reste (supprimer le segment du dessous, point isolé, ou ne pas prendre).
+- Topo Android : le panneau (lignes du levé, triangles) défile au-dessus des bandeaux.
+- Étape 2 à venir : Vue 3D du stock seul (couleurs par altitude) et Exporter (2D, orthophoto, 3D, volume).
+
 ## 0.512.0 — Bibliothèque des types sur une seule page (n° 183)
 
 - La roue ⚙ d'une catégorie de la fenêtre « Type du point » (Expert) ouvre la **bibliothèque des types** sur une seule page, au style de la fiche des types remplie le 10.12 (`src/leve/bibliotheque-types.js`) : une carte par catégorie (6, fixes) ; ses listes (choix tapés séparés par des virgules ; couleur de chaque nature ; listes de Topo avec leur sorte fixe ; listes ajoutées renommables et ✕) et « ＋ Liste » ; ses types en petites fiches (abréviation fixe, nom, point ou ligne, logo avec aperçu, couleur ou « selon Nature », listes à cocher, « Levé sur ») avec ✕ et « ＋ Type dans … ». Chaque changement est enregistré tout de suite (bibliothèque commune, Drive).

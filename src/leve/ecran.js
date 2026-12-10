@@ -22,6 +22,7 @@ const DIAMETRE_AUTRE = '__autre';
 import { ouvrirChoixLevees } from './fenetre-levees.js';
 import { ouvrirFenetreType } from './fenetre-type.js';
 import { ouvrirBibliothequeTypes } from './bibliotheque-types.js';
+import { choisirCategorieStock } from './fenetre-categorie-stock.js';
 import { ouvrirFenetreSuites } from './fenetre-suites.js';
 import { htmlControle } from './controle-ecran.js';
 import { htmlLame, rafraichirLame } from './lame-ecran.js';
@@ -1333,7 +1334,10 @@ export function creerEcranLeve(conteneur, actions) {
     const levee = donnees.stock;
     if (!levee) return;
     // 0.496.0 (n° 169) : l'étiquette du levé se choisit à la création (tous les modes ; pas pour un stock), puis le nom.
-    const etiquette = nature === 'stock' ? Promise.resolve() : choisirEtiquette(levee.id, { creation: true });
+    // 0.513.0 (n° 158) : un stock choisit sa catégorie (tuiles de couleur), qui ne change plus ensuite.
+    const etiquette = nature === 'stock'
+      ? choisirCategorieStock().then((categorie) => { if (categorie) actions.fixerCategorieStock(levee.id, categorie); })
+      : choisirEtiquette(levee.id, { creation: true });
     etiquette.then(() => {
       if (estModeBase()) return; // 0.408.0 (n° 48)
       demanderTexte({ titre: nature === 'stock' ? 'Nom du nouveau stock' : 'Nom du nouveau levé', valeur: levee.nom, prefixe: prefixeDuNom(levee) }).then((nom) => {
@@ -1451,6 +1455,8 @@ export function creerEcranLeve(conteneur, actions) {
     }
     // 0.504.0 (n° 174) : tablette (pas le mode téléphone) : les deux bandeaux de la 5e maquette.
     if (donnees.chantier && !document.body.classList.contains('mode-telephone')) return cadrePriseChantier();
+    // 0.513.0 (n° 158) : stock numéroté (S1…) : les mêmes deux bandeaux, avec Contour | Ligne | Point.
+    if (donnees.stockA5 && !document.body.classList.contains('mode-telephone')) return cadrePriseChantier({ stock: true });
     return `<div class="cadre-prise">
         <span class="titre-cadre-prise">Point</span>
         <div class="ligne-id-prendre">
@@ -1485,16 +1491,16 @@ export function creerEcranLeve(conteneur, actions) {
    * 2e bandeau (nature, choix, Ø…). Enreg. est le bouton de la bande du bas (relais), posé à sa place par style.css.
    * Téléphone et clavier ouvert : les mêmes cases, rangées dans le panneau.
    */
-  function cadrePriseChantier() {
+  function cadrePriseChantier({ stock = false } = {}) {
     const deltaOuvert = donnees.delta?.ouvert || donnees.delta?.actif;
     const dernier = donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : '';
     return `<div class="cadre-prise cadre-a5">
         <div class="ligne-position-delta"><div class="position-leve" data-vivant="position"></div></div>
         ${ligneDelta()}
         <div class="bandeaux-a5">
-          ${deuxiemeBandeau()}
-          <div class="b1-a5">
-            <div class="rg-type-a5">${caseTypeBandeau()}</div>
+          ${stock ? deuxiemeBandeauStock() : deuxiemeBandeau()}
+          <div class="b1-a5 ${stock ? 'b1-stock' : ''}">
+            <div class="rg-type-a5">${stock ? rolesStock() : caseTypeBandeau()}</div>
             <div class="rg-outils-a5">
               <label class="outil-a5 photo-a5 bouton-photo-levee" title="Photo du prochain point" aria-label="Photo du prochain point">
                 <em><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg></em><span>Photo point</span>
@@ -1511,6 +1517,37 @@ export function creerEcranLeve(conteneur, actions) {
         </div>
         <p class="raison-leve" data-vivant="raison" hidden></p>
       </div>`;
+  }
+
+  /**
+   * 0.513.0 (n° 158, maquette « Lever un stock » validée le 10.12) : à la place du type, Contour (rouge, un par stock),
+   * Ligne (bleu) et Point (vert, dans le contour). Ligne et Point sont grisés tant que le contour n'a pas 3 points
+   * (grisés mais touchables : ils disent pourquoi).
+   */
+  function rolesStock() {
+    const s = donnees.stockA5;
+    const tuile = (role, titre, sous) => {
+      const grise = role !== 'contour' && !s.contourFerme;
+      return `<button type="button" class="role-stock role-stock-${role} ${donnees.role === role ? 'actif' : ''}" data-action="role" data-role="${role}" aria-pressed="${donnees.role === role}" ${grise ? 'aria-disabled="true"' : ''}>
+        <i class="marque-role-stock" aria-hidden="true"></i><b>${titre}</b><small>${sous}</small></button>`;
+    };
+    return `<span class="roles-stock" role="group" aria-label="Contour, ligne ou point">${tuile('contour', 'Contour', '1 par stock')}${tuile('ligne', 'Ligne', 'dans le contour')}${tuile('isole', 'Point', 'dans le contour')}</span>`;
+  }
+
+  /**
+   * 0.513.0 (n° 158, réponse du 10.12) : 2e bandeau du stock : le stock (numéro, catégorie : fixe), le contrôle (contour
+   * fermé, lignes, points, dernier refus), le volume en direct ; en Ligne, la ligne en cours et « Fin de ligne ».
+   */
+  function deuxiemeBandeauStock() {
+    const s = donnees.stockA5;
+    const morceaux = [`<button type="button" class="champ-bandeau2 stock-bandeau2" data-action="changerLevee" style="--c: ${s.couleur}" aria-label="Stock en cours : ${echapper(s.titre)} (changer de stock)"><small>Stock en cours</small><b>${echapper(s.titre)}</b></button>`];
+    morceaux.push(`<span class="champ-bandeau2 controle-bandeau2"><small>Contrôle</small>${s.controle.map((l) => `<span class="${l.ok ? 'ok' : 'pas-ok'}">${l.ok ? '✓' : '✕'} ${echapper(l.texte)}</span>`).join('')}</span>`);
+    morceaux.push(`<span class="champ-bandeau2 volume-bandeau2"><small>Volume</small><b>${s.volume != null ? `${formaterNombre(s.volume)} m³` : '—'}</b></span>`);
+    if (donnees.role === 'ligne' && donnees.ligne) {
+      morceaux.push(`<button type="button" class="ligne-bandeau2" data-action="menuLigne" aria-label="Ligne en cours : actions"><small>Ligne en cours</small><b>${echapper(donnees.ligne.nom ?? '')}</b><em>${donnees.ligne.nbPoints} pt(s)${donnees.ligne.fermee ? ' · fermée' : ''}</em><i class="chev-rond">${chevron()}</i></button>
+        <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>Fin de ligne</button>`);
+    }
+    return `<div class="bandeau-2 bandeau-2-stock" role="group" aria-label="Stock en cours">${morceaux.join('')}</div>`;
   }
 
   /**

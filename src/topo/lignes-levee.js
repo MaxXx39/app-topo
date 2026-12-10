@@ -16,6 +16,7 @@ import { debutDeNom } from './leve-direct.js';
 
 /** Nom affiché d'une ligne : « L-HT-1 » (ou « Ligne 2 » sans libellé). */
 export function nomDeLigne(ligne, index) {
+  if (ligne.stock && ligne.numero) return `S${ligne.stock}-L${ligne.numero}`; // 0.513.0 (n° 158) : ligne d'un stock numéroté
   return ligne.numero ? `${debutDeNom('L', ligne.libelle)}${ligne.numero}` : `Ligne ${index + 1}`;
 }
 

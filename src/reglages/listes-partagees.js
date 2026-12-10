@@ -61,14 +61,16 @@ export function nettoyerListes(listes) {
   const entreprise = listes?.entreprise && typeof listes.entreprise === 'object' ? nettoyerEntreprise(listes.entreprise) : undefined;
   // Types de réseau pour tous les projets (0.423.0, demande n° 13, voir topo/reseau.js) : [{ cle, couleur }].
   const typesReseau = Array.isArray(listes?.typesReseau) ? nettoyerTypesReseau(listes.typesReseau) : undefined;
+  // Catégories de stock ajoutées (0.513.0, n° 158, voir topo/categories-stock.js) : [{ nom, couleur }].
+  const categoriesStock = Array.isArray(listes?.categoriesStock) ? listes.categoriesStock.filter((c) => c && typeof c === 'object' && String(c.nom ?? '').trim()).map((c) => ({ nom: String(c.nom).trim(), couleur: String(c.couleur ?? '') })) : undefined;
   // Date de dernière modification de chaque partie (0.136.0) : sert à fusionner partie par partie.
   const dates = {};
   for (const [partie, date] of Object.entries(listes?.dates ?? {})) if (PARTIES.includes(partie) && date) dates[partie] = String(date);
-  return { adresses, swipos, ...(libelles ? { libelles } : {}), ...(chantier ? { chantier } : {}), ...(typesDxf ? { typesDxf } : {}), ...(dossiers ? { dossiers } : {}), ...(sousDossiers ? { sousDossiers } : {}), ...(categoriesAffaires ? { categoriesAffaires } : {}), ...(gabarits ? { gabarits } : {}), ...(structures ? { structures } : {}), ...(utilisateurs ? { utilisateurs } : {}), ...(gabaritsMiseEnPage ? { gabaritsMiseEnPage } : {}), ...(entreprise ? { entreprise } : {}), ...(typesReseau ? { typesReseau } : {}), dates, modifieLe: listes?.modifieLe ?? null };
+  return { adresses, swipos, ...(libelles ? { libelles } : {}), ...(chantier ? { chantier } : {}), ...(typesDxf ? { typesDxf } : {}), ...(dossiers ? { dossiers } : {}), ...(sousDossiers ? { sousDossiers } : {}), ...(categoriesAffaires ? { categoriesAffaires } : {}), ...(gabarits ? { gabarits } : {}), ...(structures ? { structures } : {}), ...(utilisateurs ? { utilisateurs } : {}), ...(gabaritsMiseEnPage ? { gabaritsMiseEnPage } : {}), ...(entreprise ? { entreprise } : {}), ...(typesReseau ? { typesReseau } : {}), ...(categoriesStock ? { categoriesStock } : {}), dates, modifieLe: listes?.modifieLe ?? null };
 }
 
 /** Les parties des listes, chacune avec sa propre date de modification (0.136.0). */
-export const PARTIES = ['adresses', 'swipos', 'libelles', 'chantier', 'dossiers', 'typesDxf', 'sousDossiers', 'categoriesAffaires', 'gabarits', 'structures', 'utilisateurs', 'gabaritsMiseEnPage', 'entreprise', 'typesReseau'];
+export const PARTIES = ['adresses', 'swipos', 'libelles', 'chantier', 'dossiers', 'typesDxf', 'sousDossiers', 'categoriesAffaires', 'gabarits', 'structures', 'utilisateurs', 'gabaritsMiseEnPage', 'entreprise', 'typesReseau', 'categoriesStock'];
 
 const existe = (listes, partie) => (Array.isArray(listes?.[partie]) ? listes[partie].length > 0 : listes?.[partie] !== undefined);
 

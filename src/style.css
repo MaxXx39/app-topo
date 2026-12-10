@@ -17727,3 +17727,38 @@ dialog.bibliotheque-types[open] { height: calc(100dvh - 16px); }
   .bibliotheque-types .liste-bib > input { grid-column: 1 / -1; grid-row: 2; }
   .bibliotheque-types .types-bib { grid-template-columns: 1fr; }
 }
+
+/* 0.513.0 (n° 158, maquette « Lever un stock » validée le 10.12) : catégorie en tuiles ; bandeaux du stock. */
+dialog.fenetre-categorie-stock { width: min(560px, calc(100vw - 24px)); }
+.fenetre-categorie-stock .tuiles-categorie-stock { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; }
+.fenetre-categorie-stock .tuile-categorie-stock { min-height: 58px; border: 0; border-radius: 10px; background: var(--c); color: #fff; font-size: 18px; font-weight: 800; cursor: pointer; }
+.fenetre-categorie-stock .tuile-categorie-stock.nouvelle { background: #fff; color: #111827; border: 2px dashed #9ca3af; }
+.fenetre-categorie-stock .bas-categorie-stock { display: flex; justify-content: flex-end; padding: 0 14px 14px; }
+.fenetre-categorie-stock .bas-categorie-stock button { min-height: 48px; font-size: 16px; font-weight: 800; }
+.fenetre-categorie-stock .erreur { margin: 0 14px; color: #b91c1c; font-weight: 700; }
+.fenetre-categorie-stock .erreur:empty { display: none; }
+#leve-direct .bandeaux-a5 .roles-stock { display: flex; flex: 1 1 auto; min-width: 0; align-items: stretch; }
+#leve-direct .bandeaux-a5 .role-stock { --r: #dc2626; --r-pale: #fee2e2; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px 2px; border: 0; border-right: 1px solid #d1d5db; background: #f3f4f6; color: #111827; cursor: pointer; }
+#leve-direct .bandeaux-a5 .role-stock-ligne { --r: #2563eb; --r-pale: #dbeafe; }
+#leve-direct .bandeaux-a5 .role-stock-isole { --r: #16a34a; --r-pale: #dcfce7; }
+#leve-direct .bandeaux-a5 .role-stock b { font-size: 20px; font-weight: 900; }
+#leve-direct .bandeaux-a5 .role-stock small { font-size: 11px; color: #4b5563; white-space: nowrap; }
+#leve-direct .bandeaux-a5 .role-stock .marque-role-stock { display: block; width: 26px; height: 12px; border: 3px solid var(--r); border-radius: 3px; }
+#leve-direct .bandeaux-a5 .role-stock-ligne .marque-role-stock { height: 0; border-width: 3px 0 0; border-radius: 2px; margin: 5px 0 4px; }
+#leve-direct .bandeaux-a5 .role-stock-isole .marque-role-stock { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--r); }
+#leve-direct .bandeaux-a5 .role-stock.actif { background: var(--r-pale); box-shadow: inset 0 0 0 3px var(--r); }
+#leve-direct .bandeaux-a5 .role-stock.actif b { color: var(--r); }
+#leve-direct .bandeaux-a5 .role-stock[aria-disabled='true'] { opacity: 0.45; }
+#leve-direct .bandeaux-a5 .stock-bandeau2 { border-left: 8px solid var(--c); text-align: left; cursor: pointer; }
+#leve-direct .bandeaux-a5 .stock-bandeau2 b { font-size: 20px; font-weight: 900; white-space: nowrap; }
+#leve-direct .bandeaux-a5 .controle-bandeau2 { flex: 1 1 160px; min-width: 0; }
+#leve-direct .bandeaux-a5 .controle-bandeau2 span { font-size: 13px; font-weight: 800; line-height: 1.25; }
+#leve-direct .bandeaux-a5 .controle-bandeau2 .ok { color: #15803d; }
+#leve-direct .bandeaux-a5 .controle-bandeau2 .pas-ok { color: #b91c1c; }
+#leve-direct .bandeaux-a5 .volume-bandeau2 b { font-size: 22px; font-weight: 900; white-space: nowrap; }
+/* Le panneau ne répète pas ce que disent les bandeaux (boutons de rôle, élément en cours, résumé). */
+body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'] #leve-direct:has(.b1-stock) :is(.roles-leve, .element-en-cours, .resume-terrain) { display: none; }
+/* Topo Android : le panneau du stock (lignes du levé, triangles) défile au-dessus des bandeaux, sans passer dessous. */
+@media (max-width: 899px) {
+  body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct:has(.b1-stock) { padding-bottom: calc(var(--h-a5, 260px) + 24px) !important; }
+}

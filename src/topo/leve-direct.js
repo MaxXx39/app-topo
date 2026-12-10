@@ -325,11 +325,38 @@ export function preparerLigne(projet, surface, libelle) {
  * Pour une ligne, la ligne en cours est d'abord préparée pour ce libellé (voir preparerLigne).
  */
 export function prochainNom(projet, surface, role, libelle) {
+  // 0.513.0 (n° 158) : stock numéroté dans le projet (S1, S2…) : noms courts S1-C-5, S1-L2-3, S1-P-4.
+  if (surface?.numeroStock) return nomSuivant(projet, prefixeStock(surface, role));
   let prefixe;
   if (role === 'contour') prefixe = `C-${LIBELLE_CONTOUR}-${numeroDeContour(projet, surface)}-`;
   else if (role === 'ligne') prefixe = `${debutDeNom('L', libelle)}${preparerLigne(projet, surface, libelle).numero}-`;
   else prefixe = debutDeNom('P', libelle);
   return nomSuivant(projet, prefixe);
+}
+
+/** 0.513.0 (n° 158) : numéro du prochain stock du projet (S1 pour le premier, puis S2…). */
+export function numeroStockLibre(projet) {
+  const numeros = [...(projet.surfaces ?? []), ...(projet.autres ?? [])].map((s) => Number(s?.numeroStock) || 0);
+  // Un stock archivé garde son numéro (il peut revenir) : on le cherche dans les archives.
+  for (const [, n] of JSON.stringify(projet.archives ?? []).matchAll(/"numeroStock":(\d+)/g)) numeros.push(Number(n));
+  return Math.max(0, ...numeros) + 1;
+}
+
+/**
+ * 0.513.0 (n° 158, réponse du 10.12) : début du nom d'un point de stock numéroté : contour « S1-C- », ligne « S1-L2- »
+ * (la ligne en cours reçoit son numéro dans le stock : 1, 2…), point « S1-P- ».
+ */
+export function prefixeStock(surface, role) {
+  const s = `S${surface.numeroStock}`;
+  if (role === 'contour') return `${s}-C-`;
+  if (role !== 'ligne') return `${s}-P-`;
+  const ligne = ligneEnCours(surface);
+  if (!ligne.numero || ligne.stock !== surface.numeroStock) {
+    ligne.stock = surface.numeroStock;
+    ligne.libelle = '';
+    ligne.numero = Math.max(0, ...surface.lignesRupture.filter((l) => l !== ligne && l.stock === surface.numeroStock).map((l) => l.numero || 0)) + 1;
+  }
+  return `${s}-L${ligne.numero}-`;
 }
 
 /**

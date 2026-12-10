@@ -36,9 +36,12 @@ test('Topo Android 600 × 960 : écran fixe, Enreg. à droite du 1er bandeau, ch
   expect(haut).toBeLessThanOrEqual(vue + 2);
   await expect(page.locator('.boutons-taille-plan')).toBeHidden();
   await montrerListePoints(page);
-  const liste = await page.locator('.points-leve-chantier').boundingBox();
-  const b2 = await page.locator('.bandeaux-a5 > .bandeau-2').boundingBox();
-  expect(liste.y + liste.height).toBeLessThanOrEqual(b2.y + 1);
+  // Le plan se règle après un dessin de l'écran : on attend qu'il soit posé (0.513.0 : l'essai lisait parfois trop tôt).
+  await expect.poll(async () => {
+    const liste = await page.locator('.points-leve-chantier').boundingBox();
+    const b2 = await page.locator('.bandeaux-a5 > .bandeau-2').boundingBox();
+    return liste.y + liste.height - b2.y;
+  }).toBeLessThanOrEqual(1);
   // Rond levé par 3 points.
   await page.locator('.bascule-bandeau2 [data-champ-chantier="typeLeve"]', { hasText: '3 pts' }).click();
   await expect(page.locator('.avance-centre')).toHaveText('0 / 3');

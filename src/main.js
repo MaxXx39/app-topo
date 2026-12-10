@@ -138,6 +138,7 @@ import {
   creerAutres,
   creerChantier,
   prochainNom,
+  numeroStockLibre,
   nomsDuProjet,
   rolesPermis,
   ajouterPointDirect,
@@ -201,6 +202,7 @@ import { peutConvertirDwg } from './android/pont.js';
 import { recepteur2Disponible, ecouterRecepteur2, choisirRecepteur2, deconnecterRecepteur2, choisirModeCorrections2, lireReglagesCorrections2, demarrerCorrections2, arreterCorrections2 } from './android/pont.js';
 import { creerNavigation } from './navigation/bande.js';
 import { mesureRapide } from './topo/mesure-rapide.js';
+import { titreStock, controleStock, roleStockPermis } from './topo/categories-stock.js';
 import { enregistrerMesure, prochainNomMesure, couleurProchaineMesure, COULEURS_MESURES } from './topo/mesures-enregistrees.js';
 import { gpsDeLaPhoto } from './import/exif-gps.js';
 import { positionPhotoMn95 } from './topo/position-photo.js';
@@ -3733,6 +3735,8 @@ function ajouterSurfaceLevee(nature) {
     return;
   }
   const surface = creerSurfaceDirecte(projet, leve, nature);
+  // 0.513.0 (n° 158) : chaque nouveau stock a son numéro dans le projet (S1, S2…) : ses points s'appellent S1-C-1…
+  if (surface.nature === 'stock') surface.numeroStock = numeroStockLibre(projet);
   surface.nom = nomDepartDuLeve(surface.nature); // 0.408.0 (n° 51)
   nommerListeDeLevee(projet, surface);
   projet.calculs = calculsAutomatiques(projet.calculs, projet.surfaces, surface);
@@ -3978,6 +3982,13 @@ function archiverUneLevee(id) {
 const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       ouvrirRecepteur: () => boutonRecepteur?.ouvrir(),
       nouvelleSurface: (nature) => ajouterSurfaceLevee(nature),
+      // 0.513.0 (n° 158) : catégorie choisie à la création du stock (Horizon A…) ; elle ne change plus ensuite.
+      fixerCategorieStock: (id, categorie) => {
+        const stock = projet.surfaces.find((s) => s.id === id);
+        if (!stock || !categorie?.nom) return;
+        stock.categorieStock = { nom: String(categorie.nom), couleur: String(categorie.couleur ?? '#6b7280') };
+        modifie();
+      },
       // Renommer le levé en cours (surface ou levé libre) : les noms des points ne changent pas.
       renommerLevee: (id, nom) => {
         const levee = [...projet.surfaces, ...projet.autres].find((s) => s.id === id);
@@ -4019,6 +4030,11 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       choisirRole: async (role) => {
         // 0.489.0 (n° 158) : revenir sur Ligne (depuis Point…) avec une ligne déjà commencée : continuer ou en commencer une nouvelle ?
         const stock = stockEnCours();
+        // 0.513.0 (n° 158) : stock : Ligne et Point seulement quand le contour est fermé (3 points au moins).
+        if (stock && !roleStockPermis(stock, role)) {
+          refuser(`${role === 'ligne' ? 'Ligne' : 'Point'} : lève d'abord le contour du stock (3 points au moins)`);
+          return;
+        }
         const avant = leveDirect.role;
         if (role === 'ligne' && avant !== 'ligne' && stock) {
           const ligne = ligneEnCours(stock);
@@ -8957,9 +8973,14 @@ function libelleDesPoints() {
  */
 async function controlerPlacePoint(stock, role, position, versNom = null) {
   const parNom = new Map(pointsDuLeve(stock.leveId).map((p) => [p.nom, p]));
+  delete stock.dernierRefus; // 0.513.0 (n° 158) : case « Contrôle » : le dernier refus, oublié au point suivant
   // Stock : un point de ligne ou un point isolé hors du contour est refusé tout de suite.
   if (role !== 'contour' && horsDuContour(stock, parNom, position)) {
     refuser('Point refusé : hors du contour du stock');
+    if (stock.numeroStock) {
+      stock.dernierRefus = 'Point hors du contour';
+      recalculer();
+    }
     return null;
   }
   let roleFinal = role;
@@ -8985,10 +9006,12 @@ async function controlerPlacePoint(stock, role, position, versNom = null) {
         continue;
       }
       roleFinal = choix === 'isole' ? 'isole' : null;
+      if (!roleFinal && stock.numeroStock) stock.dernierRefus = `${role === 'contour' ? 'Le contour' : 'La ligne'} croise ${nomCroise}`;
       break;
     }
   }
   if (!roleFinal && segmentSupprime) modifie();
+  else if (!roleFinal && stock.dernierRefus) recalculer();
   return roleFinal;
 }
 
@@ -9115,6 +9138,8 @@ function donneesLeve() {
   }
   // Terrain naturel ou terrassement : pas de contour, on passe aux points isolés.
   if (!rolesDuMode(stockEnCours()).includes(leveDirect.role)) leveDirect.role = 'isole';
+  // 0.513.0 (n° 158) : stock sans contour fermé : on lève le contour.
+  if (stockEnCours() && !roleStockPermis(stockEnCours(), leveDirect.role)) leveDirect.role = 'contour';
   const leve = leveEnCours();
   const stock = stockEnCours();
   // D'abord le nom proposé : pour une ligne, il prépare la ligne en cours (libellé, numéro).
@@ -9130,12 +9155,17 @@ function donneesLeve() {
     appliLevee: appliStockOuverte() ? 'stock' : 'lever', // 0.492.0 (n° 160)
     levees: terrain.mode === 'lever' ? leveesDeLAppli() : [], // 0.492.0 (n° 158) : page d'ouverture
     role: leveDirect.role,
-    ligne: ligne ? { libelle: ligne.libelle, numero: ligne.numero ?? numeroLigne, nbPoints: ligne.noms.length, fermee: ligne.fermee } : null,
+    ligne: ligne ? { libelle: ligne.libelle, numero: ligne.numero ?? numeroLigne, nom: nomDeLigne(ligne, numeroLigne - 1), nbPoints: ligne.noms.length, fermee: ligne.fermee } : null,
     nomPropose,
     rolesPermis: rolesDuMode(stock),
     dernierPoint: leve?.points[leve.points.length - 1]?.nom ?? null,
     resume: stock ? resumeStock(stock) : null,
     volume: stock ? volumeDuStock(stock) : null,
+    // 0.513.0 (n° 158) : stock numéroté (S1…) : 2e bandeau (stock, contrôle, volume en direct) et boutons Contour | Ligne | Point.
+    stockA5: stock?.numeroStock ? {
+      titre: titreStock(stock), couleur: stock.categorieStock?.couleur ?? '#6b7280', controle: controleStock(stock),
+      contourFerme: roleStockPermis(stock, 'ligne'), volume: volumeDuStock(stock),
+    } : null,
     elements: stock ? elementsDuLevee(stock) : null,
     // Suites de points pas encore dans une ligne (0.95.0) : pour « + Lignes depuis les suites ».
     suites: stock ? suitesLibres(stock, pointsDuLeve(stock.leveId).map((p) => p.nom)) : [],
@@ -9159,7 +9189,7 @@ function elementsDuLevee(stock) {
   const isoles = stock.tousLesPoints ? pointsDuLeve(stock.leveId).map((p) => p.nom).filter((n) => !dans.has(n)) : [...(stock.points ?? [])];
   return {
     contour: stock.contour?.length
-      ? { nom: stock.numeroContour ? `C-Stock-${stock.numeroContour}` : 'Contour', noms: [...stock.contour], modifiable: !stock.dessinId }
+      ? { nom: stock.numeroStock ? `S${stock.numeroStock}-C` : stock.numeroContour ? `C-Stock-${stock.numeroContour}` : 'Contour', noms: [...stock.contour], modifiable: !stock.dessinId }
       : null,
     lignes: stock.lignesRupture.map((l, index) => ({ index, nom: nomDeLigne(l, index), noms: [...l.noms], fermee: l.fermee })).filter((l) => l.noms.length > 0),
     isoles,

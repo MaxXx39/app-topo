@@ -54,8 +54,9 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await page.locator('.tuile-appli[data-appli="stock"]').click();
     await expect(page.locator('.liste-levees-ouverture')).toHaveCount(0);
     await page.getByRole('button', { name: '+ Nouveau stock' }).click();
+    await page.locator('.fenetre-categorie-stock').getByRole('button', { name: 'Sans catégorie' }).click(); // 0.513.0
     await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
-    await expect(page.locator('[data-role="contour"]').first()).toBeVisible();
+    await expect(page.locator('[data-role="contour"]:visible').first()).toBeVisible();
     // Retour à Lever : le stock n'est pas dans sa liste.
     await menu(page);
     await page.locator('.tuile-appli[data-appli="lever"]').click();
