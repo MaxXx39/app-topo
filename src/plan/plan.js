@@ -599,7 +599,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         // Levé chantier (0.175.5) : la forme vient du libellé du point, la couleur de sa nature.
         const lib = point.chantier ? chantierLib.find((l) => l.abreviation === point.chantier.libelle) : null;
         // Annotation (0.206.0) : une bulle (rectangle arrondi avec une encoche), juste le contour.
-        const forme = point.annotation ? 'bulle' :point.chantier ? lib?.forme ?? '' : formeDuNom(point.nom, libelles);
+        // 0.516.0 (n° 185) : arrivée / sortie d'une chambre : un simple point (pas le symbole de la chambre).
+        const forme = point.annotation ? 'bulle' : point.chantier ? (point.chantier.raccord ? '' : lib?.forme ?? '') : formeDuNom(point.nom, libelles);
         const trace = cheminForme(forme, x, y, rayon);
         // Couleur du libellé d'abord (plus précise), sinon celle de la liste.
         const couleur = point.annotation ? couleursPoints.get(point) ?? COULEUR_ANNOTATION : point.chantier ? (point.chantier.nature || !lib || lib.libre ? couleurNatureChantier(point.chantier.nature, couleursNat) : couleurDuType(lib)) : classes.get(point.nom) === 'role-mesure' ? null : couleurDuNom(point.nom, libelles) ?? (/^[PLA]-\d+(-\d+)?$/.test(point.nom ?? '') ? '#000000' : couleursPoints.get(point));

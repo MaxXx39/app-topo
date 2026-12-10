@@ -118,6 +118,7 @@ import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, retirerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
 import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
+import { SENS_RACCORD, pointSurContour, filEauDuRaccord, tamponDeLOuvrage, numeroDuRaccord, nomDuRaccord, lireRaccord, amorceDuRaccord } from './topo/raccords-chambre.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
 import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
@@ -351,7 +352,7 @@ const terrain = {
   ...lireReglagesTerrain(),
 };
 // Levé chantier (0.175.0) : derniers choix (libellé, nature, mode d'altitude, forme, Ø, matériau…) gardés d'un point à l'autre.
-terrain.chantier = { libelle: 'LIB', nature: 'EU', mode: '', forme: 'ronde', diametre: '', gaine: '', nombre: '1', profondeur: '', materiau: 'PVC', largeur: '', typeLeve: 'centre', remarque: '', autres: {}, ...terrain.chantier };
+terrain.chantier = { libelle: 'LIB', nature: 'EU', mode: '', forme: 'ronde', diametre: '', gaine: '', nombre: '1', profondeur: '', materiau: 'PVC', largeur: '', typeLeve: 'centre', remarque: '', autres: {}, raccordOuvert: '', raccordSens: '', raccordOuvrage: '', raccordPrincipale: '', raccordChute: '', raccordProf: '', raccordDiametre: '', raccordMateriau: '', ...terrain.chantier }; // 0.516.0 : raccord… = arrivées / sorties d'une chambre
 // 0.497.0 : un type renommé par la fiche du 10.12 (T → TUY…) : le choix gardé suit le nouveau nom.
 if (ANCIENNES_ABREVIATIONS[terrain.chantier.libelle]) terrain.chantier.libelle = ANCIENNES_ABREVIATIONS[terrain.chantier.libelle];
 // Orientation (0.90.1) : toujours le cap du GNSS (la direction de marche sert en secours, sans le dire).
@@ -3924,12 +3925,14 @@ function reglerChantier(champ, valeur, redessiner = true) {
   }
   if (!(champ in terrain.chantier) || champ === 'autres') return;
   // 0.497.0 : Ø tapé (« Autre… ») : un nombre de millimètres, sinon on le dit et rien ne change.
-  if (champ === 'diametre' && String(valeur ?? '').trim() && !(Number(String(valeur).replace(',', '.')) > 0)) {
+  if (['diametre', 'raccordDiametre'].includes(champ) && String(valeur ?? '').trim() && !(Number(String(valeur).replace(',', '.')) > 0)) {
     afficherMessage('Ø illisible : un nombre en millimètres (exemple : 315).', 4000);
     recalculer();
     return;
   }
   terrain.chantier[champ] = String(valeur ?? '');
+  // 0.516.0 (n° 185) : bandeau « Arrivées / sorties » replié, ou autre type : on revient au levé de la chambre.
+  if ((champ === 'raccordOuvert' && !valeur) || champ === 'libelle') terrain.chantier.raccordSens = '';
   // 0.500.0 (n° 173) : changer de type ou de « Type levé » : les points déjà pris pour un centre sont oubliés.
   // 0.504.0 : un ouvrage passé en carré se lève par ses coins : plus de « Centre / 2 pts / 3 pts ».
   if (champ === 'forme' && valeur === 'rect') terrain.chantier.typeLeve = 'centre';
@@ -4191,7 +4194,13 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         if (!leve || !stock) return;
         // Levé chantier (0.175.0) : nature, Ø obligatoire en « Dessus »… vérifiés avant de lire le GNSS.
         if (stock?.nature === 'chantier' && typeChantierManquant()) return;
-        const chantier = stock?.nature === 'chantier' ? lireAttributsChantier(libelleChantier(terrain.chantier.libelle), terrain.chantier) : null;
+        // 0.516.0 (n° 185) : arrivée ou sortie d'une chambre : ses réglages sont vérifiés à la place de ceux du type.
+        const raccord = raccordAPrendre(stock);
+        if (raccord?.erreur) {
+          refuser(`Point refusé : ${raccord.erreur}`);
+          return;
+        }
+        const chantier = stock?.nature === 'chantier' && !raccord ? lireAttributsChantier(libelleChantier(terrain.chantier.libelle), terrain.chantier) : null;
         if (chantier?.erreur) {
           refuser(`Point refusé : ${chantier.erreur}`);
           return;
@@ -4219,6 +4228,10 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         }
         const point = { est, nord, altitude, gnss: { ...gnss, prisLe: new Date().toISOString(), appareil: nomDeLAppareil() }, ...(appareilDuJournal().utilisateur ? { utilisateur: appareilDuJournal().utilisateur } : {}) }; // 0.377.0 : utilisateur
         // Levé chantier : attributs, altitude gardée (fil d'eau, radier) et cadre d'un ouvrage à 3 coins.
+        if (raccord) {
+          prendreRaccord(leve, stock, nom, point, raccord);
+          return;
+        }
         if (chantier) {
           prendrePointChantier(leve, stock, nom, point, chantier.attributs);
           return;
@@ -5320,8 +5333,15 @@ function formesDuChantier() {
     const points = projet.leves.find((l) => l.id === chantier.leveId)?.points ?? [];
     for (const p of points) {
       const c = p.chantier;
+      // 0.516.0 (n° 185) : arrivée / sortie : un bout de trait de 50 cm part du bord de la chambre vers le tuyau.
+      if (c?.raccord) {
+        const ouvrage = points.find((o) => o.nom === c.raccord.ouvrage);
+        if (ouvrage) formes.push({ id: chantier.id, coins: amorceDuRaccord(ouvrage, p), couleur: couleurDe(c.libelle, c.nature) });
+        continue;
+      }
       if (!c || c.forme !== 'ronde' || !libelles.find((l) => l.abreviation === c.libelle)?.ouvrage) continue;
-      formes.push({ id: chantier.id, est: p.est, nord: p.nord, rayon: RAYON_TAMPON_ROND, couleur: couleurDe(c.libelle, c.nature) });
+      // 0.516.0 : chambre ronde levée par 2 ou 3 points : dessinée à son vrai Ø (sinon le cercle de 60 cm).
+      formes.push({ id: chantier.id, est: p.est, nord: p.nord, rayon: rayonDeLOuvrage(p), couleur: couleurDe(c.libelle, c.nature) });
     }
     for (const cadre of chantier.cadres ?? []) {
       if (cadre.coins) formes.push({ id: chantier.id, coins: cadre.coins, couleur: couleurDe(cadre.libelle, cadre.nature) });
@@ -8645,6 +8665,17 @@ async function validerAjout() {
   // profondeur…), comme un point pris au GNSS (radier, 3 coins…).
   if (stock.nature === 'chantier') {
     if (typeChantierManquant()) return;
+    const raccord = raccordAPrendre(stock);
+    if (raccord) {
+      if (raccord.erreur) {
+        refuser(`Point refusé : ${raccord.erreur}`);
+        return;
+      }
+      ajoutLevee.choix = null;
+      prendreRaccord(leve, stock, nomTape, point, raccord);
+      dessinerBarreAjout();
+      return;
+    }
     const chantier = lireAttributsChantier(libelleChantier(terrain.chantier.libelle), terrain.chantier);
     if (chantier.erreur) {
       refuser(`Point refusé : ${chantier.erreur}`);
@@ -8855,7 +8886,7 @@ function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
   const finir = (roleFinal) => {
     const nom = (roleFinal === role && nomVoulu.trim()) || prochainNom(projet, stock, roleFinal, attributs.libelle);
     const resultat = ajouterPointDirect(leve, stock, roleFinal, {
-      ...pointFinal, nom, altitude: alt.altitude, chantier: { ...attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier },
+      ...pointFinal, nom, altitude: alt.altitude, chantier: { ...attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier, ...(alt.tampon != null ? { tampon: alt.tampon } : {}) },
     }, nomsDuProjet(projet));
     if (resultat.erreur) {
       if (cadre) cadre.coinsPris = [];
@@ -8881,6 +8912,91 @@ function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
     if (roleFinal) finir(roleFinal);
     else if (cadre) cadre.coinsPris = [];
   });
+}
+
+/** 0.516.0 (n° 185) : chambres du levé qui peuvent avoir des arrivées / sorties (case du type), la dernière levée en premier. */
+function ouvragesARaccords(stock) {
+  const libelles = lireLibellesChantier();
+  return pointsDuLeve(stock.leveId).filter((p) => p.chantier && !p.chantier.raccord && libelles.find((l) => l.abreviation === p.chantier.libelle)?.champs.includes('arrivees')).reverse();
+}
+
+/**
+ * 0.516.0 (n° 185, Expert) : bandeau « Arrivées / sorties » de Lever : { ouvert, ouvrages (points des chambres),
+ * ouvrage (la chambre choisie, sinon la dernière levée), sens ('' = on lève la chambre, 'arrivee', 'sortie') } ;
+ * null si le type en cours n'a pas d'arrivées / sorties, hors Expert ou hors point isolé.
+ */
+function raccordEnCours(stock) {
+  if (!stock || stock.nature !== 'chantier' || !aAcces('expert') || leveDirect.role !== 'isole') return null;
+  const libelle = lireLibellesChantier().find((l) => l.abreviation === terrain.chantier.libelle);
+  if (!libelle?.champs.includes('arrivees')) return null;
+  const ouvrages = ouvragesARaccords(stock);
+  const ouvrage = ouvrages.find((p) => p.nom === terrain.chantier.raccordOuvrage) ?? ouvrages[0] ?? null;
+  const ouvert = terrain.chantier.raccordOuvert === '1';
+  return { ouvert, ouvrages, ouvrage, sens: ouvert && ouvrage && SENS_RACCORD[terrain.chantier.raccordSens] ? terrain.chantier.raccordSens : '' };
+}
+
+/** Rayon (m) du bord d'une chambre ronde : la moitié du Ø calculé (levée par 2 ou 3 points), sinon le cercle de 60 cm du plan. */
+function rayonDeLOuvrage(point) {
+  const d = point?.chantier?.diametreCalcule;
+  return Number.isFinite(d) && d > 0 ? d / 2 : RAYON_TAMPON_ROND;
+}
+
+/**
+ * Arrivée ou sortie à prendre maintenant : null (on lève autre chose), { erreur } ou { ouvrage, tampon, raccord }.
+ * Vérifié avant de lire le GNSS : profondeur tapée, tampon de la chambre connu.
+ */
+function raccordAPrendre(stock) {
+  const enCours = raccordEnCours(stock);
+  if (!enCours?.sens) return null;
+  const c = terrain.chantier;
+  const lu = lireRaccord({ sens: enCours.sens, profondeur: c.raccordProf, diametre: c.raccordDiametre, materiau: c.raccordMateriau, principale: c.raccordPrincipale === '1', chute: c.raccordChute === '1', remarque: c.remarque });
+  if (lu.erreur) return lu;
+  const tampon = tamponDeLOuvrage(enCours.ouvrage);
+  if (tampon == null) return { erreur: `altitude du tampon de ${enCours.ouvrage.nom} inconnue (chambre levée au FE sans profondeur)` };
+  return { ouvrage: enCours.ouvrage, tampon, raccord: lu.raccord };
+}
+
+/**
+ * 0.516.0 (n° 185, réponses du 10.12) : arrivée ou sortie d'une chambre. Le point levé donne la DIRECTION du tuyau ;
+ * le point gardé est sur le bord de la chambre, du centre vers cette direction ; son altitude = FE du tuyau =
+ * tampon de la chambre − profondeur tapée. Nom : chambre + « -A1 » (arrivées) ou « -S1 » (sorties).
+ */
+function prendreRaccord(leve, stock, nomVoulu, point, { ouvrage, tampon, raccord }) {
+  const cadre = ouvrage.chantier.cadre ? (stock.cadres ?? []).find((c) => c.id === ouvrage.chantier.cadre) : null;
+  let bord;
+  try {
+    bord = pointSurContour(cadre?.coins ? { centre: ouvrage, coins: cadre.coins } : { centre: ouvrage, rayon: rayonDeLOuvrage(ouvrage) }, point);
+  } catch (erreur) {
+    refuser(`Point refusé : ${erreur.message}`);
+    return;
+  }
+  const mm = (v) => Math.round(v * 1000) / 1000;
+  const numero = numeroDuRaccord(ouvrage.nom, raccord.sens, nomsDuProjet(projet));
+  const nomAuto = nomDuRaccord(ouvrage.nom, raccord.sens, numero);
+  // Un nom tapé à la main est gardé ; le nom proposé pour la chambre (écran pas encore redessiné) ne l'est pas.
+  const tape = nomVoulu.trim();
+  const nom = tape && tape !== prochainNom(projet, stock, 'isole', ouvrage.chantier.libelle) ? tape : nomAuto;
+  const filEau = mm(filEauDuRaccord(tampon, raccord.profondeur));
+  const { sens, principale, chute, profondeur, diametre, materiau, remarque } = raccord;
+  const chantier = {
+    libelle: ouvrage.chantier.libelle, libelleNom: ouvrage.chantier.libelleNom ?? '', nature: ouvrage.chantier.nature ?? '',
+    raccord: { ouvrage: ouvrage.nom, sens, numero, principale, chute, vise: { est: point.est, nord: point.nord, altitude: point.altitude } },
+    profondeur, ...(diametre != null ? { diametre } : {}), ...(materiau ? { materiau } : {}), ...(remarque ? { remarque } : {}),
+    altitudeLevee: point.altitude, filEau, radier: null,
+  };
+  const resultat = ajouterPointDirect(leve, stock, 'isole', { ...point, est: mm(bord.est), nord: mm(bord.nord), altitude: filEau, nom, chantier }, nomsDuProjet(projet));
+  if (!resultat.erreur) {
+    // Une seule arrivée principale et une seule sortie principale par chambre.
+    if (principale) {
+      for (const p of leve.points) {
+        if (p !== resultat.point && p.chantier?.raccord?.ouvrage === ouvrage.nom && p.chantier.raccord.sens === sens) p.chantier.raccord.principale = false;
+      }
+    }
+    // Comme pour un point : profondeur, remarque (et ici principale, chute) ne servent qu'à CE tuyau.
+    Object.assign(terrain.chantier, { raccordProf: '', raccordPrincipale: '', raccordChute: '', remarque: '' });
+    retenirReglagesTerrain();
+  }
+  rangerPointPris(resultat);
 }
 
 function rangerPointPris(resultat) {
@@ -9110,7 +9226,11 @@ function donneesChantier(stock) {
   const mode = libelle.modes.includes(terrain.chantier.mode) ? terrain.chantier.mode : libelle.modes[0] ?? '';
   const cadre = (stock.cadres ?? []).find((c) => !c.coins && c.libelle === libelle.abreviation);
   const dernier = (stock.cadres ?? []).filter((c) => c.coins).at(-1);
+  const rac = raccordEnCours(stock);
+  const tc = terrain.chantier;
   return {
+    // 0.516.0 (n° 185, Expert) : bandeau « Arrivées / sorties » (null : pas pour ce type).
+    raccords: rac ? { ouvert: rac.ouvert, sens: rac.sens, ouvrages: rac.ouvrages.map((p) => p.nom), ouvrage: rac.ouvrage?.nom ?? '', tampon: rac.ouvrage ? tamponDeLOuvrage(rac.ouvrage) : null, principale: tc.raccordPrincipale === '1', chute: tc.raccordChute === '1', prof: tc.raccordProf, diametre: tc.raccordDiametre, materiau: tc.raccordMateriau } : null,
     sansType: !libelles.some((l) => l.abreviation === terrain.chantier.libelle), // 0.509.0 : type à choisir
     libelles: libellesAChoisir(libelles), libelle, natures, nature, mode, couleursNatures: Object.fromEntries(natures.map((n) => [n, couleurNatureChantier(n, toutesNatures.couleurs)])), forme: libelle.ouvrage ? terrain.chantier.forme : 'ronde',
     diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, largeur: terrain.chantier.largeur ?? '', typeLeve: terrain.chantier.typeLeve ?? 'centre', centrePris: stock.centreEnCours?.libelle === libelle.abreviation ? stock.centreEnCours.points.length : 0, remarque: terrain.chantier.remarque,
@@ -9122,9 +9242,9 @@ function donneesChantier(stock) {
       const lib = p.chantier ? libelleChantier(p.chantier.libelle, libelles) : null;
       const sansNat = !lib || lib.libre || lib.sansNature;
       return {
-        nom: p.nom, altitude: p.altitude, type: lib ? (lib.abreviation && lib.nom && lib.nom !== lib.abreviation ? `${lib.abreviation} · ${lib.nom}` : lib.nom || lib.abreviation) : '', nature: sansNat ? '' : (p.chantier.nature ?? ''), // 0.492.0 (n° 162) : type = abréviation + nom complet
+        nom: p.nom, altitude: p.altitude, type: p.chantier?.raccord ? `${SENS_RACCORD[p.chantier.raccord.sens]?.[1] ?? ''} ${SENS_RACCORD[p.chantier.raccord.sens]?.[0] ?? ''}${p.chantier.raccord.numero ?? ''}` : lib ? (lib.abreviation && lib.nom && lib.nom !== lib.abreviation ? `${lib.abreviation} · ${lib.nom}` : lib.nom || lib.abreviation) : '', nature: sansNat ? '' : (p.chantier.nature ?? ''), // 0.492.0 (n° 162) : type = abréviation + nom complet
         couleur: sansNat ? (lib ? couleurDuType(lib) : '#6b7280') : couleurNatureChantier(p.chantier.nature, toutesNatures.couleurs), remarque: p.chantier?.remarque ?? '', photo,
-        forme: lib?.forme ?? '', // 0.504.0 (n° 174) : le symbole du type dans la liste des points
+        forme: p.chantier?.raccord ? '' : lib?.forme ?? '', // 0.504.0 (n° 174) : le symbole du type dans la liste des points
       };
     }),
     coinsFaits: cadre?.coinsPris?.length ?? 0,
@@ -9172,7 +9292,10 @@ function donneesLeve() {
   const leve = leveEnCours();
   const stock = stockEnCours();
   // D'abord le nom proposé : pour une ligne, il prépare la ligne en cours (libellé, numéro).
-  const nomPropose = stock ? prochainNom(projet, stock, leveDirect.role, libelleDuRole()) : '';
+  let nomPropose = stock ? prochainNom(projet, stock, leveDirect.role, libelleDuRole()) : '';
+  // 0.516.0 (n° 185) : arrivée ou sortie d'une chambre : « P-CH-1-A1 », « P-CH-1-S1 ».
+  const racNom = raccordEnCours(stock);
+  if (racNom?.sens) nomPropose = nomDuRaccord(racNom.ouvrage.nom, racNom.sens, numeroDuRaccord(racNom.ouvrage.nom, racNom.sens, nomsDuProjet(projet)));
   const ligne = stock ? ligneEnCours(stock) : null;
   const numeroLigne = stock ? stock.lignesRupture.indexOf(ligne) + 1 : 0;
   const aReprendre = premiereOuverture ? leveAReprendre() : null;

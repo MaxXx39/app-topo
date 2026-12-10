@@ -243,8 +243,8 @@ describe('0.499.0 (n° 172) : listes par catégorie, modifier un type', async ()
   const { LIBELLES_CHANTIER_DEPART, listesDuType, listesDeCategorie, modifierTypeChantier, creerTypeChantier } = await import('../src/topo/chantier.js');
   const de = (a) => LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === a);
   it('ce que chaque type demande', () => {
-    expect(listesDuType(de('CH'))).toEqual(['nature', 'forme', 'leveSur', 'diametre', 'profondeur', 'remarque']);
-    expect(listesDuType(de('GRIL'))).toEqual(['forme', 'leveSur', 'diametre', 'profondeur', 'remarque']);
+    expect(listesDuType(de('CH'))).toEqual(['nature', 'forme', 'leveSur', 'diametre', 'profondeur', 'arrivees', 'remarque']);
+    expect(listesDuType(de('GRIL'))).toEqual(['forme', 'leveSur', 'diametre', 'profondeur', 'arrivees', 'remarque']);
     expect(listesDuType(de('BORD'))).toEqual(['nature', 'leveSur', 'largeur', 'remarque']);
     expect(listesDuType(de('PAV'))).toEqual(['largeur', 'remarque']);
     expect(listesDuType(de('REF'))).toEqual([]);

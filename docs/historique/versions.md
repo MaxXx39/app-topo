@@ -2,6 +2,15 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.516.0 — Lever : arrivées et sorties d'une chambre (n° 185, 1re étape, Expert)
+
+- **Bandeau « Arrivées / sorties »** (Expert, tablettes) : une languette au-dessus des deux bandeaux de Lever, à déplier avec sa flèche, pour les types qui ont la case « Arrivées / sorties » (Chambre et Grille au départ ; case dans la bibliothèque des types, catégorie Réseau). Dépliée : la chambre (la dernière levée, ou une autre du levé), « Je lève » Chambre | Arrivée | Sortie, l'altitude du tampon.
+- **Arrivée / sortie** : on lève la direction du tuyau ; Topo crée le point sur le bord de la chambre, du centre vers ce point (`pointSurContour` : cercle au Ø calculé par 2 / 3 points, sinon le cercle de 60 cm du plan ; chambre carrée : son cadre). Altitude = FE du tuyau = tampon de la chambre − profondeur tapée (validé le 10.12, `filEauDuRaccord`). Noms : chambre + « -A1 », « -A2 »… et « -S1 », « -S2 »… (`nomDuRaccord`). Réglages dans le 2e bandeau : Principale (une arrivée et une sortie par chambre), Ø, matériau, profondeur (obligatoire), Chute (case, pas automatique : réponse du 10.12), remarque.
+- **Plan** : le point d'une arrivée / sortie est un simple point, avec « A1 ★ · Ø250 PVC · FE 410.860 · chute » et un bout de trait de 50 cm du bord vers le tuyau ; une chambre ronde levée par 2 ou 3 points est dessinée à son vrai Ø.
+- **Chambre levée au FE** : sa profondeur est demandée aussi (elle donne le tampon : FE + profondeur, gardé dans `chantier.tampon`).
+- Calculs : `src/topo/raccords-chambre.js` (tests `tests/raccords-chambre.test.js`) ; essai d'écran `tests-ecran/lever-raccords-0516.ecran.js`.
+- Pas encore fait (étapes suivantes de la n° 185) : fiche et liste des chambres, tracé des tuyaux (« Raccorder », pente en %, flèche), raccords Y / coude, exports, photo vers le Nord.
+
 ## 0.515.0 — Menu de départ plus lisible : deux cadres Terrain / Bureau (n° 184)
 
 - Page Applications (tous les modes) : plus de titre « Applications », moins de marge en haut ; ligne du projet plus haute (nom plus grand, « Ouvrir » et « + » plus gros).

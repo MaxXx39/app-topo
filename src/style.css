@@ -17798,3 +17798,26 @@ body.mode-telephone .boutons-bandeau-projet :is(.nouveau, .bouton-carte-projets)
 }
 body.appli-windows .cadre-projet-applis .boutons-bandeau-projet .bouton-bandeau-projet { min-height: 58px; height: 58px; }
 body.appli-windows .cadre-projet-applis .boutons-bandeau-projet .bouton-bandeau-projet:not(.bouton-texte-projet) { min-width: 58px; }
+
+/* ==========================================================================
+   0.516.0 (n° 185, Expert) : Lever : bandeau « Arrivées / sorties » au-dessus des deux autres (chambre, grille…).
+   Replié : une languette avec sa flèche ; déplié : la chambre, « Je lève » Chambre | Arrivée | Sortie, le tampon.
+   ========================================================================== */
+#leve-direct .bandeaux-a5 > .bandeau-3 {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; padding: 6px; background: #fff;
+  border: 3px solid var(--a5-jaune); border-bottom-width: 0; border-radius: 14px 14px 0 0;
+}
+#leve-direct .bandeaux-a5 > .bandeau-3.replie { align-self: flex-start; padding: 0; }
+#leve-direct .bandeaux-a5 > .bandeau-3 + .bandeau-2 { border-top-left-radius: 0; }
+#leve-direct .bandeaux-a5 > .bandeau-3:not(.replie) + .bandeau-2 { border-top-right-radius: 0; border-top: 1.5px dashed #d1d5db; }
+#leve-direct .bandeaux-a5 > .bandeau-3 > .champ-bandeau2 { min-height: 58px; }
+#leve-direct .bandeaux-a5 .languette-raccords {
+  display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 4px 12px; border: 1.5px solid #d1d5db; border-radius: 10px;
+  background: #fff; color: #111827; font-size: 15px; box-shadow: none; white-space: nowrap;
+}
+#leve-direct .bandeaux-a5 > .bandeau-3.replie .languette-raccords { min-height: 40px; border: 0; border-radius: 11px 11px 0 0; }
+#leve-direct .bandeaux-a5 .languette-raccords[aria-expanded='true'] { background: #fef9c3; border-color: var(--a5-brun); padding: 4px 8px; font-size: 13px; line-height: 1.15; text-align: left; white-space: normal; }
+#leve-direct .bandeaux-a5 .info-raccords > b { font-size: 16px; font-weight: 800; color: #111827; }
+#leve-direct .bandeaux-a5 .info-raccords.manque > b { color: #dc2626; }
+#leve-direct .bandeaux-a5 .ouvrage-raccords { min-width: 110px; }
+#leve-direct .bandeaux-a5 > .bandeau-3 .bascule-bandeau2 button { min-width: 0; padding: 4px 8px; }

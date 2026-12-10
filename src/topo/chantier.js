@@ -9,6 +9,7 @@
 // l'altitude réellement levée (dessus, tampon) est gardée à côté dans « altitudeLevee ».
 // Coordonnées MN95 Est, Nord, altitude (m) ; diamètres en mm.
 import { filDEauDepuisDessus, chambreDepuisTroisCoins } from './chambre.js';
+import { texteDuRaccord } from './raccords-chambre.js';
 
 /** Diamètres proposés (mm) pour un tuyau, une conduite qui arrive à un ouvrage… (demande du 09.11). */
 // Matériaux proposés pour un tuyau ou une chambre (le dernier choisi est gardé d'un point à l'autre).
@@ -88,8 +89,8 @@ export const LIBELLES_CHANTIER_DEPART = [
   type('TN', 'Terrain naturel', 'TN', 'terrain', false, '', '#65a30d', ['remarque'], SANS),
   type('TH', 'Talus haut', 'Talus h.', 'terrain', true, 'triangle', '#a16207', ['remarque'], SANS),
   type('TB', 'Talus bas', 'Talus b.', 'terrain', true, 'triangle-bas', '#ca8a04', ['remarque'], SANS),
-  type('CH', 'Chambre', 'Chamb.', 'reseau', false, 'rond-vide', '#b91c1c', ['profondeur', 'diametre', 'remarque'], { reseau: true, ouvrage: true, modes: ['tampon', 'fe'] }),
-  type('GRIL', 'Grille', 'Gril.', 'reseau', false, 'grille', '#0369a1', ['profondeur', 'diametre', 'remarque'], { ...SANS, ouvrage: true, modes: ['tampon', 'fe'] }),
+  type('CH', 'Chambre', 'Chamb.', 'reseau', false, 'rond-vide', '#b91c1c', ['profondeur', 'diametre', 'arrivees', 'remarque'], { reseau: true, ouvrage: true, modes: ['tampon', 'fe'] }),
+  type('GRIL', 'Grille', 'Gril.', 'reseau', false, 'grille', '#0369a1', ['profondeur', 'diametre', 'arrivees', 'remarque'], { ...SANS, ouvrage: true, modes: ['tampon', 'fe'] }),
   type('TUY', 'Tuyau', 'Tuyau', 'reseau', true, '', '#dc2626', ['diametre', 'materiau', 'remarque'], { reseau: true, modes: ['dessus', 'fe'] }),
   type('CAP', 'Cap de vanne', 'Cap de v.', 'reseau', false, '', '#2563eb', ['diametre', 'profondeur', 'materiau', 'remarque'], { reseau: true }),
   type('BH', 'Borne Hydrante', 'B. hydr.', 'reseau', false, 'losange', '#7c3aed', ['remarque'], { reseau: true }),
@@ -175,7 +176,8 @@ export function lireAttributsChantier(libelle, saisie = {}) {
     if (Number.isFinite(n) && n >= 1) attributs.nombre = n;
   }
   // 0.497.0 : un type sans « Levé sur » (cap de vanne) garde aussi sa profondeur (notée, sans calcul de radier).
-  if (libelle.champs.includes('profondeur') && (mode === 'tampon' || !libelle.modes?.length)) {
+  // 0.516.0 (n° 185) : un ouvrage à arrivées / sorties levé au FE garde aussi sa profondeur (elle donne le tampon).
+  if (libelle.champs.includes('profondeur') && (mode === 'tampon' || !libelle.modes?.length || (mode === 'fe' && libelle.champs.includes('arrivees')))) {
     const p = nombre(saisie.profondeur);
     if (p.faux || (p.n !== undefined && p.n < 0)) return { erreur: 'la profondeur doit être un nombre de mètres (0 ou plus)' };
     if (!p.vide) attributs.profondeur = p.n;
@@ -205,22 +207,24 @@ export function lireAttributsChantier(libelle, saisie = {}) {
 
 /**
  * Altitude gardée pour un point levé à l'altitude « levee » avec ces attributs (voir lireAttributsChantier) :
- * { altitude (celle gardée), altitudeLevee (celle touchée par le GNSS), filEau (ou null), radier (ou null) }.
+ * { altitude (celle gardée), altitudeLevee (celle touchée par le GNSS), filEau (ou null), radier (ou null), tampon (ou null) }.
+ * 0.516.0 (n° 185) : tampon = altitude du tampon d'un ouvrage (levé au tampon, ou FE levé + profondeur).
  * Tuyau levé sur le dessus : fil d'eau = dessus − Ø. Ouvrage levé au tampon avec profondeur : radier =
  * tampon − profondeur. Sinon l'altitude levée est gardée telle quelle (mode « fe » : c'est le fil d'eau).
  */
 export function altitudesDuPoint(levee, attributs) {
-  if (levee == null) return { altitude: null, altitudeLevee: null, filEau: null, radier: null };
+  if (levee == null) return { altitude: null, altitudeLevee: null, filEau: null, radier: null, tampon: null };
   if (attributs.mode === 'dessus' && attributs.diametre != null) {
     const filEau = filDEauDepuisDessus(levee, attributs.diametre);
-    return { altitude: filEau, altitudeLevee: levee, filEau, radier: null };
+    return { altitude: filEau, altitudeLevee: levee, filEau, radier: null, tampon: null };
   }
   if (attributs.mode === 'tampon' && attributs.profondeur != null) {
     // 0.377.0 (demande du 30.11) : le Z du point reste le tampon levé ; le radier est gardé à côté.
     const radier = levee - attributs.profondeur;
-    return { altitude: levee, altitudeLevee: levee, filEau: null, radier };
+    return { altitude: levee, altitudeLevee: levee, filEau: null, radier, tampon: levee };
   }
-  return { altitude: levee, altitudeLevee: levee, filEau: attributs.mode === 'fe' ? levee : null, radier: null };
+  if (attributs.mode === 'fe' && attributs.profondeur != null) return { altitude: levee, altitudeLevee: levee, filEau: levee, radier: null, tampon: levee + attributs.profondeur };
+  return { altitude: levee, altitudeLevee: levee, filEau: attributs.mode === 'fe' ? levee : null, radier: null, tampon: attributs.mode === 'tampon' ? levee : null };
 }
 
 /**
@@ -275,6 +279,8 @@ export function centreDesPoints(points) {
 
 /** Texte court écrit à côté d'un point sur le plan et dans le DXF : « Ø300 · FE 432.150 », « Prof. 2.40 · Radier 429.800 ». */
 export function texteDuPoint(attributs, altitudes = {}) {
+  // 0.516.0 (n° 185) : arrivée ou sortie d'une chambre : « A1 ★ · Ø250 PVC · FE 410.860 · chute ».
+  if (attributs.raccord) return texteDuRaccord(attributs, altitudes.filEau);
   const parties = [];
   if (attributs.diametre != null) parties.push(`Ø${attributs.diametre}${attributs.nombre > 1 ? ` ×${attributs.nombre}` : ''}`);
   else if (attributs.nombre > 1) parties.push(`×${attributs.nombre}`);
@@ -309,11 +315,13 @@ export function modifierPoint(point, saisie, libelleDe = null) {
     return r;
   };
   if (!point.chantier || !libelleDe) return { point: avecEtiquette({ ...point, altitude: levee }) };
+  // 0.516.0 (n° 185) : arrivée ou sortie d'une chambre : le raccord est gardé tel quel ; l'altitude tapée est son FE.
+  if (point.chantier.raccord) return { point: avecEtiquette({ ...point, altitude: levee, chantier: { ...point.chantier, filEau: levee }, modifieLe: new Date().toISOString() }) };
   const libelle = libelleDe(saisie.libelle ?? point.chantier.libelle);
   const lu = lireAttributsChantier(libelle, { ...point.chantier, ...saisie, forme: point.chantier.forme === 'rect' ? 'rect' : saisie.forme ?? point.chantier.forme });
   if (lu.erreur) return { erreur: lu.erreur };
   const alt = altitudesDuPoint(levee, lu.attributs);
-  const chantier = { ...lu.attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier };
+  const chantier = { ...lu.attributs, altitudeLevee: alt.altitudeLevee, filEau: alt.filEau, radier: alt.radier, ...(alt.tampon != null ? { tampon: alt.tampon } : {}) };
   if (point.chantier.cadre) chantier.cadre = point.chantier.cadre;
   return { point: avecEtiquette({ ...point, altitude: alt.altitude, chantier, modifieLe: new Date().toISOString() }) };
 }
@@ -333,6 +341,7 @@ export const CASES_NOUVEAU_TYPE = [
   ['nombre', 'Nombre'],
   ['largeur', 'Largeur'],
   ['typeLeve', 'Type levé (centre, 2 ou 3 points)'],
+  ['arrivees', 'Arrivées / sorties (plusieurs FE)'], // 0.516.0 (n° 185)
   ['remarque', 'Remarque'],
 ];
 
@@ -342,17 +351,17 @@ export const CASES_NOUVEAU_TYPE = [
  */
 export const LISTES_PAR_CATEGORIE = {
   terrain: ['remarque'],
-  reseau: ['nature', 'forme', 'leveSur', 'diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'remarque'],
+  reseau: ['nature', 'forme', 'leveSur', 'diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'arrivees', 'remarque'],
   routes: ['nature', 'leveSur', 'largeur', 'remarque'],
   batiments: ['remarque'],
   vegetation: ['typeLeve', 'remarque'],
   divers: ['remarque'],
 };
 /** Nom court de chaque liste (pastilles de la fenêtre de la catégorie). */
-export const TITRES_LISTES = { nature: 'Nature', forme: 'Forme', leveSur: 'Levé sur', diametre: 'Ø', profondeur: 'Profondeur', materiau: 'Matériau', gaine: 'Ø gaine', nombre: 'Nombre', largeur: 'Largeur', typeLeve: 'Type levé', remarque: 'Remarque' };
+export const TITRES_LISTES = { nature: 'Nature', forme: 'Forme', leveSur: 'Levé sur', diametre: 'Ø', profondeur: 'Profondeur', materiau: 'Matériau', gaine: 'Ø gaine', nombre: 'Nombre', largeur: 'Largeur', typeLeve: 'Type levé', arrivees: 'Arrivées / sorties', remarque: 'Remarque' };
 export const NOMS_MODES_LEVE = { tampon: 'Tampon', dessus: 'Dessus tuyau', fe: 'FE', arriere: 'Arrière' }; // 0.511.0 : arrière (bordure)
 const ORDRE_MODES = ['tampon', 'dessus', 'fe', 'arriere'];
-const CHAMPS_DES_CASES = ['diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'largeur', 'typeLeve', 'remarque'];
+const CHAMPS_DES_CASES = ['diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'largeur', 'typeLeve', 'arrivees', 'remarque'];
 
 /**
  * 0.501.0 (n° 174) : listes ajoutées par l'entreprise (« + Nouvelle liste » de l'onglet Listes d'une catégorie) :

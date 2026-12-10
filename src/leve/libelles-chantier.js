@@ -11,7 +11,7 @@ export function nettoyerLibelle(l) {
   const abreviation = String(l?.abreviation ?? '').replace(/[-\s]/g, '').trim();
   const nom = String(l?.nom ?? '').trim();
   if (!abreviation || !nom) return null;
-  const champsPermis = ['diametre', 'gaine', 'nombre', 'profondeur', 'materiau', 'remarque', 'largeur', 'typeLeve'];
+  const champsPermis = ['diametre', 'gaine', 'nombre', 'profondeur', 'materiau', 'remarque', 'largeur', 'typeLeve', 'arrivees'];
   const modesPermis = ['dessus', 'tampon', 'fe', 'arriere'];
   return {
     abreviation,
@@ -87,6 +87,20 @@ export function miseAJour511(liste) {
   return liste;
 }
 
+/**
+ * 0.516.0 (n° 185) : une bibliothèque enregistrée avant la 0.516.0 : Chambre et Grille (si ce sont encore des ouvrages)
+ * reçoivent la case « Arrivées / sorties », comme dans les types de départ. Rien n'est retiré.
+ */
+export function miseAJour516(liste) {
+  for (const l of liste) {
+    if (['CH', 'GRIL'].includes(l.abreviation) && l.ouvrage && !l.champs.includes('arrivees')) {
+      const i = l.champs.indexOf('remarque');
+      l.champs.splice(i >= 0 ? i : l.champs.length, 0, 'arrivees');
+    }
+  }
+  return liste;
+}
+
 /** Vrai si la liste partagée a déjà reçu les nouveautés de la 0.511.0. */
 function partageAJour511() {
   return Boolean(lireListesPartagees().chantier?.typesV4);
@@ -97,7 +111,10 @@ function libellesCommuns() {
   const partage = lireListesPartagees().chantier?.libelles;
   const propres = Array.isArray(partage) ? partage.map(nettoyerLibelle).filter(Boolean) : [];
   let liste;
-  if (propres.length > 0 && partageAJour()) liste = partageAJour511() ? structuredClone(propres) : miseAJour511(structuredClone(propres));
+  if (propres.length > 0 && partageAJour()) {
+    liste = partageAJour511() ? structuredClone(propres) : miseAJour511(structuredClone(propres));
+    if (!lireListesPartagees().chantier?.typesV5) miseAJour516(liste);
+  }
   else {
     // 0.497.0 (n° 168) : une liste partagée d'avant la fiche du 10.12 est remplacée par la fiche ; seuls les types
     // ajoutés à la main (abréviation inconnue de la fiche et des anciens types) sont gardés, à la fin.
@@ -144,7 +161,7 @@ export function lireNaturesChantier() {
 export function enregistrerBibliothequeChantier({ libelles, natures, listes = null }) {
   ecrireListesPartagees({
     ...lireListesPartagees(),
-    chantier: { libelles: libelles.filter((l) => !l.ancien && !l.duProjet).map(nettoyerLibelle).filter(Boolean), natures, listes: listes ?? lireListesChantier(), typesV2: true, typesV3: true, typesV4: true },
+    chantier: { libelles: libelles.filter((l) => !l.ancien && !l.duProjet).map(nettoyerLibelle).filter(Boolean), natures, listes: listes ?? lireListesChantier(), typesV2: true, typesV3: true, typesV4: true, typesV5: true },
   });
 }
 
