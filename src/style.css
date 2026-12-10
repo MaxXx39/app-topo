@@ -17624,3 +17624,95 @@ svg.plan .etiquettes-points text { font-family: system-ui, sans-serif; paint-ord
 #leve-direct .bandeaux-a5 .case-type-bandeau.manque .nom-type-bandeau > span { color: #b91c1c; }
 .groupe-type-bandeau.sans-type .case-type-bandeau.manque { box-shadow: inset 0 0 0 3px #dc2626; }
 body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .groupe-type-bandeau.sans-type) #leve-direct .chantier-leve > :is(.rangee-chantier, .reglages-chantier, .attributs-chantier, .calcul-chantier) { display: none; }
+
+/* ==========================================================================
+   0.511.0 (n° 174, maquette du 10.12 + remarques) : bandeaux de Lever.
+   ========================================================================== */
+/* Les deux bandeaux se touchent (plus d'espace entre eux) ; Enreg. collé au 1er bandeau sur Topo Android. */
+#leve-direct .bandeaux-a5 { gap: 0; }
+#leve-direct .bandeaux-a5:not(:has(.b1-a5)) { position: relative; }
+#leve-direct .bandeaux-a5 > .bandeau-2 { border-radius: 14px 14px 0 0; border-bottom-width: 0; box-shadow: none; }
+#leve-direct .bandeaux-a5:has(> .bandeau-2) .b1-a5 { border-top-left-radius: 0; border-top-right-radius: 0; }
+@media (max-width: 999.98px) {
+  #leve-direct .bandeaux-a5 .b1-a5 { margin-right: var(--largeur-enreg-a5); border-bottom-right-radius: 0; }
+  body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeaux-a5) .zone-levee .bouton-enreg-bande.relais-prendre {
+    border-color: var(--a5-jaune); border-left-width: 0; border-radius: 0 0 16px 0;
+  }
+  body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeaux-a5:not(:has(> .bandeau-2))) .zone-levee .bouton-enreg-bande.relais-prendre {
+    border-radius: 0 16px 16px 0;
+  }
+}
+/* Plus de contour brun : le choix actif est jaune, avec un bord jaune. */
+#leve-direct .bandeaux-a5 .bascule-bandeau2 button.actif { border-color: var(--a5-jaune); box-shadow: none; }
+#leve-direct .bandeaux-a5 .case-role-bandeau button.actif { box-shadow: none; }
+/* Un gris léger dans toutes les cases, sauf Nature et Type (blanches). */
+#leve-direct .bandeaux-a5 :is(.champ-bandeau2:not(.bouton-nature-a5), .ligne-bandeau2, .fin-ligne-bandeau2, .id-a5, .outil-a5),
+#leve-direct .bandeaux-a5 .case-role-bandeau button:not(.actif) { background: #f3f4f6; }
+#leve-direct .bandeaux-a5 .champ-bandeau2.manque { background: #fef2f2; }
+/* Type : plus le mot « Type » ; pastille et logo l'un sur l'autre, centrés à gauche ; nom plus grand. ID point plus grand. */
+#leve-direct .bandeaux-a5 .case-type-bandeau { justify-content: center; padding: 4px 10px 4px 84px; }
+#leve-direct .bandeaux-a5 .case-type-bandeau.manque { padding-left: 22px; }
+#leve-direct .bandeaux-a5 .pile-type {
+  position: absolute; left: 14px; top: 0; bottom: 0; width: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+}
+#leve-direct .bandeaux-a5 .pile-type .abrev-type { margin: 0; font-size: 16px; font-weight: 900; padding: 1px 7px; line-height: 1.25; vertical-align: 0; }
+#leve-direct .bandeaux-a5 .pile-type .symbole-libelle { display: block; position: static; line-height: 0; font-style: normal; }
+#leve-direct .bandeaux-a5 .pile-type .symbole-libelle .apercu-forme { display: block; width: 32px; height: 32px; }
+#leve-direct .bandeaux-a5 .pile-type .symbole-libelle svg { width: 32px; height: 32px; margin: 0; }
+#leve-direct .bandeaux-a5 .nom-type-bandeau > span { font-size: 31px; }
+#leve-direct .bandeaux-a5 .id-a5 .nom-point { font-size: 32px; }
+#leve-direct .bandeaux-a5 .id-a5 > span { font-size: 12px; }
+@media (min-width: 1000px) {
+  #leve-direct .bandeaux-a5 .case-type-bandeau { padding-top: 4px; }
+  #leve-direct .bandeaux-a5 .id-a5 { justify-content: center; padding-top: 4px; }
+}
+/* Flèches : toutes pareilles dans Lever : rond jaune, chevron noir épais (icones.js : chevron). */
+.chevron { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.chev-rond {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%;
+  background: #eab308; color: #111827; box-shadow: 0 1px 0 #a16207; font-style: normal;
+}
+#leve-direct .bandeaux-a5 .nom-type-bandeau > .chev-rond { flex: 0 0 34px; }
+#leve-direct .bandeaux-a5 .ligne-bandeau2 > i.chev-rond { width: 28px; height: 28px; align-self: center; justify-self: end; }
+#leve-direct .bandeaux-a5 .ligne-bandeau2 > i.chev-rond .chevron { width: 18px; height: 18px; }
+#leve-direct .bandeaux-a5 .bandeau-2 select {
+  appearance: none; -webkit-appearance: none; padding-right: 30px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%23eab308'/%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='%23111827' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right center / 24px 24px;
+}
+.bande-appli .levee-choix .fleche-levee-bande .chevron { width: 26px; height: 26px; }
+body[data-mode-terrain='lever'] .bande-appli .levee-choix .fleche-levee-bande { background: #eab308; color: #111827; box-shadow: 0 1px 0 #a16207; }
+#leve-direct .fleches-a5 button { color: #111827; display: inline-flex; align-items: center; justify-content: center; }
+#leve-direct .fleches-a5 button .chevron { width: 30px; height: 30px; }
+#leve-direct .fleches-a5 button[aria-disabled='true'] { color: #9ca3af; }
+.languette-points .fleche-cote { display: inline-flex; color: #111827; }
+.languette-points .fleche-cote .chevron { width: 28px; height: 28px; }
+/* Nature : une case blanche qui ouvre la fenêtre des natures (avec leurs couleurs). */
+#leve-direct .bandeaux-a5 .bouton-nature-a5 { flex: 1 1 auto; margin: 0; cursor: pointer; text-align: left; color: #111827; box-shadow: none; height: auto; }
+#leve-direct .bandeaux-a5 .valeur-nature-a5 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#leve-direct .bandeaux-a5 .valeur-nature-a5 > b { font-size: 24px; font-weight: 900; white-space: nowrap; }
+#leve-direct .bandeaux-a5 .valeur-nature-a5 > .chev-rond { width: 26px; height: 26px; }
+#leve-direct .bandeaux-a5 .valeur-nature-a5 > .chev-rond .chevron { width: 17px; height: 17px; }
+#leve-direct .choix-natures-a5 {
+  position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30; padding: 8px; background: #fff; border: 3px solid #eab308;
+  border-radius: 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+#leve-direct .choix-natures-a5 > small { display: block; padding: 2px 4px 6px; font-size: 13px; font-weight: 800; color: #6b7280; }
+#leve-direct .choix-natures-a5 .cases-natures-a5 { display: grid; grid-template-columns: repeat(3, 150px); gap: 6px; }
+#leve-direct .choix-natures-a5 button {
+  display: flex; align-items: center; gap: 10px; height: 44px; margin: 0; padding: 0 10px; border-radius: 10px; border: 1.5px solid #d1d5db;
+  background: #fff; font-size: 18px; font-weight: 800; color: #111827; box-shadow: none; white-space: nowrap; overflow: hidden;
+}
+#leve-direct .choix-natures-a5 button.actif { border: 3px solid #eab308; background: #fef3c7; }
+#leve-direct .choix-natures-a5 button > i { flex: none; width: 22px; height: 22px; border-radius: 5px; }
+/* Topo Tablette Windows : le plan monte jusqu'au bandeau du haut et descend jusqu'au 2e bandeau ; nom du levé en gros dans la
+   bande du bas, à la suite de « Levé en cours ». */
+@media (min-width: 1000px) {
+  body.appli-windows.bande-action:not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeaux-a5) .mise-en-page {
+    padding-top: 0; padding-bottom: calc(var(--bas-bandeau-point) - var(--hauteur-bande) + var(--h-a5, 150px));
+  }
+  body[data-mode-terrain='lever'] .bande-appli .levee-bande.levee-choix { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; }
+  body[data-mode-terrain='lever'] .bande-appli .levee-choix .rang-titre-levee { flex: none; }
+  body[data-mode-terrain='lever'] .bande-appli .levee-choix .nom-levee-bande { font-size: 26px; font-weight: 900; }
+}
+/* La fenêtre des natures ouverte : les flèches ⌃ ⌄ d'Android ne passent pas dessus. */
+body:has(#leve-direct .choix-natures-a5) #leve-direct .fleches-a5 { visibility: hidden; }

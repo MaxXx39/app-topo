@@ -88,3 +88,22 @@ describe('marque au centre d\'un point selon son type (0.212.0)', () => {
     expect(marqueCentre('import', 10, 10, 10).chemin).toBe(`M${(10 - r).toFixed(1)} ${(10 - r).toFixed(1)}L${(10 + r).toFixed(1)} ${(10 - r).toFixed(1)}L${(10 + r).toFixed(1)} ${(10 + r).toFixed(1)}L${(10 - r).toFixed(1)} ${(10 + r).toFixed(1)}Z`);
   });
 });
+
+describe('logos ajoutés le 10.12 (0.511.0)', () => {
+  it('chaque nouveau logo a un tracé ; double trait et double rond sont en trait', () => {
+    for (const f of ['bordure', 'double-trait', 'maison', 'double-rond', 'rectangle', 'arbre']) {
+      expect(FORMES.some(([cle]) => cle === f)).toBe(true);
+      expect(cheminForme(f, 12, 12, 6)).toMatch(/^M/);
+    }
+    expect(formeEnTrait('double-trait')).toBe(true);
+    expect(formeEnTrait('double-rond')).toBe(true);
+    expect(formeEnTrait('maison')).toBe(false);
+  });
+  it('l\'arbre n\'a plus de tronc : rien sous la couronne', () => {
+    const ys = [...cheminForme('arbre', 0, 0, 10).matchAll(/(-?\d+\.\d) (-?\d+\.\d)/g)].map((m) => Number(m[2]));
+    expect(Math.max(...ys)).toBeLessThanOrEqual(11.1);
+  });
+  it('le double rond fait deux cercles (4 arcs)', () => {
+    expect(cheminForme('double-rond', 0, 0, 10).match(/A/g)).toHaveLength(4);
+  });
+});

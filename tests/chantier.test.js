@@ -30,8 +30,9 @@ describe('lireAttributsChantier', () => {
   it('un mode inconnu revient au premier mode du libellé', () => {
     expect(lireAttributsChantier(lib('TUY'), { nature: 'EU', mode: 'tampon', diametre: 300 }).attributs.mode).toBe('dessus');
   });
-  it('bordure sans mode', () => {
-    expect(lireAttributsChantier(lib('BORD'), { nature: 'Haute' }).attributs.mode).toBeUndefined();
+  it('bordure : FE proposé, ou arrière (0.511.0)', () => {
+    expect(lireAttributsChantier(lib('BORD'), { nature: 'Haute' }).attributs.mode).toBe('fe');
+    expect(lireAttributsChantier(lib('BORD'), { nature: 'Bordure bus', mode: 'arriere' }).attributs.mode).toBe('arriere');
   });
 });
 
@@ -131,7 +132,7 @@ describe('forme du libellé, couleur de la nature', () => {
   it('chaque libellé de départ a une forme et un nom court', () => {
     // « Libre » (0.249.0) est en premier ; les autres ont chacun leur forme.
     // 0.497.0 (n° 168) : la liste de la fiche des types du 10.12, dans son ordre.
-    expect(DEPART.map((l) => l.abreviation)).toEqual(['LIB', 'TN', 'TH', 'TB', 'CH', 'GRIL', 'TUY', 'CAP', 'BH', 'FOUR', 'CAB', 'CANGRI', 'BORD', 'CANI', 'BAT', 'MUR', 'CLOT', 'PORT', 'ARB', 'HAIE', 'BORNE', 'REF']);
+    expect(DEPART.map((l) => l.abreviation)).toEqual(['LIB', 'TN', 'TH', 'TB', 'CH', 'GRIL', 'TUY', 'CAP', 'BH', 'FOUR', 'CAB', 'CANGRI', 'BORD', 'CANI', 'PAV', 'BAT', 'MUR', 'CLOT', 'PORT', 'ARB', 'HAIE', 'BORNE', 'REF']);
     expect(DEPART.every((l) => l.court && l.nom)).toBe(true);
     // Grille : sans nature (couleur du type) ; chambre : avec nature ; bordure : largeur ; cap de vanne : profondeur notée.
     const de = (a) => DEPART.find((l) => l.abreviation === a);
@@ -244,11 +245,12 @@ describe('0.499.0 (n° 172) : listes par catégorie, modifier un type', async ()
   it('ce que chaque type demande', () => {
     expect(listesDuType(de('CH'))).toEqual(['nature', 'forme', 'leveSur', 'diametre', 'profondeur', 'remarque']);
     expect(listesDuType(de('GRIL'))).toEqual(['forme', 'leveSur', 'diametre', 'profondeur', 'remarque']);
-    expect(listesDuType(de('BORD'))).toEqual(['nature', 'largeur', 'remarque']);
+    expect(listesDuType(de('BORD'))).toEqual(['nature', 'leveSur', 'largeur', 'remarque']);
+    expect(listesDuType(de('PAV'))).toEqual(['largeur', 'remarque']);
     expect(listesDuType(de('REF'))).toEqual([]);
   });
   it('un type ne voit que les listes de sa catégorie', () => {
-    expect(listesDeCategorie('routes')).toEqual(['nature', 'largeur', 'remarque']);
+    expect(listesDeCategorie('routes')).toEqual(['nature', 'leveSur', 'largeur', 'remarque']);
     const mur = creerTypeChantier({ nom: 'Muret', categorie: 'batiments', cases: ['nature', 'diametre', 'remarque'] }).type;
     expect(mur).toMatchObject({ sansNature: true, reseau: false, champs: ['remarque'] });
     const bord = creerTypeChantier({ nom: 'Pavé', categorie: 'routes', cases: ['nature', 'largeur'] }).type;

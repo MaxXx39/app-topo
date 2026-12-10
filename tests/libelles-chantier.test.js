@@ -80,4 +80,25 @@ describe('types du projet (0.493.0, n° 161)', () => {
     definirTypesProjet([]);
     expect(lireLibellesChantier().length).toBe(avant);
   });
+
+  it('0.511.0 : une bibliothèque enregistrée avant reçoit Pavé, Bordure FE / Arrière, les nouveaux logos et Bordure bus', async () => {
+    const { ecrireListesPartagees, lireLibellesChantier, lireNaturesChantier, enregistrerBibliothequeChantier } = await charger();
+    ecrireListesPartagees({ chantier: { typesV3: true, natures: { reseau: ['EU'], bordure: ['Haute', 'Basse'] }, libelles: [
+      { abreviation: 'BORD', nom: 'Bordures', categorie: 'routes', ligne: true, forme: 'croix-45', champs: ['largeur'] },
+      { abreviation: 'CANI', nom: 'Caniveau', categorie: 'routes', ligne: true, forme: 'etoile', sansNature: true, champs: [] },
+      { abreviation: 'BAT', nom: 'Angle', categorie: 'batiments', forme: 'carre', sansNature: true, champs: [] },
+    ] } });
+    const l = lireLibellesChantier();
+    const de = (a) => l.find((t) => t.abreviation === a);
+    expect(de('BORD')).toMatchObject({ forme: 'bordure', modes: ['fe', 'arriere'] });
+    expect(de('CANI').forme).toBe('etoile'); // logo choisi à la main : gardé
+    expect(de('BAT').forme).toBe('maison');
+    expect(de('PAV')).toMatchObject({ nom: 'Pavé', ligne: true, forme: 'rectangle', sansNature: true, champs: ['largeur', 'remarque'] });
+    expect(l.map((t) => t.abreviation).indexOf('PAV')).toBe(l.map((t) => t.abreviation).indexOf('CANI') + 1);
+    expect(lireNaturesChantier().bordure).toEqual(['Haute', 'Basse', 'Bordure bus']);
+    // Une fois enregistrée (typesV4), plus rien n'est rajouté : un Pavé retiré à la main reste retiré.
+    enregistrerBibliothequeChantier({ libelles: l.filter((t) => t.abreviation !== 'PAV'), natures: { reseau: ['EU'], bordure: ['Haute'], couleurs: {} } });
+    expect(lireLibellesChantier().some((t) => t.abreviation === 'PAV')).toBe(false);
+    expect(lireNaturesChantier().bordure).toEqual(['Haute']);
+  });
 });

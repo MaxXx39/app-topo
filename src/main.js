@@ -155,7 +155,7 @@ import { installerMesureDuree } from './outils/mesure-duree-ui.js';
 import { regleToucheVolume, recepteurDisponible, ecouterRecepteur, choisirRecepteur, reconnecterRecepteur, deconnecterRecepteur, prendrePointRecepteur, consommerPointMoyen } from './android/pont.js';
 import { correctionsTropAnciennes } from './topo/age-corrections.js';
 import { centreDePoints, MAX_POINTS_CENTRE } from './topo/centre-points.js';
-import { ICONES_LIGNE } from './outils/icones.js';
+import { ICONES_LIGNE, chevron } from './outils/icones.js';
 import { brancherCameraWindows } from './outils/camera-windows.js';
 import { creerBarreDessin } from './plan/barre-dessin.js';
 import { estSourisPc } from './outils/souris.js';
@@ -725,7 +725,7 @@ function contenuBande() {
           ${trouver('photo-levee') && aAcces('intermediaire') ? petit('photo-levee', ICONE_PHOTO_BANDE, 'Photo de tout le levé') : ''}
           <div class="levee-bande levee-choix"><span class="rang-titre-levee"><span class="titre-levee-bande">Levé en cours</span>${trouver('etiquette-levee') ? `<button type="button" class="etiquette-du-leve etiquette-bande ${levee.etiquette ? '' : 'sans-etiquette'}" style="--couleur-etiquette: ${couleurEtiquette(projet, levee.etiquette)}" data-nav="action" data-cle="etiquette-levee" title="Étiquette du levé" aria-label="Étiquette du levé : ${echapper(levee.etiquette || 'aucune')} (changer)">${echapper(levee.etiquette || 'Étiquette')}</button>` : ''}</span>
           <button type="button" class="nom-levee-bande" data-nav="action" data-cle="renommer-levee" title="Renommer">${echapper(levee.nom)} ✎</button>
-          ${trouver('changer-levee') ? `<button type="button" class="fleche-levee-bande" data-nav="action" data-cle="changer-levee" title="Changer de levé" aria-label="Changer de levé" ${trouver('changer-levee').disabled ? 'disabled' : ''}>▾</button>` : ''}</div>
+          ${trouver('changer-levee') ? `<button type="button" class="fleche-levee-bande" data-nav="action" data-cle="changer-levee" title="Changer de levé" aria-label="Changer de levé" ${trouver('changer-levee').disabled ? 'disabled' : ''}>${chevron()}</button>` : ''}</div>
           ${trouver('nouveau-levee') ? petit('nouveau-levee', '+', 'Nouveau levé') : ''}
         </div>`
       : '';
@@ -3886,9 +3886,10 @@ function ajusterPlanAuContenu() {
     const android = matchMedia('(max-width: 899px)').matches;
     const cache = document.body.classList.contains('lever-a5-cache');
     const hautBandeaux = cache ? innerHeight - parseFloat(getComputedStyle(a5).bottom || '0') : a5.getBoundingClientRect().top;
-    const libre = hautBandeaux - (android ? 6 : 28) - listePoints.getBoundingClientRect().bottom;
+    // 0.511.0 (n° 174) : Topo Android : plus aucune marge entre le plan (ou la liste) et les bandeaux.
+    const libre = hautBandeaux - (android ? 0 : 28) - listePoints.getBoundingClientRect().bottom;
     if (android) {
-      const basEn = `${Math.round(innerHeight - plan.getBoundingClientRect().bottom - libre + 6)}px`;
+      const basEn = `${Math.round(innerHeight - plan.getBoundingClientRect().bottom - libre + 6)}px`; // E / N à 6 px du bas du plan
       if (document.body.style.getPropertyValue('--bas-en-a5') !== basEn) document.body.style.setProperty('--bas-en-a5', basEn);
     }
     const hauteur = Math.max(160, Math.floor(plan.getBoundingClientRect().height + libre));

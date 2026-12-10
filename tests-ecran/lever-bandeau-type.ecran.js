@@ -91,7 +91,7 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   const b2 = page.locator('.bandeau-2');
   await expect(b2).toBeVisible();
   await expect(b2.locator('.fin-ligne-bandeau2')).toBeVisible();
-  await expect(b2.locator('select[data-chantier="nature"]')).toBeVisible();
+  await expect(b2.locator('.bouton-nature-a5')).toBeVisible();
   await expect(b2.locator('.bascule-bandeau2 button', { hasText: 'FE' })).toBeVisible();
   const fond = await b2.evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(fond).toBe('rgb(255, 255, 255)');

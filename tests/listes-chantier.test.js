@@ -30,7 +30,7 @@ describe('listes du levé modifiables', () => {
 
   it('une liste ajoutée se coche dans un type de sa catégorie seulement, avant la remarque', () => {
     const perso = [{ titre: 'État', categorie: 'routes', valeurs: ['Bon', 'Usé'] }];
-    expect(listesDeCategorie('routes', perso)).toEqual(['nature', 'largeur', 'perso:État', 'remarque']);
+    expect(listesDeCategorie('routes', perso)).toEqual(['nature', 'leveSur', 'largeur', 'perso:État', 'remarque']);
     expect(listesDeCategorie('reseau', perso)).not.toContain('perso:État');
     const { type } = creerTypeChantier({ nom: 'Pavés', categorie: 'routes', cases: ['perso:État', 'remarque'], perso });
     expect(type.champs).toEqual(['perso:État', 'remarque']);

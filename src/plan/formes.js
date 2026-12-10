@@ -20,12 +20,18 @@ export const FORMES = [
   ['croix-45', '✖', 'Croix tournée'],
   ['etoile', '★', 'Étoile'],
   ['grille', '▥', 'Grille (carré rayé)'], // 0.497.0 (n° 168) : grilles et caniveaux à grille
-  ['arbre', '♣', 'Arbre'], // 0.500.0 (n° 172) : feuillage rond sur un tronc
+  ['arbre', '♣', 'Arbre'], // 0.500.0 (n° 172) ; 0.511.0 : couronne festonnée, sans tronc
+  // 0.511.0 (demande du 10.12) : logos de Bordure, Caniveau, Angle de bâtiment, Borne et Pavé.
+  ['bordure', '▙', 'Bordure (en coupe)'],
+  ['double-trait', '═', 'Double trait'],
+  ['maison', '⌂', 'Maison'],
+  ['double-rond', '◎', 'Double rond'],
+  ['rectangle', '▬', 'Rectangle'],
 ];
 
 /** Vrai si la forme se dessine en trait seulement (vide, croix, bulle). */
 export function formeEnTrait(forme) {
-  return /-vide$/.test(forme ?? '') || forme === 'croix' || forme === 'croix-45' || forme === 'bulle' || forme === 'grille';
+  return /-vide$/.test(forme ?? '') || ['croix', 'croix-45', 'bulle', 'grille', 'double-trait', 'double-rond'].includes(forme);
 }
 
 /** Vrai pour une forme vide (contour seul, sans croix) : elle reçoit un petit point léger au centre (0.207.0). */
@@ -103,11 +109,31 @@ export function cheminForme(forme, x, y, r) {
       return `${polygone([[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]])}${barreaux}`;
     }
     case 'arbre': {
-      // Arbre (0.500.0) : un feuillage rond (12 côtés) au-dessus d'un petit tronc ; le pied du tronc est sous le point.
-      const feuillage = [];
-      for (let i = 0; i < 12; i++) feuillage.push([x + r * 1.05 * Math.cos((i * Math.PI) / 6), y - r * 0.35 + r * 1.05 * Math.sin((i * Math.PI) / 6)]);
-      return `${polygone(feuillage)}${polygone([[x - r * 0.28, y + r * 0.5], [x + r * 0.28, y + r * 0.5], [x + r * 0.28, y + r * 1.5], [x - r * 0.28, y + r * 1.5]])}`;
+      // Arbre (0.511.0, demande du 10.12 : sans le tronc) : une couronne festonnée (8 arrondis), centrée sur le point.
+      const n = 8;
+      const pt = (i) => [x + r * 1.1 * Math.cos((i * 2 * Math.PI) / n - Math.PI / 2), y + r * 1.1 * Math.sin((i * 2 * Math.PI) / n - Math.PI / 2)];
+      const corde = 2 * r * 1.1 * Math.sin(Math.PI / n);
+      let d = `M${f(pt(0)[0])} ${f(pt(0)[1])}`;
+      for (let i = 1; i <= n; i++) d += `A${f(corde * 0.62)} ${f(corde * 0.62)} 0 0 1 ${f(pt(i)[0])} ${f(pt(i)[1])}`;
+      return `${d}Z`;
     }
+    case 'bordure':
+      // Bordure vue en coupe (0.511.0) : dos droit, face avant avec le chanfrein en haut à gauche.
+      return polygone([[x - 0.75 * r, y + 1.1 * r], [x + 0.75 * r, y + 1.1 * r], [x + 0.75 * r, y - 1.1 * r], [x - 0.2 * r, y - 1.1 * r], [x - 0.75 * r, y - 0.5 * r]]);
+    case 'double-trait':
+      // Caniveau (0.511.0) : deux traits parallèles.
+      return `M${f(x - 1.3 * r)} ${f(y - 0.5 * r)}L${f(x + 1.3 * r)} ${f(y - 0.5 * r)}M${f(x - 1.3 * r)} ${f(y + 0.5 * r)}L${f(x + 1.3 * r)} ${f(y + 0.5 * r)}`;
+    case 'maison':
+      // Angle de bâtiment (0.511.0) : une petite maison (murs et toit).
+      return polygone([[x - r, y + r], [x + r, y + r], [x + r, y - 0.15 * r], [x, y - 1.2 * r], [x - r, y - 0.15 * r]]);
+    case 'double-rond': {
+      // Borne (0.511.0) : deux ronds l'un dans l'autre, pour ne pas la confondre avec la chambre.
+      const rond = (R) => `M${f(x - R)} ${f(y)}A${f(R)} ${f(R)} 0 1 0 ${f(x + R)} ${f(y)}A${f(R)} ${f(R)} 0 1 0 ${f(x - R)} ${f(y)}Z`;
+      return `${rond(1.15 * r)}${rond(0.55 * r)}`;
+    }
+    case 'rectangle':
+      // Pavé (0.511.0) : un rectangle couché.
+      return polygone([[x - 1.3 * r, y - 0.7 * r], [x + 1.3 * r, y - 0.7 * r], [x + 1.3 * r, y + 0.7 * r], [x - 1.3 * r, y + 0.7 * r]]);
     case 'croix':
       return `M${f(x - r * 1.3)} ${f(y)}L${f(x + r * 1.3)} ${f(y)}M${f(x)} ${f(y - r * 1.3)}L${f(x)} ${f(y + r * 1.3)}`;
     case 'croix-45':

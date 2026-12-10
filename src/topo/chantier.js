@@ -29,7 +29,7 @@ export const RAYON_TAMPON_ROND = 0.3;
 
 /** Natures proposées pour les réseaux et pour les bordures (listes de départ, modifiables en Expert). */
 export const NATURES_RESEAU_DEPART = ['EU', 'EC', 'ESP', 'Swisscom', 'Gaz', 'Elec', 'CAD', 'Éclairage', 'Autre'];
-export const NATURES_BORDURE_DEPART = ['Haute', 'Basse', 'Bordurette', 'Volige']; // 0.497.0 : Caniveau est devenu un type
+export const NATURES_BORDURE_DEPART = ['Haute', 'Basse', 'Bordurette', 'Volige', 'Bordure bus']; // 0.511.0 : Bordure bus // 0.497.0 : Caniveau est devenu un type
 
 /** Libellé « Libre » du Levé chantier : pas de nature, pas de Ø ; seulement la remarque (et les photos de Lever). */
 export const LIBELLE_LIBRE = { abreviation: 'LIB', nom: 'Libre', court: 'Libre', forme: '', reseau: false, libre: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'divers', ligne: false, couleur: '#1f2937' };
@@ -96,15 +96,18 @@ export const LIBELLES_CHANTIER_DEPART = [
   type('FOUR', 'Fourreau', 'Four.', 'reseau', true, 'triangle-bas', '#c2410c', ['gaine', 'nombre', 'materiau', 'remarque'], { reseau: true, modes: ['dessus', 'fe'] }),
   type('CAB', 'Câble', 'Câble', 'reseau', true, 'triangle-bas', '#6b7280', ['materiau', 'gaine', 'nombre', 'remarque'], { reseau: true }),
   type('CANGRI', 'Caniveau Grille', 'Can. gr.', 'reseau', true, 'grille', '#2e74ff', ['remarque'], SANS),
-  type('BORD', 'Bordures', 'Bord.', 'routes', true, 'croix-45', '#475569', ['remarque', 'largeur']),
-  type('CANI', 'Caniveau', 'Caniv.', 'routes', true, 'croix', '#5c92ff', ['remarque', 'largeur'], SANS),
-  type('BAT', 'Angle de bâtiment', 'Bât.', 'batiments', false, 'carre', '#7c2d12', ['remarque'], SANS),
+  // 0.511.0 (demande du 10.12) : bordure levée sur le FE (proposé) ou l'arrière ; logos Bordure en coupe, Caniveau double trait ;
+  // Pavé (ligne, rectangle marron, largeur + remarque).
+  type('BORD', 'Bordures', 'Bord.', 'routes', true, 'bordure', '#475569', ['remarque', 'largeur'], { modes: ['fe', 'arriere'] }),
+  type('CANI', 'Caniveau', 'Caniv.', 'routes', true, 'double-trait', '#5c92ff', ['remarque', 'largeur'], SANS),
+  type('PAV', 'Pavé', 'Pavé', 'routes', true, 'rectangle', '#8b4513', ['largeur', 'remarque'], SANS),
+  type('BAT', 'Angle de bâtiment', 'Bât.', 'batiments', false, 'maison', '#7c2d12', ['remarque'], SANS),
   type('MUR', 'Mur', 'Mur', 'batiments', true, 'carre-vide', '#57534e', ['remarque'], SANS),
   type('CLOT', 'Clôture', 'Clôt.', 'batiments', true, 'croix-45', '#0f766e', ['remarque'], SANS),
   type('PORT', 'Portail', 'Portail', 'batiments', false, 'carre', '#008015', ['remarque'], SANS),
   type('ARB', 'Arbre', 'Arbre', 'vegetation', false, 'arbre', '#15803d', ['typeLeve', 'remarque'], SANS),
   type('HAIE', 'Haie', 'Haie', 'vegetation', true, 'croix-45', '#00e01a', ['remarque'], SANS),
-  type('BORNE', 'Borne', 'Borne', 'divers', false, 'rond-vide', '#f20202', ['remarque'], SANS),
+  type('BORNE', 'Borne', 'Borne', 'divers', false, 'double-rond', '#f20202', ['remarque'], SANS),
   type('REF', 'Points references', 'Réf.', 'divers', false, '', '#b80000', [], SANS),
 ];
 
@@ -122,7 +125,7 @@ export const ANCIENNES_ABREVIATIONS = { GR: 'GRIL', T: 'TUY', CV: 'CAP', BO: 'BH
 export const COULEURS_NATURES_DEPART = {
   // 0.497.0 : couleurs choisies par l'utilisateur dans la fiche du 10.12.
   EU: '#997800', EC: '#0951ec', ESP: '#40a2ed', Swisscom: '#16a34a', Gaz: '#e6d305', Elec: '#ff0000', CAD: '#b61aff', 'Éclairage': '#ff9452', Autre: '#6b7280',
-  Haute: '#475569', Basse: '#94a3b8', Bordurette: '#a16207', Caniveau: '#0891b2', Volige: '#78350f',
+  Haute: '#475569', Basse: '#94a3b8', Bordurette: '#a16207', Caniveau: '#0891b2', Volige: '#78350f', 'Bordure bus': '#ec4899',
 };
 
 /** Couleur d'une nature (celle de la liste donnée, sinon celle de départ, sinon gris). */
@@ -322,7 +325,7 @@ export function modifierPoint(point, saisie, libelleDe = null) {
 export const CASES_NOUVEAU_TYPE = [
   ['nature', 'Nature (EU, EC… ou haute, basse…)'],
   ['forme', 'Rond / carré (1 point ou 3 coins)'],
-  ['leveSur', 'Levé sur (tampon, dessus, fil d\'eau)'],
+  ['leveSur', 'Levé sur (tampon, dessus, fil d\'eau, arrière)'],
   ['diametre', 'Diamètre (mm)'],
   ['profondeur', 'Profondeur (m)'],
   ['materiau', 'Matériau'],
@@ -340,15 +343,15 @@ export const CASES_NOUVEAU_TYPE = [
 export const LISTES_PAR_CATEGORIE = {
   terrain: ['remarque'],
   reseau: ['nature', 'forme', 'leveSur', 'diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'remarque'],
-  routes: ['nature', 'largeur', 'remarque'],
+  routes: ['nature', 'leveSur', 'largeur', 'remarque'],
   batiments: ['remarque'],
   vegetation: ['typeLeve', 'remarque'],
   divers: ['remarque'],
 };
 /** Nom court de chaque liste (pastilles de la fenêtre de la catégorie). */
 export const TITRES_LISTES = { nature: 'Nature', forme: 'Forme', leveSur: 'Levé sur', diametre: 'Ø', profondeur: 'Profondeur', materiau: 'Matériau', gaine: 'Ø gaine', nombre: 'Nombre', largeur: 'Largeur', typeLeve: 'Type levé', remarque: 'Remarque' };
-export const NOMS_MODES_LEVE = { tampon: 'Tampon', dessus: 'Dessus tuyau', fe: 'FE' };
-const ORDRE_MODES = ['tampon', 'dessus', 'fe'];
+export const NOMS_MODES_LEVE = { tampon: 'Tampon', dessus: 'Dessus tuyau', fe: 'FE', arriere: 'Arrière' }; // 0.511.0 : arrière (bordure)
+const ORDRE_MODES = ['tampon', 'dessus', 'fe', 'arriere'];
 const CHAMPS_DES_CASES = ['diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'largeur', 'typeLeve', 'remarque'];
 
 /**

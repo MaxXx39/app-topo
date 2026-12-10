@@ -2,6 +2,15 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.511.0 — Lever : bandeaux retouchés (maquette du 10.12), Bordure FE / Arrière, Pavé, nouveaux logos
+
+- Maquette « Bandeaux de Lever, suite » validée avec remarques (10.12, n° 174) : case Type sans le mot « Type », pastille (CH, TUY…) et logo l'un sur l'autre à gauche, nom plus grand ; ID point plus grand ; toutes les flèches pareilles (rond jaune, chevron noir : type, ligne en cours, listes, levé en cours, ⌃ ⌄ d'Android, languette de Windows ; `chevron()` dans `outils/icones.js`) ; les deux bandeaux se touchent ; Topo Android : plus de marge entre le plan et les bandeaux, Enreg. collé au 1er bandeau ; Topo Tablette Windows : le plan va du bandeau du haut au 2e bandeau, nom du levé en gros à la suite de « Levé en cours ».
+- Gris léger dans toutes les cases sauf Nature et Type ; plus de contour brun (le choix actif est jaune).
+- Chambre carrée : case « Coins pris 0 / 3 » dans le 2e bandeau (même case que « Pris » du rond par points).
+- Nature : toucher la case ouvre une fenêtre de Topo avec une case par nature et sa couleur (réseaux et bordures).
+- Types : Bordure levée sur **FE** (proposé) ou **Arrière** ; nature **Bordure bus** (rose) ; nouveau type **Pavé** (Route, bordure ; ligne ; rectangle marron ; Largeur, Remarque) ; logos : Bordure en coupe, Caniveau double trait, Angle de bâtiment petite maison, Arbre sans tronc (couronne festonnée), Borne double rond. Une bibliothèque déjà enregistrée reçoit ces nouveautés une fois (`miseAJour511`, `typesV4`) ; un logo changé à la main est gardé.
+- Correction : sur Topo Tablette Windows, la hauteur des bandeaux n'était pas mesurée tant qu'aucun type n'était choisi (le plan s'arrêtait trop haut).
+
 ## 0.510.0 — Lever : 2e bandeau tout blanc (B), plus rien au-dessus de la liste des points
 
 - Choix de l'utilisateur (10.12, n° 174, maquettes A / B) : **B**. Toutes les cases du 2e bandeau sont blanches avec un bord gris fin (Forme, Rond levé par, Levé sur, Nature comprises) ; les boutons ont un bord gris fin, seul le bouton choisi est jaune ; une case obligatoire vide reste rouge.

@@ -44,7 +44,7 @@ import { symboleDeForme } from '../plan/formes.js';
 import { COULEURS_HABITUELLES } from './libelles.js';
 import { htmlRegleHauteur } from './regle-hauteur.js';
 import { ouvrirFenetrePointTape, ouvrirListePoints } from './fenetres-points.js';
-import { ICONES_LIGNE } from '../outils/icones.js';
+import { ICONES_LIGNE, chevron } from '../outils/icones.js';
 
 // Mode Contrôler : ce qu'on implante (point, ligne, talus, surface), vue des coupes, longueurs.
 const IMPLANTATIONS = [
@@ -166,6 +166,10 @@ export function creerEcranLeve(conteneur, actions) {
   const androidPortrait = () => typeof matchMedia === 'function' && matchMedia('(min-width: 500px) and (max-width: 899px)').matches && !document.body.classList.contains('appli-windows');
   if (androidPortrait()) listePointsRepliee = true;
   let leverToutCache = false;
+  // 0.511.0 : les bandeaux sont remesurés quand ils changent de taille (voir mesurerBandeau2).
+  let bandeauxObserves = null;
+  const observateurBandeaux = new ResizeObserver(() => mesurerBandeau2());
+  let naturesOuvertes = false; // 0.511.0 (n° 174) : fenêtre des natures (avec leurs couleurs) ouverte au-dessus des bandeaux
   // Lignes du levé dépliées : gardées d'un dessin de l'écran à l'autre.
   conteneur.addEventListener('toggle', (evenement) => {
     const cle = evenement.target.dataset?.element;
@@ -187,8 +191,18 @@ export function creerEcranLeve(conteneur, actions) {
       actions.ouvrirPointLeve?.(ligneListe.dataset.pointLeve);
       return;
     }
+    // 0.511.0 : un toucher ailleurs ferme la fenêtre des natures.
+    if (naturesOuvertes && !evenement.target.closest('.choix-natures-a5, [data-action="ouvrirNaturesA5"]')) {
+      naturesOuvertes = false;
+      dessiner();
+    }
     const bouton = evenement.target.closest('button[data-action]');
     if (!bouton || bouton.disabled) return;
+    if (bouton.dataset.action === 'ouvrirNaturesA5') {
+      naturesOuvertes = !naturesOuvertes;
+      dessiner();
+      return;
+    }
     if (bouton.dataset.action === 'basculerListePoints') {
       listePointsRepliee = !listePointsRepliee;
       dessiner();
@@ -359,6 +373,7 @@ export function creerEcranLeve(conteneur, actions) {
     }
     // (voir plus bas : flèches › des rangées du Chantier)
     if (action === 'reglerChantier') {
+      if (bouton.dataset.champChantier === 'nature') naturesOuvertes = false;
       actions.reglerChantier(bouton.dataset.champChantier, bouton.dataset.valeur);
       return;
     }
@@ -1512,7 +1527,7 @@ export function creerEcranLeve(conteneur, actions) {
     if (donnees.chantier?.sansType) {
       // 0.509.0 : à l'arrivée dans Lever, aucun type : il faut le choisir avant d'enregistrer un point.
       return `<div class="groupe-type-bandeau sans-type" style="--couleur-type: #dc2626"><button type="button" class="case-type-bandeau manque" data-action="ouvrirTypeLeve" data-titre="${titre}" aria-label="${titre} : à choisir">
-        <small>Type</small><span class="nom-type-bandeau"><span>Choisir le type</span><b aria-hidden="true">▾</b></span></button>${caseRoleBandeau()}</div>`;
+        <span class="nom-type-bandeau"><span>Choisir le type</span><i class="chev-rond">${chevron()}</i></span></button>${caseRoleBandeau()}</div>`;
     }
     if (donnees.chantier) {
       const c = donnees.chantier;
@@ -1534,7 +1549,7 @@ export function creerEcranLeve(conteneur, actions) {
     }
     // 0.501.0 (n° 174, maquette A) : le type vient en premier, en grand, avec une bande à sa couleur ; Point | Ligne est dedans.
     return `<div class="groupe-type-bandeau" style="--couleur-type: ${couleurBande}"><button type="button" class="case-type-bandeau" data-action="ouvrirTypeLeve" data-titre="${titre}" aria-label="${titre} : ${echapper(nom)} (changer)">
-        <small>Type</small><span class="nom-type-bandeau">${symbole}<span>${abreviation ? `<em class="abrev-type">${echapper(abreviation)}</em>` : ''}${echapper(nom)}</span><b aria-hidden="true">▾</b></span></button>${caseRoleBandeau()}</div>`;
+        <span class="pile-type">${abreviation ? `<em class="abrev-type">${echapper(abreviation)}</em>` : ''}${symbole}</span><span class="nom-type-bandeau"><span>${echapper(nom)}</span><i class="chev-rond">${chevron()}</i></span></button>${caseRoleBandeau()}</div>`;
   }
 
   /**
@@ -1558,12 +1573,19 @@ export function creerEcranLeve(conteneur, actions) {
   /** 0.501.0 (n° 174) : les listes ajoutées que le type demande et qui existent encore : [{ titre, valeurs }]. */
   const listesPersoDuType = (c) => c.libelle.champs.filter(estListePerso).map((cle) => c.listes.perso.find((p) => p.titre === titreDeListe(cle))).filter(Boolean);
 
+  /** 0.511.0 (n° 174, maquette du 10.12) : fenêtre des natures, une case par nature avec sa couleur ; la choisie est encadrée. */
+  function choixNatures() {
+    const c = donnees.chantier;
+    if (!c?.natures?.length) return '';
+    return `<div class="choix-natures-a5" role="group" aria-label="Choisir la nature"><small>Nature</small><div class="cases-natures-a5">${c.natures.map((n) => `<button type="button" class="${n === c.nature ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="nature" data-valeur="${echapper(n)}" aria-pressed="${n === c.nature}"><i style="background: ${c.couleursNatures[n] ?? '#6b7280'}"></i>${echapper(n)}</button>`).join('')}</div></div>`;
+  }
+
   function deuxiemeBandeau() {
     const c = donnees.chantier;
     if (!c || !donnees.recepteur || c.sansType) return '';
     const l = c.libelle;
     const morceaux = [];
-    const nomsMode = { dessus: 'Dessus tuyau', tampon: 'Tampon', fe: 'FE' };
+    const nomsMode = { dessus: 'Dessus tuyau', tampon: 'Tampon', fe: 'FE', arriere: 'Arrière' };
     // 0.501.0 (maquette A) : toutes les cases ont la même allure (petit titre gris, valeur en gras) ; le choix actif est jaune.
     const bascule = (champ, options, valeur, titre) => `<span class="champ-bandeau2 case-bascule2"><small>${titre}</small><span class="bascule-bandeau2">${options.map(([v, t]) => `<button type="button" class="${v === valeur ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="${champ}" data-valeur="${echapper(v)}" aria-pressed="${v === valeur}">${t}</button>`).join('')}</span></span>`;
     const liste = (nom, titre, options, valeur, vide, classe = '') => `<label class="champ-bandeau2 ${classe}"><small>${titre}</small><select data-chantier="${echapper(nom)}" data-redessiner="1" aria-label="${echapper(titre)}">${vide ? '<option value="">—</option>' : ''}${options.map(([v, t]) => `<option value="${echapper(v)}" ${String(v) === String(valeur) ? 'selected' : ''}>${echapper(t)}</option>`).join('')}</select></label>`;
@@ -1572,13 +1594,16 @@ export function creerEcranLeve(conteneur, actions) {
       // 0.488.1 : la ligne en cours en grand (nom et nombre de points), comme l'ancien cadre « Ligne en cours ».
       // 0.488.2 (essai du 09.12) : le cadre « Ligne en cours » du haut est retiré sur tablette ; toucher la case ouvre
       // ses actions (Nouvelle ligne, Continuer une ligne, Fermer la ligne) pour ne pas charger le bandeau de boutons.
-      morceaux.push(`<button type="button" class="ligne-bandeau2" data-action="menuLigne" aria-label="Ligne en cours : actions"><small>Ligne en cours</small><b>${echapper(debutDeNom('L', donnees.ligne.libelle))}${donnees.ligne.numero}</b><em>${donnees.ligne.nbPoints} pt(s)${donnees.ligne.fermee ? ' · fermée' : ''}</em><i aria-hidden="true">▾</i></button>
+      morceaux.push(`<button type="button" class="ligne-bandeau2" data-action="menuLigne" aria-label="Ligne en cours : actions"><small>Ligne en cours</small><b>${echapper(debutDeNom('L', donnees.ligne.libelle))}${donnees.ligne.numero}</b><em>${donnees.ligne.nbPoints} pt(s)${donnees.ligne.fermee ? ' · fermée' : ''}</em><i class="chev-rond">${chevron()}</i></button>
         <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>Fin de ligne</button>`);
     }
     if (c.natures.length > 0) {
-      morceaux.push(`<span class="nature-bandeau2"><i style="background: ${c.couleursNatures[c.nature] ?? '#6b7280'}"></i>${liste('nature', 'Nature', c.natures.map((n) => [n, n]), c.nature, false)}</span>`);
+      // 0.511.0 (n° 174) : la nature s'ouvre dans une fenêtre de Topo qui montre la couleur de chaque nature (choixNatures).
+      morceaux.push(`<span class="nature-bandeau2"><i style="background: ${c.couleursNatures[c.nature] ?? '#6b7280'}"></i><button type="button" class="champ-bandeau2 bouton-nature-a5" data-action="ouvrirNaturesA5" aria-expanded="${naturesOuvertes}" aria-label="Nature : ${echapper(c.nature)} (changer)"><small>Nature</small><span class="valeur-nature-a5"><b>${echapper(c.nature)}</b><i class="chev-rond">${chevron()}</i></span></button>${naturesOuvertes ? choixNatures() : ''}</span>`);
     }
     if (l.ouvrage) morceaux.push(bascule('forme', [['ronde', 'Rond'], ['rect', 'Carré']], c.forme, 'Forme'));
+    // 0.511.0 (n° 174) : ouvrage carré : les coins déjà pris, dans la même case que « Pris » du rond par points.
+    if (l.ouvrage && c.forme === 'rect') morceaux.push(`<span class="champ-bandeau2 info-centre"><small>Coins pris</small><b class="avance-centre" aria-label="Coins pris">${Math.min(c.coinsFaits ?? 0, 3)} / 3</b></span>`);
     // 0.504.0 (n° 174, calcul validé le 10.12) : ouvrage rond (chambre, grille ronde) levé au centre, par 2 points face à
     // face ou par 3 points sur le bord : Topo calcule le centre et le Ø. L'arbre a la même case (« Type levé » d'avant).
     const rondParPoints = l.ouvrage && c.forme === 'ronde';
@@ -1721,7 +1746,7 @@ export function creerEcranLeve(conteneur, actions) {
     const c = donnees.chantier;
     const l = c.libelle;
     const bouton = (champ, valeur, texte, actif) => `<button type="button" class="${actif ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="${champ}" data-valeur="${echapper(valeur)}" aria-pressed="${actif}">${texte}</button>`;
-    const nomsMode = { dessus: 'Dessus tuyau', tampon: 'Tampon', fe: 'FE' };
+    const nomsMode = { dessus: 'Dessus tuyau', tampon: 'Tampon', fe: 'FE', arriere: 'Arrière' };
     const rangee = (cle, contenu, aide) => `<div class="rangee-chantier"><div class="defile-chantier" data-defile="${cle}">${contenu}</div><button type="button" class="fleche-chantier" data-fleche="${cle}" hidden aria-label="${aide}">›</button></div>`;
     const champ = (nom, titre, valeur, classe, { mode = 'decimal', indice = '' } = {}) => `<label class="champ-chantier ${classe}"><span>${titre}</span>
         <input type="text" inputmode="${mode}" data-chantier="${nom}" value="${echapper(valeur)}" placeholder="${echapper(indice)}" autocomplete="off" /></label>`;
@@ -1812,8 +1837,8 @@ export function creerEcranLeve(conteneur, actions) {
       </tr>`).join('');
     const titre = listePointsRepliee ? 'Déplier la liste des points' : 'Replier la liste des points : plan plus grand';
     return `<div class="points-leve-chantier ${listePointsRepliee ? 'repliee' : ''}">
-      <button type="button" class="languette-bandeau languette-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}" title="${titre}" aria-label="${titre}"><span class="fleche-cote">${listePointsRepliee ? '›' : '‹'}</span><span class="fleche-haut" aria-hidden="true">${listePointsRepliee ? '⌃' : '⌄'}</span></button>
-      <span class="fleches-a5" role="group" aria-label="Liste des points et bandeaux"><button type="button" data-action="monterA5" ${!listePointsRepliee && !leverToutCache ? 'aria-disabled="true"' : ''} aria-label="${leverToutCache ? 'Montrer les bandeaux' : 'Montrer la liste des points'}">⌃</button><button type="button" data-action="descendreA5" ${leverToutCache ? 'aria-disabled="true"' : ''} aria-label="${listePointsRepliee ? 'Tout cacher : plan en grand' : 'Cacher la liste des points'}">⌄</button></span>
+      <button type="button" class="languette-bandeau languette-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}" title="${titre}" aria-label="${titre}"><span class="fleche-cote">${chevron(listePointsRepliee ? 'droite' : 'gauche')}</span><span class="fleche-haut" aria-hidden="true">${listePointsRepliee ? '⌃' : '⌄'}</span></button>
+      <span class="fleches-a5" role="group" aria-label="Liste des points et bandeaux"><button type="button" data-action="monterA5" ${!listePointsRepliee && !leverToutCache ? 'aria-disabled="true"' : ''} aria-label="${leverToutCache ? 'Montrer les bandeaux' : 'Montrer la liste des points'}">${chevron('haut')}</button><button type="button" data-action="descendreA5" ${leverToutCache ? 'aria-disabled="true"' : ''} aria-label="${listePointsRepliee ? 'Tout cacher : plan en grand' : 'Cacher la liste des points'}">${chevron('bas')}</button></span>
       <div class="titre-points-leve"><button type="button" class="bouton-titre-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}"><span class="fleche-points" aria-hidden="true">${listePointsRepliee ? '▸' : '▾'}</span>Points du levé (${points.length})</button>${bulle('pointsLeveChantier')}</div>
       ${listePointsRepliee ? '' : points.length === 0 ? '<p class="vide-points-leve">Aucun point</p>' : `<div class="tableau-points-leve"><table>
         <colgroup><col class="c-nom"><col class="c-type"><col class="c-nat"><col class="c-z"><col class="c-rem"><col class="c-photo"></colgroup>
@@ -1987,8 +2012,16 @@ export function creerEcranLeve(conteneur, actions) {
       if (h > 0) document.body.style.setProperty('--h-b2-mesuree', `${h}px`);
       else document.body.style.removeProperty('--h-b2-mesuree');
       // 0.504.0 (n° 174) : bandeaux du levé chantier (5e maquette) : leur hauteur place le plan, E / N et le delta.
+      // 0.511.0 : un autre écran (sans bandeaux) ne doit pas effacer la mesure : on regarde toute la page.
       const a5 = conteneur.querySelector('.bandeaux-a5');
+      if (!a5 && document.querySelector('#leve-direct .bandeaux-a5')) return;
       document.body.classList.toggle('lever-a5', Boolean(a5));
+      // 0.511.0 : la hauteur est remesurée quand les bandeaux changent de taille (ex. un type choisi après coup).
+      if (a5 !== bandeauxObserves) {
+        observateurBandeaux.disconnect();
+        if (a5) observateurBandeaux.observe(a5);
+        bandeauxObserves = a5;
+      }
       const h5 = a5 && getComputedStyle(a5).position === 'fixed' ? a5.offsetHeight : 0;
       if (h5 > 0) document.body.style.setProperty('--h-a5', `${h5}px`);
       else document.body.style.removeProperty('--h-a5');
@@ -2003,6 +2036,12 @@ export function creerEcranLeve(conteneur, actions) {
     // 0.508.0 : « tout caché » seulement en levé chantier sur Topo Android (portrait).
     document.body.classList.toggle('lever-a5-cache', leverToutCache && Boolean(donnees.chantier) && androidPortrait());
     mesurerBandeau2();
+    // 0.511.0 : la fenêtre des natures ne dépasse pas le bord droit de l'écran.
+    requestAnimationFrame(() => {
+      const natures = conteneur.querySelector('.choix-natures-a5');
+      const depasse = natures ? natures.getBoundingClientRect().right - (innerWidth - 8) : 0;
+      if (depasse > 0) natures.style.left = `${-depasse}px`;
+    });
     // Point ou ligne en cours d'implantation : écran de guidage (plan en haut, cible en bas).
     const { implantation } = donnees.controle;
     const autocontrole = donnees.mode === 'autocontrole';

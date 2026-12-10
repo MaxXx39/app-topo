@@ -26,7 +26,7 @@ test('n° 168 : types de la fiche (grille, Ø Autre, gaine, largeur) dans Lever 
   expect(noms.filter((t) => t.includes('Tuyau'))).toHaveLength(1);
   // Grille : pas de nature, Rond | Carré.
   await page.locator('.fenetre-type-leve button', { hasText: /Grille/ }).first().click();
-  await expect(b2.locator('select[data-chantier="nature"]')).toHaveCount(0);
+  await expect(b2.locator('.bouton-nature-a5')).toHaveCount(0);
   await expect(b2.locator('.bascule-bandeau2 button', { hasText: 'Carré' })).toBeVisible();
   // Tuyau : « Dessus tuyau | FE », Ø « Autre… » = on tape la valeur.
   await choisir('Tuyau');

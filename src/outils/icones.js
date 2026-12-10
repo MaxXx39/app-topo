@@ -17,3 +17,12 @@ export const ICONES_LIGNE = {
   cadenas: dessin('<rect x="5" y="11" width="14" height="10" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />'),
   photo: dessin('<path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" />'),
 };
+
+/**
+ * 0.511.0 (n° 174, demande du 10.12) : une seule flèche pour déplier / replier partout dans Lever : chevron noir épais,
+ * posé dans un rond jaune par le style (.chev-rond). sens : 'bas', 'haut', 'gauche', 'droite'.
+ */
+export function chevron(sens = 'bas') {
+  const d = { bas: 'M6 9l6 6 6-6', haut: 'M6 15l6-6 6 6', gauche: 'M15 6l-6 6 6 6', droite: 'M9 6l6 6-6 6' }[sens] ?? 'M6 9l6 6 6-6';
+  return `<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" /></svg>`;
+}

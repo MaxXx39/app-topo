@@ -12,7 +12,7 @@ export function nettoyerLibelle(l) {
   const nom = String(l?.nom ?? '').trim();
   if (!abreviation || !nom) return null;
   const champsPermis = ['diametre', 'gaine', 'nombre', 'profondeur', 'materiau', 'remarque', 'largeur', 'typeLeve'];
-  const modesPermis = ['dessus', 'tampon', 'fe'];
+  const modesPermis = ['dessus', 'tampon', 'fe', 'arriere'];
   return {
     abreviation,
     nom,
@@ -69,12 +69,35 @@ function partageAJour() {
   return Boolean(lireListesPartagees().chantier?.typesV3);
 }
 
+/**
+ * 0.511.0 (demande du 10.12) : une bibliothèque enregistrée avant la 0.511.0 reçoit les nouveautés de la fiche : Bordure
+ * levée sur FE / Arrière, nouveaux logos (seulement si le logo est encore celui d'avant), type Pavé. Rien n'est retiré.
+ */
+const LOGOS_AVANT_511 = { BORD: 'croix-45', CANI: 'croix', BAT: 'carre', BORNE: 'rond-vide' };
+export function miseAJour511(liste) {
+  const depart = (abr) => LIBELLES_CHANTIER_DEPART.find((d) => d.abreviation === abr);
+  for (const l of liste) {
+    if (LOGOS_AVANT_511[l.abreviation] !== undefined && l.forme === LOGOS_AVANT_511[l.abreviation]) l.forme = depart(l.abreviation).forme;
+    if (l.abreviation === 'BORD' && !(l.modes ?? []).length) l.modes = [...depart('BORD').modes];
+  }
+  if (!liste.some((l) => l.abreviation === 'PAV')) {
+    const i = liste.findIndex((l) => l.abreviation === 'CANI');
+    liste.splice(i >= 0 ? i + 1 : liste.length, 0, structuredClone(depart('PAV')));
+  }
+  return liste;
+}
+
+/** Vrai si la liste partagée a déjà reçu les nouveautés de la 0.511.0. */
+function partageAJour511() {
+  return Boolean(lireListesPartagees().chantier?.typesV4);
+}
+
 /** Bibliothèque commune (liste partagée, sinon départ), sans les types du projet. */
 function libellesCommuns() {
   const partage = lireListesPartagees().chantier?.libelles;
   const propres = Array.isArray(partage) ? partage.map(nettoyerLibelle).filter(Boolean) : [];
   let liste;
-  if (propres.length > 0 && partageAJour()) liste = structuredClone(propres);
+  if (propres.length > 0 && partageAJour()) liste = partageAJour511() ? structuredClone(propres) : miseAJour511(structuredClone(propres));
   else {
     // 0.497.0 (n° 168) : une liste partagée d'avant la fiche du 10.12 est remplacée par la fiche ; seuls les types
     // ajoutés à la main (abréviation inconnue de la fiche et des anciens types) sont gardés, à la fin.
@@ -97,13 +120,15 @@ export function typesParCategorie(libelles) {
   })).filter((c) => c.types.length > 0);
 }
 
+const AJOUTS_511 = ['Bordure bus'];
 /** Natures du Levé chantier : { reseau: [...], bordure: [...], couleurs: { nature: '#rrggbb' } }. */
 export function lireNaturesChantier() {
   const n = lireListesPartagees().chantier?.natures;
   const aJour = partageAJour();
   const liste = (valeur, depart, retirees = []) => {
     const propre = [...new Set((Array.isArray(valeur) ? valeur : []).map((t) => String(t).trim()).filter(Boolean))];
-    if (aJour) return propre.length > 0 ? propre : [...depart];
+    // 0.511.0 : une liste enregistrée avant reçoit les natures ajoutées à la fiche (Bordure bus).
+    if (aJour) return propre.length > 0 ? [...propre, ...(partageAJour511() ? [] : AJOUTS_511.filter((t) => depart.includes(t) && !propre.includes(t)))] : [...depart];
     // 0.497.0 : liste d'avant la fiche du 10.12 = celle de la fiche, plus les natures ajoutées à la main.
     return [...depart, ...propre.filter((t) => !depart.includes(t) && !retirees.includes(t))];
   };
@@ -119,7 +144,7 @@ export function lireNaturesChantier() {
 export function enregistrerBibliothequeChantier({ libelles, natures, listes = null }) {
   ecrireListesPartagees({
     ...lireListesPartagees(),
-    chantier: { libelles: libelles.filter((l) => !l.ancien && !l.duProjet).map(nettoyerLibelle).filter(Boolean), natures, listes: listes ?? lireListesChantier(), typesV2: true, typesV3: true },
+    chantier: { libelles: libelles.filter((l) => !l.ancien && !l.duProjet).map(nettoyerLibelle).filter(Boolean), natures, listes: listes ?? lireListesChantier(), typesV2: true, typesV3: true, typesV4: true },
   });
 }
 

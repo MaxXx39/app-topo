@@ -20,8 +20,9 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await page.locator('.case-type-bandeau').click();
     await page.locator('.fenetre-type-leve button', { hasText: 'Bordure' }).first().click();
     await expect(page.locator('.case-role-bandeau [data-role="ligne"]')).toHaveClass(/actif/);
-    // Nature choisie par un simple « change » (comme certaines tablettes) : gardée après la remarque et un redessin.
-    await page.evaluate(() => { const s = document.querySelector('.bandeau-2 select[data-chantier="nature"]'); s.value = 'Basse'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    // Nature choisie dans la fenêtre des natures (0.511.0) : gardée après la remarque et un redessin.
+    await page.locator('.bouton-nature-a5').click();
+    await page.locator('.choix-natures-a5 button[data-valeur="Basse"]').click();
     await page.locator('.bandeau-2 input[data-chantier="remarque"]').fill('fissure');
     const ok = page.locator('.clavier-topo-touche.ok');
     if (await ok.isVisible()) await ok.click();
@@ -37,7 +38,7 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
       // La remarque ne sert qu'au point pris.
       await expect(page.locator('.bandeau-2 input[data-chantier="remarque"]')).toHaveValue('');
     }
-    await expect(page.locator('.bandeau-2 select[data-chantier="nature"]')).toHaveValue('Basse');
+    await expect(page.locator('.bandeau-2 .bouton-nature-a5 b')).toHaveText('Basse');
     const premiere = page.locator('.points-leve-chantier tbody tr').first();
     await expect(premiere).toContainText('L-BORD-1-3');
     await expect(premiere).toContainText('Basse');
