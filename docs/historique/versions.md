@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.508.0 — Lever chantier (Topo Android) : marges retirées, flèches ⌃ ⌄ à trois positions, logo du type plus grand
+
+- Capture annotée de l'utilisateur (10.12) : plus de marge entre le plan et la liste des points (le panneau, la liste et la languette se touchent) ; la ligne E / N (« Récepteur non connecté », coordonnées) est posée sur le bas du plan, à gauche, au lieu de garder 28 px au-dessus des bandeaux.
+- Topo Android : deux flèches jaunes ⌃ ⌄ à la place de la languette : au départ, **bandeaux seuls** (liste repliée) ; ⌃ = liste des points + bandeaux ; ⌄ depuis les bandeaux seuls = **tout caché** (bandeaux et Enreg., le plan prend tout l'écran jusqu'à la bande du bas) ; ⌃ fait revenir les bandeaux. Une flèche qui ne peut plus rien faire est grise. Topo Tablette Windows : inchangé (languette ‹ ›).
+- Les deux tablettes : logo du type 1,5 fois plus grand (42 px au lieu de 28), centré sur la hauteur de la case Type.
+- Essais d'écran : `montrerListePoints` (outils.js) ; `lever-bandeaux-a5` essaie les trois positions.
+
 ## 0.507.0 — Essai 0.505.0 (n° 169) : 2e bandeau de Lever sur 2 lignes au plus (Topo Android), exemples pâles
 
 - Topo Android (moins de 1000 px de large) : le 2e bandeau de Lever est resserré (cases plus basses, boutons plus étroits, textes un peu plus petits) : il tient sur **2 lignes au plus** pour tous les types de la bibliothèque, aussi Chambre ronde levée par 2 ou 3 points (« Points pris » devient « Pris »). Mesuré à 600 × 960 pour les 22 types.

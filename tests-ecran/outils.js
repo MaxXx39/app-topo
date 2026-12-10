@@ -53,3 +53,12 @@ export async function cliquer(page, x, y) {
   await page.mouse.click(x, y);
   await page.waitForTimeout(120);
 }
+
+/** 0.508.0 : Topo Android : la liste des points du levé est repliée au départ ; ⌃ la montre (rien ailleurs). */
+export async function montrerListePoints(page) {
+  const monter = page.locator('.fleches-a5 [data-action="monterA5"]');
+  if ((page.viewportSize()?.width ?? 1280) >= 900) return;
+  await monter.waitFor({ state: 'visible', timeout: 5000 });
+  if ((await monter.getAttribute('aria-disabled')) !== 'true') await monter.click();
+  await page.locator('.points-leve-chantier:not(.repliee)').waitFor({ timeout: 5000 });
+}

@@ -3879,7 +3879,16 @@ function ajusterPlanAuContenu() {
   if (a5 && plan && listePoints && getComputedStyle(a5).position === 'fixed') {
     // Le plan grandit (ou rétrécit) de la place libre entre le bas de la liste et le haut des bandeaux.
     // 28 px gardés pour la ligne E / N, posée juste au-dessus des bandeaux (elle ne cache pas le bas de la liste).
-    const libre = a5.getBoundingClientRect().top - 28 - listePoints.getBoundingClientRect().bottom;
+    // 0.508.0 (n° 174) : Topo Android : la ligne E / N est posée sur le bas du plan (plus de marge pour elle) ;
+    // « tout caché » : les bandeaux sont cachés, le plan descend jusqu'à la bande du bas.
+    const android = matchMedia('(max-width: 899px)').matches;
+    const cache = document.body.classList.contains('lever-a5-cache');
+    const hautBandeaux = cache ? innerHeight - parseFloat(getComputedStyle(a5).bottom || '0') : a5.getBoundingClientRect().top;
+    const libre = hautBandeaux - (android ? 6 : 28) - listePoints.getBoundingClientRect().bottom;
+    if (android) {
+      const basEn = `${Math.round(innerHeight - plan.getBoundingClientRect().bottom - libre + 6)}px`;
+      if (document.body.style.getPropertyValue('--bas-en-a5') !== basEn) document.body.style.setProperty('--bas-en-a5', basEn);
+    }
     const hauteur = Math.max(160, Math.floor(plan.getBoundingClientRect().height + libre));
     if (Math.abs(libre) > 1 && document.body.style.getPropertyValue('--hauteur-plan-a5') !== `${hauteur}px`) document.body.style.setProperty('--hauteur-plan-a5', `${hauteur}px`);
   }

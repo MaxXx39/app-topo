@@ -17572,3 +17572,49 @@ svg.plan .etiquettes-points text { font-family: system-ui, sans-serif; paint-ord
   #leve-direct .bandeaux-a5 .info-centre .court-a5 { display: inline; }
   #leve-direct .bandeaux-a5 .info-centre .avance-centre { padding: 3px 7px; }
 }
+
+/* 0.508.0 (n° 174, capture du 10.12) : logo du type 1,5 fois plus grand (28 → 42 px), centré sur la hauteur de la case. */
+#leve-direct .bandeaux-a5 .case-type-bandeau { position: relative; padding-left: 70px; }
+#leve-direct .bandeaux-a5 .case-type-bandeau .nom-type-bandeau > .symbole-libelle {
+  position: absolute; left: 20px; top: 50%; transform: translateY(-50%); font-size: 39px;
+}
+#leve-direct .bandeaux-a5 .case-type-bandeau .nom-type-bandeau > .symbole-libelle svg { width: 42px; height: 42px; }
+
+/* Flèches ⌃ ⌄ de Topo Android (cachées ailleurs). */
+.fleches-a5 { display: none; }
+@media (max-width: 899px) {
+  /* Plus de marges entre le plan, la liste des points et les bandeaux. */
+  body.lever-a5.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] .colonne-gauche > .panneau.actif:has(#leve-direct .bandeaux-a5) { padding-top: 0; }
+  body.lever-a5.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct:has(.bandeaux-a5) .bas-du-leve { margin-top: 0; }
+  body.lever-a5.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct:has(.bandeaux-a5) .points-leve-chantier { margin-top: 4px; }
+  body.lever-a5.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct:has(.bandeaux-a5) .points-leve-chantier.repliee { margin-top: 0; }
+  /* La ligne E / N est posée sur le bas du plan (main.js : --bas-en-a5). */
+  body.lever-a5.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeaux-a5) #leve-direct .ligne-position-delta {
+    bottom: var(--bas-en-a5, calc(var(--bas-bandeau-point) + var(--h-a5, 150px) + 4px));
+  }
+  /* Deux flèches à la place de la languette : ⌃ = montrer (bandeaux, puis la liste), ⌄ = cacher (la liste, puis tout). */
+  body.lever-a5.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct:has(.bandeaux-a5) .languette-points { display: none; }
+  body.lever-a5.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct:has(.bandeaux-a5) .fleches-a5 {
+    display: flex; gap: 4px; position: absolute; left: 50%; top: -40px; transform: translateX(-50%); z-index: 25;
+  }
+  #leve-direct .fleches-a5 button {
+    width: 76px; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 12px 12px 0 0; background: #eab308; color: #fff;
+    font-size: 30px; font-weight: 900; line-height: 1; box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.2);
+  }
+  #leve-direct .fleches-a5 button[data-action='descendreA5'] { padding-bottom: 6px; }
+  #leve-direct .fleches-a5 button[data-action='monterA5'] { padding-top: 8px; }
+  #leve-direct .fleches-a5 button[aria-disabled='true'] { background: #e5e7eb; color: #9ca3af; box-shadow: none; }
+  /* Tout caché : les bandeaux et Enreg. disparaissent, le plan prend tout. */
+  body.lever-a5.lever-a5-cache.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct .bandeaux-a5 { display: none; }
+  body.lever-a5.lever-a5-cache.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] .zone-levee .bouton-enreg-bande.relais-prendre { display: none !important; }
+}
+#leve-direct .bandeaux-a5 .case-type-bandeau > small { position: relative; z-index: 1; margin-bottom: 4px; }
+@media (max-width: 899px) {
+  body.lever-a5.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeaux-a5) #leve-direct .ligne-position-delta {
+    left: 10px; right: auto; justify-content: flex-start;
+  }
+}
+#leve-direct .bandeaux-a5 .case-type-bandeau .nom-type-bandeau > .symbole-libelle { display: flex; align-items: center; height: 42px; line-height: 0; }
+#leve-direct .bandeaux-a5 .case-type-bandeau .nom-type-bandeau > .symbole-libelle { top: calc(50% - 21px); transform: none; padding: 0; margin: 0; }
+#leve-direct .bandeaux-a5 .case-type-bandeau .nom-type-bandeau > .symbole-libelle svg { margin: 0; }
+#leve-direct .bandeaux-a5 .case-type-bandeau .nom-type-bandeau > .symbole-libelle .apercu-forme { display: block; width: 42px; height: 42px; vertical-align: 0; }

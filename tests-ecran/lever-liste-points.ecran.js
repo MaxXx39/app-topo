@@ -1,7 +1,7 @@
 // 0.489.0 (demande n° 158) : levé chantier : nature gardée (liste qui n'envoie que « change »), remarque vidée après
 // chaque point, liste des points du levé, question « Continuer / Nouvelle ligne » en revenant de Point à Ligne.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, montrerListePoints } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const etat = (est) => ({ connecte: true, recu: true, qualite: 4, libelleQualite: 'FIXE', nbSatellites: 22, ageCorrections: 1, inclinaisonPrete: true, autorise: true, precisionH: 0.01, precisionV: 0.01, position: { est, nord: 1117000, altitude: 400 } });
@@ -25,6 +25,7 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await page.locator('.bandeau-2 input[data-chantier="remarque"]').fill('fissure');
     const ok = page.locator('.clavier-topo-touche.ok');
     if (await ok.isVisible()) await ok.click();
+    await montrerListePoints(page);
     // Trois points sur la ligne.
     for (const x of [0, 5, 9]) {
       await page.evaluate(([e, x]) => {
@@ -48,10 +49,12 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await expect(page.locator('#fiche-point-plan')).toContainText('L-BORD-1-2');
     await page.locator('#fiche-point-plan [data-action="fermer-fiche"]').first().click();
     // 0.504.0 (n° 174) : Topo Android aussi : languette jaune (⌄ / ⌃) posée sur le bord du plan.
-    const plier = page.locator('.languette-points');
-    await plier.click();
+    // 0.508.0 : Topo Android : deux flèches ⌃ ⌄ à la place de la languette.
+    const fleches = page.locator('.fleches-a5');
+    const android = await fleches.isVisible();
+    await (android ? fleches.locator('[data-action="descendreA5"]') : page.locator('.languette-points')).click();
     await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(0);
-    await plier.click();
+    await (android ? fleches.locator('[data-action="monterA5"]') : page.locator('.languette-points')).click();
     await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(3);
     // Point puis Ligne : question « Continuer / Nouvelle ligne ».
     await page.locator('.case-role-bandeau [data-role="isole"]').click();

@@ -1,7 +1,7 @@
 // 0.504.0 (n° 174, 5e maquette validée le 10.12) : levé chantier sur tablette : deux bandeaux en bas, gros Enreg.,
 // écran fixe sur Topo Android ; chambre ronde levée par 3 points = un seul point au centre, avec son Ø calculé.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, montrerListePoints } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -35,6 +35,7 @@ test('Topo Android 600 × 960 : écran fixe, Enreg. à droite du 1er bandeau, ch
   const [haut, vue] = await page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
   expect(haut).toBeLessThanOrEqual(vue + 2);
   await expect(page.locator('.boutons-taille-plan')).toBeHidden();
+  await montrerListePoints(page);
   const liste = await page.locator('.points-leve-chantier').boundingBox();
   const b2 = await page.locator('.bandeaux-a5 > .bandeau-2').boundingBox();
   expect(liste.y + liste.height).toBeLessThanOrEqual(b2.y + 1);
@@ -55,16 +56,27 @@ test('Topo Android 600 × 960 : écran fixe, Enreg. à droite du 1er bandeau, ch
   await expect(fiche).toContainText('2500002.000');
   await expect(fiche).toContainText('Ø calculé (m)');
   await expect(fiche).toContainText('1.00');
-  // La ligne E / N ne cache pas la liste.
+  // 0.508.0 : la ligne E / N est posée sur le bas du plan (plus de marge au-dessus des bandeaux).
   const enNord = await page.locator('#leve-direct .ligne-position-delta').boundingBox();
-  const bas = await page.locator('.points-leve-chantier').boundingBox();
-  expect(bas.y + bas.height).toBeLessThanOrEqual(enNord.y + 1);
+  const cadrePlan = await page.locator('.panneau-plan').boundingBox();
+  expect(enNord.y + enNord.height).toBeLessThanOrEqual(cadrePlan.y + cadrePlan.height + 1);
   await page.locator('#fiche-point-plan [data-action="fermer-fiche"]').first().dispatchEvent('click');
   // La languette plie la liste vers le bas : le plan descend jusqu'aux bandeaux.
   const planAvant = await page.locator('.panneau-plan').boundingBox();
-  await page.locator('.languette-points').click();
+  // 0.508.0 : ⌄ cache la liste, puis ⌄ cache tout (bandeaux et Enreg.) ; ⌃ les remontre.
+  await page.locator('.fleches-a5 [data-action="descendreA5"]').click();
   await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(0);
   await expect.poll(async () => (await page.locator('.panneau-plan').boundingBox()).height).toBeGreaterThan(planAvant.height + 60);
+  const planMenu = await page.locator('.panneau-plan').boundingBox();
+  await page.locator('.fleches-a5 [data-action="descendreA5"]').click();
+  await expect(page.locator('.bandeaux-a5')).toBeHidden();
+  await expect(page.locator('.zone-levee .relais-prendre')).toBeHidden();
+  await expect.poll(async () => (await page.locator('.panneau-plan').boundingBox()).height).toBeGreaterThan(planMenu.height + 150);
+  await page.locator('.fleches-a5 [data-action="monterA5"]').click();
+  await expect(page.locator('.bandeaux-a5')).toBeVisible();
+  await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(0);
+  await page.locator('.fleches-a5 [data-action="monterA5"]').click();
+  await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(1);
 });
 
 test('Topo Tablette Windows 1280 × 800 : 1er bandeau sur une rangée, Enreg. au bout', async ({ page }) => {

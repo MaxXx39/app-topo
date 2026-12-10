@@ -1,6 +1,6 @@
 // 0.500.0 (n° 173) : arbre levé par 3 points autour du tronc : un seul point, au centre du cercle (Topo Android, Base).
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, montrerListePoints } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -23,6 +23,7 @@ test('Arbre : « 3 points » = un seul point au centre du cercle, logo d\'arbre'
   await choix.filter({ hasText: '3 pts' }).click();
   await expect(b2.locator('.avance-centre')).toHaveText('0 / 3');
   // Trois points sur un cercle de rayon 0,30 m autour de (E + 5, N + 7).
+  await montrerListePoints(page);
   const angles = [0.2, 2.1, 4.4];
   for (const [i, a] of angles.entries()) {
     const est = E + 5 + 0.3 * Math.cos(a), nord = N + 7 + 0.3 * Math.sin(a);

@@ -104,7 +104,7 @@ export const TEXTES_AIDE = {
   levesDuProjet:
     'Tous les levés de ce projet, le plus récent en haut, avec leur date et leur nombre de points. Touche un levé pour le continuer, ou « + Nouveau » pour en commencer un. La roue ⚙ à droite d\'un levé règle son étiquette (Chantier, Terrain, Recollement, Libre, ou une nouvelle : un petit mot de couleur pour s\'y retrouver, qui ne change aucun calcul ; aussi demandée à la création et modifiable en touchant la pastille à côté de « Levé en cours ») ; dès Intermédiaire elle le supprime aussi : il part dans les archives (Contenu du projet › Archivés), après confirmation. La vraie suppression ne se fait que dans les archives (Expert).',
   pointsLeveChantier:
-    'Les points du levé en cours, le dernier en haut : type, nature, altitude, remarque et photo. Touche un point pour voir sa fiche. La flèche plie ou déplie la liste (Topo Android : la languette jaune sur le bord du plan ; la liste défile seule, l\'écran ne bouge plus).',
+    'Les points du levé en cours, le dernier en haut : type, nature, altitude, remarque et photo. Touche un point pour voir sa fiche. La flèche plie ou déplie la liste. Topo Android : deux flèches jaunes sur le bord du plan ; au départ, seuls les bandeaux ; ⌃ montre la liste des points ; ⌄ la cache, puis ⌄ encore cache tout (bandeaux et Enreg.) pour voir le plan en grand ; ⌃ les fait revenir. La liste défile seule, l\'écran ne bouge plus.',
   journalNmea:
     'Expert. Enregistre 1 minute de ce que le GNSS envoie (NMEA) pour vérifier hauteur de canne, inclinaison ou batterie. Un résumé des messages reçus s\'affiche à la fin.',
   dossiers:

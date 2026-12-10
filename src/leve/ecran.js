@@ -161,6 +161,11 @@ export function creerEcranLeve(conteneur, actions) {
   let machineChoisie = false; // 0.153.0 : Guidage : machine choisie (sinon l'écran de choix est montré)
 
   let listePointsRepliee = false; // 0.490.0 : liste des points du levé chantier repliée (gardé d'un dessin à l'autre)
+  // 0.508.0 (n° 174) : Topo Android (portrait) : trois positions par les flèches ⌃ ⌄ : liste des points + bandeaux,
+  // bandeaux seuls (au départ), tout caché (le plan prend tout l'écran).
+  const androidPortrait = () => typeof matchMedia === 'function' && matchMedia('(min-width: 500px) and (max-width: 899px)').matches && !document.body.classList.contains('appli-windows');
+  if (androidPortrait()) listePointsRepliee = true;
+  let leverToutCache = false;
   // Lignes du levé dépliées : gardées d'un dessin de l'écran à l'autre.
   conteneur.addEventListener('toggle', (evenement) => {
     const cle = evenement.target.dataset?.element;
@@ -186,6 +191,15 @@ export function creerEcranLeve(conteneur, actions) {
     if (!bouton || bouton.disabled) return;
     if (bouton.dataset.action === 'basculerListePoints') {
       listePointsRepliee = !listePointsRepliee;
+      dessiner();
+      return;
+    }
+    if (bouton.dataset.action === 'monterA5' || bouton.dataset.action === 'descendreA5') {
+      if (bouton.dataset.action === 'monterA5') {
+        if (leverToutCache) leverToutCache = false;
+        else listePointsRepliee = false;
+      } else if (!listePointsRepliee) listePointsRepliee = true;
+      else leverToutCache = true;
       dessiner();
       return;
     }
@@ -1794,6 +1808,7 @@ export function creerEcranLeve(conteneur, actions) {
     const titre = listePointsRepliee ? 'Déplier la liste des points' : 'Replier la liste des points : plan plus grand';
     return `<div class="points-leve-chantier ${listePointsRepliee ? 'repliee' : ''}">
       <button type="button" class="languette-bandeau languette-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}" title="${titre}" aria-label="${titre}"><span class="fleche-cote">${listePointsRepliee ? '›' : '‹'}</span><span class="fleche-haut" aria-hidden="true">${listePointsRepliee ? '⌃' : '⌄'}</span></button>
+      <span class="fleches-a5" role="group" aria-label="Liste des points et bandeaux"><button type="button" data-action="monterA5" ${!listePointsRepliee && !leverToutCache ? 'aria-disabled="true"' : ''} aria-label="${leverToutCache ? 'Montrer les bandeaux' : 'Montrer la liste des points'}">⌃</button><button type="button" data-action="descendreA5" ${leverToutCache ? 'aria-disabled="true"' : ''} aria-label="${listePointsRepliee ? 'Tout cacher : plan en grand' : 'Cacher la liste des points'}">⌄</button></span>
       <div class="titre-points-leve"><button type="button" class="bouton-titre-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}"><span class="fleche-points" aria-hidden="true">${listePointsRepliee ? '▸' : '▾'}</span>Points du levé (${points.length})</button>${bulle('pointsLeveChantier')}</div>
       ${listePointsRepliee ? '' : points.length === 0 ? '<p class="vide-points-leve">Aucun point</p>' : `<div class="tableau-points-leve"><table>
         <colgroup><col class="c-nom"><col class="c-type"><col class="c-nat"><col class="c-z"><col class="c-rem"><col class="c-photo"></colgroup>
@@ -1975,6 +1990,8 @@ export function creerEcranLeve(conteneur, actions) {
 
   function dessiner() {
     if (!donnees) return;
+    // 0.508.0 : « tout caché » seulement en levé chantier sur Topo Android (portrait).
+    document.body.classList.toggle('lever-a5-cache', leverToutCache && Boolean(donnees.chantier) && androidPortrait());
     mesurerBandeau2();
     // Point ou ligne en cours d'implantation : écran de guidage (plan en haut, cible en bas).
     const { implantation } = donnees.controle;

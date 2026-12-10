@@ -1,7 +1,7 @@
 // 0.492.0 (demandes n° 158, 160, 162) : Lever s'ouvre sur « + Nouveau levé » et la liste des levés du projet (plus de Stock,
 // Terrain… dans Lever) ; l'appli Stock (dès Intermédiaire) a ses stocks à elle ; la fiche d'un point écrit « abréviation · nom ».
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, montrerListePoints } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const etat = { connecte: true, recu: true, qualite: 4, libelleQualite: 'FIXE', nbSatellites: 22, ageCorrections: 1, inclinaisonPrete: true, autorise: true, precisionH: 0.01, precisionV: 0.01, position: { est: 2500000, nord: 1117000, altitude: 400 } };
@@ -33,6 +33,7 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
       window.recevoirEtatRecepteur(e);
     }, etat);
     await page.getByRole('button', { name: /^Enreg\./ }).click();
+    await montrerListePoints(page);
     await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(1);
     // n° 162 : abréviation et nom complet du type (liste et fiche).
     await expect(page.locator('.points-leve-chantier tbody tr').first()).toContainText('·');
@@ -45,6 +46,7 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await expect(page.locator('.ligne-levee-ouverture')).toHaveCount(1);
     await expect(page.locator('.ligne-levee-ouverture')).toContainText('1 pt');
     await page.locator('.ligne-levee-ouverture').click();
+    await montrerListePoints(page);
     await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(1);
     // Appli Stock : ses stocks seulement (aucun encore), « + Nouveau stock » ouvre un stock avec son contour.
     await menu(page);
