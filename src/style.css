@@ -17270,3 +17270,15 @@ body.bande-action:not(.mode-telephone):not(.appli-windows)[data-onglet='terrain'
 body.mode-telephone .partie-sous.type-colore { min-width: 0; padding: 0 10px; font-size: 16px; }
 body.mode-telephone .partie-sous.type-colore svg, body.mode-telephone .bande-appli .choix-sous-appli button.type-colore svg { width: 20px; height: 20px; }
 body[data-type-implanter][data-onglet='terrain'] .panneau-plan .plan-cadre { outline: 4px solid var(--couleur-type-implanter); outline-offset: -4px; }
+
+/* ==========================================================================
+   0.503.0 (n° 178, « Tablettes seulement ») : sur la tablette Windows, Réglages est une page à part, en plein écran :
+   on ne voit plus le plan à côté (sur Android c'était déjà le cas ; Topo Web et Topo Bureau gardent le panneau de gauche).
+   ========================================================================== */
+@media (min-width: 900px) {
+  body.tablette-windows dialog.fenetre-reglages.en-page[open] {
+    left: 0; right: 0; width: 100%; margin-top: 0; bottom: 0; border-radius: 0; box-shadow: none;
+    padding-left: max(16px, calc((100vw - 900px) / 2)); padding-right: max(16px, calc((100vw - 900px) / 2));
+  }
+  body.tablette-windows dialog.fenetre-reglages.en-page .titre-reglages { margin-left: calc(-1 * max(16px, (100vw - 900px) / 2)); margin-right: calc(-1 * max(16px, (100vw - 900px) / 2)); padding-left: max(16px, calc((100vw - 900px) / 2)); padding-right: max(16px, calc((100vw - 900px) / 2)); }
+}

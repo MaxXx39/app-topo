@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.503.0 — DXF + photo : une photo par groupe de données (n° 177) ; Réglages en plein écran sur les tablettes (n° 178)
+
+- **Export DXF + photo aérienne (n° 177, « Une photo par groupe », même mode qu'avant)** : avec des données éloignées, la photo couvrait tout le vide entre elles (fichier énorme ou refus). Le dessin est maintenant découpé en groupes : deux objets à moins de **100 m** (`ECART_GROUPES`) sont dans le même groupe, un objet reste toujours entier ; **une photo par groupe** (`emprisesDuDxf`, `export/dxf-image.js`), nommées `…_photo-1.jpg`, `…_photo-2.jpg`… avec leur `.jgw`, toutes liées dans le DXF. Un seul groupe : rien ne change (`…_photo.jpg`). Aussi pour le DXF + photo de Plans de chantier (même fonction).
+- **Réglages (n° 178, « Tablettes seulement », tous les modes)** : sur **Topo Tablette Windows**, Réglages est une page à part en plein écran (colonne centrée), on ne voit plus le plan à côté (`body.tablette-windows`) ; sur Topo Android c'était déjà le cas. Topo Web et Topo Bureau gardent le panneau de gauche.
+- Essais : `tests/dxf-image.test.js`, `tests-ecran/reglages-plein-ecran.ecran.js`.
+
 ## 0.502.0 — Implanter : type en couleur avec logo et cadre du plan (n° 175) ; exports de points : Utilisateur et Appareil (n° 176)
 
 - **Implanter (n° 175, maquette A, tous les modes)** : dans la bande du bas, le bouton du type prend **la couleur et le logo du type** et il est plus large : Point orange, Ligne bleu, Surface vert, Altitude violet, Talus brun (`TYPES_IMPLANTER`, `navigation/bande.js`) ; les choix déroulés ont le même logo ; le **plan a un cadre de la même couleur** (`body[data-type-implanter]`). Rien d'autre ne change dans Implanter.

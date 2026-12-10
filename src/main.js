@@ -174,6 +174,8 @@ if (EDITION_TEST) {
 // 0.267.0 : appli Windows (Topo.exe) : marque sur la page pour sa mise en page (panneau de gauche à 50 %, voir fin de style.css).
 if (estDansAppliWindows()) {
   document.body.classList.add('appli-windows');
+  // 0.503.0 (n° 178) : marque de la tablette Windows seule (pas Topo Bureau) : Réglages y est en plein écran, sans le plan.
+  if (window.AppliAndroid?.estBureau !== true) document.body.classList.add('tablette-windows');
   // 0.273.0 : bouton ⇄ d'Implanter › Point : inverse la cible (grande) et le plan (petit), voir « cible-inversee » dans style.css.
   const boutonInverser = document.createElement('button');
   boutonInverser.type = 'button';

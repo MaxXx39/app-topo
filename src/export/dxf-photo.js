@@ -2,7 +2,7 @@
 // la photo en JPG et son fichier de position .jgw. Internet nécessaire (service WMS de swisstopo, voir geotiff.js).
 import { zipper } from '../recap/xlsx.js';
 import { fabriquerJpeg } from './geotiff.js';
-import { versR2000, empriseDuDxf, imageLiee, fichierDePosition } from './dxf-image.js';
+import { versR2000, emprisesDuDxf, imageLiee, fichierDePosition } from './dxf-image.js';
 import { octetsDxf } from './dxf-recale.js';
 
 const encodeur = new TextEncoder();
@@ -12,26 +12,32 @@ const encodeur = new TextEncoder();
  * dire(texte) : messages d'avancement. Renvoie { blob (ZIP), nom, resume } ; erreur compréhensible si c'est impossible.
  */
 export async function zipDxfAvecPhoto(texte, nom, { marge = 30, pixel = 0.25 } = {}, dire = () => {}) {
-  const emprise = empriseDuDxf(texte, marge, pixel);
-  if (!emprise) throw new Error('Photo aérienne : le DXF n\'a aucune coordonnée');
-  const jpg = `${nom}_photo.jpg`;
-  let photo;
-  try {
-    photo = await fabriquerJpeg(emprise, pixel, (fait, total) => dire(`Photo aérienne : morceau ${fait} / ${total}…`));
-  } catch (erreur) {
-    throw new Error(`Photo aérienne impossible (pas de connexion ?) : ${erreur.message}`);
+  // 0.503.0 (n° 177) : une photo par groupe de données (plus une seule photo énorme quand les données sont éloignées).
+  const emprises = emprisesDuDxf(texte, marge, pixel);
+  if (!emprises.length) throw new Error('Photo aérienne : le DXF n\'a aucune coordonnée');
+  const plusieurs = emprises.length > 1;
+  const fichiers = [];
+  const images = [];
+  for (const [i, emprise] of emprises.entries()) {
+    const base = plusieurs ? `${nom}_photo-${i + 1}` : `${nom}_photo`;
+    const quelle = plusieurs ? `Photo aérienne ${i + 1} / ${emprises.length}` : 'Photo aérienne';
+    let photo;
+    try {
+      photo = await fabriquerJpeg(emprise, pixel, (fait, total) => dire(`${quelle} : morceau ${fait} / ${total}…`));
+    } catch (erreur) {
+      throw new Error(`${quelle} impossible (pas de connexion ?) : ${erreur.message}`);
+    }
+    images.push(imageLiee(emprise, `${base}.jpg`, pixel));
+    fichiers.push([`${base}.jpg`, new Uint8Array(await photo.arrayBuffer())]);
+    fichiers.push([`${base}.jgw`, encodeur.encode(fichierDePosition({ estMin: emprise.estMin, nordMax: emprise.nordMax, pixel }))]);
   }
-  const dxf = versR2000(texte, [imageLiee(emprise, jpg, pixel)]);
-  const fichiers = [
-    [`${nom}.dxf`, octetsDxf(dxf)], // Windows-1252 comme les autres DXF (accents)
-    [jpg, new Uint8Array(await photo.arrayBuffer())],
-    [`${nom}_photo.jgw`, encodeur.encode(fichierDePosition({ estMin: emprise.estMin, nordMax: emprise.nordMax, pixel }))],
-  ];
-  const largeur = Math.round(emprise.estMax - emprise.estMin);
-  const hauteur = Math.round(emprise.nordMax - emprise.nordMin);
+  fichiers.unshift([`${nom}.dxf`, octetsDxf(versR2000(texte, images))]); // Windows-1252 comme les autres DXF (accents)
+  const taille = (e) => `${Math.round(e.estMax - e.estMin)} × ${Math.round(e.nordMax - e.nordMin)} m`;
   return {
     blob: new Blob([zipper(fichiers)], { type: 'application/zip' }),
     nom: `${nom}.zip`,
-    resume: `ZIP : DXF (photo liée, garder le JPG à côté) + photo ${largeur} × ${hauteur} m (JPG + JGW, MN95, source swisstopo)`,
+    resume: plusieurs
+      ? `ZIP : DXF (photos liées, garder les JPG à côté) + ${emprises.length} photos, une par groupe de données (JPG + JGW, MN95, source swisstopo)`
+      : `ZIP : DXF (photo liée, garder le JPG à côté) + photo ${taille(emprises[0])} (JPG + JGW, MN95, source swisstopo)`,
   };
 }

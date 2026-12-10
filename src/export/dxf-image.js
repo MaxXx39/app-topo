@@ -34,6 +34,85 @@ export function empriseDuDxf(texte, marge, pixel) {
   return { estMin, estMax, nordMin, nordMax, largeur: Math.round((estMax - estMin) / pixel), hauteur: Math.round((nordMax - nordMin) / pixel) };
 }
 
+/** Écart (m) au-delà duquel deux parties du dessin sont deux groupes : chacune a sa photo (0.503.0, n° 177). */
+export const ECART_GROUPES = 100;
+
+/**
+ * 0.503.0 (n° 177, « Une photo par groupe ») : des données éloignées donnaient une seule photo énorme, avec tout le vide
+ * entre elles. Ici le dessin est découpé en groupes : deux objets sont dans le même groupe s'ils sont à moins de « ecart » m
+ * (à peu près : cases de « ecart » m qui se touchent) ; un objet (ligne, polyligne) reste toujours entier dans un groupe.
+ * Renvoie une emprise par groupe (comme empriseDuDxf : bornes + marge, calées sur les pixels), d'ouest en est ;
+ * les emprises qui se recouvrent sont réunies. [] si le DXF n'a aucune coordonnée.
+ */
+export function emprisesDuDxf(texte, marge, pixel, ecart = ECART_GROUPES) {
+  if (!(pixel > 0) || !(ecart > 0)) return [];
+  // 1. Les points de chaque objet (une polyligne et ses sommets = un seul objet).
+  const objets = [];
+  let courant = null;
+  let dansPolyligne = false;
+  for (const e of enEntites(section(paires(texte), 'ENTITIES'))) {
+    if (!dansPolyligne || e.type === 'POLYLINE') { courant = []; objets.push(courant); }
+    if (e.type === 'POLYLINE') dansPolyligne = true;
+    if (e.type === 'SEQEND') dansPolyligne = false;
+    let x = null;
+    let codeX = 0;
+    for (const [code, valeur] of e.paires) {
+      const c = Number(code);
+      if (c >= 10 && c <= 13) { x = Number(valeur); codeX = c; } else if (x != null && c === codeX + 10) {
+        const y = Number(valeur);
+        if (Number.isFinite(x) && Number.isFinite(y) && !(x === 0 && y === 0)) courant.push([x, y]);
+        x = null;
+      }
+    }
+  }
+  // 2. Cases occupées, réunies par objet puis avec leurs voisines (réunion de groupes : « union-find »).
+  const parent = new Map();
+  const racine = (k) => { let r = k; while (parent.get(r) !== r) r = parent.get(r); parent.set(k, r); return r; };
+  const unir = (a, b) => { const ra = racine(a); const rb = racine(b); if (ra !== rb) parent.set(ra, rb); };
+  const cle = (i, j) => `${i}/${j}`;
+  const pointsDeCase = new Map();
+  for (const points of objets) {
+    let premiere = null;
+    for (const [x, y] of points) {
+      const k = cle(Math.floor(x / ecart), Math.floor(y / ecart));
+      if (!parent.has(k)) { parent.set(k, k); pointsDeCase.set(k, []); }
+      pointsDeCase.get(k).push([x, y]);
+      if (premiere == null) premiere = k; else unir(premiere, k);
+    }
+  }
+  for (const k of [...parent.keys()]) {
+    const [i, j] = k.split('/').map(Number);
+    for (const [di, dj] of [[1, 0], [0, 1], [1, 1], [1, -1]]) if (parent.has(cle(i + di, j + dj))) unir(k, cle(i + di, j + dj));
+  }
+  // 3. Bornes de chaque groupe, puis emprise avec marge.
+  const bornes = new Map();
+  for (const [k, points] of pointsDeCase) {
+    const r = racine(k);
+    const b = bornes.get(r) ?? { estMin: Infinity, nordMin: Infinity, estMax: -Infinity, nordMax: -Infinity };
+    for (const [x, y] of points) { b.estMin = Math.min(b.estMin, x); b.estMax = Math.max(b.estMax, x); b.nordMin = Math.min(b.nordMin, y); b.nordMax = Math.max(b.nordMax, y); }
+    bornes.set(r, b);
+  }
+  let boites = [...bornes.values()].map((b) => ({ estMin: b.estMin - marge, nordMin: b.nordMin - marge, estMax: b.estMax + marge, nordMax: b.nordMax + marge }));
+  // 4. Deux emprises qui se recouvrent n'en font qu'une (sinon la même photo serait téléchargée deux fois).
+  for (let change = true; change;) {
+    change = false;
+    for (let a = 0; a < boites.length && !change; a += 1) for (let b = a + 1; b < boites.length && !change; b += 1) {
+      const A = boites[a]; const B = boites[b];
+      if (A.estMin <= B.estMax && B.estMin <= A.estMax && A.nordMin <= B.nordMax && B.nordMin <= A.nordMax) {
+        boites[a] = { estMin: Math.min(A.estMin, B.estMin), nordMin: Math.min(A.nordMin, B.nordMin), estMax: Math.max(A.estMax, B.estMax), nordMax: Math.max(A.nordMax, B.nordMax) };
+        boites.splice(b, 1);
+        change = true;
+      }
+    }
+  }
+  const enBas = (v) => Math.floor(v / pixel + 1e-6) * pixel;
+  const enHaut = (v) => Math.ceil(v / pixel - 1e-6) * pixel;
+  return boites.sort((a, b) => a.estMin - b.estMin || a.nordMin - b.nordMin).map((b) => {
+    const estMin = enBas(b.estMin); const nordMin = enBas(b.nordMin); const estMax = enHaut(b.estMax); const nordMax = enHaut(b.nordMax);
+    return { estMin, estMax, nordMin, nordMax, largeur: Math.round((estMax - estMin) / pixel), hauteur: Math.round((nordMax - nordMin) / pixel) };
+  });
+}
+
 /** Paires [code, valeur] d'un texte DXF (codes et valeurs sans espaces autour). */
 function paires(texte) {
   const lignes = texte.split(/\r?\n/);
