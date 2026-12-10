@@ -62,3 +62,11 @@ export async function montrerListePoints(page) {
   if ((await monter.getAttribute('aria-disabled')) !== 'true') await monter.click();
   await page.locator('.points-leve-chantier:not(.repliee)').waitFor({ timeout: 5000 });
 }
+
+/** 0.509.0 : en arrivant dans Lever, aucun type n'est choisi : choisit le type « nom » dans la fenêtre des types. */
+export async function choisirType(page, nom = 'Libre') {
+  await page.locator('.case-type-bandeau').first().click();
+  await page.locator('dialog.fenetre-type-leve[open] button', { hasText: nom }).first().click();
+  await expect(page.locator('dialog.fenetre-type-leve[open]')).toHaveCount(0);
+  await page.waitForTimeout(500); // le plan se remet à la hauteur des bandeaux
+}

@@ -1488,7 +1488,7 @@ export function creerEcranLeve(conteneur, actions) {
               <button type="button" class="outil-a5 delta-a5 bouton-ouvrir-delta seulement-intermediaire ${deltaOuvert ? 'actif' : ''}" data-action="reglerDelta" data-champ-delta="ouvrir"
                 title="Décaler le prochain point (delta)" aria-label="Delta : décaler le prochain point"><em aria-hidden="true">Δ</em><span>Delta</span></button>
               <label class="champ-id-point id-a5"><span>ID point</span>
-                <input type="text" class="nom-point" data-champ="nom-point" value="${echapper(donnees.nomPropose)}" autocomplete="off" autocapitalize="characters" aria-label="Nom du prochain point" /></label>
+                <input type="text" class="nom-point" data-champ="nom-point" value="${donnees.chantier?.sansType ? '' : echapper(donnees.nomPropose)}" placeholder="—" autocomplete="off" autocapitalize="characters" aria-label="Nom du prochain point" /></label>
             </div>
             <button type="button" class="bouton bouton-prendre" data-action="prendre" title="Enregistrer le point" disabled><span>${estDansAppliWindows() ? 'Enreg.' : 'Enreg. (Vol. −)'}</span></button>
           </div>
@@ -1509,6 +1509,11 @@ export function creerEcranLeve(conteneur, actions) {
     let nom = '';
     let couleurBande = '#6b7280';
     let abreviation = '';
+    if (donnees.chantier?.sansType) {
+      // 0.509.0 : à l'arrivée dans Lever, aucun type : il faut le choisir avant d'enregistrer un point.
+      return `<div class="groupe-type-bandeau sans-type" style="--couleur-type: #dc2626"><button type="button" class="case-type-bandeau manque" data-action="ouvrirTypeLeve" data-titre="${titre}" aria-label="${titre} : à choisir">
+        <small>Type</small><span class="nom-type-bandeau"><span>Choisir le type</span><b aria-hidden="true">▾</b></span></button>${caseRoleBandeau()}</div>`;
+    }
     if (donnees.chantier) {
       const c = donnees.chantier;
       // Couleur de la nature choisie ; type sans nature : sa couleur propre (0.488.1).
@@ -1555,7 +1560,7 @@ export function creerEcranLeve(conteneur, actions) {
 
   function deuxiemeBandeau() {
     const c = donnees.chantier;
-    if (!c || !donnees.recepteur) return '';
+    if (!c || !donnees.recepteur || c.sansType) return '';
     const l = c.libelle;
     const morceaux = [];
     const nomsMode = { dessus: 'Dessus tuyau', tampon: 'Tampon', fe: 'FE' };
@@ -1947,6 +1952,11 @@ export function creerEcranLeve(conteneur, actions) {
     mettreAJourBoussole(cap) {
       capBoussole = cap;
       tournerBoussole();
+    },
+
+    /** 0.509.0 : ouvre la fenêtre des types (point refusé faute de type). */
+    ouvrirTypes() {
+      conteneur.querySelector('.case-type-bandeau')?.click();
     },
 
     /** Guidage (0.153.0) : retour à l'écran de choix de la machine (onglet Guidage touché). */

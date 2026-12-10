@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.509.0 — Lever : aucun type au départ, type obligatoire pour enregistrer
+
+- Demande du 10.12 (chat) : en ouvrant l'appli Lever, le type est vide : la case Type est rouge et dit « Choisir le type » ; pas de 2e bandeau, ID point « — ». Enreg. (GNSS ou point tapé) refuse le point (« choisis d'abord le type du point ») et ouvre la fenêtre des types. Une fois le type choisi, tout est comme avant (le type reste jusqu'à la prochaine ouverture de Lever). Stock n'est pas touché.
+- Code : `typeChantierManquant()` (main.js), `sansType` dans les données du levé chantier, `ouvrirTypes()` (leve/ecran.js). Essai d'écran `lever-sans-type` ; aide d'essai `choisirType` (outils.js).
+
 ## 0.508.0 — Lever chantier (Topo Android) : marges retirées, flèches ⌃ ⌄ à trois positions, logo du type plus grand
 
 - Capture annotée de l'utilisateur (10.12) : plus de marge entre le plan et la liste des points (le panneau, la liste et la languette se touchent) ; la ligne E / N (« Récepteur non connecté », coordonnées) est posée sur le bas du plan, à gauche, au lieu de garder 28 px au-dessus des bandeaux.

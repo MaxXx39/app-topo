@@ -1,7 +1,7 @@
 // 0.492.0 (demandes n° 158, 160, 162) : Lever s'ouvre sur « + Nouveau levé » et la liste des levés du projet (plus de Stock,
 // Terrain… dans Lever) ; l'appli Stock (dès Intermédiaire) a ses stocks à elle ; la fiche d'un point écrit « abréviation · nom ».
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo, montrerListePoints } from './outils.js';
+import { ouvrirTopo, montrerListePoints, choisirType } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const etat = { connecte: true, recu: true, qualite: 4, libelleQualite: 'FIXE', nbSatellites: 22, ageCorrections: 1, inclinaisonPrete: true, autorise: true, precisionH: 0.01, precisionV: 0.01, position: { est: 2500000, nord: 1117000, altitude: 400 } };
@@ -32,6 +32,7 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
       window.AppliAndroid.prendrePoint = () => JSON.stringify({ ok: true, point: { est: 2500001, nord: 1117000, altitude: 400, qualite: 4, ageCorrections: 1, precisionH: 0.01, precisionV: 0.01 } });
       window.recevoirEtatRecepteur(e);
     }, etat);
+    await choisirType(page); // 0.509.0 : pas de type au départ
     await page.getByRole('button', { name: /^Enreg\./ }).click();
     await montrerListePoints(page);
     await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(1);

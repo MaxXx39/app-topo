@@ -2334,6 +2334,8 @@ function ouvrirAppli(cle, sous = null, depuisMenu = false) {
     // 0.492.0 (n° 158 / 160) : chaque ouverture de Lever (ou de Stock) montre la liste de ses levés et « + Nouveau ».
     terrain.appliLevee = cle;
     leveChoisiDans.delete(cleOuvertureLeve());
+    // 0.509.0 (demande du 10.12) : en arrivant dans Lever, aucun type choisi : il faut le choisir pour enregistrer.
+    if (cle === 'lever') terrain.chantier.libelle = '';
   }
   if (modes[cle]) {
     // Guidage (0.153.0) : on revient toujours au choix de la machine, comme avant avec l'onglet.
@@ -4142,6 +4144,7 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         const stock = stockEnCours();
         if (!leve || !stock) return;
         // Levé chantier (0.175.0) : nature, Ø obligatoire en « Dessus »… vérifiés avant de lire le GNSS.
+        if (stock?.nature === 'chantier' && typeChantierManquant()) return;
         const chantier = stock?.nature === 'chantier' ? lireAttributsChantier(libelleChantier(terrain.chantier.libelle), terrain.chantier) : null;
         if (chantier?.erreur) {
           refuser(`Point refusé : ${chantier.erreur}`);
@@ -8579,6 +8582,7 @@ async function validerAjout() {
   // 0.377.0 (demande du 30.11) : Levé chantier : le point tapé à la main prend les attributs choisis (libellé, nature, Ø,
   // profondeur…), comme un point pris au GNSS (radier, 3 coins…).
   if (stock.nature === 'chantier') {
+    if (typeChantierManquant()) return;
     const chantier = lireAttributsChantier(libelleChantier(terrain.chantier.libelle), terrain.chantier);
     if (chantier.erreur) {
       refuser(`Point refusé : ${chantier.erreur}`);
@@ -9007,6 +9011,14 @@ async function ajouterPointTouche(nom) {
   modifie();
 }
 
+/** 0.509.0 : levé chantier sans type choisi (à l'arrivée dans Lever) : le point est refusé et la liste des types s'ouvre. */
+function typeChantierManquant() {
+  if (lireLibellesChantier().some((l) => l.abreviation === terrain.chantier.libelle)) return false;
+  refuser('Point refusé : choisis d\'abord le type du point');
+  ecranLeve?.ouvrirTypes?.();
+  return true;
+}
+
 /** Libellé utilisé pour le rôle en cours (dans la liste ; sinon le premier de la liste). */
 function libelleDuRole() {
   if (leveDirect.role === 'contour') return null;
@@ -9030,6 +9042,7 @@ function donneesChantier(stock) {
   const cadre = (stock.cadres ?? []).find((c) => !c.coins && c.libelle === libelle.abreviation);
   const dernier = (stock.cadres ?? []).filter((c) => c.coins).at(-1);
   return {
+    sansType: !libelles.some((l) => l.abreviation === terrain.chantier.libelle), // 0.509.0 : type à choisir
     libelles: libellesAChoisir(libelles), libelle, natures, nature, mode, couleursNatures: Object.fromEntries(natures.map((n) => [n, couleurNatureChantier(n, toutesNatures.couleurs)])), forme: libelle.ouvrage ? terrain.chantier.forme : 'ronde',
     diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, largeur: terrain.chantier.largeur ?? '', typeLeve: terrain.chantier.typeLeve ?? 'centre', centrePris: stock.centreEnCours?.libelle === libelle.abreviation ? stock.centreEnCours.points.length : 0, remarque: terrain.chantier.remarque,
     // 0.501.0 (n° 174) : valeurs des listes (Ø, matériaux, nombres, listes ajoutées) et choix faits dans les listes ajoutées.

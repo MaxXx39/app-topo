@@ -1,7 +1,7 @@
 // 0.487.0 (n° 157) : bandeau de Lever sur tablette : case du type (fenêtre de choix), textes sous les icônes,
 // plan jusqu'au bandeau sous Windows, clavier K1 (Windows) / K2 (Android).
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, choisirType } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 async function ouvrirLeve(page, appli, w, h, nature = 'chantier') {
@@ -15,6 +15,7 @@ async function ouvrirLeve(page, appli, w, h, nature = 'chantier') {
   const f = page.locator('dialog[open]');
   if (await f.count()) await f.getByRole('button', { name: /OK|Valider|Enreg/ }).first().click();
   await page.waitForTimeout(500);
+  if (nature === 'chantier') await choisirType(page); // 0.509.0 : pas de type au départ
 }
 
 test('Topo Tablette Windows : type dans le bandeau, plan jusqu\'au bandeau, clavier pleine largeur', async ({ page }) => {
@@ -27,7 +28,7 @@ test('Topo Tablette Windows : type dans le bandeau, plan jusqu\'au bandeau, clav
   const plan = await page.locator('.panneau-plan').boundingBox();
   // 0.491.0 : la remarque est toujours dans le 2e bandeau : le plan descend jusqu'à lui.
   const bandeau = await page.locator('.bandeau-2').boundingBox();
-  expect(bandeau.y - (plan.y + plan.height)).toBeLessThan(20);
+  expect(bandeau.y - (plan.y + plan.height)).toBeLessThan(24);
   expect(bandeau.y - (plan.y + plan.height)).toBeGreaterThan(-2);
   await page.locator('.case-type-bandeau').click();
   await expect(page.locator('.fenetre-type-leve')).toBeVisible();

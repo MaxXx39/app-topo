@@ -17618,3 +17618,10 @@ svg.plan .etiquettes-points text { font-family: system-ui, sans-serif; paint-ord
 #leve-direct .bandeaux-a5 .case-type-bandeau .nom-type-bandeau > .symbole-libelle { top: calc(50% - 21px); transform: none; padding: 0; margin: 0; }
 #leve-direct .bandeaux-a5 .case-type-bandeau .nom-type-bandeau > .symbole-libelle svg { margin: 0; }
 #leve-direct .bandeaux-a5 .case-type-bandeau .nom-type-bandeau > .symbole-libelle .apercu-forme { display: block; width: 42px; height: 42px; vertical-align: 0; }
+
+/* 0.509.0 : type pas encore choisi : la case Type est rouge et dit « Choisir le type ». */
+#leve-direct .bandeaux-a5 .case-type-bandeau.manque { padding-left: 22px; background: #fef2f2; }
+#leve-direct .bandeaux-a5 .case-type-bandeau.manque > small { color: #b91c1c; }
+#leve-direct .bandeaux-a5 .case-type-bandeau.manque .nom-type-bandeau > span { color: #b91c1c; }
+.groupe-type-bandeau.sans-type .case-type-bandeau.manque { box-shadow: inset 0 0 0 3px #dc2626; }
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .groupe-type-bandeau.sans-type) #leve-direct .chantier-leve > :is(.rangee-chantier, .reglages-chantier, .attributs-chantier, .calcul-chantier) { display: none; }
