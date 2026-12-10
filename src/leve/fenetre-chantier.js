@@ -7,11 +7,11 @@ import { LIBELLES_CHANTIER_DEPART, NATURES_RESEAU_DEPART, NATURES_BORDURE_DEPART
 import { FORMES, symboleDeForme } from '../plan/formes.js';
 
 const MODES = [['', 'aucun'], ['dessus,fe', 'Dessus / Fil d\'eau'], ['tampon,fe', 'Tampon / Fil d\'eau']];
-const CHAMPS = [['diametre', 'Ø'], ['gaine', 'Gaine'], ['nombre', 'Nb'], ['profondeur', 'Prof.'], ['materiau', 'Matér.'], ['remarque', 'Rem.']];
+const CHAMPS = [['diametre', 'Ø'], ['gaine', 'Gaine'], ['nombre', 'Nb'], ['profondeur', 'Prof.'], ['materiau', 'Matér.'], ['largeur', 'Larg.'], ['remarque', 'Rem.']];
 
 /** Ouvre la fenêtre ; apres() est appelé une fois la bibliothèque enregistrée. */
 export function ouvrirFenetreChantier(apres) {
-  let libelles = lireLibellesChantier().filter((l) => !l.duProjet); // 0.493.0 : la bibliothèque commune seulement (pas les types du projet)
+  let libelles = lireLibellesChantier().filter((l) => !l.duProjet && !l.ancien); // 0.493.0 : la bibliothèque commune seulement (pas les types du projet)
   const lues = lireNaturesChantier();
   // Natures : [{ nom, couleur }] pour les réseaux et pour les bordures.
   const natures = {

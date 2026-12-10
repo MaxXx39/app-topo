@@ -67,12 +67,13 @@ export function htmlEditionPoint({ nom, liste, point, libelle = null, libelles =
   if (libelle) {
     lignes.push(champ('Libellé', choix('libelle', libelles.map((l) => [l.abreviation, l.nom]), libelle.abreviation)));
     if (!libelle.libre && !libelle.sansNature) lignes.push(champ('Nature', choix('nature', natures.map((n) => [n, n]), c.nature)));
-    if (libelle.modes?.length) lignes.push(champ('Levé sur', choix('mode', libelle.modes.map((m) => [m, { tampon: 'Tampon', fe: 'Fil d\'eau', dessus: 'Dessus' }[m] ?? m]), c.mode ?? libelle.modes[0])));
+    if (libelle.modes?.length) lignes.push(champ('Levé sur', choix('mode', libelle.modes.map((m) => [m, { tampon: 'Tampon', fe: 'Fil d\'eau', dessus: 'Dessus tuyau' }[m] ?? m]), c.mode ?? libelle.modes[0])));
     if (libelle.champs.includes('diametre')) lignes.push(champ('Ø (mm)', texte('diametre', c.diametre, 'decimal')));
-    if (libelle.champs.includes('gaine')) lignes.push(champ('Gaine (int / ext)', texte('gaine', c.diametreInterieur != null ? `${c.diametreInterieur}/${c.diametre}` : '')));
+    if (libelle.champs.includes('gaine')) lignes.push(champ('Gaine (int / ext)', texte('gaine', c.diametreInterieur != null ? `${c.diametreInterieur}/${c.diametre}` : c.diametre ?? '')));
     if (libelle.champs.includes('nombre')) lignes.push(champ('Nombre', texte('nombre', c.nombre, 'numeric')));
     if (libelle.champs.includes('profondeur')) lignes.push(champ('Profondeur (m)', texte('profondeur', c.profondeur, 'decimal')));
     if (libelle.champs.includes('materiau')) lignes.push(champ('Matériau', texte('materiau', c.materiau)));
+    if (libelle.champs.includes('largeur')) lignes.push(champ('Largeur', texte('largeur', c.largeur)));
     if (libelle.champs.includes('remarque')) lignes.push(champ('Remarque', texte('remarque', c.remarque)));
   }
   return `<div class="encadre-annotation fiche-point edition-point" role="dialog" aria-label="Modifier ${echapper(nom)}">

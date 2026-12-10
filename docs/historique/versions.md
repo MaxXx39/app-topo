@@ -2,6 +2,17 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.497.0 — Types de Lever : la fiche remplie le 10.12 (n° 168, 1re étape)
+
+- **Bibliothèque de départ = la fiche de l'utilisateur** (`LIBELLES_CHANTIER_DEPART`, `topo/chantier.js`) : Libre, TN, Talus haut / bas, Chambre (rond vide, avec nature), **Grille** (`GRIL`, sans nature, forme « grille » = carré rayé), Tuyau (`TUY`), Cap de vanne (`CAP`, Ø, profondeur, matériau), **Borne Hydrante** (`BH`), Fourreau (`FOUR`), Câble (`CAB`, matériau en plus), **Caniveau Grille** (`CANGRI`), Bordures (`BORD`, largeur), **Caniveau** (`CANI`, largeur), Angle de bâtiment, Mur, Clôture (`CLOT`), **Portail**, Arbre, **Haie**, **Borne**, **Points references**. Catégorie « Divers / géomètre ».
+- **Anciennes abréviations** (`ANCIENNES_ABREVIATIONS` : GR, T, CV, BO, FO, CB, BD, CLO) : les points déjà levés ne sont pas touchés ; `lireLibellesChantier()` ajoute des types « anciens » (`ancien: true`, jamais proposés : `libellesAChoisir`) qui renvoient au type d'aujourd'hui.
+- **Liste partagée (Drive)** : drapeau `typesV3`. Une liste d'avant la fiche est remplacée par la fiche (les types et natures ajoutés à la main restent) ; dès qu'on enregistre la bibliothèque, elle fait foi.
+- **Natures** : couleurs de la fiche (EU `#997800`, EC `#0951ec`, ESP `#40a2ed`, Gaz `#e6d305`, Elec `#ff0000`, CAD `#b61aff`, Éclairage `#ff9452`) ; bordures : Haute, Basse, Bordurette, Volige (Caniveau est devenu un type).
+- **Champs** : Ø = liste 100 … 1000 + « Autre… » (on tape la valeur ; `DIAMETRES_LEVER`, l'appli Réseaux garde sa liste) ; **Ø de gaine tapé** (« 92 » = Ø extérieur, « 80/92 » = intérieur / extérieur) ; **Largeur** (texte, champ `largeur` : bandeau, fiche du point, exports CSV / PDF) ; profondeur aussi pour un type sans « Levé sur » (cap de vanne : notée, sans radier) ; « Dessus » s'appelle « Dessus tuyau ».
+- **Couleur** : un ouvrage sans nature (grille) est dessiné à la couleur de son type.
+- Reste pour la n° 168 : fenêtre ⚙ par catégorie (Expert) et bandeau A. Question ouverte : lever le centre d'un arbre par 2 ou 3 points (liste « Type levé »).
+- Essais : `tests/chantier.test.js`, `tests/libelles-chantier.test.js`, `tests-ecran/types-fiche.ecran.js`.
+
 ## 0.496.0 — Nuage orange, « Supprimer » = archives, étiquette des levés, jours fériés (n° 166, 167, 169, 170)
 
 - **Nuage de Drive (n° 167, tous les modes)** : dès qu'une modification attend son envoi, le nuage passe orange (état `a-envoyer` de `partage.js`) ; il ne redevient vert qu'une fois l'envoi réussi. Délai d'envoi : 1 minute après la dernière modification (30 s avant). Réglages › Drive : « pas encore envoyé (dans 1 min au plus) ».

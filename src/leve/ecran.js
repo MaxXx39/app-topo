@@ -17,6 +17,8 @@ import { aAcces, estModeBase } from '../reglages/reglages.js';
 import { demanderChoix } from '../outils/choix.js';
 import { demanderCode } from '../outils/code.js';
 import { demanderTexte } from '../outils/choix.js';
+// 0.497.0 : valeur de l'entrée « Autre… » de la liste des Ø (on tape alors le diamètre).
+const DIAMETRE_AUTRE = '__autre';
 import { ouvrirChoixLevees } from './fenetre-levees.js';
 import { ouvrirFenetreType } from './fenetre-type.js';
 import { ouvrirFenetreSuites } from './fenetre-suites.js';
@@ -28,7 +30,7 @@ import { formaterNombre } from '../topo/format.js';
 import { correctionsTropAnciennes, texteAgeCorrections } from '../topo/age-corrections.js';
 import { ROLES_LEVE, debutDeNom } from '../topo/leve-direct.js';
 import { prefixeDuNom } from '../topo/surface.js';
-import { DIAMETRES_LISTE, GAINES_LISTE, NOMBRES_LISTE, MATERIAUX, categorieDuLibelle, couleurDuType } from '../topo/chantier.js';
+import { DIAMETRES_LEVER, NOMBRES_LISTE, MATERIAUX, categorieDuLibelle, couleurDuType } from '../topo/chantier.js';
 import { svgCoupeDirecte, controlesEchelleCoupe } from './coupe-directe.js';
 import { svgCoupeTalus } from './coupe-talus.js';
 import { svgCroquisTalus } from './croquis-talus.js';
@@ -375,7 +377,7 @@ export function creerEcranLeve(conteneur, actions) {
     // Delta (0.139.0) : gardé à chaque frappe, sans redessiner (Enreg. Pts reste touchable tout de suite).
     const champChantier = evenement.target.dataset?.chantier;
     // 0.488.0 : les listes du 2e bandeau redessinent (couleur de la nature, Ø manquant…).
-    if (champChantier) actions.reglerChantier(champChantier, evenement.target.value, evenement.target.dataset.redessiner === '1');
+    if (champChantier && evenement.target.value !== DIAMETRE_AUTRE) actions.reglerChantier(champChantier, evenement.target.value, evenement.target.dataset.redessiner === '1');
     const delta = evenement.target.dataset?.delta;
     if (delta) {
       actions.reglerDelta(delta, evenement.target.value, false);
@@ -390,6 +392,13 @@ export function creerEcranLeve(conteneur, actions) {
     // 0.489.0 (n° 158) : sur tablette, une liste déroulante n'envoie parfois que « change » (pas « input ») :
     // la nature choisie n'était pas retenue et revenait à l'ancienne au redessin suivant (après la remarque).
     if (cible.dataset?.chantier) {
+      if (cible.value === DIAMETRE_AUTRE) {
+        // 0.497.0 : « Autre… » de la liste des Ø : on tape la valeur (rien de tapé = la liste revient comme avant).
+        demanderTexte({ titre: 'Ø (mm)', valeur: '' }).then((v) => {
+          actions.reglerChantier('diametre', String(v ?? '').trim().replace(',', '.') || (donnees.chantier?.diametre ?? ''), true);
+        });
+        return;
+      }
       actions.reglerChantier(cible.dataset.chantier, cible.value, cible.dataset.redessiner === '1');
       return;
     }
@@ -1483,7 +1492,7 @@ export function creerEcranLeve(conteneur, actions) {
     const morceaux = [];
     // 0.490.0 (essai 0.489.0) : Topo Android (portrait) : Point | Ligne côte à côte en tête du 2e bandeau (plus l'un sur l'autre).
     if (roleDansBandeau2()) morceaux.push(caseRoleBandeau());
-    const nomsMode = { dessus: 'Dessus', tampon: 'Tampon', fe: 'FE' };
+    const nomsMode = { dessus: 'Dessus tuyau', tampon: 'Tampon', fe: 'FE' };
     const bascule = (champ, options, valeur) => `<span class="bascule-bandeau2">${options.map(([v, t]) => `<button type="button" class="${v === valeur ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="${champ}" data-valeur="${echapper(v)}" aria-pressed="${v === valeur}">${t}</button>`).join('')}</span>`;
     const liste = (nom, titre, options, valeur, vide, classe = '') => `<label class="champ-bandeau2 ${classe}"><small>${titre}</small><select data-chantier="${nom}" data-redessiner="1" aria-label="${echapper(titre)}">${vide ? '<option value="">—</option>' : ''}${options.map(([v, t]) => `<option value="${echapper(v)}" ${String(v) === String(valeur) ? 'selected' : ''}>${echapper(t)}</option>`).join('')}</select></label>`;
     const texte = (nom, titre, valeur, indice, mode = 'decimal', classe = '') => `<label class="champ-bandeau2 ${classe}"><small>${titre}</small><input type="text" inputmode="${mode}" data-chantier="${nom}" value="${echapper(valeur)}" placeholder="${echapper(indice)}" autocomplete="off" /></label>`;
@@ -1500,18 +1509,21 @@ export function creerEcranLeve(conteneur, actions) {
     if (l.ouvrage) morceaux.push(bascule('forme', [['ronde', 'Rond'], ['rect', 'Carré']], c.forme));
     if (l.modes.length > 1) morceaux.push(bascule('mode', l.modes.map((m) => [m, nomsMode[m]]), c.mode));
     if (l.champs.includes('diametre')) {
-      const diametres = DIAMETRES_LISTE.map((d) => [d, d]);
-      if (c.diametre && !DIAMETRES_LISTE.includes(Number(c.diametre))) diametres.push([c.diametre, c.diametre]);
+      const diametres = DIAMETRES_LEVER.map((d) => [d, d]);
+      if (c.diametre && !DIAMETRES_LEVER.includes(Number(c.diametre))) diametres.push([c.diametre, c.diametre]);
+      diametres.push([DIAMETRE_AUTRE, 'Autre…']); // 0.497.0 : « Autre » = taper le Ø
       const manque = l.modes[0] === 'dessus' && c.mode === 'dessus' && !(Number(String(c.diametre).replace(',', '.')) > 0);
       morceaux.push(liste('diametre', 'Ø', diametres, c.diametre, true, manque ? 'manque' : ''));
     }
-    if (l.champs.includes('gaine')) morceaux.push(liste('gaine', 'Ø', GAINES_LISTE.map(([i, x]) => [`${i}/${x}`, `${i} / ${x}`]), c.gaine, true));
+    // 0.497.0 (fiche du 10.12) : Ø de gaine tapé à la main (« 92 » ou « 80/92 »).
+    if (l.champs.includes('gaine')) morceaux.push(texte('gaine', 'Ø gaine', c.gaine, '80/92', 'text'));
     if (l.champs.includes('nombre')) morceaux.push(liste('nombre', 'Nb', NOMBRES_LISTE.map((n) => [n, n]), c.nombre, false));
-    if (l.champs.includes('profondeur') && c.mode === 'tampon') morceaux.push(texte('profondeur', 'Prof.', c.profondeur, '1,25'));
+    if (l.champs.includes('profondeur') && (c.mode === 'tampon' || l.modes.length === 0)) morceaux.push(texte('profondeur', 'Prof.', c.profondeur, '1,25'));
     if (l.champs.includes('materiau')) {
       const materiaux = MATERIAUX.includes(c.materiau) || !c.materiau ? MATERIAUX : [...MATERIAUX, c.materiau];
       morceaux.push(liste('materiau', 'Matériau', materiaux.map((m) => [m, m]), c.materiau, false));
     }
+    if (l.champs.includes('largeur')) morceaux.push(texte('largeur', 'Largeur', c.largeur, 'ex. 15 cm', 'text'));
     // 0.491.0 (essai 0.490.0) : le panneau ne garde que la liste des points : la remarque est toujours dans le 2e bandeau.
     if (morceaux.length === 0 && !l.champs.includes('remarque')) return '';
     // 0.490.0 : sur Android, le 2e bandeau peut tenir sur plusieurs lignes : chaque type de réglage reste entier.
@@ -1621,7 +1633,7 @@ export function creerEcranLeve(conteneur, actions) {
     const c = donnees.chantier;
     const l = c.libelle;
     const bouton = (champ, valeur, texte, actif) => `<button type="button" class="${actif ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="${champ}" data-valeur="${echapper(valeur)}" aria-pressed="${actif}">${texte}</button>`;
-    const nomsMode = { dessus: 'Dessus', tampon: 'Tampon', fe: 'FE' };
+    const nomsMode = { dessus: 'Dessus tuyau', tampon: 'Tampon', fe: 'FE' };
     const rangee = (cle, contenu, aide) => `<div class="rangee-chantier"><div class="defile-chantier" data-defile="${cle}">${contenu}</div><button type="button" class="fleche-chantier" data-fleche="${cle}" hidden aria-label="${aide}">›</button></div>`;
     const champ = (nom, titre, valeur, classe, { mode = 'decimal', indice = '' } = {}) => `<label class="champ-chantier ${classe}"><span>${titre}</span>
         <input type="text" inputmode="${mode}" data-chantier="${nom}" value="${echapper(valeur)}" placeholder="${echapper(indice)}" autocomplete="off" /></label>`;
@@ -1643,18 +1655,20 @@ export function creerEcranLeve(conteneur, actions) {
     const materiaux = MATERIAUX.includes(c.materiau) || !c.materiau ? MATERIAUX : [...MATERIAUX, c.materiau];
     const liste = (nom, titre, options, valeur, classe, vide) => `<label class="champ-chantier ${classe}"><span>${titre}</span><select data-chantier="${nom}" aria-label="${echapper(titre)}">${vide ? '<option value="">—</option>' : ''}${options.map(([v, t]) => `<option value="${v}" ${String(v) === String(valeur) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
     // Ø : liste (une valeur tapée avant, absente de la liste, reste proposée).
-    const diametres = DIAMETRES_LISTE.map((d) => [d, d]);
-    if (c.diametre && !DIAMETRES_LISTE.includes(Number(c.diametre))) diametres.push([c.diametre, c.diametre]);
+    const diametres = DIAMETRES_LEVER.map((d) => [d, d]);
+    if (c.diametre && !DIAMETRES_LEVER.includes(Number(c.diametre))) diametres.push([c.diametre, c.diametre]);
+    diametres.push([DIAMETRE_AUTRE, 'Autre…']);
     return `<div class="chantier-leve" role="group" aria-label="Ce que l'on lève sur le chantier">
       ${rangee('libelles', c.libelles.map((lib) => `<button type="button" class="chip-chantier ${lib.abreviation === l.abreviation ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="libelle" data-valeur="${echapper(lib.abreviation)}" data-categorie="${categorieDuLibelle(lib)}" title="${echapper(lib.nom)}"><i class="symbole-libelle" style="color: ${couleurDuType(lib)}">${symboleDeForme(lib.forme)}</i>${echapper(lib.court || lib.nom)}</button>`).join('') + '<button type="button" class="bouton-crayon-libelles seulement-expert" data-action="modifierChantier" title="Modifier la bibliothèque du chantier" aria-label="Modifier la bibliothèque du chantier">⚙</button>', 'Plus de libellés')}
       ${c.natures.length > 0 ? rangee('natures', c.natures.map((n) => `<button type="button" class="nat-chantier ${n === c.nature ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="nature" data-valeur="${echapper(n)}"><i style="background: ${c.couleursNatures[n] ?? '#6b7280'}"></i>${echapper(n)}</button>`).join(''), 'Plus de natures') : ''}
       ${reglages ? `<div class="reglages-chantier">${reglages}${bulle('chantier')}</div>` : ''}
       <div class="attributs-chantier">
         ${l.champs.includes('diametre') ? liste('diametre', l.ouvrage ? 'Ø tuyau' : 'Ø', diametres, c.diametre, `d ${diametreRequis && diametreVide ? 'manque' : ''}`, true) : ''}
-        ${l.champs.includes('gaine') ? liste('gaine', 'Ø', GAINES_LISTE.map(([i, x]) => [`${i}/${x}`, `${i} / ${x}`]), c.gaine, `g ${diametreRequis && !c.gaine ? 'manque' : ''}`, true) : ''}
+        ${l.champs.includes('gaine') ? champ('gaine', 'Ø gaine', c.gaine, `g ${diametreRequis && !c.gaine ? 'manque' : ''}`, { mode: 'text', indice: '80/92' }) : ''}
         ${l.champs.includes('nombre') ? liste('nombre', 'Nb', NOMBRES_LISTE.map((n) => [n, n]), c.nombre, 'n', false) : ''}
-        ${l.champs.includes('profondeur') && c.mode === 'tampon' ? champ('profondeur', 'Prof.', c.profondeur, 'p', { indice: '1,25 m' }) : ''}
+        ${l.champs.includes('profondeur') && (c.mode === 'tampon' || l.modes.length === 0) ? champ('profondeur', 'Prof.', c.profondeur, 'p', { indice: '1,25 m' }) : ''}
         ${l.champs.includes('materiau') ? `<label class="champ-chantier m"><select data-chantier="materiau" aria-label="Matériau">${materiaux.map((m) => `<option ${m === c.materiau ? 'selected' : ''}>${echapper(m)}</option>`).join('')}</select></label>` : ''}
+        ${l.champs.includes('largeur') ? champ('largeur', 'Larg.', c.largeur, 'p', { mode: 'text', indice: 'ex. 15 cm' }) : ''}
         ${l.champs.includes('remarque') ? champ('remarque', 'Rem.', c.remarque, 'r', { mode: 'text', indice: 'facultatif' }) : ''}
         <label class="bouton-photo-levee photo-chantier" title="Photo du prochain point" aria-label="Photo du prochain point"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg><input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden /></label>
       </div>

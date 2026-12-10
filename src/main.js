@@ -114,8 +114,8 @@ import { lireDossiers, ecrireDossiers, dossiersTries, dossierDuProjet, ajouterDo
 import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './photos/annotation.js';
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
-import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous } from './leve/libelles-chantier.js';
-import { couleurDuType, creerTypeChantier, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
+import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir } from './leve/libelles-chantier.js';
+import { couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
 import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
@@ -345,7 +345,9 @@ const terrain = {
   ...lireReglagesTerrain(),
 };
 // Levé chantier (0.175.0) : derniers choix (libellé, nature, mode d'altitude, forme, Ø, matériau…) gardés d'un point à l'autre.
-terrain.chantier = { libelle: 'LIB', nature: 'EU', mode: '', forme: 'ronde', diametre: '', gaine: '', nombre: '1', profondeur: '', materiau: 'PVC', remarque: '', ...terrain.chantier };
+terrain.chantier = { libelle: 'LIB', nature: 'EU', mode: '', forme: 'ronde', diametre: '', gaine: '', nombre: '1', profondeur: '', materiau: 'PVC', largeur: '', remarque: '', ...terrain.chantier };
+// 0.497.0 : un type renommé par la fiche du 10.12 (T → TUY…) : le choix gardé suit le nouveau nom.
+if (ANCIENNES_ABREVIATIONS[terrain.chantier.libelle]) terrain.chantier.libelle = ANCIENNES_ABREVIATIONS[terrain.chantier.libelle];
 // Orientation (0.90.1) : toujours le cap du GNSS (la direction de marche sert en secours, sans le dire).
 terrain.sourceOrientation = 'rx2';
 // Site sans récepteur : seulement le mode Lever (et Contrôle en consultation).
@@ -3878,6 +3880,12 @@ window.addEventListener('resize', () => requestAnimationFrame(ajusterPlanAuConte
 /** Réglage du cadre du Levé chantier (libellé, nature, Ø…) ; changer de libellé remet les attributs propres au type. */
 function reglerChantier(champ, valeur, redessiner = true) {
   if (!(champ in terrain.chantier)) return;
+  // 0.497.0 : Ø tapé (« Autre… ») : un nombre de millimètres, sinon on le dit et rien ne change.
+  if (champ === 'diametre' && String(valeur ?? '').trim() && !(Number(String(valeur).replace(',', '.')) > 0)) {
+    afficherMessage('Ø illisible : un nombre en millimètres (exemple : 315).', 4000);
+    recalculer();
+    return;
+  }
   terrain.chantier[champ] = String(valeur ?? '');
   // Changer de libellé : les natures et les champs changent, on repart avec la forme ronde.
   if (champ === 'libelle') {
@@ -3886,6 +3894,7 @@ function reglerChantier(champ, valeur, redessiner = true) {
     terrain.chantier.diametre = '';
     terrain.chantier.gaine = '';
     terrain.chantier.profondeur = '';
+    terrain.chantier.largeur = '';
     const libelle = libelleChantier(valeur);
     const natures = lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'];
     if (!libelle.libre && !libelle.sansNature && !natures.includes(terrain.chantier.nature)) terrain.chantier.nature = natures[0];
@@ -5168,16 +5177,21 @@ function formesDuChantier() {
   const cachees = idsMasques();
   const libelles = lireLibellesChantier();
   const couleurs = lireNaturesChantier().couleurs;
+  // 0.497.0 : un ouvrage sans nature (grille) prend la couleur de son type ; sinon celle de la nature (règle du 10.12).
+  const couleurDe = (abreviation, nature) => {
+    const lib = libelles.find((l) => l.abreviation === abreviation);
+    return lib?.sansNature || !nature ? couleurDuType(lib) : couleurNatureChantier(nature, couleurs);
+  };
   const formes = [];
   for (const chantier of projet.autres.filter((a) => a.nature === 'chantier' && !cachees.has(a.id))) {
     const points = projet.leves.find((l) => l.id === chantier.leveId)?.points ?? [];
     for (const p of points) {
       const c = p.chantier;
       if (!c || c.forme !== 'ronde' || !libelles.find((l) => l.abreviation === c.libelle)?.ouvrage) continue;
-      formes.push({ id: chantier.id, est: p.est, nord: p.nord, rayon: RAYON_TAMPON_ROND, couleur: couleurNatureChantier(c.nature, couleurs) });
+      formes.push({ id: chantier.id, est: p.est, nord: p.nord, rayon: RAYON_TAMPON_ROND, couleur: couleurDe(c.libelle, c.nature) });
     }
     for (const cadre of chantier.cadres ?? []) {
-      if (cadre.coins) formes.push({ id: chantier.id, coins: cadre.coins, couleur: couleurNatureChantier(cadre.nature, couleurs) });
+      if (cadre.coins) formes.push({ id: chantier.id, coins: cadre.coins, couleur: couleurDe(cadre.libelle, cadre.nature) });
     }
   }
   return formes;
@@ -8918,8 +8932,8 @@ function donneesChantier(stock) {
   const cadre = (stock.cadres ?? []).find((c) => !c.coins && c.libelle === libelle.abreviation);
   const dernier = (stock.cadres ?? []).filter((c) => c.coins).at(-1);
   return {
-    libelles, libelle, natures, nature, mode, couleursNatures: Object.fromEntries(natures.map((n) => [n, couleurNatureChantier(n, toutesNatures.couleurs)])), forme: libelle.ouvrage ? terrain.chantier.forme : 'ronde',
-    diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, remarque: terrain.chantier.remarque,
+    libelles: libellesAChoisir(libelles), libelle, natures, nature, mode, couleursNatures: Object.fromEntries(natures.map((n) => [n, couleurNatureChantier(n, toutesNatures.couleurs)])), forme: libelle.ouvrage ? terrain.chantier.forme : 'ronde',
+    diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, largeur: terrain.chantier.largeur ?? '', remarque: terrain.chantier.remarque,
     // 0.489.0 (n° 158) : liste des points du levé (à gauche sur Windows, sous le plan sur Android), le dernier en haut.
     points: pointsDuLeve(stock.leveId).slice().reverse().map((p) => {
       const photo = (stock.photos ?? []).some((ph) => ph.point === p.nom);

@@ -38,14 +38,14 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     }
     await expect(page.locator('.bandeau-2 select[data-chantier="nature"]')).toHaveValue('Basse');
     const premiere = page.locator('.points-leve-chantier tbody tr').first();
-    await expect(premiere).toContainText('L-BD-1-3');
+    await expect(premiere).toContainText('L-BORD-1-3');
     await expect(premiere).toContainText('Basse');
     await expect(page.locator('.points-leve-chantier tbody tr').last()).toContainText('fissure');
     await expect(page.locator('.resume-terrain')).toHaveCount(0);
     // 0.491.0 : pas de ✕ dans la liste ; toucher un point = sa fiche ; la flèche plie la liste.
     await expect(page.locator('.points-leve-chantier [data-action="supprimerPointLevee"]')).toHaveCount(0);
-    await page.locator('tr[data-point-leve="L-BD-1-2"]').click();
-    await expect(page.locator('#fiche-point-plan')).toContainText('L-BD-1-2');
+    await page.locator('tr[data-point-leve="L-BORD-1-2"]').click();
+    await expect(page.locator('#fiche-point-plan')).toContainText('L-BORD-1-2');
     await page.locator('#fiche-point-plan [data-action="fermer-fiche"]').first().click();
     const plier = appli === 'tablette-windows' ? page.locator('.languette-points') : page.locator('.bouton-titre-points');
     await plier.click();
@@ -56,9 +56,9 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await page.locator('.case-role-bandeau [data-role="isole"]').click();
     await page.locator('.case-role-bandeau [data-role="ligne"]').click();
     const question = page.locator('dialog[open]');
-    await expect(question).toContainText('Continuer L-BD-1');
+    await expect(question).toContainText('Continuer L-BORD-1');
     await question.getByRole('button', { name: 'Nouvelle ligne' }).click();
-    await expect(page.locator('.ligne-bandeau2')).toContainText('L-BD-2');
+    await expect(page.locator('.ligne-bandeau2')).toContainText('L-BORD-2');
     await expect(page.locator('.ligne-bandeau2')).toContainText('0 pt(s)');
   });
 }

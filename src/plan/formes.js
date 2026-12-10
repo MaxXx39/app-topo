@@ -19,11 +19,12 @@ export const FORMES = [
   ['croix', '✚', 'Croix'],
   ['croix-45', '✖', 'Croix tournée'],
   ['etoile', '★', 'Étoile'],
+  ['grille', '▥', 'Grille (carré rayé)'], // 0.497.0 (n° 168) : grilles et caniveaux à grille
 ];
 
 /** Vrai si la forme se dessine en trait seulement (vide, croix, bulle). */
 export function formeEnTrait(forme) {
-  return /-vide$/.test(forme ?? '') || forme === 'croix' || forme === 'croix-45' || forme === 'bulle';
+  return /-vide$/.test(forme ?? '') || forme === 'croix' || forme === 'croix-45' || forme === 'bulle' || forme === 'grille';
 }
 
 /** Vrai pour une forme vide (contour seul, sans croix) : elle reçoit un petit point léger au centre (0.207.0). */
@@ -94,6 +95,11 @@ export function cheminForme(forme, x, y, r) {
         `L${f(g + k)} ${f(b)}Q${f(g)} ${f(b)} ${f(g)} ${f(b - k)}`,
         `L${f(g)} ${f(h + k)}Q${f(g)} ${f(h)} ${f(g + k)} ${f(h)}Z`,
       ].join('');
+    }
+    case 'grille': {
+      // Carré rayé (0.497.0) : le contour du carré et 3 barreaux verticaux, comme une grille de route.
+      const barreaux = [-0.5, 0, 0.5].map((k) => `M${f(x + k * r)} ${f(y - r)}L${f(x + k * r)} ${f(y + r)}`).join('');
+      return `${polygone([[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]])}${barreaux}`;
     }
     case 'croix':
       return `M${f(x - r * 1.3)} ${f(y)}L${f(x + r * 1.3)} ${f(y)}M${f(x)} ${f(y - r * 1.3)}L${f(x)} ${f(y + r * 1.3)}`;

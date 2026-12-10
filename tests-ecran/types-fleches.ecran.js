@@ -20,7 +20,7 @@ test('n° 161 : « + » d\'une catégorie, nouveau type pour ce projet (Topo And
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await page.locator('.case-type-bandeau').click();
   const fenetre = page.locator('.fenetre-type-leve');
-  await expect(fenetre.locator('.nom-categorie-type')).toHaveText(['Terrain', 'Réseau', 'Route, bordure', 'Bâtiment, mur', 'Végétation', 'Divers géomètre']);
+  await expect(fenetre.locator('.nom-categorie-type')).toHaveText(['Terrain', 'Réseau', 'Route, bordure', 'Bâtiment, mur', 'Végétation', 'Divers / géomètre']);
   await expect(fenetre.locator('.plus-type-leve')).toHaveCount(6);
   await fenetre.locator('.plus-type-leve[data-nouveau-type="terrain"]').click();
   const nouveau = page.locator('.fenetre-nouveau-type');

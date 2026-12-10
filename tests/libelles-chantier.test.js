@@ -42,17 +42,29 @@ describe('bibliothèque des types du levé', () => {
     expect(categories.every((c) => c.types.length > 0)).toBe(true);
   });
 
-  it('ancienne liste partagée : les nouveaux types sont ajoutés une fois, sans doublon', async () => {
-    const { lireLibellesChantier, ecrireListesPartagees, enregistrerBibliothequeChantier, lireNaturesChantier } = await charger();
-    ecrireListesPartagees({ chantier: { libelles: [{ abreviation: 'CH', nom: 'Chambre', reseau: true, ouvrage: true }, { abreviation: 'TN', nom: 'Mon TN', reseau: false }] } });
+  it('0.497.0 : une liste partagée d\'avant la fiche du 10.12 est remplacée par la fiche, les types ajoutés à la main restent', async () => {
+    const { lireLibellesChantier, libellesAChoisir, ecrireListesPartagees, lireListesPartagees, enregistrerBibliothequeChantier, lireNaturesChantier } = await charger();
+    ecrireListesPartagees({ chantier: { typesV2: true, libelles: [{ abreviation: 'T', nom: 'Vieux tuyau', reseau: true }, { abreviation: 'TN', nom: 'Mon TN', reseau: false }, { abreviation: 'ZZ', nom: 'Mon type', sansNature: true }],
+      natures: { reseau: ['EU', 'Fibre'], bordure: ['Haute', 'Caniveau'], couleurs: { EU: '#000000', Fibre: '#123456' } } } });
     const liste = lireLibellesChantier();
-    const abreviations = liste.map((l) => l.abreviation);
-    expect(abreviations).toContain('ARB');
-    expect(abreviations.filter((a) => a === 'TN')).toHaveLength(1);
-    expect(liste.find((l) => l.abreviation === 'TN').nom).toBe('Mon TN');
-    // Après un enregistrement de la bibliothèque, un type enlevé ne revient plus.
-    enregistrerBibliothequeChantier({ libelles: liste.filter((l) => l.abreviation !== 'ARB'), natures: lireNaturesChantier() });
-    expect(lireLibellesChantier().map((l) => l.abreviation)).not.toContain('ARB');
+    const choix = libellesAChoisir(liste).map((l) => l.abreviation);
+    expect(choix).toContain('TUY');
+    expect(choix).toContain('ZZ');
+    expect(choix).not.toContain('T');
+    expect(liste.find((l) => l.abreviation === 'TN').nom).toBe('Terrain naturel');
+    // L'ancienne abréviation « T » retrouve le Tuyau d'aujourd'hui (points déjà levés), sans être proposée.
+    expect(liste.find((l) => l.abreviation === 'T')).toMatchObject({ nom: 'Tuyau', ancien: true });
+    // Natures : celles de la fiche (avec ses couleurs), plus celles ajoutées à la main ; « Caniveau » est devenu un type.
+    const natures = lireNaturesChantier();
+    expect(natures.reseau).toContain('Fibre');
+    expect(natures.reseau).toContain('Gaz');
+    expect(natures.bordure).not.toContain('Caniveau');
+    expect(natures.couleurs).toEqual({ Fibre: '#123456' });
+    // Après un enregistrement de la bibliothèque, elle fait foi : un type enlevé ne revient plus, les anciens ne sont pas écrits.
+    enregistrerBibliothequeChantier({ libelles: liste.filter((l) => l.abreviation !== 'ARB'), natures: { ...natures, couleurs: { EU: '#000000' } } });
+    expect(libellesAChoisir().map((l) => l.abreviation)).not.toContain('ARB');
+    expect(JSON.parse(JSON.stringify(lireListesPartagees())).chantier.libelles.map((l) => l.abreviation)).not.toContain('T');
+    expect(lireNaturesChantier().couleurs.EU).toBe('#000000');
   });
 });
 

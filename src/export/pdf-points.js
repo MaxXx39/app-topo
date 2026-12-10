@@ -13,8 +13,8 @@ const COLONNES = [
   ['g', 27], ['d', 24], ['d', 24], ['d', 19], ['g', 27], ['g', 17], ['g', 16], ['d', 14], ['d', 14], ['g', 17], ['d', 11], ['d', 11], ['d', 11], ['d', 15], ['d', 13], ['g', 17],
 ];
 // Levé chantier (0.175.0) : colonnes propres (total 277 mm), sans les précisions GNSS.
-// 0.492.0 (n° 162) : colonne « Type » (nom complet) après le libellé.
-const COLONNES_CHANTIER = [['g', 27], ['d', 22], ['d', 22], ['d', 19], ['g', 12], ['g', 16], ['g', 16], ['g', 13], ['d', 12], ['d', 10], ['d', 20], ['d', 17], ['d', 17], ['d', 15], ['g', 16], ['d', 9], ['g', 14]];
+// 0.492.0 (n° 162) : colonne « Type » (nom complet) après le libellé. 0.497.0 : colonne « Largeur » avant la remarque.
+const COLONNES_CHANTIER = [['g', 23], ['d', 22], ['d', 22], ['d', 19], ['g', 12], ['g', 16], ['g', 16], ['g', 13], ['d', 12], ['d', 10], ['d', 18], ['d', 16], ['d', 16], ['d', 15], ['g', 14], ['d', 9], ['g', 10], ['g', 14]];
 // Annotations (0.180.0) : colonnes propres (total 277 mm), les remarques ont la plus grande place.
 const COLONNES_ANNOTATION = [['g', 30], ['d', 24], ['d', 24], ['d', 19], ['g', 20], ['g', 14], ['g', 20], ['d', 14], ['g', 112]];
 const TITRES_PDF_CHANTIER = [...TITRES_INFOS.slice(0, 4), ...TITRES_CHANTIER];

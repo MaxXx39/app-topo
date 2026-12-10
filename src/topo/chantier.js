@@ -14,7 +14,9 @@ import { filDEauDepuisDessus, chambreDepuisTroisCoins } from './chambre.js';
 // Matériaux proposés pour un tuyau ou une chambre (le dernier choisi est gardé d'un point à l'autre).
 export const MATERIAUX = ['PVC', 'PE', 'PP', 'Béton', 'Grès', 'Fonte', 'Acier', 'Autre'];
 
-export const DIAMETRES_LISTE = [80, 100, 125, 160, 200, 250, 315, 400, 500, 600, 800, 1000];
+export const DIAMETRES_LISTE = [80, 100, 125, 160, 200, 250, 315, 400, 500, 600, 800, 1000]; // appli Réseaux
+// 0.497.0 (fiche du 10.12) : Ø de Lever, liste de l'utilisateur ; « Autre » (dans le bandeau) = taper le Ø.
+export const DIAMETRES_LEVER = [100, 125, 160, 200, 250, 300, 400, 500, 600, 800, 1000];
 /** Gaines des câbles et fourreaux : [Ø intérieur, Ø extérieur] en mm (« 80 / 92 ») ; le Ø extérieur sert au fil d'eau. À confirmer : intérieur / extérieur. */
 export const GAINES_LISTE = [[80, 92], [100, 112], [120, 132], [148, 163], [195, 214]];
 /** Nombre de câbles ou de fourreaux côte à côte. */
@@ -27,7 +29,7 @@ export const RAYON_TAMPON_ROND = 0.3;
 
 /** Natures proposées pour les réseaux et pour les bordures (listes de départ, modifiables en Expert). */
 export const NATURES_RESEAU_DEPART = ['EU', 'EC', 'ESP', 'Swisscom', 'Gaz', 'Elec', 'CAD', 'Éclairage', 'Autre'];
-export const NATURES_BORDURE_DEPART = ['Haute', 'Basse', 'Bordurette', 'Caniveau', 'Volige'];
+export const NATURES_BORDURE_DEPART = ['Haute', 'Basse', 'Bordurette', 'Volige']; // 0.497.0 : Caniveau est devenu un type
 
 /** Libellé « Libre » du Levé chantier : pas de nature, pas de Ø ; seulement la remarque (et les photos de Lever). */
 export const LIBELLE_LIBRE = { abreviation: 'LIB', nom: 'Libre', court: 'Libre', forme: '', reseau: false, libre: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'divers', ligne: false, couleur: '#1f2937' };
@@ -43,7 +45,7 @@ export const CATEGORIES_CHANTIER = [
   ['routes', 'Route, bordure'],
   ['batiments', 'Bâtiment, mur'],
   ['vegetation', 'Végétation'],
-  ['divers', 'Divers géomètre'],
+  ['divers', 'Divers / géomètre'],
 ];
 // Anciennes catégories (0.488.0) → nouvelles.
 const ANCIENNES_CATEGORIES = { canalisations: 'reseau', 'reseaux-secs': 'reseau' };
@@ -72,34 +74,45 @@ export function categorieDuLibelle(libelle) {
  * Ø extérieur du tuyau, ou Ø du tuyau qui arrive pour un ouvrage, facultatif). reseau : natures de réseaux
  * (sinon natures de bordures).
  */
+// 0.497.0 (n° 168) : bibliothèque de départ = la fiche des types remplie par l'utilisateur le 10.12 (catégories, types,
+// abréviations, point / ligne, forme, couleur, listes demandées). Une liste cochée dans la fiche devient ici :
+// Nature → reseau (natures de réseaux) ou natures de bordures (catégorie Route) ; pas de Nature → sansNature ;
+// Forme → ouvrage ; « Levé sur » → modes ; Ø, Ø gaine, Nombre, Profondeur, Matériau, Largeur, Remarque → champs.
+const type = (abreviation, nom, court, categorie, ligne, forme, couleur, champs, plus = {}) => ({
+  abreviation, nom, court, forme, reseau: false, ouvrage: false, modes: [], champs, categorie, ligne, couleur, ...plus,
+});
+const SANS = { sansNature: true };
 export const LIBELLES_CHANTIER_DEPART = [
   // 0.249.0 (demande du 16.11) : « Libre » en premier et par défaut : sans nature ni attribut, juste une remarque et des photos.
   LIBELLE_LIBRE,
-  { abreviation: 'CH', nom: 'Chambre', court: 'Chamb.', forme: 'carre', reseau: true, ouvrage: true, modes: ['tampon', 'fe'], champs: ['profondeur', 'diametre', 'remarque'], categorie: 'reseau', ligne: false, couleur: '#b91c1c' },
-  { abreviation: 'GR', nom: 'Grille', court: 'Gril.', forme: 'carre-vide', reseau: true, ouvrage: true, modes: ['tampon', 'fe'], champs: ['profondeur', 'diametre', 'remarque'], categorie: 'reseau', ligne: false, couleur: '#0369a1' },
-  { abreviation: 'T', nom: 'Tuyau', court: 'Tuyau', forme: '', reseau: true, ouvrage: false, modes: ['dessus', 'fe'], champs: ['diametre', 'materiau', 'remarque'], categorie: 'reseau', ligne: true, couleur: '#dc2626' },
-  { abreviation: 'CV', nom: 'Cap de vanne', court: 'Cap de v.', forme: 'triangle', reseau: true, ouvrage: false, modes: [], champs: ['diametre', 'remarque'], categorie: 'reseau', ligne: false, couleur: '#2563eb' },
-  { abreviation: 'BO', nom: 'Borne', court: 'Born.', forme: 'losange', reseau: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'reseau', ligne: false, couleur: '#7c3aed' },
-  { abreviation: 'CB', nom: 'Câble', court: 'Cabl.', forme: 'croix', reseau: true, ouvrage: false, modes: [], champs: ['gaine', 'nombre', 'remarque'], categorie: 'reseau', ligne: true, couleur: '#ea580c' },
-  { abreviation: 'FO', nom: 'Fourreau', court: 'Four.', forme: 'rond-vide', reseau: true, ouvrage: false, modes: ['dessus', 'fe'], champs: ['gaine', 'nombre', 'materiau', 'remarque'], categorie: 'reseau', ligne: true, couleur: '#c2410c' },
-  { abreviation: 'BD', nom: 'Bordures', court: 'Bord.', forme: 'triangle-bas', reseau: false, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'routes', ligne: true, couleur: '#475569' },
+  type('TN', 'Terrain naturel', 'TN', 'terrain', false, '', '#65a30d', ['remarque'], SANS),
+  type('TH', 'Talus haut', 'Talus h.', 'terrain', true, 'triangle', '#a16207', ['remarque'], SANS),
+  type('TB', 'Talus bas', 'Talus b.', 'terrain', true, 'triangle-bas', '#ca8a04', ['remarque'], SANS),
+  type('CH', 'Chambre', 'Chamb.', 'reseau', false, 'rond-vide', '#b91c1c', ['profondeur', 'diametre', 'remarque'], { reseau: true, ouvrage: true, modes: ['tampon', 'fe'] }),
+  type('GRIL', 'Grille', 'Gril.', 'reseau', false, 'grille', '#0369a1', ['profondeur', 'diametre', 'remarque'], { ...SANS, ouvrage: true, modes: ['tampon', 'fe'] }),
+  type('TUY', 'Tuyau', 'Tuyau', 'reseau', true, '', '#dc2626', ['diametre', 'materiau', 'remarque'], { reseau: true, modes: ['dessus', 'fe'] }),
+  type('CAP', 'Cap de vanne', 'Cap de v.', 'reseau', false, '', '#2563eb', ['diametre', 'profondeur', 'materiau', 'remarque'], { reseau: true }),
+  type('BH', 'Borne Hydrante', 'B. hydr.', 'reseau', false, 'losange', '#7c3aed', ['remarque'], { reseau: true }),
+  type('FOUR', 'Fourreau', 'Four.', 'reseau', true, 'triangle-bas', '#c2410c', ['gaine', 'nombre', 'materiau', 'remarque'], { reseau: true, modes: ['dessus', 'fe'] }),
+  type('CAB', 'Câble', 'Câble', 'reseau', true, 'triangle-bas', '#6b7280', ['materiau', 'gaine', 'nombre', 'remarque'], { reseau: true }),
+  type('CANGRI', 'Caniveau Grille', 'Can. gr.', 'reseau', true, 'grille', '#2e74ff', ['remarque'], SANS),
+  type('BORD', 'Bordures', 'Bord.', 'routes', true, 'croix-45', '#475569', ['remarque', 'largeur']),
+  type('CANI', 'Caniveau', 'Caniv.', 'routes', true, 'croix', '#5c92ff', ['remarque', 'largeur'], SANS),
+  type('BAT', 'Angle de bâtiment', 'Bât.', 'batiments', false, 'carre', '#7c2d12', ['remarque'], SANS),
+  type('MUR', 'Mur', 'Mur', 'batiments', true, 'carre-vide', '#57534e', ['remarque'], SANS),
+  type('CLOT', 'Clôture', 'Clôt.', 'batiments', true, 'croix-45', '#0f766e', ['remarque'], SANS),
+  type('PORT', 'Portail', 'Portail', 'batiments', false, 'carre', '#008015', ['remarque'], SANS),
+  type('ARB', 'Arbre', 'Arbre', 'vegetation', false, 'etoile', '#15803d', ['remarque'], SANS),
+  type('HAIE', 'Haie', 'Haie', 'vegetation', true, 'croix-45', '#00e01a', ['remarque'], SANS),
+  type('BORNE', 'Borne', 'Borne', 'divers', false, 'rond-vide', '#f20202', ['remarque'], SANS),
+  type('REF', 'Points references', 'Réf.', 'divers', false, '', '#b80000', [], SANS),
 ];
 
 /**
- * 0.488.0 (n° 158) : types ajoutés pour le levé unique (exemples à corriger par l'utilisateur) : sans nature
- * (sansNature : ni réseau ni bordure), seulement une remarque. Ajoutés une fois à une bibliothèque déjà partagée.
+ * Abréviations d'avant la fiche du 10.12 → abréviation d'aujourd'hui. Les points déjà levés gardent leur nom et leur
+ * ancienne abréviation : elle retrouve le type d'aujourd'hui (voir lireLibellesChantier, types « anciens »).
  */
-export const TYPES_AJOUTES_V2 = [
-  { abreviation: 'TN', nom: 'Terrain naturel', court: 'TN', forme: '', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'terrain', ligne: false, couleur: '#65a30d' },
-  { abreviation: 'TH', nom: 'Talus haut', court: 'Talus h.', forme: 'triangle', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'terrain', ligne: true, couleur: '#a16207' },
-  { abreviation: 'TB', nom: 'Talus bas', court: 'Talus b.', forme: 'triangle-bas', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'terrain', ligne: true, couleur: '#ca8a04' },
-  { abreviation: 'BAT', nom: 'Angle de bâtiment', court: 'Bât.', forme: 'carre', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'batiments', ligne: false, couleur: '#7c2d12' },
-  { abreviation: 'MUR', nom: 'Mur', court: 'Mur', forme: 'carre-vide', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'batiments', ligne: true, couleur: '#57534e' },
-  { abreviation: 'CLO', nom: 'Clôture', court: 'Clôt.', forme: 'croix-45', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'batiments', ligne: true, couleur: '#0f766e' },
-  { abreviation: 'ARB', nom: 'Arbre', court: 'Arbre', forme: 'etoile', reseau: false, sansNature: true, ouvrage: false, modes: [], champs: ['remarque'], categorie: 'vegetation', ligne: false, couleur: '#15803d' },
-];
-LIBELLES_CHANTIER_DEPART.splice(1, 0, ...TYPES_AJOUTES_V2.slice(0, 1));
-LIBELLES_CHANTIER_DEPART.push(...TYPES_AJOUTES_V2.slice(1));
+export const ANCIENNES_ABREVIATIONS = { GR: 'GRIL', T: 'TUY', CV: 'CAP', BO: 'BH', FO: 'FOUR', CB: 'CAB', BD: 'BORD', CLO: 'CLOT' };
 
 /**
  * Couleur des points selon la nature (demande du 09.11 : la forme vient du libellé, la couleur de la nature).
@@ -107,7 +120,8 @@ LIBELLES_CHANTIER_DEPART.push(...TYPES_AJOUTES_V2.slice(1));
  * ESP, Éclairage et les bordures : propositions, modifiables en Expert (bibliothèque du chantier).
  */
 export const COULEURS_NATURES_DEPART = {
-  EU: '#dc2626', EC: '#2563eb', ESP: '#7c3aed', Swisscom: '#16a34a', Gaz: '#ca8a04', Elec: '#ea580c', CAD: '#db2777', 'Éclairage': '#92400e', Autre: '#6b7280',
+  // 0.497.0 : couleurs choisies par l'utilisateur dans la fiche du 10.12.
+  EU: '#997800', EC: '#0951ec', ESP: '#40a2ed', Swisscom: '#16a34a', Gaz: '#e6d305', Elec: '#ff0000', CAD: '#b61aff', 'Éclairage': '#ff9452', Autre: '#6b7280',
   Haute: '#475569', Basse: '#94a3b8', Bordurette: '#a16207', Caniveau: '#0891b2', Volige: '#78350f',
 };
 
@@ -145,9 +159,11 @@ export function lireAttributsChantier(libelle, saisie = {}) {
   }
   // Câble / fourreau : gaine « Ø int. / Ø ext. » (le Ø extérieur donne le fil d'eau) et nombre.
   if (libelle.champs.includes('gaine')) {
-    const [int, ext] = String(saisie.gaine ?? '').split('/').map((t) => Number(t));
-    if (Number.isFinite(int) && Number.isFinite(ext) && ext > 0) {
-      attributs.diametreInterieur = int;
+    // 0.497.0 : tapée à la main (« 80/92 » = Ø intérieur / Ø extérieur ; un seul nombre = Ø extérieur).
+    const morceaux = String(saisie.gaine ?? '').trim().split('/').map((t) => Number(t.trim().replace(',', '.')));
+    const [int, ext] = morceaux.length === 1 ? [NaN, morceaux[0]] : morceaux;
+    if (String(saisie.gaine ?? '').trim() && Number.isFinite(ext) && ext > 0) {
+      if (Number.isFinite(int) && int > 0) attributs.diametreInterieur = int;
       attributs.diametre = ext;
     } else if (estTuyau(libelle) && mode === 'dessus') return { erreur: 'la gaine (Ø) est obligatoire pour lever le dessus' };
   }
@@ -155,12 +171,15 @@ export function lireAttributsChantier(libelle, saisie = {}) {
     const n = Math.round(Number(saisie.nombre));
     if (Number.isFinite(n) && n >= 1) attributs.nombre = n;
   }
-  if (libelle.champs.includes('profondeur') && mode === 'tampon') {
+  // 0.497.0 : un type sans « Levé sur » (cap de vanne) garde aussi sa profondeur (notée, sans calcul de radier).
+  if (libelle.champs.includes('profondeur') && (mode === 'tampon' || !libelle.modes?.length)) {
     const p = nombre(saisie.profondeur);
     if (p.faux || (p.n !== undefined && p.n < 0)) return { erreur: 'la profondeur doit être un nombre de mètres (0 ou plus)' };
     if (!p.vide) attributs.profondeur = p.n;
   }
   if (libelle.champs.includes('materiau') && String(saisie.materiau ?? '').trim()) attributs.materiau = String(saisie.materiau).trim();
+  // 0.497.0 : largeur (bordure, caniveau), notée telle qu'elle est tapée.
+  if (libelle.champs.includes('largeur') && String(saisie.largeur ?? '').trim()) attributs.largeur = String(saisie.largeur).trim();
   if (libelle.champs.includes('remarque') && String(saisie.remarque ?? '').trim()) attributs.remarque = String(saisie.remarque).trim();
   return { attributs };
 }

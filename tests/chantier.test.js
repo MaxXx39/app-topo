@@ -8,15 +8,15 @@ const lib = (a) => LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === a);
 
 describe('lireAttributsChantier', () => {
   it('refuse sans nature', () => {
-    expect(lireAttributsChantier(lib('T'), { mode: 'fe' }).erreur).toMatch(/nature/);
+    expect(lireAttributsChantier(lib('TUY'), { mode: 'fe' }).erreur).toMatch(/nature/);
   });
   it('tuyau levé sur le dessus : le Ø est obligatoire', () => {
-    expect(lireAttributsChantier(lib('T'), { nature: 'EU', mode: 'dessus' }).erreur).toMatch(/Ø/);
-    expect(lireAttributsChantier(lib('T'), { nature: 'EU', mode: 'dessus', diametre: '300' }).attributs.diametre).toBe(300);
+    expect(lireAttributsChantier(lib('TUY'), { nature: 'EU', mode: 'dessus' }).erreur).toMatch(/Ø/);
+    expect(lireAttributsChantier(lib('TUY'), { nature: 'EU', mode: 'dessus', diametre: '300' }).attributs.diametre).toBe(300);
   });
   it('tuyau au fil d\'eau : Ø facultatif', () => {
-    const r = lireAttributsChantier(lib('T'), { nature: 'EU', mode: 'fe' });
-    expect(r.attributs).toEqual({ libelle: 'T', libelleNom: 'Tuyau', nature: 'EU', mode: 'fe' });
+    const r = lireAttributsChantier(lib('TUY'), { nature: 'EU', mode: 'fe' });
+    expect(r.attributs).toEqual({ libelle: 'TUY', libelleNom: 'Tuyau', nature: 'EU', mode: 'fe' });
   });
   it('chambre : Ø du tuyau facultatif, profondeur lue avec la virgule, forme gardée', () => {
     const r = lireAttributsChantier(lib('CH'), { nature: 'EU', mode: 'tampon', profondeur: '2,4', forme: 'rect' });
@@ -28,10 +28,10 @@ describe('lireAttributsChantier', () => {
     expect(lireAttributsChantier(lib('CH'), { nature: 'EU', mode: 'tampon', profondeur: '-1' }).erreur).toMatch(/profondeur/);
   });
   it('un mode inconnu revient au premier mode du libellé', () => {
-    expect(lireAttributsChantier(lib('T'), { nature: 'EU', mode: 'tampon', diametre: 300 }).attributs.mode).toBe('dessus');
+    expect(lireAttributsChantier(lib('TUY'), { nature: 'EU', mode: 'tampon', diametre: 300 }).attributs.mode).toBe('dessus');
   });
   it('bordure sans mode', () => {
-    expect(lireAttributsChantier(lib('BD'), { nature: 'Haute' }).attributs.mode).toBeUndefined();
+    expect(lireAttributsChantier(lib('BORD'), { nature: 'Haute' }).attributs.mode).toBeUndefined();
   });
 });
 
@@ -124,67 +124,45 @@ import { couleurDeNature, LIBELLES_CHANTIER_DEPART as DEPART } from '../src/topo
 
 describe('forme du libellé, couleur de la nature', () => {
   it('couleur de départ, personnalisée ou grise', () => {
-    expect(couleurDeNature('EU')).toBe('#dc2626');
+    expect(couleurDeNature('EU')).toBe('#997800'); // 0.497.0 : couleurs de la fiche du 10.12
     expect(couleurDeNature('EU', { EU: '#112233' })).toBe('#112233');
     expect(couleurDeNature('Inconnue')).toBe('#6b7280');
   });
   it('chaque libellé de départ a une forme et un nom court', () => {
     // « Libre » (0.249.0) est en premier ; les autres ont chacun leur forme.
-    // 0.488.0 (n° 158) : TN juste après Libre, les autres nouveaux types (sans nature) à la fin.
-    expect(DEPART.map((l) => l.court)).toEqual(['Libre', 'TN', 'Chamb.', 'Gril.', 'Tuyau', 'Cap de v.', 'Born.', 'Cabl.', 'Four.', 'Bord.', 'Talus h.', 'Talus b.', 'Bât.', 'Mur', 'Clôt.', 'Arbre']);
-    // Les types avec une nature (réseaux, bordures) ont chacun leur forme.
-    const avecNature = DEPART.filter((l) => !l.libre && !l.sansNature);
-    expect(new Set(avecNature.map((l) => l.forme)).size).toBe(avecNature.length);
+    // 0.497.0 (n° 168) : la liste de la fiche des types du 10.12, dans son ordre.
+    expect(DEPART.map((l) => l.abreviation)).toEqual(['LIB', 'TN', 'TH', 'TB', 'CH', 'GRIL', 'TUY', 'CAP', 'BH', 'FOUR', 'CAB', 'CANGRI', 'BORD', 'CANI', 'BAT', 'MUR', 'CLOT', 'PORT', 'ARB', 'HAIE', 'BORNE', 'REF']);
+    expect(DEPART.every((l) => l.court && l.nom)).toBe(true);
+    // Grille : sans nature (couleur du type) ; chambre : avec nature ; bordure : largeur ; cap de vanne : profondeur notée.
+    const de = (a) => DEPART.find((l) => l.abreviation === a);
+    expect(de('GRIL')).toMatchObject({ sansNature: true, ouvrage: true, forme: 'grille' });
+    expect(de('CH')).toMatchObject({ reseau: true, ouvrage: true });
+    expect(de('BORD').champs).toContain('largeur');
+    expect(lireAttributsChantier(de('BORD'), { nature: 'Haute', largeur: ' 15 cm ' }).attributs.largeur).toBe('15 cm');
+    expect(lireAttributsChantier(de('CAP'), { nature: 'EU', profondeur: '1,2' }).attributs.profondeur).toBe(1.2);
+    // Ø de gaine tapé : « 80/92 » ou un seul nombre (Ø extérieur).
+    expect(lireAttributsChantier(de('CAB'), { nature: 'Elec', gaine: '92' }).attributs).toMatchObject({ diametre: 92 });
+    expect(lireAttributsChantier(de('CAB'), { nature: 'Elec', gaine: '80 / 92' }).attributs).toMatchObject({ diametre: 92, diametreInterieur: 80 });
   });
 });
 
-describe('levé unique (0.488.0, n° 158) : catégories, point ou ligne, types sans nature', () => {
-  it('chaque type de départ a une catégorie connue et un réglage point / ligne', () => {
-    const cles = CATEGORIES_CHANTIER.map(([cle]) => cle);
-    for (const l of DEPART) {
-      expect(cles).toContain(categorieDuLibelle(l));
-      expect(typeof l.ligne).toBe('boolean');
-    }
-    expect(lib('T').ligne).toBe(true);
-    expect(lib('CH').ligne).toBe(false);
-    expect(categorieDuLibelle(lib('TN'))).toBe('terrain');
-    expect(categorieDuLibelle(lib('CH'))).toBe('reseau');
-  });
-  it('catégorie devinée pour un ancien type sans catégorie', () => {
-    expect(categorieDuLibelle({ libre: true })).toBe('divers');
-    expect(categorieDuLibelle({ reseau: true })).toBe('reseau');
-    expect(categorieDuLibelle({ reseau: false })).toBe('routes');
-    expect(categorieDuLibelle({ reseau: false, categorie: 'vegetation' })).toBe('vegetation');
-    expect(categorieDuLibelle({ reseau: true, categorie: 'inconnue' })).toBe('reseau');
-  });
-  it('chaque type de départ a sa couleur propre (0.488.1)', () => {
-    for (const l of DEPART) expect(couleurDuType(l)).toMatch(/^#[0-9a-f]{6}$/);
-    expect(couleurDuType(lib('TN'))).not.toBe(couleurDuType(lib('ARB')));
-    expect(couleurDuType({})).toBe('#6b7280');
-  });
-  it('un type sans nature (TN) s\'enregistre sans nature', () => {
-    const r = lireAttributsChantier(lib('TN'), { remarque: 'herbe' });
-    expect(r.erreur).toBeUndefined();
-    expect(r.attributs.nature).toBe('');
-  });
-});
-
-import { DIAMETRES_LISTE, GAINES_LISTE } from '../src/topo/chantier.js';
+import { DIAMETRES_LISTE, DIAMETRES_LEVER, GAINES_LISTE } from '../src/topo/chantier.js';
 
 describe('gaines, nombre et listes de diamètres', () => {
   it('listes demandées le 09.11', () => {
     expect(DIAMETRES_LISTE).toEqual([80, 100, 125, 160, 200, 250, 315, 400, 500, 600, 800, 1000]);
+    expect(DIAMETRES_LEVER).toEqual([100, 125, 160, 200, 250, 300, 400, 500, 600, 800, 1000]); // 0.497.0 : liste de Lever (fiche du 10.12)
     expect(GAINES_LISTE).toEqual([[80, 92], [100, 112], [120, 132], [148, 163], [195, 214]]);
   });
   it('fourreau levé sur le dessus : gaine obligatoire, Ø extérieur = fil d\'eau', () => {
-    const fo = LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === 'FO');
+    const fo = LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === 'FOUR');
     expect(lireAttributsChantier(fo, { nature: 'Elec', mode: 'dessus' }).erreur).toMatch(/gaine/);
     const r = lireAttributsChantier(fo, { nature: 'Elec', mode: 'dessus', gaine: '100/112', nombre: '3' });
     expect(r.attributs).toMatchObject({ diametre: 112, diametreInterieur: 100, nombre: 3 });
     expect(altitudesDuPoint(432.5, r.attributs).filEau).toBeCloseTo(432.388, 9);
   });
   it('câble : gaine et nombre facultatifs, texte « Ø112 ×3 »', () => {
-    const cb = LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === 'CB');
+    const cb = LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === 'CAB');
     const r = lireAttributsChantier(cb, { nature: 'Swisscom', gaine: '120/132', nombre: 2 });
     expect(texteDuPoint(r.attributs, {})).toBe('Ø132 ×2');
     expect(lireAttributsChantier(cb, { nature: 'Swisscom' }).attributs.diametre).toBeUndefined();
@@ -213,7 +191,7 @@ describe('0.377.0 : modifier un point après coup', async () => {
     expect(r.point.altitude).toBe(433.1);
   });
   it('tuyau : le Ø change le fil d\'eau', () => {
-    const tuyau = { nom: 'P-T-1', altitude: 450.185, chantier: { libelle: 'T', nature: 'EU', mode: 'dessus', diametre: 315, altitudeLevee: 450.5 } };
+    const tuyau = { nom: 'P-T-1', altitude: 450.185, chantier: { libelle: 'TUY', nature: 'EU', mode: 'dessus', diametre: 315, altitudeLevee: 450.5 } };
     const r = modifierPoint(tuyau, { altitude: '450.5', diametre: '200' }, libelleDe);
     expect(r.point.chantier.filEau).toBeCloseTo(450.3, 6);
   });

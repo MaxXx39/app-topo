@@ -2,7 +2,7 @@
 // (EU, EC… / Haute, Basse…), à part des libellés des autres levés, modifiables en Expert et partagées
 // par Drive (listes partagées, partie « chantier » = { libelles, natures: { reseau, bordure } }).
 // Sans rien de partagé : les listes de départ (topo/chantier.js).
-import { LIBELLES_CHANTIER_DEPART, LIBELLE_LIBRE, TYPES_AJOUTES_V2, CATEGORIES_CHANTIER, categorieDuLibelle, NATURES_RESEAU_DEPART, NATURES_BORDURE_DEPART, couleurDeNature } from '../topo/chantier.js';
+import { LIBELLES_CHANTIER_DEPART, LIBELLE_LIBRE, ANCIENNES_ABREVIATIONS, CATEGORIES_CHANTIER, categorieDuLibelle, NATURES_RESEAU_DEPART, NATURES_BORDURE_DEPART, couleurDeNature, COULEURS_NATURES_DEPART } from '../topo/chantier.js';
 import { FORMES } from '../plan/formes.js';
 import { lireListesPartagees, ecrireListesPartagees } from '../reglages/listes-partagees.js';
 
@@ -11,7 +11,7 @@ export function nettoyerLibelle(l) {
   const abreviation = String(l?.abreviation ?? '').replace(/[-\s]/g, '').trim();
   const nom = String(l?.nom ?? '').trim();
   if (!abreviation || !nom) return null;
-  const champsPermis = ['diametre', 'gaine', 'nombre', 'profondeur', 'materiau', 'remarque'];
+  const champsPermis = ['diametre', 'gaine', 'nombre', 'profondeur', 'materiau', 'remarque', 'largeur'];
   const modesPermis = ['dessus', 'tampon', 'fe'];
   return {
     abreviation,
@@ -42,26 +42,49 @@ export function definirTypesProjet(liste) {
   typesDuProjet = Array.isArray(liste) ? liste : [];
 }
 
-/** Libellés du Levé chantier : ceux de la liste partagée (sinon ceux de départ), puis ceux du projet (une copie). */
+/**
+ * Libellés du Levé chantier : ceux de la liste partagée (sinon ceux de départ), puis ceux du projet (une copie), puis
+ * les « anciens » (0.497.0 : ancienne abréviation d'un type renommé, `ancien: true`) : ils servent à relire les points
+ * déjà levés et ne sont jamais proposés (voir libellesAChoisir).
+ */
 export function lireLibellesChantier() {
   const liste = libellesCommuns();
   for (const t of typesDuProjet.map(nettoyerLibelle).filter(Boolean)) {
     if (!liste.some((l) => l.abreviation === t.abreviation)) liste.push({ ...t, duProjet: true });
   }
+  for (const [ancienne, nouvelle] of Object.entries(ANCIENNES_ABREVIATIONS)) {
+    const actuel = liste.find((l) => l.abreviation === nouvelle);
+    if (actuel && !liste.some((l) => l.abreviation === ancienne)) liste.push({ ...structuredClone(actuel), abreviation: ancienne, ancien: true });
+  }
   return liste;
+}
+
+/** Les types qu'on peut choisir (fenêtre du type, réglages) : sans les anciennes abréviations. */
+export function libellesAChoisir(libelles = lireLibellesChantier()) {
+  return libelles.filter((l) => !l.ancien);
+}
+
+/** Vrai si la liste partagée date d'après la fiche des types du 10.12 (0.497.0) : elle fait alors foi. */
+function partageAJour() {
+  return Boolean(lireListesPartagees().chantier?.typesV3);
 }
 
 /** Bibliothèque commune (liste partagée, sinon départ), sans les types du projet. */
 function libellesCommuns() {
   const partage = lireListesPartagees().chantier?.libelles;
   const propres = Array.isArray(partage) ? partage.map(nettoyerLibelle).filter(Boolean) : [];
-  const liste = structuredClone(propres.length > 0 ? propres : LIBELLES_CHANTIER_DEPART);
+  let liste;
+  if (propres.length > 0 && partageAJour()) liste = structuredClone(propres);
+  else {
+    // 0.497.0 (n° 168) : une liste partagée d'avant la fiche du 10.12 est remplacée par la fiche ; seuls les types
+    // ajoutés à la main (abréviation inconnue de la fiche et des anciens types) sont gardés, à la fin.
+    liste = structuredClone(LIBELLES_CHANTIER_DEPART);
+    for (const t of propres) {
+      if (!t.libre && !liste.some((l) => l.abreviation === t.abreviation) && !ANCIENNES_ABREVIATIONS[t.abreviation]) liste.push(structuredClone(t));
+    }
+  }
   // « Libre » toujours là et en premier, même dans une ancienne liste partagée (0.249.0).
   if (!liste.some((l) => l.libre)) liste.unshift(structuredClone(LIBELLE_LIBRE));
-  // 0.488.0 (n° 158) : une ancienne liste partagée reçoit une fois les nouveaux types (TN, talus…), sauf ceux déjà là.
-  if (propres.length > 0 && !lireListesPartagees().chantier?.typesV2) {
-    for (const t of TYPES_AJOUTES_V2) if (!liste.some((l) => l.abreviation === t.abreviation)) liste.push(structuredClone(t));
-  }
   return liste;
 }
 
@@ -77,20 +100,26 @@ export function typesParCategorie(libelles) {
 /** Natures du Levé chantier : { reseau: [...], bordure: [...], couleurs: { nature: '#rrggbb' } }. */
 export function lireNaturesChantier() {
   const n = lireListesPartagees().chantier?.natures;
-  const liste = (valeur, depart) => {
+  const aJour = partageAJour();
+  const liste = (valeur, depart, retirees = []) => {
     const propre = [...new Set((Array.isArray(valeur) ? valeur : []).map((t) => String(t).trim()).filter(Boolean))];
-    return propre.length > 0 ? propre : [...depart];
+    if (aJour) return propre.length > 0 ? propre : [...depart];
+    // 0.497.0 : liste d'avant la fiche du 10.12 = celle de la fiche, plus les natures ajoutées à la main.
+    return [...depart, ...propre.filter((t) => !depart.includes(t) && !retirees.includes(t))];
   };
   const couleurs = {};
-  for (const [nom, c] of Object.entries(n?.couleurs ?? {})) if (/^#[0-9a-f]{6}$/i.test(c)) couleurs[nom] = c;
-  return { reseau: liste(n?.reseau, NATURES_RESEAU_DEPART), bordure: liste(n?.bordure, NATURES_BORDURE_DEPART), couleurs };
+  for (const [nom, c] of Object.entries(n?.couleurs ?? {})) {
+    // Avant la fiche : les couleurs de la fiche gagnent pour les natures qu'elle connaît.
+    if (/^#[0-9a-f]{6}$/i.test(c) && (aJour || !COULEURS_NATURES_DEPART[nom])) couleurs[nom] = c;
+  }
+  return { reseau: liste(n?.reseau, NATURES_RESEAU_DEPART), bordure: liste(n?.bordure, NATURES_BORDURE_DEPART, ['Caniveau']), couleurs };
 }
 
 /** Enregistre libellés et natures dans les listes partagées (envoyées sur Drive à tous les appareils). */
 export function enregistrerBibliothequeChantier({ libelles, natures }) {
   ecrireListesPartagees({
     ...lireListesPartagees(),
-    chantier: { libelles: libelles.map(nettoyerLibelle).filter(Boolean), natures, typesV2: true },
+    chantier: { libelles: libelles.filter((l) => !l.ancien && !l.duProjet).map(nettoyerLibelle).filter(Boolean), natures, typesV2: true, typesV3: true },
   });
 }
 
