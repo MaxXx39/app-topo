@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.510.0 — Lever : 2e bandeau tout blanc (B), plus rien au-dessus de la liste des points
+
+- Choix de l'utilisateur (10.12, n° 174, maquettes A / B) : **B**. Toutes les cases du 2e bandeau sont blanches avec un bord gris fin (Forme, Rond levé par, Levé sur, Nature comprises) ; les boutons ont un bord gris fin, seul le bouton choisi est jaune ; une case obligatoire vide reste rouge.
+- Plus aucune information entre le plan et la liste des points quand les bandeaux sont là : « Le Ø est obligatoire… » (déjà en rouge dans le bandeau), « FE = dessus − Ø », « Radier = tampon − profondeur », suivi des coins (1 2 3) et dernier cadre sont cachés.
+
 ## 0.509.0 — Lever : aucun type au départ, type obligatoire pour enregistrer
 
 - Demande du 10.12 (chat) : en ouvrant l'appli Lever, le type est vide : la case Type est rouge et dit « Choisir le type » ; pas de 2e bandeau, ID point « — ». Enreg. (GNSS ou point tapé) refuse le point (« choisis d'abord le type du point ») et ouvre la fenêtre des types. Une fois le type choisi, tout est comme avant (le type reste jusqu'à la prochaine ouverture de Lever). Stock n'est pas touché.

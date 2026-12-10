@@ -16962,9 +16962,9 @@ dialog.fenetre-type-leve[open] { display: flex; flex-direction: column; max-heig
 .points-leve-chantier td.rem-pt { color: var(--texte); }
 .points-leve-chantier td.photo-pt svg { width: 15px; height: 15px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 2; }
 .points-leve-chantier .vide-points-leve { color: var(--gris); margin: 4px 0; }
-/* Les explications du calcul (Radier = tampon − profondeur, FE = dessus − Ø) et le dernier cadre ne sont plus montrés au-dessus
-   de la liste quand le 2e bandeau est là (l'aide est dans la bulle ; l'erreur « Ø obligatoire » et les coins restent). */
-body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) #leve-direct .chantier-leve > :is(.calcul-chantier:not(.erreur), .dernier-cadre) { display: none; }
+/* Rien au-dessus de la liste quand le 2e bandeau est là (10.12, n° 174) : ni explication du calcul, ni « Ø obligatoire » (déjà
+   en rouge dans le bandeau), ni suivi des coins, ni dernier cadre. L'aide est dans la bulle. */
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) #leve-direct .chantier-leve > :is(.calcul-chantier, .suivi-cadre, .dernier-cadre) { display: none; }
 /* Le cadre du rôle est vide (tout est dans les bandeaux) : plus de petit cadre orange en haut. */
 body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) #leve-direct .cadre-role:has(.points-leve-chantier, .bandeau-2) { border: none; box-shadow: none; background: none; padding: 0; margin: 0; }
 body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeau-2) #leve-direct .cadre-role::before { display: none; }
@@ -17331,15 +17331,14 @@ body.clavier-ouvert #leve-direct .bandeaux-a5 > .bandeau-2 { box-shadow: none; }
 #leve-direct .bandeaux-a5 .nature-bandeau2 > i {
   position: absolute; left: 0; top: 0; bottom: 0; width: 12px; border-radius: 10px 0 0 10px; z-index: 1;
 }
-#leve-direct .bandeaux-a5 .nature-bandeau2 > .champ-bandeau2 { border: 3px solid #111827; padding-left: 20px; min-width: 100px; }
-#leve-direct .bandeaux-a5 .nature-bandeau2 > .champ-bandeau2 > small { color: #111827; }
+#leve-direct .bandeaux-a5 .nature-bandeau2 > .champ-bandeau2 { padding-left: 20px; min-width: 100px; }
 #leve-direct .bandeaux-a5 .nature-bandeau2 select { font-size: 24px; font-weight: 900; }
-/* Choix à faire (Rond | Carré, Centre | 2 pts | 3 pts, Tampon | FE) : cadre pointillé orange, vrais boutons séparés. */
-#leve-direct .bandeaux-a5 .case-bascule2 { border: 2px dashed var(--a5-orange); background: #fffbeb; padding: 4px 6px; }
-#leve-direct .bandeaux-a5 .case-bascule2 > small { color: var(--a5-orange); }
+/* Choix à faire (Rond | Carré, Centre | 2 pts | 3 pts, Tampon | FE) : case blanche à bord gris fin comme les autres (B, 10.12,
+   n° 174), vrais boutons séparés ; seul le bouton choisi est jaune. */
+#leve-direct .bandeaux-a5 .case-bascule2 { padding: 4px 6px; }
 #leve-direct .bandeaux-a5 .bascule-bandeau2 { display: flex; gap: 5px; border: 0; background: none; padding: 0; }
 #leve-direct .bandeaux-a5 .bascule-bandeau2 button {
-  flex: 1 1 0; white-space: nowrap; min-width: 58px; min-height: 36px; padding: 4px 10px; border: 2px solid #9ca3af; border-radius: 8px;
+  flex: 1 1 0; white-space: nowrap; min-width: 58px; min-height: 36px; padding: 4px 10px; border: 1.5px solid #d1d5db; border-radius: 8px;
   background: #fff; font-size: 16px; font-weight: 800; color: #374151; box-shadow: none;
 }
 #leve-direct .bandeaux-a5 .bascule-bandeau2 button.actif {
