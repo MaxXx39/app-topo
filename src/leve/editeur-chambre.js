@@ -5,7 +5,7 @@
 // Les cases changent avec la nature : gravitaire (FE, chute), fourreaux / câbles (nombre, Ø de gaine), tuyau simple.
 import { echapper } from '../outils/echapper.js';
 import { formaterNombre } from '../topo/format.js';
-import { accrochesDeLaChambre, versSchema, porteeDeLaChambre, groupeDeLaNature, texteDesFourreaux } from '../topo/editeur-chambre.js';
+import { accrochesDeLaChambre, versSchema, porteeDeLaChambre, groupeDeLaNature, texteDesFourreaux, profondeurProposee } from '../topo/editeur-chambre.js';
 import { capDuHaut } from '../topo/cap-photo.js';
 import { htmlPhotosFiche } from '../plan/fiche-point.js';
 import { SENS_RACCORD } from '../topo/raccords-chambre.js';
@@ -65,7 +65,7 @@ function svgSchema(d, cap, sel, devant) {
   const centre = [`<tspan x="${CX}" class="nom">${echapper(ch.nom)}</tspan>`, `<tspan x="${CX}" dy="20">T ${nombre(ch.tampon)}${ch.profondeur != null ? ` · prof. ${Number(ch.profondeur).toFixed(2)}` : ''}</tspan>`,
     ch.fe != null ? `<tspan x="${CX}" dy="18" class="fe">FE ${nombre(ch.fe)}</tspan>` : ''].join('');
   return `<svg viewBox="0 0 ${L} ${H}" role="img" aria-label="Schéma de la chambre ${echapper(ch.nom)}">
-      ${devant ? `<text class="devant-schema" x="${CX}" y="18" text-anchor="middle">▲ devant la tablette</text>` : ''}
+      ${devant ? '<text class="devant-schema" x="8" y="18" text-anchor="start">▲ devant la tablette</text>' : ''}
       <g class="nord-schema" transform="rotate(${f(-cap)} ${CX} ${CY})"><path d="M${CX} ${CY - 178}v-24" /><path class="pointe" d="M${CX - 8} ${CY - 198}l8 -14 8 14z" /><text x="${CX}" y="${CY - 216}" text-anchor="middle">N</text></g>
       ${bord}${traits}${tuyaux}
       <text class="centre-schema" x="${CX}" y="${CY - 12}" text-anchor="middle">${centre}</text>
@@ -193,6 +193,19 @@ export function ouvrirEditeurChambre({ lire, capRecepteur = () => null, actions 
     if (!champ || !sel) return;
     if (champ.dataset.fourreau != null) sel.saisie.fourreaux[Number(champ.dataset.fourreau)][champ.dataset.champ] = champ.value;
     else sel.saisie[champ.dataset.champ] = champ.value;
+    // 0.530.0 (n° 199) : nouveau tuyau du même Ø que la principale déjà saisie : sa profondeur est proposée d'office
+    // (tant que la case est vide ou porte encore la proposition ; elle se corrige à la main).
+    if (champ.dataset.champ === 'profondeur') sel.propose = false;
+    if (champ.dataset.champ === 'diametre' && sel.type !== 'existant' && (sel.propose || !String(sel.saisie.profondeur ?? '').trim())) {
+      const p = profondeurProposee(d.raccords, champ.value);
+      const caseProfondeur = panneau.querySelector('[data-champ="profondeur"]');
+      if (caseProfondeur && (p != null || sel.propose)) {
+        sel.saisie.profondeur = p != null ? String(p).replace('.', ',') : '';
+        sel.propose = p != null;
+        caseProfondeur.value = sel.saisie.profondeur;
+        caseProfondeur.closest('.case-editeur')?.classList.toggle('manque', !sel.saisie.profondeur);
+      }
+    }
     if (champ.dataset.redessiner) { dessinerPanneau(); dessinerSchema(); }
     else if (champ.dataset.champ === 'profondeur') champ.closest('.case-editeur')?.classList.toggle('manque', !champ.value.trim());
   });

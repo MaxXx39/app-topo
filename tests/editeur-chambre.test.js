@@ -75,3 +75,20 @@ describe('éditeur de chambre (n° 186)', () => {
     expect(capDuHaut({ alpha: null, beta: 0, gamma: 0 })).toBeNull();
   });
 });
+
+// 0.530.0 (n° 199) : profondeur proposée d'office.
+import { profondeurProposee } from '../src/topo/editeur-chambre.js';
+describe('profondeur proposée pour un nouveau tuyau', () => {
+  const raccords = [{ principale: true, diametre: 250, profondeur: 1.62 }, { principale: false, diametre: 125, profondeur: 0.9 }, { principale: true, diametre: 300 }];
+  it('reprend la profondeur de la principale du même Ø', () => {
+    expect(profondeurProposee(raccords, '250')).toBe(1.62);
+    expect(profondeurProposee(raccords, 250)).toBe(1.62);
+  });
+  it('ne propose rien pour un autre Ø, un tuyau non principal ou une principale sans profondeur', () => {
+    expect(profondeurProposee(raccords, '200')).toBeNull();
+    expect(profondeurProposee(raccords, '125')).toBeNull();
+    expect(profondeurProposee(raccords, '300')).toBeNull();
+    expect(profondeurProposee(raccords, '')).toBeNull();
+    expect(profondeurProposee(null, '250')).toBeNull();
+  });
+});

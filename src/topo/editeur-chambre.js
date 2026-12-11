@@ -138,3 +138,15 @@ export function lireSaisieDeLEditeur(saisie, lireRaccord) {
   const lu = groupe === 'fourreaux' ? lireDepartFourreaux(saisie) : lireDepartSimple(saisie);
   return lu.erreur ? lu : { raccord: lu.depart, nature };
 }
+
+/**
+ * 0.530.0 (n° 199) : profondeur (m) proposée d'office pour un nouveau tuyau : celle de l'arrivée ou de la sortie
+ * principale déjà saisie dans la chambre, si elle a le même Ø (mm). raccords : [{ principale, diametre, profondeur }].
+ * null si rien à proposer (pas de principale de ce Ø, ou sans profondeur). Ce n'est qu'une proposition : elle se corrige.
+ */
+export function profondeurProposee(raccords, diametre) {
+  const d = Number(String(diametre ?? '').replace(',', '.'));
+  if (!(d > 0)) return null;
+  const principale = (raccords ?? []).find((r) => r.principale && Number(r.diametre) === d && Number.isFinite(r.profondeur));
+  return principale ? principale.profondeur : null;
+}

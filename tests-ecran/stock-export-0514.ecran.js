@@ -52,7 +52,10 @@ for (const [appli, largeur, hauteur] of [['android', 600, 960], ['tablette-windo
     const fenetre = page.locator('dialog.fenetre-exporter[open]');
     await expect(fenetre).toBeVisible();
     await expect(fenetre.locator('input[data-element-export="vue3d:stock"]')).toBeChecked();
-    await expect(fenetre.locator('input[data-element-export="fond:photo"]')).not.toBeChecked();
+    // 0.530.0 (n° 199) : la photo aérienne est cochée d'office.
+    await expect(fenetre.locator('input[data-element-export="fond:photo"]')).toBeChecked();
+    // La suite vérifie le PDF de la 3D seule : on décoche la photo.
+    await fenetre.locator('input[data-element-export="fond:photo"]').uncheck();
     await page.screenshot({ path: `test-results/stock-export-${appli}.png` });
     // Topo Android / Tablette Windows : le fichier est remis à l'appli (enregistrerFichier).
     await page.evaluate(() => { window.AppliAndroid.enregistrerFichier = (nom, type, base64) => { window.__fichier = { nom, base64 }; }; });

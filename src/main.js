@@ -4054,7 +4054,8 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
             png: () => fenetre3d.imageSeulement({ ids: [stock.id], titre, couleurs: 'altitude' }, 'png'),
           },
         }] : [];
-        ouvrirExporter({ format: 'pdf', ids: [stock.id, calculDuPlan(stock)?.id, stock.leveId, ...vues3d.map((v) => v.id)].filter(Boolean), extras: { vues3d } });
+        // 0.530.0 (n° 199) : la photo aérienne est cochée d'office (elle se décoche dans « Fond du plan »).
+        ouvrirExporter({ format: 'pdf', ids: [stock.id, calculDuPlan(stock)?.id, stock.leveId, 'fond:photo', ...vues3d.map((v) => v.id)].filter(Boolean), extras: { vues3d } });
       },
       // Renommer le levé en cours (surface ou levé libre) : les noms des points ne changent pas.
       renommerLevee: (id, nom) => {
@@ -4166,6 +4167,11 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       basculerFermeture: () => {
         const stock = stockEnCours();
         if (!stock) return;
+        // 0.530.0 (n° 199) : le bouton « Fermer la ligne » du bandeau du stock, touché trop tôt, dit pourquoi.
+        if ((ligneEnCours(stock)?.noms.length ?? 0) < 3) {
+          afficherMessage('Fermer la ligne : il faut au moins 3 points dans la ligne', 4000);
+          return;
+        }
         basculerFermeture(stock);
         modifie();
       },

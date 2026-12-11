@@ -22,7 +22,9 @@ function donnerAuChamp(champ, fichier) {
 
 /** Ouvre la fenêtre de la caméra pour ce champ. */
 export async function ouvrirCamera(champ) {
-  const fond = document.createElement('div');
+  // 0.530.0 (n° 199) : une vraie fenêtre (dialog) : elle passe au-dessus des fenêtres déjà ouvertes (éditeur de chambre…).
+  // Avant, simple bloc posé sur la page : il restait caché derrière la fenêtre d'où on prenait la photo.
+  const fond = document.createElement('dialog');
   fond.className = 'fenetre-camera';
   fond.innerHTML = `<div class="boite-camera" role="dialog" aria-label="Appareil photo">
       <video class="video-camera" autoplay playsinline muted></video>
@@ -35,6 +37,8 @@ export async function ouvrirCamera(champ) {
       </div>
     </div>`;
   document.body.appendChild(fond);
+  fond.showModal();
+  fond.addEventListener('cancel', (evenement) => { evenement.preventDefault(); fermer(); });
   const video = fond.querySelector('video');
   const erreur = fond.querySelector('.erreur-camera');
   const prendre = fond.querySelector('[data-camera="prendre"]');

@@ -2,6 +2,17 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.530.0 — Chambres : photo sous Windows, profondeur proposée ; Stock : fermer la ligne, replier la liste, photo aérienne (n° 199)
+
+- **Photo depuis l'éditeur de chambre sur Topo Tablette Windows (photos du CC180 du 11.12)** : la fenêtre de l'appareil photo (`outils/camera-windows.js`) était un simple bloc posé sur la page : elle restait **derrière** l'éditeur de chambre (et derrière toute fenêtre de Topo). C'est maintenant une vraie fenêtre (`dialog`, `showModal`) : elle passe par-dessus.
+- **Schéma de la chambre** : « ▲ devant la tablette » est en haut à gauche (il était recouvert par la flèche du Nord quand le Nord est en haut).
+- **Profondeur proposée (Expert)** : dans l'éditeur, un nouveau tuyau du même Ø que l'arrivée ou la sortie **principale** déjà saisie reçoit sa profondeur d'office (`profondeurProposee`, `topo/editeur-chambre.js`) ; elle suit le Ø tant qu'on ne l'a pas tapée à la main, et ne remplace jamais une profondeur tapée.
+- **Stock (Intermédiaire)** :
+  - « **Fermer la ligne** » est un bouton du bandeau, à côté de « Fin de ligne » (grisé avant 3 points : il dit pourquoi ; « Rouvrir » ensuite) ; avant, seulement dans le menu de la case « Ligne en cours » ;
+  - « **Lignes du levé** » se replie comme la liste des points de Lever (`repliDeLaListe`) : flèches ⌃ ⌄ sur Topo Android (repliée au départ ; ⌄ une 2e fois cache aussi les bandeaux), languette sur Topo Tablette Windows ;
+  - « **Exporter** » du stock : la photo aérienne est cochée d'office (`fond:photo`).
+- Non changé, expliqué dans la fiche : l'éditeur de chambre reste ouvert après « Enreg. » (pour poser les tuyaux suivants) ; « Relier… » existe déjà ; « Voir rem. » de l'Arbre (à renommer ou retirer : question posée).
+
 ## 0.529.0 — Implanter › Surface : la coupe en grand (n° 197)
 
 - **Coupe en grand (n° 197, même mode qu'Implanter : dès Base)** : toucher la coupe d'Implanter › Surface (pastille « ⤢ agrandir ») l'ouvre dans la fenêtre du profil en long de la n° 193 (`leve/profil-grand.js`, reprise telle quelle : `ouvrirProfilGrand({ nom, suivre, exagerations, exageration })`).

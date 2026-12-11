@@ -14352,6 +14352,8 @@ body.appli-windows .ligne-case { display: none; }
 
 /* 0.273.0 : fenêtre de la caméra (Windows). */
 .fenetre-camera { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: rgba(0, 0, 0, 0.7); }
+dialog.fenetre-camera { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; }
+dialog.fenetre-camera::backdrop { background: transparent; }
 .boite-camera { display: flex; flex-direction: column; gap: 10px; width: min(92vw, 720px); max-height: 94vh; padding: 12px; border-radius: 14px; background: var(--surface, #fff); color: var(--texte, #0f172a); }
 .boite-camera .video-camera { width: 100%; max-height: 68vh; background: #000; border-radius: 8px; object-fit: contain; }
 .boite-camera .erreur-camera { margin: 0; color: #b91c1c; font-weight: 600; }
@@ -18098,3 +18100,7 @@ dialog.fenetre-profil-grand[open] { display: flex; flex-direction: column; }
 .bas-profil-grand { display: flex; gap: 8px; padding: 8px; border-top: 1px solid #cbd5e1; background: #fff; }
 .bas-profil-grand button { flex: 1; font-size: 0.95rem; padding: 0 10px; }
 .bas-profil-grand button.actif { background: #fde68a; border-color: #b45309; }
+
+/* 0.530.0 (n° 199) : Stock : « Fermer la ligne » dans le bandeau ; « Lignes du levé » se replie comme la liste des points de Lever. */
+.bandeau-2 .fermer-ligne-bandeau2.actif { background: #fde68a; border-color: #b45309; }
+#leve-direct .points-leve-stock { position: relative; }

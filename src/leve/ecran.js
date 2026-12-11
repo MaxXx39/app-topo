@@ -410,6 +410,11 @@ export function creerEcranLeve(conteneur, actions) {
       actions.reglerDelta(bouton.dataset.champDelta, bouton.dataset.valeur);
       return;
     }
+    // 0.530.0 (n° 199) : Stock : « Fermer la ligne » en bouton dans le bandeau (elle n'était que dans le menu de la ligne).
+    if (action === 'fermerLigneStock') {
+      actions.basculerFermeture?.(); // moins de 3 points : main.js dit pourquoi
+      return;
+    }
     // 0.488.2 : actions de la ligne en cours (case du 2e bandeau).
     if (action === 'menuLigne') {
       const ligne = donnees.ligne ?? { nbPoints: 0, fermee: false };
@@ -1584,7 +1589,8 @@ export function creerEcranLeve(conteneur, actions) {
     morceaux.push(`<span class="champ-bandeau2 volume-bandeau2"><small>Volume</small><b>${s.volume != null ? `${formaterNombre(s.volume)} m³` : '—'}</b></span>`);
     if (donnees.role === 'ligne' && donnees.ligne) {
       morceaux.push(`<button type="button" class="ligne-bandeau2" data-action="menuLigne" aria-label="Ligne en cours : actions"><small>Ligne en cours</small><b>${echapper(donnees.ligne.nom ?? '')}</b><em>${donnees.ligne.nbPoints} pt(s)${donnees.ligne.fermee ? ' · fermée' : ''}</em><i class="chev-rond">${chevron()}</i></button>
-        <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>Fin de ligne</button>`);
+        <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>Fin de ligne</button>
+        <button type="button" class="fin-ligne-bandeau2 fermer-ligne-bandeau2 ${donnees.ligne.fermee ? 'actif' : ''}" data-action="fermerLigneStock" aria-pressed="${Boolean(donnees.ligne.fermee)}" ${donnees.ligne.nbPoints < 3 ? 'aria-disabled="true"' : ''}>${donnees.ligne.fermee ? 'Rouvrir' : 'Fermer la ligne'}</button>`);
     }
     morceaux.push(`<span class="boutons-stock-bandeau2"><button type="button" class="bouton-stock-bandeau2" data-action="vue3dStock" ${s.contourFerme ? '' : 'aria-disabled="true"'} aria-label="Vue 3D du stock">3D</button><button type="button" class="bouton-stock-bandeau2" data-action="exporterStock" aria-label="Exporter le stock">Exporter</button></span>`);
     return `<div class="bandeau-2 bandeau-2-stock" role="group" aria-label="Stock en cours">${morceaux.join('')}</div>`;
@@ -1945,6 +1951,13 @@ export function creerEcranLeve(conteneur, actions) {
    * (Topo Tablette Windows : la languette ‹ / › d'Implanter, le plan prend alors toute la largeur) ; plus de ✕ ; toucher
    * une ligne = la fiche du point, comme sur le plan.
    */
+  /** Languette (Windows) et flèches ⌃ ⌄ (Android) qui replient la liste posée au-dessus des bandeaux. */
+  function repliDeLaListe(quoi = 'la liste des points') {
+    const titre = listePointsRepliee ? `Déplier ${quoi}` : `Replier ${quoi} : plan plus grand`;
+    return `<button type="button" class="languette-bandeau languette-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}" title="${titre}" aria-label="${titre}"><span class="fleche-cote">${chevron(listePointsRepliee ? 'droite' : 'gauche')}</span><span class="fleche-haut" aria-hidden="true">${listePointsRepliee ? '⌃' : '⌄'}</span></button>
+      <span class="fleches-a5" role="group" aria-label="Liste et bandeaux"><button type="button" data-action="monterA5" ${!listePointsRepliee && !leverToutCache ? 'aria-disabled="true"' : ''} aria-label="${leverToutCache ? 'Montrer les bandeaux' : 'Montrer la liste'}">${chevron('haut')}</button><button type="button" data-action="descendreA5" ${leverToutCache ? 'aria-disabled="true"' : ''} aria-label="${listePointsRepliee ? 'Tout cacher : plan en grand' : 'Cacher la liste'}">${chevron('bas')}</button></span>`;
+  }
+
   function listePointsChantier() {
     const points = donnees.chantier?.points ?? [];
     const lignes = points.map((p) => `<tr data-point-leve="${echapper(p.nom)}">
@@ -2028,7 +2041,11 @@ export function creerEcranLeve(conteneur, actions) {
           <ul>${morceaux.join('')}</ul>
         </details>`;
     };
-    return `<div class="elements-leve">
+    // 0.530.0 (n° 199) : stock sur tablette : mêmes flèches de repli que la liste des points de Lever (⌃ ⌄ sur Topo
+    // Android, languette ‹ › sur Topo Tablette Windows) : la liste, puis tout (bandeaux compris) se cache.
+    const replis = donnees.stockA5 ? repliDeLaListe('Lignes du levé') : null;
+    if (replis && listePointsRepliee) return `<div class="points-leve-chantier points-leve-stock repliee">${replis}</div>`;
+    return `<div class="elements-leve ${replis ? 'points-leve-chantier points-leve-stock' : ''}">${replis ?? ''}
       <p class="titre-choix">${base ? 'Points de ce levé' : 'Lignes du levé'} ${bulle('lignesLevee')}</p>
       ${e.contour ? `<details class="element-leve role-contour" data-element="contour" ${ouvert('contour')}>
           <summary><strong>${echapper(e.contour.nom)}</strong><span>contour · ${e.contour.noms.length} pt(s)</span></summary>
@@ -2152,7 +2169,7 @@ export function creerEcranLeve(conteneur, actions) {
   function dessiner() {
     if (!donnees) return;
     // 0.508.0 : « tout caché » seulement en levé chantier sur Topo Android (portrait).
-    document.body.classList.toggle('lever-a5-cache', leverToutCache && Boolean(donnees.chantier) && androidPortrait());
+    document.body.classList.toggle('lever-a5-cache', leverToutCache && Boolean(donnees.chantier || donnees.stockA5) && androidPortrait());
     mesurerBandeau2();
     // 0.511.0 : la fenêtre des natures ne dépasse pas le bord droit de l'écran.
     requestAnimationFrame(() => {
