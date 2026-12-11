@@ -2122,6 +2122,10 @@ export function creerEcranLeve(conteneur, actions) {
   }
 
   return {
+    /** 0.534.0 (n° 199) : lance une action de Lever depuis ailleurs (crayon du plan : « Point entre 2 points »). */
+    lancer(cle) {
+      return actions[cle]?.();
+    },
     /** 0.151.0 : plan en grand à la place de la cible (oui), ou retour de la cible (non). */
     planEnGrand(oui) {
       planEnGrandDemande = Boolean(oui);

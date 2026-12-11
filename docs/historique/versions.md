@@ -2,6 +2,15 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.534.0 — Crayon du plan, « Relier » en touchant deux chambres, arrivées / sorties cachées sur le plan (n° 199)
+
+- **Maquette validée le 11.12 (« Go »)**, avec les deux ajouts de l'utilisateur :
+  - **Plan (tous les modes)** : les arrivées / sorties d'une chambre ne sont plus dessinées comme points nommés (`plan.js` les saute, et on ne peut plus les toucher : on touche la chambre). Pas encore reliée : petit trait de 50 cm dans sa direction (comme avant). **Reliée : plus de petit trait**, le tuyau donne la direction, et son **nom court (S1, A2…) est écrit en petit le long du tuyau** au départ de la chambre (`.nom-raccord-tuyau`, caché si le tuyau fait moins de 30 px à l'écran). Elles restent dans la liste des points et les exports.
+  - **Toucher une chambre** qui a des arrivées / sorties : sa fiche montre son **schéma** (Nord en haut, noms, Ø, FE, reliée à ; `svgSchemaChambre`). Boutons « Éditer la chambre » / « Fiche de la chambre » : inchangés (Expert).
+  - **Crayon** en bas à gauche du plan de Lever (`plan/crayon-plan.js`), dès **Intermédiaire** : « Point entre 2 points » (la même action que le menu de la ligne) ; en **Expert** aussi « Relier des réseaux » et « Poser une pièce » (levé chantier). Les anciens chemins restent (éditeur, fenêtre Chambres, menu de la ligne).
+  - **Relier** : on touche la chambre de départ, puis celle d'arrivée (points en chemin entre les deux, comme avant). Topo prend la **sortie libre la mieux orientée** vers le tuyau dans la 1re et l'**arrivée libre** la mieux orientée dans la 2e (`topo/relier-chambres.js`, `raccordLePlusProche`). **Doute** (meilleure à plus de **30°**, ou deux à moins de **10°** l'une de l'autre) : fenêtre « P-EU-CH-1 : quelle sortie ? » avec le schéma et un bouton par sortie libre (écart en degrés). « ＋ Nouvelle sortie (éditer la chambre) » ouvre l'éditeur de la chambre (différence avec la maquette : la nouvelle arrivée se pose dans l'éditeur, pas directement dans cette fenêtre). Message : « P-EU-CH-1-S1 raccordé à P-EU-CH-2-A1 · 1.6 % ».
+- Essais : `tests/relier-chambres.test.js`, `tests-ecran/crayon-relier-0534.ecran.js` (Android 600, Tablette Windows 1280, doute, Intermédiaire).
+
 ## 0.533.0 — Arbre : plus de « Voir rem. » dans le type de levé (n° 199)
 
 - Réponse « Enlever remarques » du 11.12 : le type de levé de l'arbre ne propose plus « Voir remarque » (bandeau, panneau, fiche du point, bibliothèque des types) : il reste Centre / 2 pts / 3 pts (`TYPES_LEVE_CHOIX`, `topo/chantier.js`). La case Remarque reste. Un arbre déjà levé avec « Voir remarque » le garde (sa fiche le montre encore).

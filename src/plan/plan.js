@@ -572,6 +572,9 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     const jourChoisi = calquesChoisis.jourPoints;
     for (const point of points) {
       if (nomsCaches.has(point.nom)) continue;
+      // 0.534.0 (n° 199) : arrivée / sortie d'une chambre : pas de point ni de nom sur le plan (petit trait de direction,
+      // ou son nom le long du tuyau) ; on la voit dans le schéma en touchant la chambre.
+      if (point.chantier?.raccord) continue;
       if (jourChoisi && jourDuPoint(point) !== jourChoisi) continue; // 0.187.0 : points d'un jour (sans date = cachés)
       const { x, y } = versEcran(point.est, point.nord, vue);
       if (x < -50 || y < -50 || x > vue.largeur + 50 || y > vue.hauteur + 50) continue;
@@ -999,6 +1002,21 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
             texte.textContent = tr.texte;
             autres.append(texte);
           }
+        }
+        // 0.534.0 (n° 199) : nom court de l'arrivée / la sortie (S1, A2…) en petit le long du tuyau, au départ de la chambre.
+        for (const [nom, i, j] of [[forme.noms?.debut, 0, 1], [forme.noms?.fin, ecran.length - 1, ecran.length - 2]]) {
+          if (!nom || !ecran[j]) continue;
+          const a = ecran[i], b = ecran[j];
+          const longueur = Math.hypot(b.x - a.x, b.y - a.y);
+          if (longueur < 30) continue;
+          let angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+          const recule = angle > 90 || angle < -90; // texte jamais à l'envers : il se lit de gauche à droite
+          if (recule) angle += 180;
+          const x = a.x + ((b.x - a.x) / longueur) * 16, y = a.y + ((b.y - a.y) / longueur) * 16;
+          const texte = creerElement('text', { x, y, dy: -3, 'text-anchor': recule ? 'end' : 'start', class: 'nom-raccord-tuyau', transform: `rotate(${angle.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})` });
+          texte.textContent = nom;
+          texte.style.fill = forme.couleur;
+          autres.append(texte);
         }
         for (const piece of t.pieces) {
           const p = versEcran(piece.est, piece.nord, vue);
@@ -3244,6 +3262,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     let meilleur = null;
     let meilleureDistance = RAYON_TOUCHER;
     for (const point of points) {
+      if (point.chantier?.raccord) continue; // 0.534.0 (n° 199) : arrivées / sorties cachées : on touche la chambre
       const d = distance(position, versEcran(point.est, point.nord, vue));
       if (d < meilleureDistance) {
         meilleur = point;
@@ -3256,6 +3275,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   /** 0.475.0 (n° 149) : tous les points à moins de RAYON_TOUCHER pixels du toucher, du plus proche au plus loin. */
   function pointsSousLeDoigt(position) {
     return points
+      .filter((point) => !point.chantier?.raccord) // 0.534.0 (n° 199)
       .map((point) => ({ point, d: distance(position, versEcran(point.est, point.nord, vue)) }))
       .filter((x) => x.d < RAYON_TOUCHER)
       .sort((a, b) => a.d - b.d)

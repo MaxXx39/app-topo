@@ -119,12 +119,13 @@ import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, retirerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
 import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint, libellePourNom } from './topo/chantier.js';
-import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres, partSurTrace, lirePiece, PIECES_TUYAU, texteDeLaPiece } from './topo/chambres.js';
+import { raccordLePlusProche, raccordsLibres, sensDeLAutreBout } from './topo/relier-chambres.js';
+import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres, partSurTrace, lirePiece, PIECES_TUYAU, texteDeLaPiece, nomCourtRaccord } from './topo/chambres.js';
 import { ouvrirFenetreChambres } from './leve/fenetre-chambres.js';
 import { ouvrirProfilGrand } from './leve/profil-grand.js';
 import { SENS_RACCORD, pointSurContour, filEauDuRaccord, tamponDeLOuvrage, numeroDuRaccord, nomDuRaccord, lireRaccord, amorceDuRaccord, texteDuRaccord } from './topo/raccords-chambre.js';
 import { groupeDeLaNature, lireSaisieDeLEditeur } from './topo/editeur-chambre.js';
-import { ouvrirEditeurChambre } from './leve/editeur-chambre.js';
+import { ouvrirEditeurChambre, svgSchemaChambre } from './leve/editeur-chambre.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
 import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
@@ -253,6 +254,8 @@ import { nomsEnDouble, sansDoublons, renommerDoublons } from './topo/doublons.js
 import { ajouterPointAjoute, nomPointAjoute, lireNombreTape, creerListeManuelle, nomListeManuelle } from './topo/points-ajoutes.js';
 import { ouvrirFenetreListeManuelle } from './leve/fenetres-points.js';
 import { ajouterTous } from './outils/bornes.js';
+import { creerCrayonPlan } from './plan/crayon-plan.js';
+let crayonPlan = null; // 0.534.0 (n° 199) : crayon en bas à gauche du plan de Lever (voir plan/crayon-plan.js)
 
 // Écrans en attente d'être redessinés (0.126.0, voir afficherSiVisible) : nom → { element, fonction }.
 const ecransEnAttente = new Map();
@@ -1751,7 +1754,11 @@ function montrerFichePoint(point) {
   // 0.520.0 (n° 187, tous les modes) : photos du point (celles du levé qui portent son nom) et « Photo » après coup.
   const proprietaire = liste && !point.annotation ? [...projet.surfaces, ...projet.autres].find((o) => o.leveId === liste.id) ?? null : null;
   const photos = proprietaire ? { liste: (proprietaire.photos ?? []).filter((ph) => ph.point === point.nom).map((ph) => ({ id: ph.id, nord: Boolean(ph.nord) })), ajouter: true } : null;
-  boite.innerHTML = htmlFichePoint({ nom: point.nom, liste: liste?.nom ?? '', lignes: lignesFichePoint(point), controle, modifiable, chambre, photos });
+  // 0.534.0 (n° 199, tous les modes) : chambre avec arrivées / sorties (cachées sur le plan) : son schéma dans la fiche.
+  const leveChantier = chantierDuPoint(point);
+  const donneesSchema = leveChantier && chambreDuPoint(point) === point.nom ? donneesEditeurChambre(leveChantier, point.nom) : null;
+  const schema = donneesSchema?.raccords.length ? svgSchemaChambre(donneesSchema) : '';
+  boite.innerHTML = htmlFichePoint({ nom: point.nom, liste: liste?.nom ?? '', lignes: lignesFichePoint(point), controle, modifiable, chambre, photos, schema });
   let edition = null; // saisie en cours (libellé changé = formulaire refait)
   const montrerEdition = () => {
     const libelles = lireLibellesChantier();
@@ -2590,6 +2597,7 @@ function majBoutonsTerrain() {
   if (dansTerrain) document.body.dataset.modeTerrain = terrain.mode;
   else delete document.body.dataset.modeTerrain;
   navigation?.mettreAJour();
+  crayonPlan?.synchroniser(); // 0.534.0 (n° 199)
 }
 document.querySelector('.parties-calculs').addEventListener('click', (evenement) => {
   const bouton = evenement.target.closest('button[data-partie]');
@@ -5440,9 +5448,10 @@ function formesDuChantier() {
     for (const p of points) {
       const c = p.chantier;
       // 0.516.0 (n° 185) : arrivée / sortie : un bout de trait de 50 cm part du bord de la chambre vers le tuyau.
+      // 0.534.0 (n° 199) : une fois reliée, plus de bout de trait : le tuyau donne la direction.
       if (c?.raccord) {
         const ouvrage = points.find((o) => o.nom === c.raccord.ouvrage);
-        if (ouvrage) formes.push({ id: chantier.id, coins: amorceDuRaccord(ouvrage, p), couleur: couleurDe(c.libelle, c.nature) });
+        if (ouvrage && !(chantier.tuyaux ?? []).some((t) => t.de === p.nom || t.a === p.nom)) formes.push({ id: chantier.id, coins: amorceDuRaccord(ouvrage, p), couleur: couleurDe(c.libelle, c.nature) });
         continue;
       }
       if (!c || c.forme !== 'ronde' || !libelles.find((l) => l.abreviation === c.libelle)?.ouvrage) continue;
@@ -5457,7 +5466,9 @@ function formesDuChantier() {
     for (const tuyau of chantier.tuyaux ?? []) {
       const dessin = dessinDuTuyau(tuyau, parNom);
       const c = parNom.get(tuyau.de)?.chantier;
-      if (dessin) formes.push({ id: chantier.id, tuyau: dessin, couleur: couleurDe(c?.libelle, c?.nature) });
+      // 0.534.0 (n° 199) : noms courts des arrivées / sorties aux deux bouts (écrits le long du tuyau).
+      const court = (nom) => (parNom.get(nom)?.chantier?.raccord ? nomCourtRaccord(parNom.get(nom).chantier.raccord) : '');
+      if (dessin) formes.push({ id: chantier.id, tuyau: dessin, couleur: couleurDe(c?.libelle, c?.nature), noms: { debut: court(tuyau.de), fin: court(tuyau.a) } });
     }
   }
   return formes;
@@ -5591,6 +5602,27 @@ window.addEventListener('resize', demanderEncartPlan);
 new MutationObserver(demanderEncartPlan).observe(document.body, { subtree: true, childList: true, characterData: true });
 // 0.151.0 : bouton « Implanter » en bas à droite du plan (point ou ligne choisi).
 creerBoutonImplanterPlan(document.querySelector('.panneau-plan'), document.querySelector('#leve-direct'));
+// 0.534.0 (n° 199, maquette validée le 11.12) : crayon du plan de Lever, dès Intermédiaire ; on ne voit que les outils de son mode.
+crayonPlan = creerCrayonPlan(document.querySelector('.panneau-plan'), {
+  lireOutils: () => {
+    if (document.body.dataset.onglet !== 'terrain' || document.body.dataset.modeTerrain !== 'lever' || !aAcces('intermediaire')) return null;
+    const stock = stockEnCours();
+    if (!stock) return null;
+    const reseaux = stock.nature === 'chantier' && aAcces('expert');
+    return [
+      ...(reseaux ? [{ cle: 'relier', texte: 'Relier des réseaux', detail: 'Touche une chambre, puis l\'autre', mode: 'Expert' }] : []),
+      { cle: 'insererDansLigne', texte: 'Point entre 2 points', detail: 'Le point levé s\'insère dans une ligne' },
+      ...(reseaux ? [{ cle: 'piece', texte: 'Poser une pièce', detail: 'Touche le tuyau à l\'endroit de la pièce', mode: 'Expert' }] : []),
+    ];
+  },
+  quandChoisir: (cle) => {
+    const stock = stockEnCours();
+    if (!stock) return;
+    if (cle === 'relier') commencerRaccordementPlan(stock);
+    else if (cle === 'piece') commencerPosePiece(stock);
+    else if (cle === 'insererDansLigne') ecranLeve.lancer('insererDansLigne');
+  },
+});
 // 0.166.2 : sur téléphone (Lever, dès Intermédiaire) le Δ est un bouton rond du plan ; il touche le vrai bouton « Δ ».
 document.querySelector('.panneau-plan [data-action="delta-plan"]')?.addEventListener('click', () => {
   document.querySelector('#leve-direct .bouton-ouvrir-delta')?.click();
@@ -9186,14 +9218,108 @@ function commencerRaccordementPlan(stock, premier = null) {
   barreRaccordement();
 }
 /** Fait le tuyau du 1er bout au 2e (par : points levés en chemin) et le dit. Vrai si c'est fait. */
-function finirTuyauSurPlan(stock, r, fin, par) {
-  const refus = raccorderTuyau(stock, r.premier, fin, par);
+async function finirTuyauSurPlan(stock, r, fin, par) {
+  // 0.534.0 (n° 199) : une chambre touchée (ses arrivées / sorties sont cachées) : Topo prend la mieux orientée.
+  const bouts = await choisirBoutsParDirection(stock, r.premier, fin, par);
+  if (!bouts) return false;
+  const refus = raccorderTuyau(stock, bouts.debut, bouts.fin, par);
   if (refus) afficherMessage(`Pas raccordé : ${refus}`, 4000);
   else {
-    afficherMessage(`${r.premier} raccordé à ${fin}`, 2500, { ok: true });
+    const tuyau = stock.tuyaux.at(-1);
+    const pente = dessinDuTuyau(tuyau, new Map(pointsDuLeve(stock.leveId).map((p) => [p.nom, p])))?.troncons?.[0]?.pente;
+    afficherMessage(`${bouts.debut} raccordé à ${bouts.fin}${Number.isFinite(pente) && (tuyau.par ?? []).length === 0 ? ` · ${pente.toFixed(1)} %` : ''}`, 3000, { ok: true });
     Object.assign(r, { premier: null, par: [] });
   }
+  barreRaccordement();
   return !refus;
+}
+
+/** Vrai si ce point du levé est une chambre qui a des arrivées / sorties (elles sont cachées sur le plan). */
+function aDesRaccords(points, nom) {
+  return points.some((p) => p.chantier?.raccord?.ouvrage === nom);
+}
+
+/**
+ * 0.534.0 (n° 199, maquette validée le 11.12) : les deux bouts d'un tuyau touchés sur le plan ; une chambre à arrivées /
+ * sorties est remplacée par celle (libre) dont la direction est la plus proche de celle du tuyau (vers le 1er point en
+ * chemin, sinon vers l'autre bout). En cas de doute, le schéma de la chambre est montré pour choisir.
+ * Renvoie { debut, fin } (noms) ou null (abandonné).
+ */
+async function choisirBoutsParDirection(stock, debut, fin, par) {
+  const points = pointsDuLeve(stock.leveId);
+  const parNom = new Map(points.map((p) => [p.nom, p]));
+  const sensDe = (nom) => parNom.get(nom)?.chantier?.raccord?.sens ?? null;
+  let nomDebut = debut, nomFin = fin;
+  if (aDesRaccords(points, debut)) {
+    const vers = parNom.get(par[0] ?? fin);
+    // La chambre de départ donne une sortie (ou un départ) ; si elle n'en a plus de libre, une arrivée (touchée à l'envers).
+    const voulus = sensDe(fin) ? sensDeLAutreBout(sensDe(fin)) : ['sortie', 'depart'];
+    let libres = raccordsLibres(points, stock.tuyaux, debut, voulus);
+    if (!libres.length && !sensDe(fin)) libres = raccordsLibres(points, stock.tuyaux, debut, ['arrivee']);
+    nomDebut = await choisirRaccordDeChambre(stock, debut, vers, libres, voulus);
+    if (!nomDebut) return null;
+  }
+  if (aDesRaccords(points, fin)) {
+    const vers = parNom.get(par.at(-1) ?? nomDebut);
+    const voulus = sensDe(nomDebut) ? sensDeLAutreBout(sensDe(nomDebut)) : ['arrivee', 'depart'];
+    nomFin = await choisirRaccordDeChambre(stock, fin, vers, raccordsLibres(points, stock.tuyaux, fin, voulus), voulus);
+    if (!nomFin) return null;
+  }
+  return { debut: nomDebut, fin: nomFin };
+}
+
+/** L'arrivée / la sortie de la chambre « chambre » à relier vers le point « vers » : la mieux orientée, sinon on demande. */
+async function choisirRaccordDeChambre(stock, chambre, vers, libres, voulus) {
+  const centre = pointsDuLeve(stock.leveId).find((p) => p.nom === chambre);
+  const choix = centre && vers ? raccordLePlusProche(centre, vers, libres) : { doute: true, candidats: libres.map((l) => ({ nom: l.nom, ecart: null })) };
+  if (choix.nom) return choix.nom;
+  return demanderRaccordSurSchema(stock, chambre, choix.candidats ?? [], voulus);
+}
+
+/** Fenêtre « P-EU-CH-2 : quelle arrivée ? » : le schéma de la chambre et un bouton par arrivée / sortie libre. */
+function demanderRaccordSurSchema(stock, chambre, candidats, voulus) {
+  const d = donneesEditeurChambre(stock, chambre);
+  const mot = voulus.includes('sortie') ? 'quelle sortie' : voulus.includes('arrivee') ? 'quelle arrivée' : 'quel départ';
+  return new Promise((resoudre) => {
+    document.querySelector('dialog.fenetre-choix-raccord')?.remove();
+    const fenetre = document.createElement('dialog');
+    fenetre.className = 'fenetre-choix-raccord';
+    const ligne = (c) => {
+      const r = d?.raccords.find((x) => x.nom === c.nom);
+      const detail = [r?.diametre != null ? `Ø${r.diametre}${r.materiau ? ` ${r.materiau}` : ''}` : r?.materiau, r?.fe != null && r.sens !== 'depart' ? `FE ${formaterNombre(r.fe)}` : '', c.ecart != null ? `écart ${Math.round(c.ecart)}°` : ''].filter(Boolean).join(' · ');
+      return `<button type="button" class="bouton-secondaire ligne-choix-raccord" data-nom="${echapper(c.nom)}"><b>${echapper(r?.court ?? c.nom)}</b><small>${echapper(detail)}</small></button>`;
+    };
+    fenetre.innerHTML = `<header class="titre-editeur"><b>${echapper(chambre)} : ${mot} ?</b><button type="button" data-action="fermer" aria-label="Fermer">✕</button></header>
+      ${d ? `<div class="schema-chambre-mini">${svgSchemaChambre(d)}</div>` : ''}
+      <div class="choix-raccord">
+        ${candidats.length ? `<p>Touche ${voulus.includes('sortie') ? 'la sortie' : voulus.includes('arrivee') ? 'l\'arrivée' : 'le départ'} à relier</p>${candidats.map(ligne).join('')}` : `<p>Aucune ${voulus.includes('sortie') ? 'sortie' : voulus.includes('arrivee') ? 'arrivée' : 'départ'} libre dans cette chambre</p>`}
+        ${aAcces('expert') ? `<button type="button" class="bouton-secondaire" data-action="nouvelle">＋ Nouvelle ${voulus.includes('sortie') ? 'sortie' : voulus.includes('arrivee') ? 'arrivée' : 'départ'} (éditer la chambre)</button>` : ''}
+      </div>`;
+    const finir = (nom) => {
+      fenetre.close();
+      fenetre.remove();
+      resoudre(nom);
+    };
+    fenetre.addEventListener('click', (evenement) => {
+      const bouton = evenement.target.closest('[data-nom]');
+      // Toucher une arrivée / sortie sur le schéma la choisit aussi (si elle est libre et du bon sens).
+      const surSchema = evenement.target.closest('.touche-tuyau[data-raccord]')?.dataset.raccord;
+      if (bouton) finir(bouton.dataset.nom);
+      else if (surSchema && candidats.some((c) => c.nom === surSchema)) finir(surSchema);
+      else if (evenement.target.closest('[data-action="nouvelle"]')) {
+        finir(null);
+        raccordementPlan = null;
+        barreRaccordement();
+        ouvrirEditeur(stock, chambre);
+      } else if (evenement.target.closest('[data-action="fermer"]')) finir(null);
+    });
+    fenetre.addEventListener('cancel', (evenement) => {
+      evenement.preventDefault();
+      finir(null);
+    });
+    document.body.append(fenetre);
+    fenetre.showModal();
+  });
 }
 /** « Finir sur … » : le dernier point levé touché devient le bout du tuyau. */
 function finirRaccordementIci() {
@@ -9201,7 +9327,6 @@ function finirRaccordementIci() {
   const stock = r ? projet.autres.find((a) => a.id === r.stockId) : null;
   if (!stock || !r.premier || !r.par.length) return;
   finirTuyauSurPlan(stock, r, r.par.at(-1), r.par.slice(0, -1));
-  barreRaccordement();
 }
 /** Un point touché pendant « Raccorder sur le plan ». Vrai si le toucher a servi (pas de fiche du point). */
 function toucherPourRaccorder(point) {
@@ -9219,8 +9344,15 @@ function toucherPourRaccorder(point) {
   }
   if (!r.premier) r.premier = duLeve.nom;
   else if (duLeve.nom === r.premier) Object.assign(r, { premier: null, par: [] }); // retouché : on recommence
-  else if (duLeve.chantier.raccord) finirTuyauSurPlan(stock, r, duLeve.nom, r.par); // une arrivée, une sortie, un départ : le tuyau finit là
-  else if (r.par.at(-1) === duLeve.nom) finirTuyauSurPlan(stock, r, duLeve.nom, r.par.slice(0, -1)); // touché deux fois : il finit là
+  // Une arrivée, une sortie, un départ, ou (0.534.0, n° 199) une chambre qui en a : le tuyau finit là.
+  else if (duLeve.chantier.raccord || aDesRaccords(pointsDuLeve(stock.leveId), duLeve.nom)) {
+    finirTuyauSurPlan(stock, r, duLeve.nom, r.par);
+    return true;
+  }
+  else if (r.par.at(-1) === duLeve.nom) { // touché deux fois : il finit là
+    finirTuyauSurPlan(stock, r, duLeve.nom, r.par.slice(0, -1));
+    return true;
+  }
   // Un point levé : une pièce en chemin (coude, Y…), ou le bout du tuyau avec « Finir sur … ».
   else if (!r.par.includes(duLeve.nom)) r.par.push(duLeve.nom);
   barreRaccordement();
@@ -11447,6 +11579,7 @@ window.addEventListener('resize', () => setTimeout(rattraperEcrans, 0));
 
 /** Recalcule tout (surfaces, volumes) et met à jour les écrans et le plan. */
 function recalculer({ recadrer = false } = {}) {
+  crayonPlan?.synchroniser();
   definirLibellesProjet(projet.libelles); // libellés de ce projet seulement (0.105.6)
   definirTypesProjet(projet.typesChantier); // 0.493.0 (n° 161) : types du Levé chantier de ce projet
   const leve = leveActif(projet);

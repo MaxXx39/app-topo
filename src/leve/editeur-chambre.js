@@ -72,6 +72,14 @@ function svgSchema(d, cap, sel, devant) {
     </svg>`;
 }
 
+/**
+ * 0.534.0 (n° 199) : le schéma seul, Nord en haut, sans accroches à toucher, pour la fiche d'une chambre touchée sur le
+ * plan et pour le choix d'une arrivée / sortie (Relier). d : données de l'éditeur ; choisi : nom du tuyau entouré.
+ */
+export function svgSchemaChambre(d, choisi = null) {
+  return svgSchema({ ...d, lectureSeule: true }, 0, choisi ? { nom: choisi } : null, false);
+}
+
 /** Cases du tuyau en cours (sel.saisie). existant : sens et groupe de nature figés. */
 function htmlFormulaire(d, sel) {
   const s = sel.saisie;

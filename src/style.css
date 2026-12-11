@@ -17941,24 +17941,24 @@ dialog.fenetre-editeur-chambre[open] { display: flex; flex-direction: column; }
 .fenetre-editeur-chambre .titre-editeur button { min-width: 40px; min-height: 40px; border: 0; background: none; color: #fff; font-size: 18px; box-shadow: none; }
 .fenetre-editeur-chambre .schema-chambre { background: #fafafa; flex: 0 1 auto; min-height: 0; }
 .fenetre-editeur-chambre .schema-chambre svg { display: block; width: 100%; height: auto; max-height: 52dvh; touch-action: manipulation; }
-.fenetre-editeur-chambre .bord-schema { fill: #fff; stroke-width: 5; }
-.fenetre-editeur-chambre .trait-accroche { stroke: #1b2b36; stroke-width: 1.5; }
-.fenetre-editeur-chambre .trait-accroche.forte { stroke-width: 3; }
-.fenetre-editeur-chambre .accroche, .fenetre-editeur-chambre .touche-tuyau { fill: transparent; cursor: pointer; }
-.fenetre-editeur-chambre .accroche-choisie { fill: none; stroke: #2563eb; stroke-width: 4; stroke-dasharray: 5 4; }
-.fenetre-editeur-chambre .amorce-nouvelle { stroke: #2563eb; stroke-width: 9; stroke-dasharray: 10 7; opacity: 0.7; }
-.fenetre-editeur-chambre .amorce-schema { stroke-width: 13; opacity: 0.35; stroke-linecap: round; }
-.fenetre-editeur-chambre .point-schema { stroke: #fff; stroke-width: 2; }
-.fenetre-editeur-chambre .tuyau-schema.choisi .point-schema { stroke: #2563eb; stroke-width: 4; }
-.fenetre-editeur-chambre .texte-schema { font-size: 13px; fill: #111827; paint-order: stroke; stroke: #fafafa; stroke-width: 3px; }
-.fenetre-editeur-chambre .texte-schema .titre { font-weight: 800; }
-.fenetre-editeur-chambre .centre-schema { font-size: 14px; fill: #111827; }
-.fenetre-editeur-chambre .centre-schema .nom { font-size: 20px; font-weight: 900; }
-.fenetre-editeur-chambre .centre-schema .fe { font-weight: 800; }
-.fenetre-editeur-chambre .devant-schema { font-size: 13px; font-weight: 800; fill: #2563eb; }
-.fenetre-editeur-chambre .nord-schema path { stroke: #dc2626; stroke-width: 4; fill: none; }
-.fenetre-editeur-chambre .nord-schema .pointe { fill: #dc2626; stroke: none; }
-.fenetre-editeur-chambre .nord-schema text { font-size: 15px; font-weight: 900; fill: #dc2626; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .bord-schema { fill: #fff; stroke-width: 5; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .trait-accroche { stroke: #1b2b36; stroke-width: 1.5; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .trait-accroche.forte { stroke-width: 3; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .accroche, :is(.fenetre-editeur-chambre, .schema-chambre-mini) .touche-tuyau { fill: transparent; cursor: pointer; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .accroche-choisie { fill: none; stroke: #2563eb; stroke-width: 4; stroke-dasharray: 5 4; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .amorce-nouvelle { stroke: #2563eb; stroke-width: 9; stroke-dasharray: 10 7; opacity: 0.7; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .amorce-schema { stroke-width: 13; opacity: 0.35; stroke-linecap: round; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .point-schema { stroke: #fff; stroke-width: 2; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .tuyau-schema.choisi .point-schema { stroke: #2563eb; stroke-width: 4; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .texte-schema { font-size: 13px; fill: #111827; paint-order: stroke; stroke: #fafafa; stroke-width: 3px; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .texte-schema .titre { font-weight: 800; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .centre-schema { font-size: 14px; fill: #111827; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .centre-schema .nom { font-size: 20px; font-weight: 900; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .centre-schema .fe { font-weight: 800; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .devant-schema { font-size: 13px; font-weight: 800; fill: #2563eb; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .nord-schema path { stroke: #dc2626; stroke-width: 4; fill: none; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .nord-schema .pointe { fill: #dc2626; stroke: none; }
+:is(.fenetre-editeur-chambre, .schema-chambre-mini) .nord-schema text { font-size: 15px; font-weight: 900; fill: #dc2626; }
 .fenetre-editeur-chambre .panneau-editeur { padding: 8px; background: #fff; border-top: 3px solid #eab308; overflow: auto; }
 .fenetre-editeur-chambre .tete-formulaire { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 16px; }
 .fenetre-editeur-chambre .cases-editeur { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
@@ -18121,3 +18121,32 @@ body.clavier-sur-bandeaux #leve-direct .tuile-pris-a5, body.clavier-ouvert #leve
 /* Topo Android : 2e bandeau sur deux lignes : cases réparties (repartirBandeau2), chaque ligne remplie. */
 #leve-direct .bandeaux-a5 > .bandeau-2 > .saut-bandeau2 { flex: 0 0 100%; height: 0 !important; min-height: 0 !important; margin: 0; padding: 0; border: 0; }
 #leve-direct .bandeaux-a5 > .bandeau-2.reparti > :not(.saut-bandeau2) { flex-grow: 1; }
+
+/* 0.534.0 (n° 199) : nom court d'une arrivée / sortie (S1, A2…) le long du tuyau, au départ de la chambre. */
+.nom-raccord-tuyau { font-size: 10px; font-weight: 800; paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; }
+/* 0.534.0 (n° 199) : schéma de la chambre dans sa fiche (plan) et dans le choix d'une arrivée / sortie. */
+.schema-chambre-mini { margin: 4px 0 6px; border-radius: 10px; background: #fafafa; }
+.schema-chambre-mini svg { display: block; width: 100%; height: auto; max-height: 34dvh; }
+/* 0.534.0 (n° 199) : crayon en bas à gauche du plan de Lever, et sa liste d'outils. */
+.crayon-plan { position: absolute; left: 8px; bottom: 34px; z-index: 22; display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; padding: 0; border: 1.5px solid #1b2b36; border-radius: 12px; background: #fff; color: #1b2b36; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3); }
+.crayon-plan[hidden] { display: none; }
+.crayon-plan svg { width: 26px; height: 26px; fill: #fde68a; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.crayon-plan.ouvert { background: #fde68a; }
+.crayon-plan.ouvert svg { fill: #fff; }
+.menu-crayon-plan { position: absolute; left: 8px; bottom: 88px; z-index: 23; display: flex; flex-direction: column; gap: 4px; width: min(280px, calc(100% - 16px)); padding: 8px; border: 1.5px solid #1b2b36; border-radius: 12px; background: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); }
+.menu-crayon-plan[hidden] { display: none; }
+.menu-crayon-plan .titre-menu-crayon { margin: 0 2px 2px; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #6b7280; }
+.menu-crayon-plan button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #111827; text-align: left; box-shadow: none; }
+.menu-crayon-plan button span { display: flex; flex-direction: column; }
+.menu-crayon-plan button small { font-size: 0.75rem; color: #6b7280; font-weight: 400; }
+.menu-crayon-plan button i { font-style: normal; font-size: 0.7rem; font-weight: 800; color: #b91c1c; }
+body:not([data-onglet='terrain']) .crayon-plan, body:not([data-onglet='terrain']) .menu-crayon-plan { display: none !important; }
+/* Choix d'une arrivée / sortie (Relier) quand la direction ne suffit pas. */
+dialog.fenetre-choix-raccord { width: min(520px, calc(100vw - 12px)); max-height: calc(100dvh - 12px); padding: 0; border: 0; border-radius: 16px; overflow: auto; background: #fff; color: #111827; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
+.fenetre-choix-raccord .titre-editeur { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 14px; background: #1b2b36; color: #fff; font-size: 16px; }
+.fenetre-choix-raccord .titre-editeur button { min-width: 40px; min-height: 40px; border: 0; background: none; color: #fff; font-size: 18px; box-shadow: none; }
+.fenetre-choix-raccord .schema-chambre-mini { margin: 0; border-radius: 0; }
+.fenetre-choix-raccord .choix-raccord { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; border-top: 3px solid #eab308; }
+.fenetre-choix-raccord .choix-raccord p { margin: 0; font-weight: 700; }
+.fenetre-choix-raccord .ligne-choix-raccord { display: flex; align-items: baseline; gap: 10px; min-height: 44px; text-align: left; }
+.fenetre-choix-raccord .ligne-choix-raccord small { color: #6b7280; }

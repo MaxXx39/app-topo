@@ -56,11 +56,13 @@ export function htmlPhotosFiche(photos) {
     </div>`;
 }
 
-export function htmlFichePoint({ nom, liste, lignes, controle = null, modifiable = false, chambre = null, photos = null }) {
+// 0.534.0 (n° 199) : schema = schéma de la chambre (HTML) quand on touche une chambre qui a des arrivées / sorties.
+export function htmlFichePoint({ nom, liste, lignes, controle = null, modifiable = false, chambre = null, photos = null, schema = '' }) {
   return `<div class="encadre-annotation fiche-point" role="dialog" aria-label="Point ${echapper(nom)}">
       <div class="entete-encadre-annotation"><strong>${echapper(nom)}</strong><span>${echapper(liste ?? '')}</span>
         ${modifiable ? '<button type="button" class="bouton-secondaire petit seulement-expert" data-action="modifier-fiche" title="Modifier ce point (Expert)">✎ Modifier</button>' : ''}
         <button type="button" class="fermer-encadre-annotation" data-action="fermer-fiche" aria-label="Fermer">×</button></div>
+      ${schema ? `<div class="schema-chambre-mini">${schema}</div>` : ''}
       <table class="table-fiche-point"><tbody>${lignes.map(([titre, valeur]) => `<tr><th>${echapper(titre)}</th><td>${echapper(valeur)}</td></tr>`).join('')}</tbody></table>
       ${htmlPhotosFiche(photos)}
       ${chambre ? `<button type="button" class="bouton-secondaire seulement-expert" data-action="chambre-editer">Éditer la chambre ${echapper(chambre)}</button><button type="button" class="bouton-secondaire seulement-expert" data-action="chambre-fiche">Fiche de la chambre ${echapper(chambre)}</button>` : ''}
