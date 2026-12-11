@@ -1,6 +1,6 @@
 // 0.517.0 (n° 185) : fiche et liste des chambres, tuyaux, pente.
 import { describe, it, expect } from 'vitest';
-import { chambresDuLeve, verifierRaccordement, penteDuTrace, pointSurTrace, partSurTrace, dessinDuTuyau, nettoyerTuyaux, tableauDesChambres, csvDesChambres } from '../src/topo/chambres.js';
+import { chambresDuLeve, verifierRaccordement, penteDuTrace, pointSurTrace, partSurTrace, dessinDuTuyau, nettoyerTuyaux, tableauDesChambres, csvDesChambres, feDuBout, lirePiece, texteDeLaPiece, morceauDuTrace } from '../src/topo/chambres.js';
 
 const E = 2500000, N = 1117000;
 const chambre = (nom, est, nord, tampon, profondeur) => ({ nom, est, nord, altitude: tampon, chantier: { libelle: 'CH', nature: 'EU', forme: 'ronde', mode: 'tampon', profondeur, altitudeLevee: tampon, radier: tampon - profondeur, tampon } });
@@ -52,7 +52,7 @@ describe('raccorder', () => {
     expect(verifierRaccordement(points, [], 'CH-12-A1', 'CH-12-A2').erreur).toMatch(/deux arrivées/);
     expect(verifierRaccordement(points, [], 'CH-12-A1', 'CH-12-S1').erreur).toMatch(/même chambre/);
     expect(verifierRaccordement(points, tuyaux, 'CH-11-S1', 'CH-12-A2').erreur).toMatch(/déjà raccordé/);
-    expect(verifierRaccordement(points, [], 'CH-11', 'CH-12-A2').erreur).toMatch(/sortie/);
+    expect(verifierRaccordement(points, [], 'CH-11', 'CH-12-A2').erreur).toMatch(/pas la chambre/);
   });
   it('un tuyau dont un bout a disparu est retiré', () => {
     expect(nettoyerTuyaux(tuyaux, new Set(['CH-11-S1']))).toEqual([]);
@@ -121,4 +121,59 @@ describe('DXF', () => {
     expect(dessin.pente).toBeNull();
     expect(dessin.fleche).toBeNull();
   });
+
+  // Deux chambres à 20 m, une grille et un coude levés entre les deux.
+  const E0 = 2500000, N0 = 1117000;
+  const pt = (nom, est, chantier, altitude = 410) => ({ nom, est: E0 + est, nord: N0, altitude, chantier });
+  const reseau = [
+    pt('CH-1', 0, { libelle: 'CH', radier: 410 }),
+    pt('CH-1-S1', 0, { libelle: 'CH', nature: 'EU', diametre: 250, materiau: 'PVC', filEau: 410, raccord: { ouvrage: 'CH-1', sens: 'sortie', numero: 1 } }, 410),
+    pt('CH-2-A1', 20, { libelle: 'CH', nature: 'EU', filEau: 409, raccord: { ouvrage: 'CH-2', sens: 'arrivee', numero: 1 } }, 409),
+    pt('P-CO-1', 10, { libelle: 'CO', nature: 'EU', mode: 'fe', filEau: 409.8 }, 409.8),
+    pt('P-GRIL-1', 5, { libelle: 'GRIL', radier: 410.6 }, 411.2),
+    pt('P-BH-1', 8, { libelle: 'BH', nature: 'ESP' }, 412),
+  ];
+  const parNom = new Map(reseau.map((p) => [p.nom, p]));
+  it('0.520.0 (n° 188) : un bout peut être une grille, une pièce, une borne hydrante…', () => {
+    expect(verifierRaccordement(reseau, [], 'P-GRIL-1', 'CH-2-A1')).toEqual({ de: 'P-GRIL-1', a: 'CH-2-A1' });
+    expect(verifierRaccordement(reseau, [], 'P-CO-1', 'CH-1-S1')).toEqual({ de: 'CH-1-S1', a: 'P-CO-1' });
+    expect(verifierRaccordement(reseau, [], 'P-GRIL-1', 'P-CO-1')).toEqual({ de: 'P-GRIL-1', a: 'P-CO-1' });
+    // Un point levé reçoit plusieurs tuyaux (té, Y) ; une arrivée ou une sortie, un seul.
+    const poses = [{ id: 'a', de: 'CH-1-S1', a: 'P-CO-1' }];
+    expect(verifierRaccordement(reseau, poses, 'P-CO-1', 'CH-2-A1')).toEqual({ de: 'P-CO-1', a: 'CH-2-A1' });
+    expect(verifierRaccordement(reseau, poses, 'CH-1-S1', 'P-GRIL-1').erreur).toMatch(/déjà raccordé/);
+    expect(verifierRaccordement(reseau, poses, 'P-CO-1', 'CH-1-S1').erreur).toMatch(/déjà raccordé/);
+    expect(verifierRaccordement(reseau, [], 'CH-1', 'CH-2-A1').erreur).toMatch(/pas la chambre/);
+    expect(verifierRaccordement(reseau, [], 'P-CO-1', 'P-CO-1').erreur).toMatch(/même point/);
+    expect(feDuBout(parNom.get('P-GRIL-1'))).toBe(410.6);
+    expect(feDuBout(parNom.get('P-BH-1'))).toBeNull();
+  });
+  it('0.520.0 (n° 188) : une pente par tronçon, FE d\'une pièce posée calculé sur le tuyau', () => {
+    // Coude levé au milieu (FE 409.800) : 410 → 409.8 sur 10 m = 2.0 %, puis 409.8 → 409 sur 10 m = 8.0 %.
+    const d = dessinDuTuyau({ id: 't', de: 'CH-1-S1', a: 'CH-2-A1', par: ['P-CO-1'], pieces: [{ id: 'p', type: 'y', t: 0.25 }] }, parNom);
+    expect(d.troncons.map((t) => t.texte)).toEqual(['Ø250 PVC · 2.0 %', '8.0 %']);
+    expect(d.troncons.map((t) => t.longueur)).toEqual([10, 10]);
+    expect(d.texte).toBe('Ø250 PVC');
+    expect(d.fleche).toBeNull();
+    // Y posé au quart (5 m) : sur la pente du 1er tronçon, 410 − 0.1 = 409.900.
+    expect(d.pieces[0].fe).toBeCloseTo(409.9, 6);
+    expect(d.pieces[0].feCalcule).toBe(true);
+    // FE tapé pour la pièce posée : elle coupe le tuyau en deux tronçons.
+    const e = dessinDuTuyau({ id: 't', de: 'CH-1-S1', a: 'CH-2-A1', pieces: [{ id: 'p', type: 'coude', angle: 45, t: 0.5, fe: 409.9 }] }, parNom);
+    expect(e.troncons.map((t) => t.pente)).toEqual([1, 9]);
+    expect(e.pieces[0]).toMatchObject({ fe: 409.9, feCalcule: false, texte: 'Coude 45°', lettre: 'C' });
+    // Sans pièce : un seul tronçon, comme avant.
+    const f = dessinDuTuyau({ id: 't', de: 'CH-1-S1', a: 'CH-2-A1' }, parNom);
+    expect(f.texte).toBe('Ø250 PVC · 5.0 %');
+    expect(f.troncons).toHaveLength(1);
+    expect(f.fleche.angle).toBeCloseTo(0, 6);
+  });
+  it('0.520.0 (n° 188) : fiche d\'une pièce posée', () => {
+    expect(lirePiece({ type: 'reduction', diametre: '200', diametreApres: '160', fe: '409,5', remarque: ' ok ' }).piece).toEqual({ type: 'reduction', diametre: 200, fe: 409.5, diametreApres: 160, remarque: 'ok' });
+    expect(texteDeLaPiece({ type: 'reduction', diametre: 200, diametreApres: 160 })).toBe('Réduction Ø200 → 160');
+    expect(lirePiece({ type: 'coude', angle: 'x' }).erreur).toMatch(/Angle/);
+    expect(lirePiece({}).erreur).toMatch(/choisis/);
+    expect(morceauDuTrace([{ est: 0, nord: 0 }, { est: 10, nord: 0 }, { est: 10, nord: 10 }], 0.25, 0.75)).toEqual([{ est: 5, nord: 0 }, { est: 10, nord: 0 }, { est: 10, nord: 5 }]);
+  });
 });
+

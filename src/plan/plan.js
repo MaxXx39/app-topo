@@ -976,25 +976,29 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         const trace = creerElement('path', { d: tracePar(ecran, false), class: 'tuyau-chambre' });
         trace.style.stroke = forme.couleur;
         autres.append(trace);
-        if (t.fleche) {
-          const f = versEcran(t.fleche.est, t.fleche.nord, vue);
-          // Angle pris à l'écran (le plan peut être tourné vers le cap).
-          const v = versEcran(t.fleche.vers.est, t.fleche.vers.nord, vue);
-          const fleche = creerElement('path', { d: 'M9 0 -6 -6 -2 0 -6 6z', class: 'fleche-tuyau', transform: `translate(${f.x} ${f.y}) rotate(${(Math.atan2(v.y - f.y, v.x - f.x) * 180) / Math.PI})` });
-          fleche.style.fill = forme.couleur;
-          autres.append(fleche);
-          if (t.texte) {
-            // Tuyau plutôt vertical à l'écran : le texte passe à droite du trait (sinon au-dessus).
-            const debout = Math.abs(v.y - f.y) > Math.abs(v.x - f.x);
-            const texte = creerElement('text', debout ? { x: f.x + 12, y: f.y + 4, class: 'texte-tuyau' } : { x: f.x, y: f.y - 11, 'text-anchor': 'middle', class: 'texte-tuyau' });
-            texte.textContent = t.texte;
+        // 0.520.0 (n° 188) : une pente par tronçon (flèche + texte au milieu de chaque tronçon).
+        for (const tr of t.troncons ?? [t]) {
+          if (tr.fleche) {
+            const f = versEcran(tr.fleche.est, tr.fleche.nord, vue);
+            // Angle pris à l'écran (le plan peut être tourné vers le cap).
+            const v = versEcran(tr.fleche.vers.est, tr.fleche.vers.nord, vue);
+            const fleche = creerElement('path', { d: 'M9 0 -6 -6 -2 0 -6 6z', class: 'fleche-tuyau', transform: `translate(${f.x} ${f.y}) rotate(${(Math.atan2(v.y - f.y, v.x - f.x) * 180) / Math.PI})` });
+            fleche.style.fill = forme.couleur;
+            autres.append(fleche);
+            if (tr.texte) {
+              // Tuyau plutôt vertical à l'écran : le texte passe à droite du trait (sinon au-dessus).
+              const debout = Math.abs(v.y - f.y) > Math.abs(v.x - f.x);
+              const texte = creerElement('text', debout ? { x: f.x + 12, y: f.y + 4, class: 'texte-tuyau' } : { x: f.x, y: f.y - 11, 'text-anchor': 'middle', class: 'texte-tuyau' });
+              texte.textContent = tr.texte;
+              autres.append(texte);
+            }
+          } else if (tr.texte) {
+            const m = tr.milieu ? versEcran(tr.milieu.est, tr.milieu.nord, vue) : ecran[Math.floor((ecran.length - 1) / 2)];
+            const n = tr.milieu ? m : ecran[Math.ceil((ecran.length - 1) / 2)] ?? m;
+            const texte = creerElement('text', { x: (m.x + n.x) / 2, y: (m.y + n.y) / 2 - 8, 'text-anchor': 'middle', class: 'texte-tuyau' });
+            texte.textContent = tr.texte;
             autres.append(texte);
           }
-        } else if (t.texte) {
-          const m = ecran[Math.floor((ecran.length - 1) / 2)], n = ecran[Math.ceil((ecran.length - 1) / 2)] ?? m;
-          const texte = creerElement('text', { x: (m.x + n.x) / 2, y: (m.y + n.y) / 2 - 8, 'text-anchor': 'middle', class: 'texte-tuyau' });
-          texte.textContent = t.texte;
-          autres.append(texte);
         }
         for (const piece of t.pieces) {
           const p = versEcran(piece.est, piece.nord, vue);
@@ -1003,6 +1007,12 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
           const lettre = creerElement('text', { x: p.x, y: p.y + 3.5, 'text-anchor': 'middle', class: 'lettre-piece-tuyau' });
           lettre.textContent = piece.lettre;
           autres.append(rond, lettre);
+          // Coude 45°, Réduction Ø200 → 160 : écrit sous la pièce.
+          if (piece.texte && piece.texte !== piece.nom) {
+            const detail = creerElement('text', { x: p.x, y: p.y + 21, 'text-anchor': 'middle', class: 'texte-tuyau detail-piece' });
+            detail.textContent = piece.texte;
+            autres.append(detail);
+          }
         }
         continue;
       }

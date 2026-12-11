@@ -2,6 +2,18 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.520.0 — Chambres : pièces posées au doigt, pente par tronçon, liaisons élargies (n° 188) ; photo après coup (n° 187)
+
+- **Types Té, Y, Coude, Réduction** dans la bibliothèque (`TE`, `Y`, `CO`, `RED`, catégorie Réseau, après le Tuyau) : levés comme un tuyau (« Levé sur » Dessus tuyau / FE, Ø, matériau, remarque) ; Coude : liste « Angle » (15°, 30°, 45°, 90°) ; Réduction : liste « Ø après ». Ces deux listes sont ajoutées d'office (`LISTES_PERSO_DEPART`). Une bibliothèque déjà enregistrée reçoit les quatre types une fois (`miseAJour520`, drapeau `typesV6`).
+- **Pièce posée au doigt** (réponses 9 et 10) : fenêtre Chambres › « Poser une pièce » (ou « ＋ Pièce » d'un tuyau), puis toucher le tuyau sur le plan : la pièce est posée à cet endroit (`t` = part du tracé, `partSurTrace`). Fiche : pièce, Ø, angle du coude, Ø après la réduction, matériau, FE (facultatif), remarque (`lirePiece`). Toucher une pièce posée = la modifier ou la retirer. Plus de répartition à égale distance.
+- **FE d'une pièce** : sans FE tapé, calculé sur le tuyau (pente régulière entre les deux FE connus qui l'entourent), écrit « FE ≈ » ; avec un FE tapé, la pièce coupe le tuyau en deux tronçons.
+- **Une pente par tronçon** (réponse 11) : un tronçon va d'un FE connu au suivant (bouts, pièces levées en chemin avec un FE, pièces posées avec un FE tapé) ; chaque tronçon a sa flèche et sa pente sur le plan (`dessinDuTuyau` → `troncons`). Même formule validée le 10.12.
+- **Liaisons élargies** (réponse 12) : un tuyau peut partir ou finir sur n'importe quel point levé du chantier (grille, té, Y, coude, réduction, bout de tuyau, caniveau grille, cap de vanne, borne hydrante…) : « Raccorder sur le plan », toucher le 1er bout, puis les points en chemin ; « Finir sur … » (ou toucher deux fois le point) termine le tuyau sur un point levé. Un point levé reçoit plusieurs tuyaux (té, Y) ; une arrivée / sortie / départ, un seul (`verifierRaccordement`, `feDuBout`). Une chambre qui a déjà des arrivées / sorties se raccorde par elles. Fenêtre Chambres : section « Autres tuyaux » (sans chambre).
+- Exports (CSV, PDF) : une ligne par pièce posée (position, FE, Ø, matériau, remarque).
+- **Photo après coup (n° 187, tous les modes)** : la fiche d'un point (touché sur le plan ou dans la liste des points de Lever) montre ses photos et un bouton « Photo » : la photo prend le nom du point (`ajouterPhotos` avec `point`).
+- À faire valider : la profondeur d'une pièce posée au doigt n'est pas demandée (pas de terrain levé à cet endroit) : seul le FE (altitude) se tape. Pièces levées : pas de champ Profondeur (le GNSS donne l'altitude), modifiable dans la bibliothèque.
+- Essais : `tests/chambres.test.js`, `tests-ecran/pieces-0520.ecran.js` (600 × 960, 800 × 1280, 1280 × 800).
+
 ## 0.519.0 — Chambres : éditeur sur un schéma (n° 186, 1re étape, Expert)
 
 - **Éditeur de chambre** (`leve/editeur-chambre.js`, calculs `topo/editeur-chambre.js`) : la chambre dessinée en grand, avec ses arrivées, sorties et départs. Ouvert **seulement par un bouton** : « Éditer la chambre » (qui remplace le 3e bandeau « Arrivées / sorties » de la 0.516.0), « Éditer la chambre X » dans la fiche d'un point touché sur le plan, et une petite barre « Éditer / Continuer » juste après avoir levé une chambre (8 s).

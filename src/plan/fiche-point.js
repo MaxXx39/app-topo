@@ -2,6 +2,7 @@
 // (coordonnées, date, tablette, précisions, qualité, satellites, HDOP, PDOP, âge des corrections, inclinaison, attributs du chantier).
 // Les valeurs viennent de l'export des points (export/points.js) : jamais rien d'inventé, ce qui est vide n'est pas montré.
 import { echapper } from '../outils/echapper.js';
+import { ICONES_LIGNE } from '../outils/icones.js';
 import { TYPES_LEVE, estListePerso, titreDeListe } from '../topo/chantier.js';
 import { TITRES_INFOS, TITRES_CHANTIER, infosDuPoint, infosChantier } from '../export/points.js';
 
@@ -43,12 +44,25 @@ export function lignesFichePoint(point) {
 }
 
 /** HTML de la fiche. { nom, liste (nom de la liste du point, facultatif), lignes, controle (facultatif : 'ajouter' ou 'retirer', bouton Expert) }. */
-export function htmlFichePoint({ nom, liste, lignes, controle = null, modifiable = false, chambre = null }) {
+/**
+ * 0.520.0 (n° 187, tous les modes) : photos du point dans sa fiche : celles déjà prises (un bouton par photo) et
+ * « Photo » pour en prendre une après coup. photos : { liste: [{ id, nord }], ajouter (vrai si on peut en prendre) } ou null.
+ */
+function htmlPhotosFiche(photos) {
+  if (!photos) return '';
+  return `<div class="photos-fiche-point">
+      ${photos.liste.map((ph, i) => `<button type="button" class="bouton-secondaire petit" data-action="voir-photo-fiche" data-id="${echapper(ph.id)}">${ICONES_LIGNE.photo} ${ph.nord ? 'Nord' : i + 1}</button>`).join('')}
+      ${photos.ajouter ? `<label class="bouton-secondaire petit bouton-photo-fiche">${ICONES_LIGNE.photo} ${photos.liste.length ? '＋ Photo' : 'Photo'}<input type="file" data-champ="photo-fiche" accept="image/*" capture="environment" hidden /></label>` : ''}
+    </div>`;
+}
+
+export function htmlFichePoint({ nom, liste, lignes, controle = null, modifiable = false, chambre = null, photos = null }) {
   return `<div class="encadre-annotation fiche-point" role="dialog" aria-label="Point ${echapper(nom)}">
       <div class="entete-encadre-annotation"><strong>${echapper(nom)}</strong><span>${echapper(liste ?? '')}</span>
         ${modifiable ? '<button type="button" class="bouton-secondaire petit seulement-expert" data-action="modifier-fiche" title="Modifier ce point (Expert)">✎ Modifier</button>' : ''}
         <button type="button" class="fermer-encadre-annotation" data-action="fermer-fiche" aria-label="Fermer">×</button></div>
       <table class="table-fiche-point"><tbody>${lignes.map(([titre, valeur]) => `<tr><th>${echapper(titre)}</th><td>${echapper(valeur)}</td></tr>`).join('')}</tbody></table>
+      ${htmlPhotosFiche(photos)}
       ${chambre ? `<button type="button" class="bouton-secondaire seulement-expert" data-action="chambre-editer">Éditer la chambre ${echapper(chambre)}</button><button type="button" class="bouton-secondaire seulement-expert" data-action="chambre-fiche">Fiche de la chambre ${echapper(chambre)}</button>` : ''}
       ${controle ? `<button type="button" class="bouton seulement-expert" data-action="controle-fiche" data-valeur="${controle}">${controle === 'ajouter' ? 'Ajouter aux points de contrôle' : 'Retirer des points de contrôle'}</button>` : ''}
     </div>`;

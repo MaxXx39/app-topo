@@ -92,6 +92,12 @@ export const LIBELLES_CHANTIER_DEPART = [
   type('CH', 'Chambre', 'Chamb.', 'reseau', false, 'rond-vide', '#b91c1c', ['profondeur', 'diametre', 'arrivees', 'remarque'], { reseau: true, ouvrage: true, modes: ['tampon', 'fe'] }),
   type('GRIL', 'Grille', 'Gril.', 'reseau', false, 'grille', '#0369a1', ['profondeur', 'diametre', 'arrivees', 'remarque'], { ...SANS, ouvrage: true, modes: ['tampon', 'fe'] }),
   type('TUY', 'Tuyau', 'Tuyau', 'reseau', true, '', '#dc2626', ['diametre', 'materiau', 'remarque'], { reseau: true, modes: ['dessus', 'fe'] }),
+  // 0.520.0 (n° 188, réponse 9 du 11.12) : pièces d'un tuyau, levées comme un tuyau (dessus ou FE) ; angle du coude et
+  // Ø après la réduction = deux listes ajoutées d'office (LISTES_PERSO_DEPART). Posées au doigt : voir topo/chambres.js.
+  type('TE', 'Té', 'Té', 'reseau', false, 'croix', '#0e7490', ['diametre', 'materiau', 'remarque'], { reseau: true, modes: ['dessus', 'fe'] }),
+  type('Y', 'Y', 'Y', 'reseau', false, 'triangle', '#0e7490', ['diametre', 'materiau', 'remarque'], { reseau: true, modes: ['dessus', 'fe'] }),
+  type('CO', 'Coude', 'Coude', 'reseau', false, 'losange-vide', '#0e7490', ['diametre', 'materiau', 'perso:Angle', 'remarque'], { reseau: true, modes: ['dessus', 'fe'] }),
+  type('RED', 'Réduction', 'Réduc.', 'reseau', false, 'triangle-bas', '#0e7490', ['diametre', 'materiau', 'perso:Ø après', 'remarque'], { reseau: true, modes: ['dessus', 'fe'] }),
   type('CAP', 'Cap de vanne', 'Cap de v.', 'reseau', false, '', '#2563eb', ['diametre', 'profondeur', 'materiau', 'remarque'], { reseau: true }),
   type('BH', 'Borne Hydrante', 'B. hydr.', 'reseau', false, 'losange', '#7c3aed', ['remarque'], { reseau: true }),
   type('FOUR', 'Fourreau', 'Four.', 'reseau', true, 'triangle-bas', '#c2410c', ['gaine', 'nombre', 'materiau', 'remarque'], { reseau: true, modes: ['dessus', 'fe'] }),
@@ -380,6 +386,12 @@ export function listesDeCategorie(categorie, perso = []) {
   return [...base.filter((c) => c !== 'remarque'), ...ajoutees, ...base.filter((c) => c === 'remarque')];
 }
 
+/** 0.520.0 (n° 188) : listes ajoutées d'office pour les pièces (angle du coude : réponse 9 ; Ø après la réduction). */
+export const LISTES_PERSO_DEPART = [
+  { titre: 'Angle', categorie: 'reseau', valeurs: ['15°', '30°', '45°', '90°'] },
+  { titre: 'Ø après', categorie: 'reseau', valeurs: DIAMETRES_LEVER.map(String) },
+];
+
 /** Valeurs de départ des listes à choix du levé (modifiables dans l'onglet Listes de la catégorie Réseaux). */
 const entierPositif = (v) => Number.isInteger(v) && v >= 1;
 /**
@@ -398,6 +410,7 @@ export function nettoyerListesChantier(brut = {}) {
     if (!titre || !CATEGORIES_CHANTIER.some(([c]) => c === l?.categorie) || perso.some((p) => p.titre === titre)) continue;
     perso.push({ titre, categorie: l.categorie, valeurs: textes(l.valeurs) });
   }
+  for (const l of LISTES_PERSO_DEPART) if (!perso.some((p) => p.titre === l.titre)) perso.push(structuredClone(l));
   return {
     diametre: diametre.length ? diametre : [...DIAMETRES_LEVER],
     materiau: materiau.length ? materiau : [...MATERIAUX],

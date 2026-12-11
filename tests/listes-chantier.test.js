@@ -1,11 +1,11 @@
 // 0.501.0 (n° 174) : listes du levé modifiables (Ø, matériaux, nombres) et listes ajoutées par l'entreprise.
 import { describe, it, expect } from 'vitest';
-import { nettoyerListesChantier, refusTitreListe, listesDeCategorie, listesDuType, creerTypeChantier, modifierTypeChantier, lireAttributsChantier, DIAMETRES_LEVER, MATERIAUX, NOMBRES_LISTE } from '../src/topo/chantier.js';
+import { nettoyerListesChantier, refusTitreListe, listesDeCategorie, listesDuType, creerTypeChantier, modifierTypeChantier, lireAttributsChantier, DIAMETRES_LEVER, MATERIAUX, NOMBRES_LISTE, LISTES_PERSO_DEPART } from '../src/topo/chantier.js';
 import { texteAutresListes } from '../src/export/points.js';
 
 describe('listes du levé modifiables', () => {
   it('sans rien d\'enregistré : les listes de départ', () => {
-    expect(nettoyerListesChantier()).toEqual({ diametre: DIAMETRES_LEVER, materiau: MATERIAUX, nombre: NOMBRES_LISTE, perso: [] });
+    expect(nettoyerListesChantier()).toEqual({ diametre: DIAMETRES_LEVER, materiau: MATERIAUX, nombre: NOMBRES_LISTE, perso: LISTES_PERSO_DEPART });
   });
 
   it('remet les valeurs en ordre (nombres triés, doublons et valeurs fausses retirés)', () => {
@@ -17,7 +17,9 @@ describe('listes du levé modifiables', () => {
 
   it('garde les listes ajoutées valables (titre, catégorie connue, pas de doublon)', () => {
     const l = nettoyerListesChantier({ perso: [{ titre: 'État', categorie: 'routes', valeurs: ['Bon', 'Bon', 'Usé'] }, { titre: 'État', categorie: 'reseau' }, { titre: '', categorie: 'routes' }, { titre: 'X', categorie: 'inconnue' }] });
-    expect(l.perso).toEqual([{ titre: 'État', categorie: 'routes', valeurs: ['Bon', 'Usé'] }]);
+    expect(l.perso[0]).toEqual({ titre: 'État', categorie: 'routes', valeurs: ['Bon', 'Usé'] });
+    // 0.520.0 (n° 188) : les listes des pièces (angle du coude, Ø après la réduction) sont ajoutées d'office.
+    expect(l.perso.map((p) => p.titre)).toEqual(['État', 'Angle', 'Ø après']);
   });
 
   it('refuse un nom de liste vide, trop long ou déjà pris', () => {

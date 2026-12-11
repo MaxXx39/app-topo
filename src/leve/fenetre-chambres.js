@@ -4,9 +4,22 @@
 // sur le tuyau, détacher. En bas : exports (tableau CSV pour Excel, PDF).
 import { echapper } from '../outils/echapper.js';
 import { formaterNombre } from '../topo/format.js';
-import { PIECES_TUYAU } from '../topo/chambres.js';
 
 const nombre = (v, d = 3) => (Number.isFinite(v) ? (d === 3 ? formaterNombre(v) : v.toFixed(d)) : '—');
+
+/** Les pièces posées d'un tuyau : « Coude 45° · FE ≈ 410.520 » (≈ = FE calculé sur le tuyau, pente régulière), avec ✕. */
+function htmlPieces(tuyau, lectureSeule) {
+  return (tuyau.pieces ?? []).map((p) => `<span class="piece-tuyau">${echapper(p.texte)}${p.fe != null ? ` · FE ${p.feCalcule ? '≈ ' : ''}${nombre(p.fe)}` : ''}${lectureSeule ? '' : `<button type="button" data-action="retirer-piece" data-tuyau="${tuyau.id}" data-piece="${p.id}" aria-label="Retirer la pièce">✕</button>`}</span>`).join('');
+}
+
+/** 0.520.0 (n° 188) : les tuyaux qui ne touchent aucune chambre (grille → té, té → bout de tuyau…). */
+function htmlAutresTuyaux(tuyaux, lectureSeule) {
+  const autres = tuyaux.filter((t) => !t.deChambre);
+  if (!autres.length) return '';
+  return `<section class="fiche-chambre autres-tuyaux"><h3>Autres tuyaux <span>· sans chambre</span></h3>
+    ${autres.map((t) => `<p class="resume-chambre"><b>${echapper(t.de)} → ${echapper(t.a)}</b>${t.texte ? ` · ${echapper(t.texte)}` : ''}${htmlPieces(t, lectureSeule)}
+      ${lectureSeule ? '' : `<button type="button" class="bouton-lien" data-action="detacher" data-tuyau="${t.id}">Détacher</button>`}</p>`).join('')}</section>`;
+}
 
 /** Le tableau d'une chambre. libres : [{ nom, court, chambre, sens }] (arrivées / sorties pas encore raccordées). */
 function htmlChambre(ch, { libres, tuyaux, lectureSeule }) {
@@ -18,9 +31,8 @@ function htmlChambre(ch, { libres, tuyaux, lectureSeule }) {
     const possibles = libres.filter((l) => (r.sens === 'depart' ? l.sens === 'depart' : l.sens !== 'depart' && l.sens !== r.sens) && l.chambre !== ch.nom);
     let lien;
     if (tuyau) {
-      const pieces = (tuyau.pieces ?? []).map((p) => `<span class="piece-tuyau">${echapper(PIECES_TUYAU.find(([cle]) => cle === p.type)?.[1] ?? p.type)}${lectureSeule ? '' : `<button type="button" data-action="retirer-piece" data-tuyau="${tuyau.id}" data-piece="${p.id}" aria-label="Retirer la pièce">✕</button>`}</span>`).join('');
-      lien = `<b>${echapper(r.vers ? `${r.vers.chambre} ${r.vers.court}` : '?')}</b>${tuyau.texte ? ` · ${echapper(tuyau.texte)}` : ''}${pieces}
-        ${lectureSeule ? '' : `<select data-action="ajouter-piece" data-tuyau="${tuyau.id}" aria-label="Poser une pièce sur le tuyau"><option value="">＋ Pièce…</option>${PIECES_TUYAU.map(([cle, nom]) => `<option value="${cle}">${nom}</option>`).join('')}</select>
+      lien = `<b>${echapper(r.vers ? `${r.vers.chambre} ${r.vers.court}`.trim() : '?')}</b>${tuyau.texte ? ` · ${echapper(tuyau.texte)}` : ''}${htmlPieces(tuyau, lectureSeule)}
+        ${lectureSeule ? '' : `<button type="button" class="bouton-lien" data-action="poser-piece">＋ Pièce</button>
         <button type="button" class="bouton-lien" data-action="detacher" data-tuyau="${tuyau.id}">Détacher</button>`}`;
     } else if (lectureSeule) lien = '<em>pas encore raccordée</em>';
     else {
@@ -38,9 +50,9 @@ function htmlChambre(ch, { libres, tuyaux, lectureSeule }) {
 }
 
 /**
- * Ouvre la fenêtre. lire() → { chambres (chambresDuLeve), tuyaux: [{ id, texte, pieces }], nomLeve } relu après chaque
+ * Ouvre la fenêtre. lire() → { chambres (chambresDuLeve), tuyaux: [{ id, de, a, texte, deChambre, pieces: [{ id, texte, fe, feCalcule }] }], nomLeve } relu après chaque
  * changement ; seule : nom de la chambre à montrer seule (sinon toutes) ; lectureSeule ; actions : lier(nom, nomAutre),
- * detacher(idTuyau), ajouterPiece(idTuyau, type), retirerPiece(idTuyau, idPiece), raccorderSurPlan(nom ou null),
+ * detacher(idTuyau), poserPiece() (en touchant un tuyau du plan, 0.520.0), retirerPiece(idTuyau, idPiece), raccorderSurPlan(nom ou null),
  * voir(nom), csv(), pdf(). Une action qui renvoie un texte = refus (montré dans la fenêtre).
  */
 export function ouvrirFenetreChambres({ lire, seule = null, lectureSeule = false, actions }) {
@@ -56,10 +68,11 @@ export function ouvrirFenetreChambres({ lire, seule = null, lectureSeule = false
     fenetre.innerHTML = `
       <h2>${montree ? 'Chambre' : `Chambres (${chambres.length})`} <span class="sous-titre-chambres">${echapper(nomLeve ?? '')}</span></h2>
       ${refus ? `<p class="refus-chambres" role="alert">⚠ ${echapper(refus)}</p>` : ''}
-      <div class="liste-chambres">${liste.length ? liste.map((ch) => htmlChambre(ch, { libres, tuyaux, lectureSeule })).join('') : '<p><em>Aucune chambre dans ce levé</em></p>'}</div>
+      <div class="liste-chambres">${liste.length ? liste.map((ch) => htmlChambre(ch, { libres, tuyaux, lectureSeule })).join('') : '<p><em>Aucune chambre dans ce levé</em></p>'}${montree ? '' : htmlAutresTuyaux(tuyaux, lectureSeule)}</div>
       <div class="ligne-outils">
         ${montree && chambres.length > 1 ? '<button type="button" class="bouton-secondaire" data-action="toutes">Toutes les chambres</button>' : ''}
         ${lectureSeule ? '' : '<button type="button" class="bouton-secondaire" data-action="raccorder-plan" data-nom="">Raccorder sur le plan</button>'}
+        ${lectureSeule || !tuyaux.length ? '' : '<button type="button" class="bouton-secondaire" data-action="poser-piece">Poser une pièce</button>'}
         <button type="button" class="bouton-secondaire" data-action="csv">Tableau (CSV)</button>
         <button type="button" class="bouton-secondaire" data-action="pdf">PDF</button>
         <button type="button" class="bouton" data-action="fermer">Fermer</button>
@@ -85,6 +98,9 @@ export function ouvrirFenetreChambres({ lire, seule = null, lectureSeule = false
     } else if (action === 'raccorder-plan') {
       fenetre.close();
       actions.raccorderSurPlan(nom || null);
+    } else if (action === 'poser-piece') {
+      fenetre.close();
+      actions.poserPiece();
     } else if (action === 'detacher') faire(actions.detacher(tuyau));
     else if (action === 'retirer-piece') faire(actions.retirerPiece(tuyau, piece));
   });
@@ -92,7 +108,6 @@ export function ouvrirFenetreChambres({ lire, seule = null, lectureSeule = false
     const liste = evenement.target.closest('select[data-action]');
     if (!liste || !liste.value) return;
     if (liste.dataset.action === 'lier') faire(actions.lier(liste.dataset.nom, liste.value));
-    else if (liste.dataset.action === 'ajouter-piece') faire(actions.ajouterPiece(liste.dataset.tuyau, liste.value));
   });
   fenetre.addEventListener('close', () => fenetre.remove());
   dessiner();

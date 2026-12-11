@@ -118,7 +118,7 @@ import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, retirerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
 import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
-import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres } from './topo/chambres.js';
+import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres, partSurTrace, lirePiece, PIECES_TUYAU, texteDeLaPiece } from './topo/chambres.js';
 import { ouvrirFenetreChambres } from './leve/fenetre-chambres.js';
 import { SENS_RACCORD, pointSurContour, filEauDuRaccord, tamponDeLOuvrage, numeroDuRaccord, nomDuRaccord, lireRaccord, amorceDuRaccord, texteDuRaccord } from './topo/raccords-chambre.js';
 import { groupeDeLaNature, lireSaisieDeLEditeur } from './topo/editeur-chambre.js';
@@ -1670,6 +1670,7 @@ function ouvrirCalqueTouche(trouve) {
 function toucherPointDuPlan(point, sousLeDoigt) {
   fermerChoixSousLeDoigt();
   if (raccordementPlan && toucherPourRaccorder(point)) return true; // 0.517.0 (n° 185) : « Raccorder sur le plan »
+  if (posePiece && toucherPourPiece(sousLeDoigt)) return true; // 0.520.0 (n° 188) : « Poser une pièce »
   if (regleAToucher && toucherPointEtiquette(point)) return true; // 0.506.0 (n° 179) : « Toucher des points »
   const elements = elementsSousLeDoigt(point, sousLeDoigt);
   // Un seul élément : la fiche du point ; un calque seul : à la souris (0.478.0, n° 149), la fenêtre « Calque touché » ;
@@ -1742,7 +1743,10 @@ function montrerFichePoint(point) {
   const modifiable = aAcces('expert') && Boolean(liste) && !point.annotation;
   // 0.517.0 (n° 185, Expert) : chambre ou arrivée / sortie : bouton « Fiche de la chambre ».
   const chambre = aAcces('expert') && chantierDuPoint(point) ? chambreDuPoint(point) : null;
-  boite.innerHTML = htmlFichePoint({ nom: point.nom, liste: liste?.nom ?? '', lignes: lignesFichePoint(point), controle, modifiable, chambre });
+  // 0.520.0 (n° 187, tous les modes) : photos du point (celles du levé qui portent son nom) et « Photo » après coup.
+  const proprietaire = liste && !point.annotation ? [...projet.surfaces, ...projet.autres].find((o) => o.leveId === liste.id) ?? null : null;
+  const photos = proprietaire ? { liste: (proprietaire.photos ?? []).filter((ph) => ph.point === point.nom).map((ph) => ({ id: ph.id, nord: Boolean(ph.nord) })), ajouter: true } : null;
+  boite.innerHTML = htmlFichePoint({ nom: point.nom, liste: liste?.nom ?? '', lignes: lignesFichePoint(point), controle, modifiable, chambre, photos });
   let edition = null; // saisie en cours (libellé changé = formulaire refait)
   const montrerEdition = () => {
     const libelles = lireLibellesChantier();
@@ -1752,7 +1756,14 @@ function montrerFichePoint(point) {
     boite.innerHTML = htmlEditionPoint({ nom: point.nom, liste: liste?.nom ?? '', point: vu, libelle, libelles, natures });
   };
   const lireEdition = () => Object.fromEntries([...boite.querySelectorAll('[data-edition]')].map((c) => [c.dataset.edition, c.value]));
-  boite.addEventListener('change', (evenement) => {
+  boite.addEventListener('change', async (evenement) => {
+    if (evenement.target.dataset?.champ === 'photo-fiche') {
+      const fichiers = [...(evenement.target.files ?? [])];
+      if (!fichiers.length || !proprietaire || refuserEnLectureSeule()) return;
+      await ajouterPhotos(proprietaire, fichiers, { point: point.nom, dessiner: proprietaire.nature === 'chantier' });
+      if (document.querySelector('#fiche-point-plan') === boite) montrerFichePoint(point);
+      return;
+    }
     if (evenement.target.dataset?.edition === 'libelle') {
       edition = { ...lireEdition() };
       montrerEdition();
@@ -1762,6 +1773,11 @@ function montrerFichePoint(point) {
   boite.style.cssText = `position: fixed; z-index: 40; left: 8px; right: 8px; bottom: ${Math.max(8, window.innerHeight - (zone?.bottom ?? window.innerHeight) + 34)}px; top: 8px; display: flex; justify-content: center; align-items: flex-end; pointer-events: none;`;
   boite.addEventListener('click', (evenement) => {
     if (evenement.target.closest('[data-action="fermer-fiche"]')) fermerFichePoint();
+    const voirPhoto = evenement.target.closest('[data-action="voir-photo-fiche"]');
+    if (voirPhoto) {
+      montrerPhoto(voirPhoto.dataset.id);
+      return;
+    }
     if (evenement.target.closest('[data-action="chambre-editer"]')) {
       fermerFichePoint();
       ouvrirEditeur(chantierDuPoint(point), chambre);
@@ -8973,7 +8989,19 @@ function donneesChambres(stock) {
   const parNom = new Map(points.map((p) => [p.nom, p]));
   return {
     chambres: chambresDuLeve(points, { estOuvrage: (a) => Boolean(libelles.find((l) => l.abreviation === a)?.champs.includes('arrivees')), photos: stock.photos ?? [], tuyaux }),
-    tuyaux: tuyaux.map((t) => ({ id: t.id, texte: dessinDuTuyau(t, parNom)?.texte ?? '', pieces: t.pieces ?? [] })),
+    // 0.520.0 (n° 188) : texte du tuyau avec la pente de chaque tronçon ; pièces avec leur FE (tapé ou calculé).
+    tuyaux: tuyaux.map((t) => {
+      const d = dessinDuTuyau(t, parNom);
+      const pentes = (d?.troncons ?? []).length > 1 ? d.troncons.filter((tr) => tr.pente != null).map((tr) => `${tr.pente.toFixed(1)} %`).join(' puis ') : '';
+      return {
+        id: t.id, de: t.de, a: t.a, texte: [d?.texte, pentes].filter(Boolean).join(' · '),
+        // Vrai si un bout au moins est l'arrivée / la sortie d'une chambre (le tuyau est alors dans la fiche de la chambre).
+        deChambre: [t.de, t.a].some((n) => parNom.get(n)?.chantier?.raccord),
+        pieces: (d?.pieces ?? []).map((p) => ({ id: p.id, texte: p.texte, fe: p.fe, feCalcule: p.feCalcule })),
+      };
+    }),
+    // Pièces posées au doigt, pour les exports (CSV, PDF).
+    pieces: tuyaux.flatMap((t) => (dessinDuTuyau(t, parNom)?.pieces ?? []).map((p) => ({ ...p, tuyau: `${t.de} → ${t.a}`, nature: parNom.get(t.de)?.chantier?.nature ?? '' }))),
     nomLeve: stock.nom ?? '',
   };
 }
@@ -9005,20 +9033,12 @@ function ouvrirChambres(stock, seule = null) {
         modifie();
         return '';
       },
-      // Pièces posées sans levé : réparties à égale distance le long du tuyau (pas de position levée).
-      ajouterPiece: (id, type) => {
-        const t = leTuyau(id);
-        if (!t || refuserEnLectureSeule()) return 'projet en lecture seule';
-        t.pieces = [...(t.pieces ?? []), { id: nouvelIdentifiant(), type }];
-        t.pieces.forEach((p, i) => { p.t = (i + 1) / (t.pieces.length + 1); });
-        modifie();
-        return '';
-      },
+      // 0.520.0 (n° 188) : une pièce se pose en touchant le tuyau sur le plan (plus de répartition à égale distance).
+      poserPiece: () => commencerPosePiece(stock),
       retirerPiece: (id, idPiece) => {
         const t = leTuyau(id);
         if (!t || refuserEnLectureSeule()) return 'projet en lecture seule';
         t.pieces = (t.pieces ?? []).filter((p) => p.id !== idPiece);
-        t.pieces.forEach((p, i) => { p.t = (i + 1) / (t.pieces.length + 1); });
         modifie();
         return '';
       },
@@ -9027,10 +9047,10 @@ function ouvrirChambres(stock, seule = null) {
         const point = pointsDuLeve(stock.leveId).find((p) => p.nom === nom);
         if (point) montrerFichePoint(point);
       },
-      csv: () => telecharger(new Blob(['﻿', csvDesChambres(donneesChambres(stock).chambres)], { type: 'text/csv;charset=utf-8' }), `${fichier('chambres')}.csv`),
+      csv: () => telecharger(new Blob(['﻿', csvDesChambres(donneesChambres(stock).chambres, donneesChambres(stock).pieces)], { type: 'text/csv;charset=utf-8' }), `${fichier('chambres')}.csv`),
       pdf: async () => {
         const { pdfDesChambres } = await import('./export/pdf-chambres.js');
-        telecharger(pdfDesChambres(donneesChambres(stock).chambres, { affaire: cartoucheActif(projet)?.affaire ?? '', leve: stock.nom ?? '', date: new Date().toLocaleDateString('fr-CH') }), `${fichier('chambres')}.pdf`);
+        telecharger(pdfDesChambres(donneesChambres(stock).chambres, { pieces: donneesChambres(stock).pieces, affaire: cartoucheActif(projet)?.affaire ?? '', leve: stock.nom ?? '', date: new Date().toLocaleDateString('fr-CH') }), `${fichier('chambres')}.pdf`);
       },
     },
   });
@@ -9039,9 +9059,10 @@ function ouvrirChambres(stock, seule = null) {
 // « Raccorder sur le plan » : on touche une sortie, puis (pièces levées en chemin, puis) une arrivée ; ✕ pour finir.
 let photoNordEnAttente = null; // 0.517.0 : { nord, cap, boussole } de la fenêtre « Photo vers le Nord », pour la photo qui suit
 let raccordementPlan = null; // { stockId, premier (nom ou null), par: [noms] }
+let posePiece = null; // 0.520.0 (n° 188) : { stockId } pendant « Poser une pièce » (on touche un tuyau sur le plan)
 function barreRaccordement() {
   let barre = document.querySelector('#barre-raccorder');
-  if (!raccordementPlan) {
+  if (!raccordementPlan && !posePiece) {
     barre?.remove();
     return;
   }
@@ -9051,20 +9072,48 @@ function barreRaccordement() {
     barre.className = 'barre-raccorder';
     barre.setAttribute('role', 'status');
     barre.addEventListener('click', (evenement) => {
-      if (!evenement.target.closest('[data-action="finir-raccorder"]')) return;
+      const action = evenement.target.closest('[data-action]')?.dataset.action;
+      if (action === 'finir-ici') finirRaccordementIci();
+      if (action !== 'finir-raccorder') return;
       raccordementPlan = null;
+      posePiece = null;
       barreRaccordement();
     });
     document.body.append(barre);
   }
+  if (posePiece) {
+    barre.innerHTML = '<span>Pièce : touche le tuyau à l\'endroit de la pièce (ou une pièce pour la modifier)</span><button type="button" data-action="finir-raccorder" aria-label="Finir de poser des pièces">✕</button>';
+    return;
+  }
   const r = raccordementPlan;
-  const texte = r.premier ? `${r.premier}${r.par.length ? ` + ${r.par.length} pièce(s)` : ''} : touche l'autre bout` : 'Raccorder : touche une sortie, puis une arrivée';
-  barre.innerHTML = `<span>${echapper(texte)}</span><button type="button" data-action="finir-raccorder" aria-label="Finir de raccorder">✕</button>`;
+  const dernier = r.par.at(-1);
+  const texte = r.premier ? `${r.premier}${r.par.length ? ` → ${r.par.join(' → ')}` : ''} : touche la suite` : 'Raccorder : touche le 1er bout (sortie, arrivée, grille, pièce…), puis l\'autre';
+  // 0.520.0 (n° 188) : le tuyau peut finir sur un point levé (grille, té, cap de vanne…) : bouton « Finir sur … ».
+  barre.innerHTML = `<span>${echapper(texte)}</span>${dernier ? `<button type="button" class="finir-ici" data-action="finir-ici">Finir sur ${echapper(dernier)}</button>` : ''}<button type="button" data-action="finir-raccorder" aria-label="Finir de raccorder">✕</button>`;
 }
 function commencerRaccordementPlan(stock, premier = null) {
   if (refuserEnLectureSeule()) return;
   fermerFichePoint();
+  posePiece = null;
   raccordementPlan = { stockId: stock.id, premier, par: [] };
+  barreRaccordement();
+}
+/** Fait le tuyau du 1er bout au 2e (par : points levés en chemin) et le dit. Vrai si c'est fait. */
+function finirTuyauSurPlan(stock, r, fin, par) {
+  const refus = raccorderTuyau(stock, r.premier, fin, par);
+  if (refus) afficherMessage(`Pas raccordé : ${refus}`, 4000);
+  else {
+    afficherMessage(`${r.premier} raccordé à ${fin}`, 2500, { ok: true });
+    Object.assign(r, { premier: null, par: [] });
+  }
+  return !refus;
+}
+/** « Finir sur … » : le dernier point levé touché devient le bout du tuyau. */
+function finirRaccordementIci() {
+  const r = raccordementPlan;
+  const stock = r ? projet.autres.find((a) => a.id === r.stockId) : null;
+  if (!stock || !r.premier || !r.par.length) return;
+  finirTuyauSurPlan(stock, r, r.par.at(-1), r.par.slice(0, -1));
   barreRaccordement();
 }
 /** Un point touché pendant « Raccorder sur le plan ». Vrai si le toucher a servi (pas de fiche du point). */
@@ -9076,27 +9125,95 @@ function toucherPourRaccorder(point) {
     barreRaccordement();
     return false;
   }
-  const duLeve = pointsDuLeve(stock.leveId).find((p) => p.nom === point.nom && p.est === point.est && p.nord === point.nord);
+  const duLeve = point ? pointsDuLeve(stock.leveId).find((p) => p.nom === point.nom && p.est === point.est && p.nord === point.nord) : null;
   if (!duLeve?.chantier) {
-    afficherMessage('Touche une sortie ou une arrivée de ce levé', 3000);
+    afficherMessage('Touche un point de ce levé', 3000);
     return true;
   }
-  if (duLeve.chantier.raccord) {
-    if (!r.premier) r.premier = duLeve.nom;
-    else if (duLeve.nom === r.premier) Object.assign(r, { premier: null, par: [] }); // retouché : on recommence
-    else {
-      const refus = raccorderTuyau(stock, r.premier, duLeve.nom, r.par);
-      if (refus) afficherMessage(`Pas raccordé : ${refus}`, 4000);
-      else {
-        afficherMessage(`${r.premier} raccordé à ${duLeve.nom}`, 2500, { ok: true });
-        Object.assign(r, { premier: null, par: [] });
-      }
-    }
-  } else if (r.premier && !chambreDuPoint(duLeve)) {
-    // Une pièce levée en chemin (coude, Y…) : le tracé passera par ce point.
-    if (!r.par.includes(duLeve.nom)) r.par.push(duLeve.nom);
-  } else afficherMessage(r.premier ? 'Touche l\'arrivée ou la sortie de l\'autre chambre (pas la chambre)' : 'Touche d\'abord une sortie ou une arrivée', 3500);
+  if (!r.premier) r.premier = duLeve.nom;
+  else if (duLeve.nom === r.premier) Object.assign(r, { premier: null, par: [] }); // retouché : on recommence
+  else if (duLeve.chantier.raccord) finirTuyauSurPlan(stock, r, duLeve.nom, r.par); // une arrivée, une sortie, un départ : le tuyau finit là
+  else if (r.par.at(-1) === duLeve.nom) finirTuyauSurPlan(stock, r, duLeve.nom, r.par.slice(0, -1)); // touché deux fois : il finit là
+  // Un point levé : une pièce en chemin (coude, Y…), ou le bout du tuyau avec « Finir sur … ».
+  else if (!r.par.includes(duLeve.nom)) r.par.push(duLeve.nom);
   barreRaccordement();
+  return true;
+}
+
+// 0.520.0 (n° 188, réponses 9 et 10) : « Poser une pièce » : on touche un tuyau sur le plan, la pièce est posée à cet
+// endroit (part t du tracé) ; une pièce déjà posée touchée = la modifier ou la retirer.
+function commencerPosePiece(stock) {
+  if (refuserEnLectureSeule()) return;
+  fermerFichePoint();
+  raccordementPlan = null;
+  posePiece = { stockId: stock.id };
+  barreRaccordement();
+}
+/** Fiche d'une pièce posée (nouvelle ou à modifier). Renvoie la pièce lue, 'supprimer', ou null (fermée). */
+async function demanderPiece(piece, tuyau, dessin) {
+  const bout = (nom) => pointsDuLeve(projet.autres.find((a) => a.id === posePiece?.stockId)?.leveId).find((p) => p.nom === nom)?.chantier;
+  const ancienne = Boolean(piece.id);
+  const calcule = dessin?.pieces.find((p) => p.id === piece.id);
+  const saisie = await demanderChamps({
+    titre: ancienne ? `Pièce : ${texteDeLaPiece(piece)}` : 'Nouvelle pièce sur le tuyau',
+    note: dessin?.texte ? { texte: `${tuyau.de} → ${tuyau.a} · ${dessin.texte}`, ton: 'ok' } : null,
+    champs: [
+      { cle: 'type', titre: 'Pièce', choix: PIECES_TUYAU.map(([cle, nom]) => [cle, nom]), valeur: piece.type ?? 'y' },
+      { cle: 'diametre', titre: 'Ø (mm)', clavier: 'numero', valeur: String(piece.diametre ?? bout(tuyau.de)?.diametre ?? bout(tuyau.a)?.diametre ?? '') },
+      { cle: 'diametreApres', titre: 'Ø après la réduction (mm)', clavier: 'numero', valeur: String(piece.diametreApres ?? ''), visibleSi: { cle: 'type', valeur: 'reduction' } },
+      { cle: 'angle', titre: 'Angle du coude', choix: [['', '—'], ['15', '15°'], ['30', '30°'], ['45', '45°'], ['90', '90°']], valeur: String(piece.angle ?? ''), visibleSi: { cle: 'type', valeur: 'coude' } },
+      { cle: 'materiau', titre: 'Matériau', choix: [['', '—'], ...lireListesChantier().materiau.map((m) => [m, m])], valeur: piece.materiau ?? bout(tuyau.de)?.materiau ?? '' },
+      { cle: 'fe', titre: 'FE (altitude, facultatif)', clavier: 'numero', valeur: Number.isFinite(piece.fe) ? formaterNombre(piece.fe) : '', exemple: calcule?.fe != null && calcule.feCalcule ? `calculé : ${formaterNombre(calcule.fe)}` : 'vide = calculé sur le tuyau' },
+      { cle: 'remarque', titre: 'Remarque', valeur: piece.remarque ?? '' },
+      ...(ancienne ? [{ cle: 'retirer', titre: 'Cette pièce', choix: [['', 'La garder'], ['oui', 'La retirer du tuyau']], valeur: '' }] : []),
+    ],
+  });
+  if (!saisie) return null;
+  if (saisie.retirer === 'oui') return 'supprimer';
+  const lu = lirePiece(saisie);
+  if (lu.erreur) {
+    afficherMessage(`Pièce pas enregistrée : ${lu.erreur}`, 4000);
+    return null;
+  }
+  return lu.piece;
+}
+/** Un toucher du plan pendant « Poser une pièce ». Vrai si le toucher a servi. */
+function toucherPourPiece(sousLeDoigt) {
+  const stock = posePiece ? projet.autres.find((a) => a.id === posePiece.stockId) : null;
+  if (!stock || !sousLeDoigt?.terrain) {
+    posePiece = null;
+    barreRaccordement();
+    return false;
+  }
+  const parNom = new Map(pointsDuLeve(stock.leveId).map((p) => [p.nom, p]));
+  const tolerance = (sousLeDoigt.tolerance ?? 0.5) * 1.5;
+  let trouve = null;
+  for (const tuyau of stock.tuyaux ?? []) {
+    const dessin = dessinDuTuyau(tuyau, parNom);
+    if (!dessin) continue;
+    const { t, distance } = partSurTrace(dessin.sommets, sousLeDoigt.terrain);
+    if (distance <= tolerance && (!trouve || distance < trouve.distance)) trouve = { tuyau, dessin, t, distance };
+  }
+  if (!trouve) {
+    afficherMessage('Touche un tuyau raccordé (le trait entre deux chambres)', 3000);
+    return true;
+  }
+  const { tuyau, dessin, t } = trouve;
+  // Une pièce déjà posée sous le doigt : on la modifie.
+  const dessous = dessin.pieces.find((p) => Math.hypot(p.est - sousLeDoigt.terrain.est, p.nord - sousLeDoigt.terrain.nord) <= tolerance);
+  const ancienne = dessous ? tuyau.pieces.find((p) => p.id === dessous.id) : null;
+  if (!ancienne && (t < 0.02 || t > 0.98)) {
+    afficherMessage('Trop près du bout du tuyau : touche le tuyau plus loin', 3000);
+    return true;
+  }
+  demanderPiece(ancienne ?? { t }, tuyau, dessin).then((reponse) => {
+    if (!reponse || refuserEnLectureSeule()) return;
+    if (reponse === 'supprimer') tuyau.pieces = tuyau.pieces.filter((p) => p.id !== ancienne.id);
+    else if (ancienne) tuyau.pieces = tuyau.pieces.map((p) => (p.id === ancienne.id ? { id: p.id, t: p.t, ...reponse } : p));
+    else tuyau.pieces = [...(tuyau.pieces ?? []), { id: nouvelIdentifiant(), t: Math.round(t * 10000) / 10000, ...reponse }].sort((x, y) => x.t - y.t);
+    modifie();
+    afficherMessage(reponse === 'supprimer' ? 'Pièce retirée' : `${texteDeLaPiece(reponse)} ${ancienne ? 'modifié' : 'posé'} sur le tuyau`, 2500, { ok: true });
+  });
   return true;
 }
 
@@ -10579,7 +10696,7 @@ plan.definirEtiquettesPoints({
  * Ajoute des photos (réduites) à une surface ou à une mesure : objet.photos. attentePoint : la photo
  * sera rattachée au prochain point enregistré dans ce levé (photo.point = son nom).
  */
-async function ajouterPhotos(objet, fichiers, { attentePoint = false, dessiner = false, plus = null } = {}) {
+async function ajouterPhotos(objet, fichiers, { attentePoint = false, dessiner = false, plus = null, point = null } = {}) {
   // La conversion d'une photo HEIC prend quelques secondes : le message reste affiché jusqu'à la fin.
   afficherMessage('Préparation de la photo…', null);
   const erreurs = [];
@@ -10587,6 +10704,7 @@ async function ajouterPhotos(objet, fichiers, { attentePoint = false, dessiner =
     try {
       const photo = await preparerPhoto(fichier);
       if (attentePoint) photo.attentePoint = true;
+      if (point) photo.point = point; // 0.520.0 (n° 187) : photo prise après coup depuis la fiche du point
       // 0.517.0 : { nord, cap, boussole } d'une photo vers le Nord.
       if (plus) Object.assign(photo, { nord: Boolean(plus.nord), ...(plus.cap != null ? { cap: plus.cap } : {}), boussole: plus.boussole });
       objet.photos = [...(objet.photos ?? []), photo];

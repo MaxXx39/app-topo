@@ -132,7 +132,7 @@ describe('forme du libellé, couleur de la nature', () => {
   it('chaque libellé de départ a une forme et un nom court', () => {
     // « Libre » (0.249.0) est en premier ; les autres ont chacun leur forme.
     // 0.497.0 (n° 168) : la liste de la fiche des types du 10.12, dans son ordre.
-    expect(DEPART.map((l) => l.abreviation)).toEqual(['LIB', 'TN', 'TH', 'TB', 'CH', 'GRIL', 'TUY', 'CAP', 'BH', 'FOUR', 'CAB', 'CANGRI', 'BORD', 'CANI', 'PAV', 'BAT', 'MUR', 'CLOT', 'PORT', 'ARB', 'HAIE', 'BORNE', 'REF']);
+    expect(DEPART.map((l) => l.abreviation)).toEqual(['LIB', 'TN', 'TH', 'TB', 'CH', 'GRIL', 'TUY', 'TE', 'Y', 'CO', 'RED', 'CAP', 'BH', 'FOUR', 'CAB', 'CANGRI', 'BORD', 'CANI', 'PAV', 'BAT', 'MUR', 'CLOT', 'PORT', 'ARB', 'HAIE', 'BORNE', 'REF']);
     expect(DEPART.every((l) => l.court && l.nom)).toBe(true);
     // Grille : sans nature (couleur du type) ; chambre : avec nature ; bordure : largeur ; cap de vanne : profondeur notée.
     const de = (a) => DEPART.find((l) => l.abreviation === a);

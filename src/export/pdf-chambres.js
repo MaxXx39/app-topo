@@ -8,9 +8,9 @@ const COLONNES = [[1, 34], [2, 17], [3, 15], [4, 25], [5, 25], [6, 19], [7, 15],
 const MARGE = 12, HAUTEUR = 5.4;
 
 /** Crée le PDF. chambres : voir chambresDuLeve ; { affaire, leve (nom du levé), date (texte) }. Renvoie un Blob. */
-export function pdfDesChambres(chambres, { affaire = '', leve = '', date = '' } = {}) {
+export function pdfDesChambres(chambres, { affaire = '', leve = '', date = '', pieces = [] } = {}) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  const { entetes, lignes } = tableauDesChambres(chambres);
+  const { entetes, lignes } = tableauDesChambres(chambres, pieces);
   let page = 1;
   let y = 0;
   const entete = () => {

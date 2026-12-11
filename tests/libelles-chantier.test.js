@@ -102,3 +102,16 @@ describe('types du projet (0.493.0, n° 161)', () => {
     expect(lireNaturesChantier().bordure).toEqual(['Haute']);
   });
 });
+
+describe('0.520.0 (n° 188) : pièces dans une bibliothèque déjà enregistrée', () => {
+  it('Té, Y, Coude, Réduction ajoutés une fois, après le Tuyau', async () => {
+    globalThis.localStorage = memoire();
+    globalThis.window ??= globalThis;
+    vi.resetModules();
+    const { miseAJour520 } = await import('../src/leve/libelles-chantier.js');
+    const liste = miseAJour520([{ abreviation: 'CH' }, { abreviation: 'TUY' }, { abreviation: 'Y', nom: 'Mon Y' }, { abreviation: 'CAP' }]);
+    expect(liste.map((l) => l.abreviation)).toEqual(['CH', 'TUY', 'TE', 'CO', 'RED', 'Y', 'CAP']);
+    expect(liste.find((l) => l.abreviation === 'Y').nom).toBe('Mon Y');
+    expect(liste.find((l) => l.abreviation === 'CO').champs).toContain('perso:Angle');
+  });
+});

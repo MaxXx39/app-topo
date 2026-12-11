@@ -57,18 +57,16 @@ test('Topo Android 600 × 960 : liste des chambres, raccorder par la liste, pent
   await expect(fenetre.locator('.fiche-chambre[data-chambre="P-CH-2"]')).toContainText('P-CH-1 S1');
   await expect(fenetre).toContainText('1.6 %');
   // Une pièce posée, puis retirée.
-  await fenetre.locator('.fiche-chambre[data-chambre="P-CH-1"] select[data-action="ajouter-piece"]').selectOption('coude');
-  await expect(fenetre.locator('.fiche-chambre[data-chambre="P-CH-1"] .piece-tuyau')).toContainText('Coude');
+  // 0.520.0 (n° 188) : la pièce se pose en touchant le tuyau sur le plan (voir pieces-0520.ecran.js).
   // PDF : la fenêtre « Exporter » de Topo s'ouvre avec le fichier.
   await fenetre.locator('[data-action="pdf"]').click();
   await expect(page.locator('dialog.fenetre-export')).toContainText('chambres');
   await page.locator('dialog.fenetre-export').evaluate((d) => d.close());
   await fenetre.locator('[data-action="fermer"]').click();
-  // Sur le plan : le tuyau, sa flèche, son texte et la pièce.
+  // Sur le plan : le tuyau, sa flèche et son texte.
   await expect(page.locator('.tuyau-chambre')).toHaveCount(1);
   await expect(page.locator('.fleche-tuyau')).toHaveCount(1);
   await expect(page.locator('.texte-tuyau')).toContainText('1.6 %');
-  await expect(page.locator('.piece-tuyau-plan')).toHaveCount(1);
   // Détacher.
   await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
   await fenetre.locator('.fiche-chambre[data-chambre="P-CH-1"] [data-action="detacher"]').click();
@@ -89,7 +87,7 @@ test('Topo Tablette Windows 1280 × 800 : raccorder en touchant le plan', async 
   await page.mouse.click(bouts[1][0], bouts[1][1]);
   await expect(page.locator('#message-flottant')).toContainText('P-CH-1-S1 raccordé à P-CH-2-A1');
   await expect(page.locator('.tuyau-chambre')).toHaveCount(1);
-  await expect(page.locator('#barre-raccorder')).toContainText('touche une sortie');
+  await expect(page.locator('#barre-raccorder')).toContainText('touche le 1er bout');
   await page.locator('#barre-raccorder [data-action="finir-raccorder"]').click();
   await expect(page.locator('#barre-raccorder')).toHaveCount(0);
 });
