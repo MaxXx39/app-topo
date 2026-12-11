@@ -81,7 +81,7 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   // Tuyau levé sur le dessus sans Ø : la case du Ø est en rouge et le dit.
   await expect(page.locator('.bandeau-2 .champ-bandeau2.manque small')).toHaveText('Ø obligatoire');
   await expect(page.locator('.bandeau-2 .case-bascule2 small', { hasText: 'Levé sur' })).toBeVisible();
-  expect(await page.locator('.bandeau-2 .bascule-bandeau2 button.actif').last().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(234, 179, 8)');
+  expect(await page.locator('.bandeau-2 .bascule-bandeau2 button.actif').last().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(253, 230, 138)');
   await expect(page.locator('.bandeau-2 .ligne-bandeau2 b')).toHaveText('L-EU-TUY-1');
   // 0.488.2 : plus de cadre « Ligne en cours » en haut ; ses actions s'ouvrent depuis la case du 2e bandeau.
   await expect(page.locator('.element-en-cours.role-ligne .corps-element')).toBeHidden();
@@ -95,7 +95,7 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   await expect(b2.locator('.bouton-nature-a5')).toHaveCount(0);
   await expect(b2.locator('.bascule-bandeau2 button', { hasText: 'FE' })).toBeVisible();
   const fond = await b2.evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(fond).toBe('rgb(255, 255, 255)');
+  expect(fond).toBe('rgb(241, 242, 244)'); // 0.524.0 : à peine gris
   // Le 2e bandeau est juste au-dessus du bandeau du point.
   const haut = await b2.boundingBox();
   const bandeau = await page.locator('.b1-a5').boundingBox();
