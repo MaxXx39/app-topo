@@ -228,7 +228,53 @@ export function reprendreLigne(surface, rang) {
   if (!ligne) return null;
   surface.ligneActive = rang === surface.lignesRupture.length - 1 ? undefined : rang;
   ligne.fermee = false;
+  delete surface.insertion;
   return ligne;
+}
+
+/**
+ * 0.531.0 (n° 198) : point à lever entre 2 points d'une ligne déjà levée. surface.insertion = { apres } : le nom du
+ * point après lequel le prochain point de la ligne se range. Renvoie { ligne, rang (de la ligne), apres, avant (nom
+ * du point suivant, ou null au bout d'une ligne ouverte) }, ou null s'il n'y a pas d'insertion en cours (ou si le
+ * point « apres » n'est plus dans la ligne en cours).
+ */
+export function insertionEnCours(surface) {
+  const apres = surface?.insertion?.apres;
+  if (!apres || !surface.lignesRupture?.length) return null;
+  const ligne = ligneEnCours(surface);
+  const i = ligne.noms.indexOf(apres);
+  if (i < 0) return null;
+  const avant = ligne.noms[i + 1] ?? (ligne.fermee && ligne.noms.length > 2 ? ligne.noms[0] : null);
+  return { ligne, rang: surface.lignesRupture.indexOf(ligne), apres, avant };
+}
+
+/** 0.531.0 (n° 198) : les prochains points de cette ligne (rang) se rangent après ce point. La ligne reste fermée si elle l'était. */
+export function commencerInsertion(surface, rang, apres) {
+  const ligne = surface.lignesRupture[rang];
+  if (!ligne || !ligne.noms.includes(apres)) return null;
+  surface.ligneActive = rang === surface.lignesRupture.length - 1 ? undefined : rang;
+  surface.insertion = { apres };
+  return insertionEnCours(surface);
+}
+
+/** 0.531.0 (n° 198) : fin de l'insertion : on revient à la dernière ligne du levé. */
+export function finirInsertion(surface) {
+  delete surface.insertion;
+  surface.ligneActive = undefined;
+}
+
+/**
+ * 0.531.0 (n° 198, demande du 11.12) : nom d'un point inséré dans une ligne = le nom du point d'avant + une lettre :
+ * « 1-1a » entre 1-1 et 1-2, puis « 1-1b », « 1-1c »… (après z : aa, ab…). Après un point déjà inséré (« 1-1a »), on
+ * repart du même nom de base (« 1-1 »). pris : noms déjà utilisés dans le projet (Set).
+ */
+export function nomInsere(pris, apres) {
+  const base = String(apres).replace(/(\d)[a-z]+$/, '$1');
+  const lettres = (n) => (n < 26 ? '' : lettres(Math.floor(n / 26) - 1)) + String.fromCharCode(97 + (n % 26));
+  for (let n = 0; ; n += 1) {
+    const nom = `${base}${lettres(n)}`;
+    if (!pris.has(nom)) return nom;
+  }
 }
 
 /** Commence une nouvelle ligne de rupture (sauf si la ligne en cours est encore vide). */
@@ -237,6 +283,7 @@ export function nouvelleLigne(surface) {
     surface.lignesRupture.push(creerLigne());
     surface.ligneActive = undefined; // la nouvelle ligne est la dernière
   }
+  delete surface.insertion;
 }
 
 /** Ferme la ligne en cours (dernier point relié au premier) ou la rouvre. */
@@ -326,6 +373,9 @@ export function preparerLigne(projet, surface, libelle) {
  * Pour une ligne, la ligne en cours est d'abord préparée pour ce libellé (voir preparerLigne).
  */
 export function prochainNom(projet, surface, role, libelle) {
+  // 0.531.0 (n° 198) : point inséré entre 2 points d'une ligne : nom du point d'avant + a, b, c…
+  const insertion = role === 'ligne' ? insertionEnCours(surface) : null;
+  if (insertion) return nomInsere(nomsDuProjet(projet), insertion.apres);
   // 0.513.0 (n° 158) : stock numéroté dans le projet (S1, S2…) : noms courts S1-C-5, S1-L2-3, S1-P-4.
   if (surface?.numeroStock) return nomSuivant(projet, prefixeStock(surface, role));
   let prefixe;
@@ -390,8 +440,14 @@ export function ajouterPointDirect(leve, surface, role, point, nomsPris = new Se
   const range = { ...point, nom };
   leve.points.push(range);
   if (role === 'contour') surface.contour.push(nom);
-  else if (role === 'ligne') ligneEnCours(surface).noms.push(nom);
-  else surface.points.push(nom);
+  else if (role === 'ligne') {
+    // 0.531.0 (n° 198) : insertion en cours : le point se range après le point choisi, et le suivant après lui.
+    const insertion = insertionEnCours(surface);
+    if (insertion) {
+      insertion.ligne.noms.splice(insertion.ligne.noms.indexOf(insertion.apres) + 1, 0, nom);
+      surface.insertion.apres = nom;
+    } else ligneEnCours(surface).noms.push(nom);
+  } else surface.points.push(nom);
   return { point: range };
 }
 
@@ -403,6 +459,13 @@ export function annulerDernierPoint(leve, surfaces) {
   const point = leve.points.pop();
   if (!point) return null;
   for (const surface of surfaces.filter((s) => s.leveId === leve.id)) {
+    // 0.531.0 (n° 198) : le point inséré est retiré : le prochain se range après celui d'avant.
+    const insertion = insertionEnCours(surface);
+    if (insertion?.apres === point.nom) {
+      const i = insertion.ligne.noms.indexOf(point.nom);
+      if (i > 0) surface.insertion.apres = insertion.ligne.noms[i - 1];
+      else delete surface.insertion;
+    }
     surface.contour = surface.contour.filter((n) => n !== point.nom);
     surface.points = surface.points.filter((n) => n !== point.nom);
     for (const ligne of surface.lignesRupture) ligne.noms = ligne.noms.filter((n) => n !== point.nom);

@@ -103,6 +103,11 @@ const GUIDAGES = [
   ['rx2', 'Cap GNSS'],
   ['nseo', 'N-S-E-O'],
 ];
+/** 0.531.0 (n° 198) : sous le nom de la ligne du bandeau : nombre de points, ou « entre A et B » pendant une insertion. */
+const texteLigneBandeau = (ligne) => (ligne.insertion
+  ? `entre ${echapper(ligne.insertion.apres)} et ${echapper(ligne.insertion.avant ?? 'le bout')}`
+  : `${ligne.nbPoints} pt(s)${ligne.fermee ? ' · fermée' : ''}`);
+
 export const TITRES_COUPES = {
   perpendiculaire: { titre: 'Coupe perpendiculaire', gauche: '← gauche', droite: 'droite →' },
   axe: { titre: 'Coupe dans l\'axe', gauche: '← derrière', droite: 'devant →' },
@@ -421,6 +426,8 @@ export function creerEcranLeve(conteneur, actions) {
       const boutons = [
         { cle: 'nouvelleLigne', texte: 'Nouvelle ligne', detail: 'Fin de la ligne en cours, la suivante commence', principal: true },
         ...(aAcces('intermediaire') ? [{ cle: 'reprendreLigne', texte: 'Continuer une ligne', detail: 'Reprendre une ligne déjà levée' }] : []),
+        // 0.531.0 (n° 198) : lever un point entre 2 points d'une ligne déjà levée.
+        ...(aAcces('intermediaire') ? [{ cle: 'insererDansLigne', texte: 'Point entre 2 points', detail: 'Le point levé s\'insère dans la ligne (nommé 1-1a, 1-1b…)' }] : []),
         ...(ligne.nbPoints >= 3 ? [{ cle: 'basculerFermeture', texte: ligne.fermee ? 'Rouvrir la ligne' : 'Fermer la ligne', detail: ligne.fermee ? 'Le dernier point n\'est plus relié au premier' : 'Relier le dernier point au premier' }] : []),
         { cle: '', texte: 'Retour' },
       ];
@@ -1588,8 +1595,8 @@ export function creerEcranLeve(conteneur, actions) {
     morceaux.push(`<span class="champ-bandeau2 controle-bandeau2"><small>Contrôle</small>${s.controle.map((l) => `<span class="${l.ok ? 'ok' : 'pas-ok'}">${l.ok ? '✓' : '✕'} ${echapper(l.texte)}</span>`).join('')}</span>`);
     morceaux.push(`<span class="champ-bandeau2 volume-bandeau2"><small>Volume</small><b>${s.volume != null ? `${formaterNombre(s.volume)} m³` : '—'}</b></span>`);
     if (donnees.role === 'ligne' && donnees.ligne) {
-      morceaux.push(`<button type="button" class="ligne-bandeau2" data-action="menuLigne" aria-label="Ligne en cours : actions"><small>Ligne en cours</small><b>${echapper(donnees.ligne.nom ?? '')}</b><em>${donnees.ligne.nbPoints} pt(s)${donnees.ligne.fermee ? ' · fermée' : ''}</em><i class="chev-rond">${chevron()}</i></button>
-        <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>Fin de ligne</button>
+      morceaux.push(`<button type="button" class="ligne-bandeau2" data-action="menuLigne" aria-label="Ligne en cours : actions"><small>Ligne en cours</small><b>${echapper(donnees.ligne.nom ?? '')}</b><em>${texteLigneBandeau(donnees.ligne)}</em><i class="chev-rond">${chevron()}</i></button>
+        <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>${donnees.ligne.insertion ? 'Fin insertion' : 'Fin de ligne'}</button>
         <button type="button" class="fin-ligne-bandeau2 fermer-ligne-bandeau2 ${donnees.ligne.fermee ? 'actif' : ''}" data-action="fermerLigneStock" aria-pressed="${Boolean(donnees.ligne.fermee)}" ${donnees.ligne.nbPoints < 3 ? 'aria-disabled="true"' : ''}>${donnees.ligne.fermee ? 'Rouvrir' : 'Fermer la ligne'}</button>`);
     }
     morceaux.push(`<span class="boutons-stock-bandeau2"><button type="button" class="bouton-stock-bandeau2" data-action="vue3dStock" ${s.contourFerme ? '' : 'aria-disabled="true"'} aria-label="Vue 3D du stock">3D</button><button type="button" class="bouton-stock-bandeau2" data-action="exporterStock" aria-label="Exporter le stock">Exporter</button></span>`);
@@ -1718,8 +1725,8 @@ export function creerEcranLeve(conteneur, actions) {
       // 0.488.1 : la ligne en cours en grand (nom et nombre de points), comme l'ancien cadre « Ligne en cours ».
       // 0.488.2 (essai du 09.12) : le cadre « Ligne en cours » du haut est retiré sur tablette ; toucher la case ouvre
       // ses actions (Nouvelle ligne, Continuer une ligne, Fermer la ligne) pour ne pas charger le bandeau de boutons.
-      morceaux.push(`<button type="button" class="ligne-bandeau2" data-action="menuLigne" aria-label="Ligne en cours : actions"><small>Ligne en cours</small><b>${echapper(debutDeNom('L', donnees.ligne.libelle))}${donnees.ligne.numero}</b><em>${donnees.ligne.nbPoints} pt(s)${donnees.ligne.fermee ? ' · fermée' : ''}</em><i class="chev-rond">${chevron()}</i></button>
-        <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>Fin de ligne</button>`);
+      morceaux.push(`<button type="button" class="ligne-bandeau2" data-action="menuLigne" aria-label="Ligne en cours : actions"><small>Ligne en cours</small><b>${echapper(debutDeNom('L', donnees.ligne.libelle))}${donnees.ligne.numero}</b><em>${texteLigneBandeau(donnees.ligne)}</em><i class="chev-rond">${chevron()}</i></button>
+        <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>${donnees.ligne.insertion ? 'Fin insertion' : 'Fin de ligne'}</button>`);
     }
     // 0.511.0 (n° 174) : la nature s'ouvre dans une fenêtre de Topo qui montre la couleur de chaque nature (choixNatures).
     // 0.518.0 (n° 169) : sur tablette, elle est dans le bandeau du point, à côté du type (caseNatureA5).

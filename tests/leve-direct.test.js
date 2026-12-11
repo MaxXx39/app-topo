@@ -13,6 +13,10 @@ import {
   nouvelleLigne,
   basculerFermeture,
   ligneEnCours,
+  insertionEnCours,
+  commencerInsertion,
+  finirInsertion,
+  nomInsere,
   reprendreLigne,
   resumeStock,
   estLeveDirect,
@@ -367,5 +371,60 @@ describe('reprendre une ligne déjà levée (0.229.0)', () => {
     const surface = { lignesRupture: [{ noms: ['a'], fermee: false }] };
     expect(reprendreLigne(surface, 5)).toBeNull();
     expect(ligneEnCours(surface)).toBe(surface.lignesRupture[0]);
+  });
+});
+
+describe('point entre 2 points d\'une ligne (0.531.0, n° 198)', () => {
+  const depart = () => {
+    const projet = { leves: [], surfaces: [], autres: [] };
+    const leve = creerListeDeLevee(projet);
+    const libre = creerAutres(projet, leve);
+    for (let i = 0; i < 3; i += 1) {
+      ajouterPointDirect(leve, libre, 'ligne', { nom: prochainNom(projet, libre, 'ligne', 'HT'), est: i, nord: 0, altitude: 1 });
+    }
+    return { projet, leve, libre };
+  };
+
+  it('nomme le point d\'après le point d\'avant : a, puis b, c… et aa après z', () => {
+    expect(nomInsere(new Set(['L-HT-1-1']), 'L-HT-1-1')).toBe('L-HT-1-1a');
+    expect(nomInsere(new Set(['L-HT-1-1', 'L-HT-1-1a']), 'L-HT-1-1a')).toBe('L-HT-1-1b');
+    expect(nomInsere(new Set(['S1-L2-3', 'S1-L2-3a', 'S1-L2-3b']), 'S1-L2-3')).toBe('S1-L2-3c');
+    const pris = new Set(['7', ...'abcdefghijklmnopqrstuvwxyz'].map((l) => (l === '7' ? '7' : `7${l}`)));
+    expect(nomInsere(pris, '7')).toBe('7aa');
+  });
+
+  it('range les points entre les deux points choisis, dans l\'ordre', () => {
+    const { projet, leve, libre } = depart();
+    expect(commencerInsertion(libre, 0, 'L-HT-1-1')).toMatchObject({ apres: 'L-HT-1-1', avant: 'L-HT-1-2', rang: 0 });
+    for (let i = 0; i < 2; i += 1) {
+      const r = ajouterPointDirect(leve, libre, 'ligne', { nom: prochainNom(projet, libre, 'ligne', 'HT'), est: 0.3 * (i + 1), nord: 0, altitude: 1 });
+      expect(r.erreur).toBeUndefined();
+    }
+    expect(libre.lignesRupture[0].noms).toEqual(['L-HT-1-1', 'L-HT-1-1a', 'L-HT-1-1b', 'L-HT-1-2', 'L-HT-1-3']);
+    expect(insertionEnCours(libre)).toMatchObject({ apres: 'L-HT-1-1b', avant: 'L-HT-1-2' });
+    // Fin de l'insertion : le prochain point va de nouveau au bout, avec un numéro.
+    finirInsertion(libre);
+    expect(insertionEnCours(libre)).toBeNull();
+    expect(prochainNom(projet, libre, 'ligne', 'HT')).toBe('L-HT-1-4');
+  });
+
+  it('retirer le point inséré : le suivant reprend la même place et le même nom', () => {
+    const { projet, leve, libre } = depart();
+    commencerInsertion(libre, 0, 'L-HT-1-2');
+    ajouterPointDirect(leve, libre, 'ligne', { nom: prochainNom(projet, libre, 'ligne', 'HT'), est: 1.5, nord: 0, altitude: 1 });
+    expect(annulerDernierPoint(leve, [libre]).nom).toBe('L-HT-1-2a');
+    expect(insertionEnCours(libre)).toMatchObject({ apres: 'L-HT-1-2', avant: 'L-HT-1-3' });
+    expect(prochainNom(projet, libre, 'ligne', 'HT')).toBe('L-HT-1-2a');
+  });
+
+  it('ligne fermée : on peut insérer entre le dernier et le premier point ; un point isolé n\'est pas touché', () => {
+    const { projet, leve, libre } = depart();
+    libre.lignesRupture[0].fermee = true;
+    expect(commencerInsertion(libre, 0, 'L-HT-1-3').avant).toBe('L-HT-1-1');
+    expect(prochainNom(projet, libre, 'isole', 'RG')).toBe('P-RG-1');
+    ajouterPointDirect(leve, libre, 'ligne', { nom: prochainNom(projet, libre, 'ligne', 'HT'), est: 1, nord: 1, altitude: 1 });
+    expect(libre.lignesRupture[0].noms.at(-1)).toBe('L-HT-1-3a');
+    expect(libre.lignesRupture[0].fermee).toBe(true);
+    expect(commencerInsertion(libre, 0, 'inconnu')).toBeNull();
   });
 });

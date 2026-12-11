@@ -154,6 +154,9 @@ import {
   basculerFermeture,
   ligneEnCours,
   reprendreLigne,
+  insertionEnCours,
+  commencerInsertion,
+  finirInsertion,
   resumeStock,
   pointsDeLaLevee,
 } from './topo/leve-direct.js';
@@ -3706,6 +3709,9 @@ function choisirLevee(id) {
   leveChoisiDans.add(cleOuvertureLeve());
   editeurSurfaces.arreterModification();
   leveDirect.stockId = id;
+  // 0.531.0 (n° 198) : une insertion restée d'une autre fois est oubliée quand on (re)choisit le levé.
+  const choisi = [...projet.surfaces, ...(projet.autres ?? [])].find((l) => l.id === id);
+  if (choisi?.insertion) finirInsertion(choisi);
   // Levé libre (« Autres ») : pas une surface ; on affiche les points de son levé.
   const horsSurface = projet.autres.find((a) => a.id === id);
   if (horsSurface) projet.leveActifId = horsSurface.leveId;
@@ -4128,6 +4134,13 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       nouvelleLigne: () => {
         const stock = stockEnCours();
         if (!stock) return;
+        // 0.531.0 (n° 198) : « Fin insertion » : on revient à la dernière ligne du levé.
+        if (insertionEnCours(stock)) {
+          finirInsertion(stock);
+          modifie();
+          afficherMessage('Insertion terminée : les prochains points vont au bout de la dernière ligne', 4000);
+          return;
+        }
         // 0.488.0 : « Fin de ligne » du 2e bandeau, grisé mais touchable : dit pourquoi.
         if (leveDirect.role === 'ligne' && (ligneEnCours(stock)?.noms.length ?? 0) === 0) {
           afficherMessage('Fin de ligne : la ligne en cours n\'a encore aucun point.', 3000);
@@ -4163,6 +4176,49 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         retenirReglagesTerrain();
         modifie();
         afficherMessage(`${nomDeLigne(ligne, Number(choix))} reprise : le prochain point s'ajoute au bout`);
+      },
+      // 0.531.0 (n° 198, Intermédiaire) : lever un point entre 2 points d'une ligne déjà levée (nommé 1-1a, 1-1b…).
+      insererDansLigne: async () => {
+        const stock = stockEnCours();
+        if (!stock || !aAcces('intermediaire') || refuserEnLectureSeule()) return;
+        const lignes = stock.lignesRupture.map((l, i) => ({ l, i })).filter(({ l }) => !l.talus && l.noms.length >= 2);
+        if (lignes.length === 0) {
+          afficherMessage('Point entre 2 points : il faut une ligne d\'au moins 2 points', 4000);
+          return;
+        }
+        // Une seule ligne, ou la ligne en cours si elle a déjà 2 points : pas de question.
+        let rang = lignes.length === 1 ? lignes[0].i : null;
+        if (rang == null) {
+          const enCours = stock.lignesRupture.indexOf(ligneEnCours(stock));
+          const choix = await demanderChoix({
+            titre: 'Point entre 2 points : quelle ligne ?',
+            boutons: [
+              ...lignes.map(({ l, i }) => ({ cle: String(i), texte: nomDeLigne(l, i), detail: `${l.noms.length} pt(s) · ${l.noms[0]} → ${l.noms.at(-1)}`, principal: i === enCours })),
+              { cle: 'annuler', texte: 'Retour' },
+            ],
+          });
+          if (choix == null || choix === 'annuler') return;
+          rang = Number(choix);
+        }
+        const ligne = stock.lignesRupture[rang];
+        const troncons = ligne.noms.map((nom, i) => ({ nom, suivant: ligne.noms[i + 1] ?? (ligne.fermee && ligne.noms.length > 2 ? ligne.noms[0] : null) })).filter((t) => t.suivant);
+        const apres = await demanderChoix({
+          titre: `${nomDeLigne(ligne, rang)} : entre quels points ?`,
+          boutons: [
+            ...troncons.map((t) => ({ cle: t.nom, texte: `${t.nom} → ${t.suivant}` })),
+            { cle: '', texte: 'Retour' },
+          ],
+        });
+        if (!apres) return;
+        const insertion = commencerInsertion(stock, rang, apres);
+        if (!insertion) return;
+        // Comme « Continuer une ligne » : le type choisi devient celui de la ligne.
+        if (stock.nature === 'chantier') terrain.chantier.libelle = ligne.libelle ?? terrain.chantier.libelle;
+        else terrain.libelleLigne = ligne.libelle ?? '';
+        fixerRoleLeve('ligne');
+        retenirReglagesTerrain();
+        modifie();
+        afficherMessage(`Le prochain point se range entre ${insertion.apres} et ${insertion.avant}`, 4000);
       },
       basculerFermeture: () => {
         const stock = stockEnCours();
@@ -9636,7 +9692,8 @@ async function controlerPlacePoint(stock, role, position, versNom = null) {
   let roleFinal = role;
   let segmentSupprime = false;
   if (role === 'ligne' || role === 'contour') {
-    const depuis = (role === 'contour' ? stock.contour : ligneEnCours(stock).noms).at(-1);
+    // 0.531.0 (n° 198) : point inséré dans une ligne : pas de contrôle de croisement (il casse un tronçon de sa propre ligne).
+    const depuis = role === 'ligne' && insertionEnCours(stock) ? null : (role === 'contour' ? stock.contour : ligneEnCours(stock).noms).at(-1);
     for (let essai = 0; depuis && essai < 20; essai++) {
       const croise = segmentCroise(stock, parNom, depuis, position, versNom);
       if (!croise) break;
@@ -9818,7 +9875,7 @@ function donneesLeve() {
     appliLevee: appliStockOuverte() ? 'stock' : 'lever', // 0.492.0 (n° 160)
     levees: terrain.mode === 'lever' ? leveesDeLAppli() : [], // 0.492.0 (n° 158) : page d'ouverture
     role: leveDirect.role,
-    ligne: ligne ? { libelle: ligne.libelle, numero: ligne.numero ?? numeroLigne, nom: nomDeLigne(ligne, numeroLigne - 1), nbPoints: ligne.noms.length, fermee: ligne.fermee } : null,
+    ligne: ligne ? { libelle: ligne.libelle, numero: ligne.numero ?? numeroLigne, nom: nomDeLigne(ligne, numeroLigne - 1), nbPoints: ligne.noms.length, fermee: ligne.fermee, insertion: leveDirect.role === 'ligne' && insertionEnCours(stock) ? { apres: insertionEnCours(stock).apres, avant: insertionEnCours(stock).avant } : null } : null,
     nomPropose,
     rolesPermis: rolesDuMode(stock),
     dernierPoint: leve?.points[leve.points.length - 1]?.nom ?? null,

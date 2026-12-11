@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.531.0 — Lever : un point entre 2 points d'une ligne déjà levée (n° 198)
+
+- **Intermédiaire** (réponse du 11.12). Case « Ligne en cours » du bandeau › **« Point entre 2 points »** : on choisit la ligne (question seulement s'il y en a plusieurs d'au moins 2 points), puis le tronçon (« 1-1 → 1-2 ») ; le prochain point levé **s'insère dans la ligne** à cet endroit et prend **le nom du point d'avant + une lettre** : `L-HT-1-1a`, puis `1-1b`, `1-1c`… (les suivants se rangent à la suite, toujours avant le point 2 ; après z : aa, ab…). Marche pour le Stock (`S1-L1-1a`), le levé chantier, le Terrain, le Terrassement et le Levé libre ; une ligne fermée reste fermée (on peut insérer entre le dernier et le premier point).
+- Pendant l'insertion, la case dit « entre 1-1a et 1-2 » et « Fin de ligne » devient **« Fin insertion »** : on revient au bout de la dernière ligne, avec la numérotation normale. « Annuler » (↶) retire le point inséré : le suivant reprend sa place et son nom. Choisir un autre levé, « Nouvelle ligne » ou « Continuer une ligne » termine aussi l'insertion.
+- Pas de contrôle « les lignes se croisent » pour un point inséré (il coupe un tronçon de sa propre ligne) ; le contrôle « hors du contour » du stock reste.
+- Code : `insertionEnCours`, `commencerInsertion`, `finirInsertion`, `nomInsere` (`topo/leve-direct.js`, `surface.insertion = { apres }`), `prochainNom` et `ajouterPointDirect` en tiennent compte ; action `insererDansLigne` (`main.js`). Tests : `tests/leve-direct.test.js` (4), `tests-ecran/point-entre-0531.ecran.js` (Android 600, Windows 1280).
+
 ## 0.530.0 — Chambres : photo sous Windows, profondeur proposée ; Stock : fermer la ligne, replier la liste, photo aérienne (n° 199)
 
 - **Photo depuis l'éditeur de chambre sur Topo Tablette Windows (photos du CC180 du 11.12)** : la fenêtre de l'appareil photo (`outils/camera-windows.js`) était un simple bloc posé sur la page : elle restait **derrière** l'éditeur de chambre (et derrière toute fenêtre de Topo). C'est maintenant une vraie fenêtre (`dialog`, `showModal`) : elle passe par-dessus.
