@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.524.0 — Lever : plus d'ancien affichage clavier ouvert, 2e bandeau plus discret, titres des cases en haut (n° 169)
+
+- Essai du 11.12 (n° 169, capture de Topo Tablette Windows) : clavier de Topo ouvert pour une **fenêtre** (« Nom du nouveau levé »…) : la page derrière ne se réarrange plus (classe `clavier-dans-fenetre` au lieu de `clavier-ouvert`, `outils/clavier-tablette.js`) : on ne voit plus l'ancienne mise en page de Lever derrière la fenêtre. Vaut pour toutes les fenêtres de Topo.
+- Clavier ouvert sur une **case des bandeaux** (profondeur, Ø, remarque, ID point) : les bandeaux gardent leur allure et montent juste au-dessus du clavier (`clavier-sur-bandeaux`) ; avant, ils revenaient dans le panneau avec les anciens boutons « Ligne | Point », la case tapée parfois coupée.
+- **2e bandeau plus discret** : fond à peine gris (`#f1f2f4`), boutons choisis et flèches en jaune pastel (`#fde68a`), « Ligne en cours » et « Fin de ligne » adoucis. Tailles inchangées (validées).
+- **Titres des cases** en haut à gauche partout : « Nature » et « ID point » étaient centrés, donc trop bas.
+- Essai d'écran `tests-ecran/lever-0524.ecran.js` (remplace `lever-0523`, 600 × 960, 800 × 1280, 1280 × 800).
+
 ## 0.523.0 — Lever : bandeaux retouchés (n° 169), photo dans l'éditeur de chambre (n° 190), dessus / profondeur d'une pièce (n° 189)
 
 - **n° 169 (essai du 11.12)** : à l'arrivée sur Lever, avant le choix du type, les anciens gros boutons « Ligne | Point » restaient visibles derrière les bandeaux (Android, Windows, aussi en Base) : ils sont cachés dès que les bandeaux sont là (`#leve-direct:has(.bandeaux-a5) .roles-leve`). Textes « Ligne en cours », type, nature et ID point plus petits (Android : 26 / 27 / 21 / 17 px ; Windows : 23 / 24 / 19 / 18 px).

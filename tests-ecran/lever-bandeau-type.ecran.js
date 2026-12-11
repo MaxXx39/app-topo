@@ -75,7 +75,7 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   // 0.504.0 (n° 174, 5e maquette) : sur Android, le type est sur la 1re rangée du bandeau, l'ID point dessous.
   const [xType, xId] = [await page.locator('.groupe-type-bandeau').boundingBox(), await page.locator('.champ-id-point').boundingBox()];
   expect(xType.y + xType.height).toBeLessThanOrEqual(xId.y + 1);
-  expect(await page.locator('.case-role-a5 button.actif').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(234, 179, 8)');
+  expect(await page.locator('.case-role-a5 button.actif').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(253, 230, 138)') // 0.524.0 : jaune pastel (2e bandeau plus discret);
   // Le nom du point tient en entier dans sa case.
   expect(await page.locator('[data-champ="nom-point"]').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   // Tuyau levé sur le dessus sans Ø : la case du Ø est en rouge et le dit.

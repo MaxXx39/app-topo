@@ -28,6 +28,11 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     const erreurs = await nouveauLeve(page, appli, w, h, 'intermediaire');
     await page.getByRole('button', { name: '+ Nouveau levé' }).click();
     await page.locator('dialog[open]').getByRole('button', { name: 'Sans étiquette' }).click();
+    // 0.524.0 (capture du 11.12) : clavier ouvert pour le nom du levé : la page derrière ne change pas.
+    await page.locator('dialog[open] input').first().click();
+    await expect(page.locator('.clavier-topo')).toBeVisible();
+    await expect(page.locator('body')).not.toHaveClass(/clavier-ouvert/);
+    await expect(page.locator('#leve-direct .roles-leve')).toBeHidden();
     await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
     await page.evaluate((e) => window.recevoirEtatRecepteur(e), etat(E, N, 400));
     await expect(page.locator('.bandeaux-a5 .case-type-bandeau')).toContainText('Choisir le type');
@@ -42,6 +47,25 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     expect(await taille('.bandeaux-a5 .valeur-nature-a5 > b')).toBeLessThanOrEqual(21);
     expect(await taille('.bandeaux-a5 .ligne-bandeau2 b')).toBeLessThanOrEqual(18);
     await capture(page, `l-${appli}-${w}-2-tuyau`);
+    // 0.524.0 : titres « Nature » et « ID point » en haut de leur case ; 2e bandeau à peine gris.
+    for (const [caseA5, titre] of [['.bandeaux-a5 .rg-type-a5 .bouton-nature-a5', 'small'], ['.bandeaux-a5 .id-a5', 'span']]) {
+      const c = await page.locator(caseA5).boundingBox();
+      const t = await page.locator(`${caseA5} > ${titre}`).first().boundingBox();
+      expect(t.y - c.y).toBeLessThan(12);
+    }
+    expect(await page.locator('.bandeaux-a5 > .bandeau-2').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(241, 242, 244)');
+    // Clavier de Topo ouvert sur une case du 2e bandeau : les bandeaux montent au-dessus, sans l'ancien affichage.
+    await choisirType(page, 'Chambre');
+    await page.locator('.bandeau-2 [data-chantier="profondeur"]').click();
+    await expect(page.locator('.clavier-topo')).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(/clavier-sur-bandeaux/);
+    await expect(page.locator('body')).not.toHaveClass(/clavier-ouvert/);
+    await expect(page.locator('#leve-direct .roles-leve')).toBeHidden();
+    const clavier = await page.locator('.clavier-topo').boundingBox();
+    const bandeaux = await page.locator('.bandeaux-a5').boundingBox();
+    expect(bandeaux.y + bandeaux.height).toBeLessThanOrEqual(clavier.y + 1);
+    await expect(page.locator('.bandeau-2 [data-chantier="profondeur"]')).toBeInViewport();
+    await capture(page, `l-${appli}-${w}-3-clavier`);
     expect(erreurs).toEqual([]);
   });
 }

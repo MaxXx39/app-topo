@@ -190,7 +190,15 @@ function ouvrir(nouveau) {
   const hote = champ.closest('dialog[open]') ?? document.body; // une fenêtre modale bloque tout ce qui est en dehors d'elle
   if (clavier.parentElement !== hote) hote.append(clavier);
   dessiner();
-  document.body.classList.add('clavier-topo-ouvert', 'clavier-ouvert');
+  // 0.524.0 (n° 169) : clavier ouvert pour une fenêtre (nom d'un levé…) : la page derrière ne bouge pas
+  // (« clavier-ouvert » la réarrange pour garder visible le champ tapé : inutile derrière une fenêtre).
+  // Case des bandeaux de Lever : les bandeaux montent juste au-dessus du clavier, sans changer d'allure.
+  const dansFenetre = hote !== document.body;
+  const surBandeaux = !dansFenetre && Boolean(champ.closest('#leve-direct .bandeaux-a5')) && !document.body.classList.contains('mode-telephone');
+  document.body.classList.add('clavier-topo-ouvert');
+  document.body.classList.toggle('clavier-ouvert', !dansFenetre && !surBandeaux);
+  document.body.classList.toggle('clavier-dans-fenetre', dansFenetre);
+  document.body.classList.toggle('clavier-sur-bandeaux', surBandeaux);
   const h = clavier.offsetHeight;
   document.documentElement.style.setProperty('--hauteur-clavier-topo', `${h}px`);
   requestAnimationFrame(() => {
@@ -203,7 +211,7 @@ function ouvrir(nouveau) {
 function fermer() {
   clavier?.remove();
   champ = null;
-  document.body.classList.remove('clavier-topo-ouvert', 'clavier-ouvert');
+  document.body.classList.remove('clavier-topo-ouvert', 'clavier-ouvert', 'clavier-dans-fenetre', 'clavier-sur-bandeaux');
   document.documentElement.style.removeProperty('--hauteur-clavier-topo');
 }
 
