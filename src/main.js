@@ -102,7 +102,8 @@ import { ouvrirPlateformes as ouvrirPagePlateformes } from './plateformes/appli.
 import { ouvrirMetre as ouvrirPageMetre } from './metre/appli.js';
 import { ouvrirPlanning as ouvrirPagePlanning } from './planning/appli.js';
 import { bulle, installerAide } from './aide/bulles.js';
-import { creerEcranLeve, mettreAJourBandeaux, LONGUEURS_COUPE, EXAGERATIONS_COUPE, ACCROCHES } from './leve/ecran.js';
+import { creerEcranLeve, mettreAJourBandeaux, LONGUEURS_COUPE, EXAGERATIONS_COUPE, ACCROCHES, TITRES_COUPES } from './leve/ecran.js';
+import { svgCoupeDirecte } from './leve/coupe-directe.js';
 import { creerEncartPlan } from './plan/encart.js';
 import { creerBoutonImplanterPlan } from './plan/bouton-implanter.js';
 import { suivreClavier } from './outils/clavier.js';
@@ -10054,6 +10055,60 @@ function ligneSuivieControle(position, orientation) {
   return resultat ? { nom: implanter.ligneSuivie.nom, distance: resultat.distance, cote: resultat.cote } : null;
 }
 
+/**
+ * Les deux coupes du contrôle d'une surface autour de la canne (perpendiculaire et dans l'axe), sur demiLongueur (m) de
+ * chaque côté. c : { position, azimut, surface, triangles, delta (m), fiable }.
+ */
+function coupesDuControle({ position, azimut, surface, triangles, delta, fiable }, demiLongueur) {
+  const coupes = {};
+  for (const sens of ['perpendiculaire', 'axe']) {
+    const { debut, fin } = extremitesCoupe(position, azimut, demiLongueur, sens);
+    const base = profilSurface(triangles, debut, fin);
+    // Case « Cana » (0.236.0, Expert) : les tuyaux et tranchées des réseaux que la coupe croise.
+    const longueurCoupe = Math.hypot(fin.est - debut.est, fin.nord - debut.nord);
+    const chercheur = altitudeDeSurface(surface.id);
+    const reseauxCoupe = terrain.cana && aAcces('expert') && (projet.canalisations ?? []).length > 0
+      ? tuyauxSurCoupe(projet.canalisations, debut, fin, chercheur ? (d) => chercheur(debut.est + ((fin.est - debut.est) * d) / longueurCoupe, debut.nord + ((fin.nord - debut.nord) * d) / longueurCoupe) : null)
+      : [];
+    coupes[sens] = {
+      debut,
+      fin,
+      reseaux: reseauxCoupe,
+      ifc: objetsIfcSurCoupe(projet.plansDxf, debut, fin), // 0.262.0 : maquettes IFC affichées
+      lignes: decalerProfil(base, delta),
+      lignesBase: delta ? base : null,
+      delta,
+      demiLongueur,
+      altitudeCanne: fiable ? position.altitude : null,
+    };
+  }
+  return coupes;
+}
+let dernierControleCoupe = null;
+
+/**
+ * 0.529.0 (n° 197, dès Base) : une coupe d'Implanter › Surface en grand, pour la fenêtre `leve/profil-grand.js` : la même
+ * coupe, 4 fois plus large autour de la canne (pour pouvoir se déplacer dedans). null sans position ni orientation.
+ */
+function coupeDirecteEnGrand(sens, { exageration }) {
+  const c = dernierControleCoupe;
+  if (!c || ongletContexte !== 'terrain') return null;
+  const coupe = coupesDuControle(c, 4 * terrain.demiLongueur)[sens];
+  const ecart = c.fiable && c.altitudeSurface != null ? ecartSurface(c.altitudeSurface, c.position.altitude) : null;
+  return {
+    svg: svgCoupeDirecte({ ...TITRES_COUPES[sens], ...coupe, classe: c.classe, sens, exageration, grille: true }),
+    exageration,
+    titre: c.surface.nom ?? '',
+    lecture: `Canne : Z ${formaterNombre(c.position.altitude)}${c.altitudeSurface == null ? '' : ` · surface ${formaterNombre(c.altitudeSurface)}`}${ecart == null ? '' : ` · ${ecart > 0 ? 'Monter' : 'Descendre'} ${formaterNombre(Math.abs(ecart))} m`}`,
+  };
+}
+// Toucher une coupe d'Implanter › Surface l'ouvre en grand (la zone est redessinée 5 fois par seconde : on écoute la zone).
+document.addEventListener('click', (evenement) => {
+  const sens = evenement.target.closest?.('[data-vivant="coupe-perpendiculaire"], [data-vivant="coupe-axe"]')?.dataset.vivant.replace('coupe-', '');
+  if (!sens || !dernierControleCoupe) return;
+  ouvrirProfilGrand({ nom: TITRES_COUPES[sens].titre, suivre: false, exagerations: EXAGERATIONS_COUPE, exageration: terrain.exagerationCoupe, dessiner: (options) => coupeDirecteEnGrand(sens, options) });
+});
+
 function calculerControle(etat, orientation) {
   if (terrain.implantation === 'altitude') return calculerAltitudeVoulue(etat);
   const surface = projet.surfaces.find((s) => s.id === terrain.surfaceId);
@@ -10075,28 +10130,9 @@ function calculerControle(etat, orientation) {
 
   // Coupes : sans orientation connue, on les oriente nord-sud et est-ouest.
   const azimut = orientation.azimut ?? 0;
-  const coupes = {};
-  for (const sens of ['perpendiculaire', 'axe']) {
-    const { debut, fin } = extremitesCoupe(position, azimut, terrain.demiLongueur, sens);
-    const base = profilSurface(triangles, debut, fin);
-    // Case « Cana » (0.236.0, Expert) : les tuyaux et tranchées des réseaux que la coupe croise.
-    const longueurCoupe = Math.hypot(fin.est - debut.est, fin.nord - debut.nord);
-    const chercheur = altitudeDeSurface(surface.id);
-    const reseauxCoupe = terrain.cana && aAcces('expert') && (projet.canalisations ?? []).length > 0
-      ? tuyauxSurCoupe(projet.canalisations, debut, fin, chercheur ? (d) => chercheur(debut.est + ((fin.est - debut.est) * d) / longueurCoupe, debut.nord + ((fin.nord - debut.nord) * d) / longueurCoupe) : null)
-      : [];
-    coupes[sens] = {
-      debut,
-      fin,
-      reseaux: reseauxCoupe,
-      ifc: objetsIfcSurCoupe(projet.plansDxf, debut, fin), // 0.262.0 : maquettes IFC affichées
-      lignes: decalerProfil(base, delta),
-      lignesBase: delta ? base : null,
-      delta,
-      demiLongueur: terrain.demiLongueur,
-      altitudeCanne: fiable ? position.altitude : null,
-    };
-  }
+  const coupes = coupesDuControle({ position, azimut, surface, triangles, delta, fiable }, terrain.demiLongueur);
+  // 0.529.0 (n° 197) : gardé pour la coupe ouverte en grand (redessinée plus large autour de la canne).
+  dernierControleCoupe = orientation.azimut == null ? null : { position, azimut, surface, triangles, delta, fiable, classe: ecart == null ? null : classeEcart(ecart), altitudeSurface };
   // 0.248.0 (demande du 16.11) : sans orientation (inclinaison pas prête, ou pas encore de direction de marche), on ne sait pas
   // dans quel sens est la coupe : pas de coupe (cadre vide + message), au lieu d'une coupe nord-sud / est-ouest trompeuse.
   if (orientation.azimut == null) {

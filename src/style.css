@@ -18088,6 +18088,10 @@ dialog.fenetre-profil-grand[open] { display: flex; flex-direction: column; }
 .zone-profil-grand { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #f8fafc; touch-action: none; cursor: grab; }
 .feuille-profil-grand { position: absolute; left: 0; top: 0; width: 1100px; transform-origin: 0 0; }
 .feuille-profil-grand .svg-coupe-reseau { width: 1100px; height: auto; border: 0; border-radius: 0; }
+/* 0.529.0 (n° 197) : la coupe d'Implanter › Surface s'ouvre dans la même fenêtre. */
+.feuille-profil-grand .coupe-directe { border: 0; border-radius: 0; }
+.coupe-agrandissable { cursor: zoom-in; }
+.zone-coupe .agrandir-coupe { position: absolute; left: 50%; top: 2px; transform: translateX(-50%); pointer-events: none; font-size: 0.72rem; background: #ede9fe; color: #5b21b6; border-radius: 999px; padding: 1px 8px; }
 .lecture-profil-grand { position: absolute; left: 8px; top: 8px; margin: 0; padding: 4px 8px; background: rgba(255, 255, 255, 0.9); border: 1px solid #cbd5e1; border-radius: 8px; font-weight: 700; font-size: 0.9rem; }
 .zoom-profil-grand { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .zoom-profil-grand button, .bas-profil-grand button { background: #fff; color: #1b2b38; border: 1px solid #94a3b8; border-radius: 10px; font: 800 1.1rem system-ui, sans-serif; min-width: 48px; min-height: 48px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }

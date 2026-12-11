@@ -2,6 +2,15 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.529.0 — Implanter › Surface : la coupe en grand (n° 197)
+
+- **Coupe en grand (n° 197, même mode qu'Implanter : dès Base)** : toucher la coupe d'Implanter › Surface (pastille « ⤢ agrandir ») l'ouvre dans la fenêtre du profil en long de la n° 193 (`leve/profil-grand.js`, reprise telle quelle : `ouvrirProfilGrand({ nom, suivre, exagerations, exageration })`).
+  - la coupe y est **4 fois plus large** autour de la canne (`coupesDuControle`, `coupeDirecteEnGrand` dans main.js), redessinée 2 fois par seconde ;
+  - glisser, pincer / molette / « + » « − », « Tout voir », « Hauteurs » (liste des coupes : × 0,5 à × 3, départ = réglage de la petite coupe), ✕ ;
+  - en haut : « Canne : Z · surface · Monter / Descendre » ;
+  - différence avec le profil en long : pas de « Suivre la canne » (dans une coupe, la canne est toujours au milieu) ; la grille est toujours montrée en grand.
+- Essai d'écran du profil en long rendu stable (la place de la canne est lue en une fois).
+
 ## 0.528.0 — Exporter › DXF : un bloc par point avec ses infos (n° 196)
 
 - **Un bloc par point (n° 196, Expert)** : Exporter › DXF › Réglages du DXF › « modifier » : case « Un bloc par point (nom + infos cochées) » et les infos à cocher (Altitude, Type, Nature, Fil d'eau, Radier, Ø, Matériau, Profondeur, Remarque). Chaque point des listes cochées sort en bloc AutoCAD `TOPO_POINT` (INSERT) avec des attributs : `NOM` puis un par info cochée (`export/dxf-blocs-points.js`, `genererDxf({ blocsPoints })`).

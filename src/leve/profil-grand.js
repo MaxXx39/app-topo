@@ -3,6 +3,9 @@
 // (la vue reste sur la canne, coupé dès qu'on glisse) ; « Hauteurs × n » (hauteurs grossies : Auto, 1, 2, 5, 10, 20).
 // La canne continue de bouger : le dessin est refait 2 fois par seconde par dessiner({ largeur, hauteur, exageration }),
 // qui rend { svg, exageration, titre, d, z, zLigne } ou null (plus de position).
+// 0.529.0 (n° 197) : la même fenêtre pour une coupe d'Implanter › Surface : nom (« Coupe dans l'axe »), ses propres
+// facteurs de hauteur (exagerations, exageration de départ), pas de « Suivre la canne » (la canne y est toujours au
+// milieu) ; le dessin donne alors sa ligne de lecture toute faite (lecture) ; la feuille prend la largeur du dessin.
 import { echapper } from '../outils/echapper.js';
 import { fixe3 } from '../topo/format.js';
 
@@ -11,12 +14,12 @@ const HAUTEUR = 420;
 const EXAGERATIONS = [null, 1, 2, 5, 10, 20];
 
 /** Ouvre la fenêtre ; rend la fonction qui la ferme. */
-export function ouvrirProfilGrand({ dessiner }) {
+export function ouvrirProfilGrand({ dessiner, nom = 'Profil en long', suivre: avecSuivre = true, exagerations = EXAGERATIONS, exageration: exagerationDepart = null }) {
   document.querySelector('dialog.fenetre-profil-grand')?.remove();
   const fenetre = document.createElement('dialog');
   fenetre.className = 'fenetre-profil-grand';
   fenetre.innerHTML = `
-    <div class="barre-profil-grand"><span data-titre>Profil en long</span><button type="button" data-fermer aria-label="Fermer">✕</button></div>
+    <div class="barre-profil-grand"><span data-titre>${echapper(nom)}</span><button type="button" data-fermer aria-label="Fermer">✕</button></div>
     <div class="zone-profil-grand">
       <div class="feuille-profil-grand"></div>
       <p class="lecture-profil-grand" data-lecture></p>
@@ -24,7 +27,7 @@ export function ouvrirProfilGrand({ dessiner }) {
     </div>
     <div class="bas-profil-grand">
       <button type="button" data-tout>Tout voir</button>
-      <button type="button" data-suivre aria-pressed="false">Suivre la canne</button>
+      <button type="button" data-suivre aria-pressed="false" ${avecSuivre ? '' : 'hidden'}>Suivre la canne</button>
       <button type="button" data-hauteurs>Hauteurs : auto</button>
     </div>`;
   document.body.append(fenetre);
@@ -35,14 +38,15 @@ export function ouvrirProfilGrand({ dessiner }) {
   let x = 0;
   let y = 0;
   let suivre = false;
-  let exageration = null; // null = choisie toute seule
+  let exageration = exagerationDepart; // null = choisie toute seule
   let hauteurDessin = HAUTEUR;
+  let largeurDessin = LARGEUR;
   let premier = true;
 
   const poser = () => { feuille.style.transform = `translate(${x}px, ${y}px) scale(${echelle})`; };
   const toutVoir = () => {
-    echelle = Math.min(zone.clientWidth / LARGEUR, zone.clientHeight / hauteurDessin);
-    x = (zone.clientWidth - LARGEUR * echelle) / 2;
+    echelle = Math.min(zone.clientWidth / largeurDessin, zone.clientHeight / hauteurDessin);
+    x = (zone.clientWidth - largeurDessin * echelle) / 2;
     y = (zone.clientHeight - hauteurDessin * echelle) / 2;
     poser();
   };
@@ -74,11 +78,14 @@ export function ouvrirProfilGrand({ dessiner }) {
     }
     feuille.innerHTML = dessin.svg;
     const svg = feuille.querySelector('svg');
-    hauteurDessin = Number(svg?.getAttribute('viewBox')?.split(' ')[3]) || HAUTEUR;
+    const cadre = svg?.getAttribute('viewBox')?.split(' ') ?? [];
+    largeurDessin = Number(cadre[2]) || LARGEUR;
+    hauteurDessin = Number(cadre[3]) || HAUTEUR;
+    feuille.style.width = `${largeurDessin}px`;
     feuille.style.height = `${hauteurDessin}px`;
-    fenetre.querySelector('[data-titre]').textContent = `Profil en long · ${dessin.titre}`;
-    fenetre.querySelector('[data-lecture]').innerHTML = `Canne : ${echapper(dessin.d.toFixed(2))} m · Z ${fixe3(dessin.z)}${dessin.zLigne == null ? '' : ` · ligne ${fixe3(dessin.zLigne)}`}`;
-    fenetre.querySelector('[data-hauteurs]').textContent = exageration ? `Hauteurs × ${exageration}` : `Hauteurs : auto (× ${dessin.exageration})`;
+    fenetre.querySelector('[data-titre]').textContent = `${nom} · ${dessin.titre}`;
+    fenetre.querySelector('[data-lecture]').textContent = dessin.lecture ?? `Canne : ${dessin.d.toFixed(2)} m · Z ${fixe3(dessin.z)}${dessin.zLigne == null ? '' : ` · ligne ${fixe3(dessin.zLigne)}`}`;
+    fenetre.querySelector('[data-hauteurs]').textContent = exageration ? `Hauteurs × ${String(exageration).replace('.', ',')}` : `Hauteurs : auto (× ${dessin.exageration})`;
     if (premier) { premier = false; toutVoir(); } else if (suivre) centrerSurCanne();
   };
 
@@ -122,7 +129,7 @@ export function ouvrirProfilGrand({ dessiner }) {
     else if (ev.target.closest('[data-tout]')) { reglerSuivre(false); toutVoir(); }
     else if (ev.target.closest('[data-suivre]')) { reglerSuivre(!suivre); if (suivre) centrerSurCanne(); }
     else if (ev.target.closest('[data-hauteurs]')) {
-      exageration = EXAGERATIONS[(EXAGERATIONS.indexOf(exageration) + 1) % EXAGERATIONS.length];
+      exageration = exagerations[(exagerations.indexOf(exageration) + 1) % exagerations.length];
       redessiner();
       if (suivre) centrerSurCanne(); else toutVoir();
     } else if (ev.target.closest('[data-fermer]')) fenetre.close();

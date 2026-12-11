@@ -54,7 +54,8 @@ for (const [appli, w, h] of [['android', 600, 960], ['tablette-windows', 1280, 8
     expect((await f.locator('.feuille-profil-grand svg').boundingBox()).width).toBeGreaterThan(dessin.width * 2);
     await f.locator('[data-suivre]').click();
     await expect(f.locator('[data-suivre]')).toHaveAttribute('aria-pressed', 'true');
-    const milieu = async () => { const c = await f.locator('.canne-coupe').boundingBox(); return Math.abs(c.x + c.width / 2 - (zone.x + zone.width / 2)); };
+    // La canne est redessinée 2 fois par seconde : sa place est lue en une seule fois dans la page.
+    const milieu = () => page.evaluate((m) => { const c = document.querySelector('dialog.fenetre-profil-grand .canne-coupe').getBoundingClientRect(); return Math.abs(c.x + c.width / 2 - m); }, zone.x + zone.width / 2);
     expect(await milieu()).toBeLessThan(3);
     await page.evaluate((e) => window.recevoirEtatRecepteur(e), etat(E0 + 60, N0 + 0.2));
     await expect(f.locator('[data-lecture]')).toContainText('Canne : 60.00 m', { timeout: 4000 });

@@ -103,7 +103,7 @@ const GUIDAGES = [
   ['rx2', 'Cap GNSS'],
   ['nseo', 'N-S-E-O'],
 ];
-const TITRES_COUPES = {
+export const TITRES_COUPES = {
   perpendiculaire: { titre: 'Coupe perpendiculaire', gauche: '← gauche', droite: 'droite →' },
   axe: { titre: 'Coupe dans l\'axe', gauche: '← derrière', droite: 'devant →' },
 };
@@ -763,7 +763,8 @@ export function creerEcranLeve(conteneur, actions) {
       ${reglagesCoupesOuverts ? champDeltaSurface(donnees.deltaSurface) : ''}
       <div class="coupes-directes vue-${vue}">
         <div class="zone-coupe">
-          <div data-vivant="coupe-${vue}"></div>
+          <div data-vivant="coupe-${vue}" class="coupe-agrandissable" title="Toucher : la coupe en grand"></div>
+          <span class="agrandir-profil agrandir-coupe" aria-hidden="true">⤢ agrandir</span>
           ${controlesEchelleCoupe(`${String(2 * reglages.demiLongueur).replace('.', ',')} m`, reglages.exagerationCoupe, 'changerLargeurCoupe', 'changerHauteurCoupe')}
         </div>
       </div>
