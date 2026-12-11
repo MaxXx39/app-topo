@@ -305,3 +305,22 @@ describe('0.500.0 (n° 173) : arbre levé par 2 ou 3 points', async () => {
     expect([pointsDuTypeLeve('centre'), pointsDuTypeLeve('2points'), pointsDuTypeLeve('3points'), pointsDuTypeLeve('remarque')]).toEqual([1, 2, 3, 1]);
   });
 });
+
+describe('0.522.0 (n° 158, réponse C) : nature du réseau devant le type dans le nom', () => {
+  it('réseau : « EU-CH » ; bordure, terrain, grille sans nature : abréviation seule', async () => {
+    const { libellePourNom } = await import('../src/topo/chantier.js');
+    const { lireNomLeve, debutDeNom } = await import('../src/topo/leve-direct.js');
+    expect(libellePourNom(lib('CH'), 'EU')).toBe('EU-CH');
+    expect(libellePourNom(lib('TUY'), 'Eau - potable')).toBe('Eaupotable-TUY');
+    expect(libellePourNom(lib('BORD'), 'Haute')).toBe('BORD');
+    expect(libellePourNom(lib('GRIL'), 'EU')).toBe('GRIL');
+    expect(libellePourNom(lib('CH'), '')).toBe('CH');
+    expect(debutDeNom('P', 'EU-CH')).toBe('P-EU-CH-');
+    // Les noms se relisent toujours (numéro de ligne, libellé).
+    expect(lireNomLeve('L-EU-TUY-2-3')).toEqual({ type: 'L', libelle: 'EU-TUY', element: 2, numero: 3 });
+    expect(lireNomLeve('P-EU-CH-4')).toEqual({ type: 'P', libelle: 'EU-CH', element: null, numero: 4 });
+    expect(lireNomLeve('L-HT-1-3')).toEqual({ type: 'L', libelle: 'HT', element: 1, numero: 3 });
+    expect(lireNomLeve('L-1-3')).toEqual({ type: 'L', libelle: '', element: 1, numero: 3 });
+    expect(lireNomLeve('P-5')).toEqual({ type: 'P', libelle: '', element: null, numero: 5 });
+  });
+});

@@ -117,7 +117,7 @@ import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './phot
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, retirerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
-import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
+import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint, libellePourNom } from './topo/chantier.js';
 import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres, partSurTrace, lirePiece, PIECES_TUYAU, texteDeLaPiece } from './topo/chambres.js';
 import { ouvrirFenetreChambres } from './leve/fenetre-chambres.js';
 import { SENS_RACCORD, pointSurContour, filEauDuRaccord, tamponDeLOuvrage, numeroDuRaccord, nomDuRaccord, lireRaccord, amorceDuRaccord, texteDuRaccord } from './topo/raccords-chambre.js';
@@ -9671,7 +9671,12 @@ function typeChantierManquant() {
 /** Libellé utilisé pour le rôle en cours (dans la liste ; sinon le premier de la liste). */
 function libelleDuRole() {
   if (leveDirect.role === 'contour') return null;
-  if (stockEnCours()?.nature === 'chantier') return libelleChantier(terrain.chantier.libelle).abreviation;
+  if (stockEnCours()?.nature === 'chantier') {
+    // 0.522.0 (n° 158, réponse C) : réseau : la nature devant le type (P-EU-CH-1).
+    const libelle = libelleChantier(terrain.chantier.libelle);
+    const natures = lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'];
+    return libellePourNom(libelle, natures.includes(terrain.chantier.nature) ? terrain.chantier.nature : natures[0]);
+  }
   const sorte = leveDirect.role === 'aire' ? 'aires' : ['ligne', 'longueur'].includes(leveDirect.role) ? 'lignes' : 'points';
   const liste = lireLibelles()[sorte];
   const voulu = { aires: terrain.libelleAire, lignes: terrain.libelleLigne, points: terrain.libellePoint }[sorte];

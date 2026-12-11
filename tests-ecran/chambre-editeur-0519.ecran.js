@@ -41,12 +41,12 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await page.locator('.bandeau-2 .bascule-bandeau2 button').first().click();
     await prendre(page, E, N, 412.48);
     const barre = page.locator('#barre-editer-chambre');
-    await expect(barre).toContainText('P-CH-1');
-    await expect(page.locator('.bouton-editer-chambre')).toContainText('P-CH-1');
+    await expect(barre).toContainText('P-EU-CH-1');
+    await expect(page.locator('.bouton-editer-chambre')).toContainText('P-EU-CH-1');
     await capture(page, `ed-${appli}-${w}-1-barre`);
     await barre.locator('[data-action="editer"]').click();
     const editeur = page.locator('dialog.fenetre-editeur-chambre');
-    await expect(editeur.locator('.titre-editeur')).toContainText('P-CH-1');
+    await expect(editeur.locator('.titre-editeur')).toContainText('P-EU-CH-1');
     await expect(editeur.locator('[data-accroche]')).toHaveCount(24);
     await expect(editeur.locator('.centre-schema')).toContainText('FE 410.330');
     await expect(barre).toHaveCount(0);
@@ -80,17 +80,17 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await expect(editeur.locator('.schema-chambre')).toContainText('D1');
     await expect(editeur.locator('.schema-chambre')).toContainText('6 × Ø80/92 + 2 × Ø110 (2 × 4)');
     // Modifier A1 : profondeur 1.70 → FE 410.780 ; puis le déplacer au nord-est (accroche 3 = 45°).
-    await editeur.locator('[data-raccord="P-CH-1-A1"]').dispatchEvent('click');
+    await editeur.locator('[data-raccord="P-EU-CH-1-A1"]').dispatchEvent('click');
     await expect(editeur.locator('.tete-formulaire')).toContainText('A1 · modifier');
     await editeur.locator('[data-champ="profondeur"]').fill('1.70');
     await editeur.locator('[data-action="enreg"]').click();
     await expect(editeur.locator('.schema-chambre')).toContainText('FE 410.780');
-    await editeur.locator('[data-raccord="P-CH-1-A1"]').dispatchEvent('click');
+    await editeur.locator('[data-raccord="P-EU-CH-1-A1"]').dispatchEvent('click');
     await editeur.locator('[data-action="deplacer"]').click();
     await editeur.locator('[data-accroche="3"]').dispatchEvent('click');
     await expect(editeur.locator('[data-action="lever"]')).toBeVisible();
     // Supprimer D1 (deux touchers).
-    await editeur.locator('[data-raccord="P-CH-1-D1"]').dispatchEvent('click');
+    await editeur.locator('[data-raccord="P-EU-CH-1-D1"]').dispatchEvent('click');
     await editeur.locator('[data-action="supprimer"]').click();
     await editeur.locator('[data-action="supprimer"]').click();
     await expect(editeur.locator('.tuyau-schema')).toHaveCount(2);
@@ -101,9 +101,9 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await editeur.locator('[data-champ="diametre"]').fill('160');
     await editeur.locator('[data-action="enreg"]').click();
     await expect(editeur).toHaveCount(0);
-    await expect(page.locator('.bandeau-3.arme')).toContainText('P-CH-1');
+    await expect(page.locator('.bandeau-3.arme')).toContainText('P-EU-CH-1');
     await expect(page.locator('.bandeau-3.arme')).toContainText('Arrivée');
-    await expect(page.locator('.id-a5 input')).toHaveValue('P-CH-1-A2');
+    await expect(page.locator('.id-a5 input')).toHaveValue('P-EU-CH-1-A2');
     await capture(page, `ed-${appli}-${w}-5-direction`);
     await prendre(page, E - 5, N, 412.4);
     await expect(editeur).toBeVisible();
@@ -118,7 +118,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await expect(liste).toContainText('Sortie S1');
     await expect(liste).toContainText('410.780');
     await expect(liste).toContainText('410.430');
-    await liste.locator('tr', { hasText: 'P-CH-1-A1' }).click();
+    await liste.locator('tr', { hasText: 'P-EU-CH-1-A1' }).click();
     await expect(page.locator('#fiche-point-plan')).toContainText('2500000.212');
     await expect(page.locator('#fiche-point-plan')).toContainText('1117000.212');
     // La fiche d'un point de la chambre ouvre aussi l'éditeur.

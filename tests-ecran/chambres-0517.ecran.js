@@ -18,7 +18,7 @@ async function raccord(page, valeurSens, profondeur, accroche) {
   await poserTuyauSurSchema(page, { accroche, sens: valeurSens, champs: { profondeur } });
 }
 
-/** Deux chambres à 20 m : P-CH-1 (tampon 412.900, sortie S1 FE 411.180) et P-CH-2 (tampon 412.480, arrivée A1 FE 410.860). */
+/** Deux chambres à 20 m : P-EU-CH-1 (tampon 412.900, sortie S1 FE 411.180) et P-EU-CH-2 (tampon 412.480, arrivée A1 FE 410.860). */
 async function deuxChambres(page, appli, w, h) {
   await page.setViewportSize({ width: w, height: h });
   await ouvrirTopo(page, { appli, mode: 'expert' });
@@ -34,9 +34,9 @@ async function deuxChambres(page, appli, w, h) {
   await prendre(page, E, N, 412.9);
   await raccord(page, 'sortie', '1.72', 6);
   await prendre(page, E + 20, N, 412.48);
-  await expect(page.locator('.bouton-editer-chambre')).toContainText('P-CH-2');
+  await expect(page.locator('.bouton-editer-chambre')).toContainText('P-EU-CH-2');
   await raccord(page, 'arrivee', '1.62', 18);
-  await expect(page.locator('.id-a5 input')).toHaveValue('P-CH-3');
+  await expect(page.locator('.id-a5 input')).toHaveValue('P-EU-CH-3');
 }
 
 test('Topo Android 600 × 960 : liste des chambres, raccorder par la liste, pente, pièce, PDF', async ({ page }) => {
@@ -51,10 +51,10 @@ test('Topo Android 600 × 960 : liste des chambres, raccorder par la liste, pent
   const boite = await fenetre.boundingBox();
   expect(boite.x).toBeGreaterThanOrEqual(0);
   expect(boite.x + boite.width).toBeLessThanOrEqual(600);
-  // Raccorder la sortie S1 de P-CH-1 à l'arrivée A1 de P-CH-2 : 19.4 m entre les bords, (411.180 − 410.860) / 19.4 = 1.6 %.
-  await fenetre.locator('select[data-action="lier"][data-nom="P-CH-1-S1"]').selectOption('P-CH-2-A1');
-  await expect(fenetre.locator('.fiche-chambre[data-chambre="P-CH-1"]')).toContainText('P-CH-2 A1');
-  await expect(fenetre.locator('.fiche-chambre[data-chambre="P-CH-2"]')).toContainText('P-CH-1 S1');
+  // Raccorder la sortie S1 de P-EU-CH-1 à l'arrivée A1 de P-EU-CH-2 : 19.4 m entre les bords, (411.180 − 410.860) / 19.4 = 1.6 %.
+  await fenetre.locator('select[data-action="lier"][data-nom="P-EU-CH-1-S1"]').selectOption('P-EU-CH-2-A1');
+  await expect(fenetre.locator('.fiche-chambre[data-chambre="P-EU-CH-1"]')).toContainText('P-EU-CH-2 A1');
+  await expect(fenetre.locator('.fiche-chambre[data-chambre="P-EU-CH-2"]')).toContainText('P-EU-CH-1 S1');
   await expect(fenetre).toContainText('1.6 %');
   // Une pièce posée, puis retirée.
   // 0.520.0 (n° 188) : la pièce se pose en touchant le tuyau sur le plan (voir pieces-0520.ecran.js).
@@ -69,7 +69,7 @@ test('Topo Android 600 × 960 : liste des chambres, raccorder par la liste, pent
   await expect(page.locator('.texte-tuyau')).toContainText('1.6 %');
   // Détacher.
   await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
-  await fenetre.locator('.fiche-chambre[data-chambre="P-CH-1"] [data-action="detacher"]').click();
+  await fenetre.locator('.fiche-chambre[data-chambre="P-EU-CH-1"] [data-action="detacher"]').click();
   await expect(fenetre).toContainText('Raccorder à…');
   await fenetre.locator('[data-action="fermer"]').click();
   await expect(page.locator('.tuyau-chambre')).toHaveCount(0);
@@ -79,13 +79,13 @@ test('Topo Tablette Windows 1280 × 800 : raccorder en touchant le plan', async 
   test.setTimeout(90_000);
   await deuxChambres(page, 'tablette-windows', 1280, 800);
   await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
-  await page.locator('dialog.fenetre-chambres [data-action="raccorder-plan"][data-nom="P-CH-1-S1"]').click();
-  await expect(page.locator('#barre-raccorder')).toContainText('P-CH-1-S1');
+  await page.locator('dialog.fenetre-chambres [data-action="raccorder-plan"][data-nom="P-EU-CH-1-S1"]').click();
+  await expect(page.locator('#barre-raccorder')).toContainText('P-EU-CH-1-S1');
   // Le bout de trait (amorce) de chaque arrivée / sortie part de son point : on touche celui de l'arrivée A1.
   await expect(page.locator('.panneau-plan svg path.ouvrage-reseau')).toHaveCount(2);
   const bouts = await page.evaluate(() => [...document.querySelectorAll('.panneau-plan svg path.ouvrage-reseau')].map((e) => { const p = e.getPointAtLength(0); const m = e.getScreenCTM(); return [p.x * m.a + p.y * m.c + m.e, p.x * m.b + p.y * m.d + m.f]; }));
   await page.mouse.click(bouts[1][0], bouts[1][1]);
-  await expect(page.locator('#message-flottant')).toContainText('P-CH-1-S1 raccordé à P-CH-2-A1');
+  await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S1 raccordé à P-EU-CH-2-A1');
   await expect(page.locator('.tuyau-chambre')).toHaveCount(1);
   await expect(page.locator('#barre-raccorder')).toContainText('touche le 1er bout');
   await page.locator('#barre-raccorder [data-action="finir-raccorder"]').click();

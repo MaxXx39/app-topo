@@ -258,9 +258,10 @@ export function nomsDuProjet(projet) {
  */
 export function lireNomLeve(nom) {
   // Libellé facultatif (« Aucun », 0.90.0) : « L-1-3 », « P-5 » (libellé '').
-  const element = /^([CLA])-(?:([^-\s]+)-)?(\d+)-(\d+)$/.exec(String(nom));
+  // 0.522.0 (n° 158) : le libellé peut contenir un tiret (nature devant le type : « L-EU-TUY-1-3 »).
+  const element = /^([CLA])-(?:(\S+)-)?(\d+)-(\d+)$/.exec(String(nom));
   if (element) return { type: element[1], libelle: element[2] ?? '', element: Number(element[3]), numero: Number(element[4]) };
-  const point = /^P-(?:([^-\s]+)-)?(\d+)$/.exec(String(nom));
+  const point = /^P-(?:(\S+)-)?(\d+)$/.exec(String(nom));
   if (point) return { type: 'P', libelle: point[1] ?? '', element: null, numero: Number(point[2]) };
   return null;
 }

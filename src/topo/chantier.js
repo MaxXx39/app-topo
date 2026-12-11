@@ -144,6 +144,16 @@ export function couleurDeNature(nature, couleurs = {}) {
 const estTuyau = (libelle) => libelle.modes?.[0] === 'dessus';
 
 /**
+ * 0.522.0 (n° 158, réponse C du 11.12) : ce qui s'écrit dans le nom d'un nouveau point : pour un type de réseau, la
+ * nature devant l'abréviation (« EU-CH » → P-EU-CH-1, L-EC-TUY-2-3) ; sinon l'abréviation seule (« BORD », « TN »).
+ * La nature est écrite sans tiret ni espace. Les points déjà levés gardent leur nom.
+ */
+export function libellePourNom(libelle, nature) {
+  const n = libelle?.reseau && !libelle.libre && !libelle.sansNature ? String(nature ?? '').replace(/[-\s]/g, '') : '';
+  return n ? `${n}-${libelle.abreviation}` : libelle?.abreviation ?? '';
+}
+
+/**
  * Lit ce qui a été tapé pour un point et vérifie : saisie = { nature, mode, diametre, profondeur,
  * materiau, remarque, forme ('ronde' / 'rect') } (textes ou nombres). Renvoie { attributs } (valeurs
  * propres, nombres en nombres, vide = absent) ou { erreur }.

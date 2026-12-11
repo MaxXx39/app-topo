@@ -16,7 +16,7 @@ async function prendre(page, est, nord, altitude) {
   await page.locator('.zone-levee .relais-prendre').click();
 }
 
-/** Deux chambres à 20 m : P-CH-1 (sortie S1, FE 411.180) et P-CH-2 (arrivée A1, FE 410.860). */
+/** Deux chambres à 20 m : P-EU-CH-1 (sortie S1, FE 411.180) et P-EU-CH-2 (arrivée A1, FE 410.860). */
 async function deuxChambres(page, appli, w, h) {
   await page.setViewportSize({ width: w, height: h });
   await ouvrirTopo(page, { appli, mode: 'expert' });
@@ -32,7 +32,7 @@ async function deuxChambres(page, appli, w, h) {
   await prendre(page, E, N, 412.9);
   await poserTuyauSurSchema(page, { accroche: 6, sens: 'sortie', champs: { profondeur: '1.72', diametre: '250' } });
   await prendre(page, E + 20, N, 412.48);
-  await expect(page.locator('.bouton-editer-chambre')).toContainText('P-CH-2');
+  await expect(page.locator('.bouton-editer-chambre')).toContainText('P-EU-CH-2');
   await poserTuyauSurSchema(page, { accroche: 18, sens: 'arrivee', champs: { profondeur: '1.62' } });
 }
 
@@ -48,7 +48,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await deuxChambres(page, appli, w, h);
     await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
     const fenetre = page.locator('dialog.fenetre-chambres');
-    await fenetre.locator('select[data-action="lier"][data-nom="P-CH-1-S1"]').selectOption('P-CH-2-A1');
+    await fenetre.locator('select[data-action="lier"][data-nom="P-EU-CH-1-S1"]').selectOption('P-EU-CH-2-A1');
     await expect(fenetre).toContainText('1.6 %');
     await fenetre.locator('.ligne-outils [data-action="poser-piece"]').click();
     await expect(page.locator('#barre-raccorder')).toContainText('touche le tuyau');
@@ -91,23 +91,23 @@ test('Topo Tablette Windows 1280 × 800 : té de la bibliothèque levé, tuyau �
   await page.locator('.fenetre-type-leve button', { hasText: 'Té' }).first().click();
   await page.locator('.bandeaux-a5 [data-valeur="fe"]').first().click();
   await prendre(page, E + 10, N, 411.0);
-  await expect(page.locator('.id-a5 input')).toHaveValue('P-TE-2');
-  // Raccorder sur le plan : sortie S1 → té (« Finir sur P-TE-1 »), puis té → arrivée A1.
+  await expect(page.locator('.id-a5 input')).toHaveValue('P-EU-TE-2');
+  // Raccorder sur le plan : sortie S1 → té (« Finir sur P-EU-TE-1 »), puis té → arrivée A1.
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
   await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
-  await page.locator('dialog.fenetre-chambres [data-action="raccorder-plan"][data-nom="P-CH-1-S1"]').click();
+  await page.locator('dialog.fenetre-chambres [data-action="raccorder-plan"][data-nom="P-EU-CH-1-S1"]').click();
   const bouts = await page.evaluate(() => [...document.querySelectorAll('.panneau-plan svg path.ouvrage-reseau')].map((e) => { const p = e.getPointAtLength(0); const m = e.getScreenCTM(); return [p.x * m.a + p.y * m.c + m.e, p.x * m.b + p.y * m.d + m.f]; }));
   const milieu = [(bouts[0][0] + bouts[1][0]) / 2, (bouts[0][1] + bouts[1][1]) / 2];
   await page.mouse.click(milieu[0], milieu[1]);
   const barre = page.locator('#barre-raccorder');
-  await expect(barre).toContainText('P-CH-1-S1 → P-TE-1');
+  await expect(barre).toContainText('P-EU-CH-1-S1 → P-EU-TE-1');
   await barre.locator('[data-action="finir-ici"]').click();
-  await expect(page.locator('#message-flottant')).toContainText('P-CH-1-S1 raccordé à P-TE-1');
+  await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S1 raccordé à P-EU-TE-1');
   await page.mouse.click(milieu[0], milieu[1]);
-  await expect(barre).toContainText('P-TE-1 : touche la suite');
+  await expect(barre).toContainText('P-EU-TE-1 : touche la suite');
   await page.mouse.click(bouts[1][0], bouts[1][1]);
-  await expect(page.locator('#message-flottant')).toContainText('P-TE-1 raccordé à P-CH-2-A1');
+  await expect(page.locator('#message-flottant')).toContainText('P-EU-TE-1 raccordé à P-EU-CH-2-A1');
   await expect(page.locator('.tuyau-chambre')).toHaveCount(2);
   // Deux tuyaux, deux pentes : 411.180 → 411.000 sur 9.7 m = 1.9 % ; 411.000 → 410.860 sur 9.7 m = 1.4 %.
   await expect(page.locator('.texte-tuyau').filter({ hasText: '1.9 %' })).toHaveCount(1);
@@ -115,7 +115,7 @@ test('Topo Tablette Windows 1280 × 800 : té de la bibliothèque levé, tuyau �
   await capture(page, 'te-windows-plan');
   await barre.locator('[data-action="finir-raccorder"]').click();
   await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
-  await expect(page.locator('dialog.fenetre-chambres .fiche-chambre[data-chambre="P-CH-1"]')).toContainText('P-TE-1');
+  await expect(page.locator('dialog.fenetre-chambres .fiche-chambre[data-chambre="P-EU-CH-1"]')).toContainText('P-EU-TE-1');
   await capture(page, 'te-windows-chambres');
 });
 

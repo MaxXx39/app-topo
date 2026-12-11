@@ -82,7 +82,7 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   await expect(page.locator('.bandeau-2 .champ-bandeau2.manque small')).toHaveText('Ø obligatoire');
   await expect(page.locator('.bandeau-2 .case-bascule2 small', { hasText: 'Levé sur' })).toBeVisible();
   expect(await page.locator('.bandeau-2 .bascule-bandeau2 button.actif').last().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(234, 179, 8)');
-  await expect(page.locator('.bandeau-2 .ligne-bandeau2 b')).toHaveText('L-TUY-1');
+  await expect(page.locator('.bandeau-2 .ligne-bandeau2 b')).toHaveText('L-EU-TUY-1');
   // 0.488.2 : plus de cadre « Ligne en cours » en haut ; ses actions s'ouvrent depuis la case du 2e bandeau.
   await expect(page.locator('.element-en-cours.role-ligne .corps-element')).toBeHidden();
   await page.locator('.bandeau-2 .ligne-bandeau2').click();

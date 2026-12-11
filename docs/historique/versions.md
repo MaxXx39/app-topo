@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.522.0 — Lever : la nature du réseau dans le nom du point (n° 158)
+
+- Essai du 11.12 (n° 158), réponse C : pour un type de réseau (chambre, tuyau, té, cap de vanne, fourreau…), la **nature est écrite devant le type** dans le nom des nouveaux points : `P-EU-CH-1`, `L-EC-TUY-2-3` (`libellePourNom`, nature sans tiret ni espace). Un compteur par nature + type. Arrivées / sorties : `P-EU-CH-1-A1` (le nom de leur chambre).
+- Rien ne change pour les types sans nature (grille, terrain, bordures…) ni pour les points déjà levés. Changer de nature en cours de ligne commence une nouvelle ligne (autre réseau).
+- `lireNomLeve` relit les libellés avec un tiret (`L-EU-TUY-1-3`).
+
 ## 0.521.0 — Menu : nom du projet entier, carte rangée dans « Ouvrir projet », plus de bande grise (n° 184)
 
 - Essai du 11.12 (n° 184, capture de Topo Tablette Windows) : le **nom du projet** s'écrit sur 2 lignes au besoin (plus coupé par « … ») ; le **bouton carte** (épingle) quitte le menu : « Carte des projets » est un bouton de la page « Ouvrir projet » (tous les modes).
