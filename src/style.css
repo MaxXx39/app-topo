@@ -18104,3 +18104,20 @@ dialog.fenetre-profil-grand[open] { display: flex; flex-direction: column; }
 /* 0.530.0 (n° 199) : Stock : « Fermer la ligne » dans le bandeau ; « Lignes du levé » se replie comme la liste des points de Lever. */
 .bandeau-2 .fermer-ligne-bandeau2.actif { background: #fde68a; border-color: #b45309; }
 #leve-direct .points-leve-stock { position: relative; }
+
+/* 0.532.0 (n° 200, variante B choisie le 11.12) : boutons à deux choix l'un sur l'autre et sans titre dans les bandeaux de
+   Lever (Point / Ligne, Rond / Carré, Tampon / FE…) ; les boutons à 3 choix gardent leur titre, côte à côte. */
+#leve-direct .bandeaux-a5 .bascule-empilee > small { display: none; }
+#leve-direct .bandeaux-a5 .bascule-empilee { justify-content: center; }
+#leve-direct .bandeaux-a5 .bascule-empilee .bascule-bandeau2 { flex-direction: column; gap: 4px; align-items: stretch; }
+#leve-direct .bandeaux-a5 .bascule-empilee .bascule-bandeau2 button { min-height: 34px; min-width: 64px; padding: 3px 10px; white-space: nowrap; }
+/* Point levé en plusieurs fois : petite tuile « 1 sur 3 » posée sur le plan, à côté des flèches. */
+#leve-direct .bandeaux-a5 .tuile-pris-a5 {
+  position: absolute; left: calc(50% + 86px); top: -36px; z-index: 24; padding: 4px 10px; border-radius: 10px 10px 0 0;
+  background: #111827; color: #fff; font-size: 15px; font-weight: 600; line-height: 24px; white-space: nowrap; box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.2);
+}
+#leve-direct .bandeaux-a5 .tuile-pris-a5 b { color: #fde68a; font-size: 18px; font-weight: 900; }
+body.clavier-sur-bandeaux #leve-direct .tuile-pris-a5, body.clavier-ouvert #leve-direct .tuile-pris-a5 { display: none; }
+/* Topo Android : 2e bandeau sur deux lignes : cases réparties (repartirBandeau2), chaque ligne remplie. */
+#leve-direct .bandeaux-a5 > .bandeau-2 > .saut-bandeau2 { flex: 0 0 100%; height: 0 !important; min-height: 0 !important; margin: 0; padding: 0; border: 0; }
+#leve-direct .bandeaux-a5 > .bandeau-2.reparti > :not(.saut-bandeau2) { flex-grow: 1; }

@@ -44,7 +44,7 @@ test('Topo Android 600 × 960 : écran fixe, Enreg. à droite du 1er bandeau, ch
   }).toBeLessThanOrEqual(1);
   // Rond levé par 3 points.
   await page.locator('.bascule-bandeau2 [data-champ-chantier="typeLeve"]', { hasText: '3 pts' }).click();
-  await expect(page.locator('.avance-centre')).toHaveText('0 / 3');
+  await expect(page.locator('.tuile-pris-a5')).toHaveText('0 sur 3');
   for (const a of [0.3, 2.2, 4.1]) {
     const est = E + 2 + 0.5 * Math.cos(a), nord = N + 3 + 0.5 * Math.sin(a);
     await page.evaluate(([e, est, nord]) => {

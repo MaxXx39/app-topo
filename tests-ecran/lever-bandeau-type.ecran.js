@@ -80,7 +80,9 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   expect(await page.locator('[data-champ="nom-point"]').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   // Tuyau levé sur le dessus sans Ø : la case du Ø est en rouge et le dit.
   await expect(page.locator('.bandeau-2 .champ-bandeau2.manque small')).toHaveText('Ø obligatoire');
-  await expect(page.locator('.bandeau-2 .case-bascule2 small', { hasText: 'Levé sur' })).toBeVisible();
+  // 0.532.0 (n° 200) : bouton à deux choix : plus de titre visible, les deux choix l'un sur l'autre.
+  await expect(page.locator('.bandeau-2 .case-bascule2 small', { hasText: 'Levé sur' })).toBeHidden();
+  await expect(page.locator('.bandeau-2 .bascule-empilee[aria-label="Levé sur"] button')).toHaveText(['Dessus tuyau', 'FE']);
   expect(await page.locator('.bandeau-2 .bascule-bandeau2 button.actif').last().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(253, 230, 138)');
   await expect(page.locator('.bandeau-2 .ligne-bandeau2 b')).toHaveText('L-EU-TUY-1');
   // 0.488.2 : plus de cadre « Ligne en cours » en haut ; ses actions s'ouvrent depuis la case du 2e bandeau.

@@ -34,7 +34,7 @@ for (const [appli, largeur, hauteur] of [['android', 600, 960], ['android', 800,
       expect(bn.x).toBeGreaterThanOrEqual(bt.x + bt.width - 2);
       expect(Math.abs(bn.y + bn.height / 2 - (bt.y + bt.height / 2))).toBeLessThan(12);
       // Le 2e bandeau ne dépasse pas 2 lignes (n° 169, 0.507.0).
-      expect((await b2.boundingBox()).height).toBeLessThan(140);
+      expect((await b2.boundingBox()).height).toBeLessThan(170);
       if (process.env.CAPTURE) await page.screenshot({ path: `${process.env.CAPTURE}/b-${appli}-${largeur}-${type}.png` });
     }
     // Point | Ligne marche toujours.

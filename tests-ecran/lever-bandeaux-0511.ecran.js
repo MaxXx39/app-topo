@@ -28,7 +28,7 @@ for (const [appli, largeur, hauteur] of [['android', 600, 960], ['tablette-windo
     await expect(caseType.locator('.pile-type .symbole-libelle')).toHaveCount(1);
     // Chambre carrée : « Coins pris 0 / 3 » dans le 2e bandeau.
     await page.locator('.bandeau-2 button', { hasText: 'Carré' }).click();
-    await expect(page.locator('.bandeau-2 .info-centre')).toContainText('0 / 3');
+    await expect(page.locator('.tuile-pris-a5')).toContainText('0 sur 3');
     // Nature : la fenêtre montre chaque nature avec sa couleur ; un toucher la choisit et la ferme.
     await page.locator('.bouton-nature-a5').click();
     const fenetre = page.locator('.choix-natures-a5');

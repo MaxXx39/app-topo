@@ -19,9 +19,9 @@ test('Arbre : « 3 points » = un seul point au centre du cercle, logo d\'arbre'
   // 0.504.0 (n° 174) : « Type levé » = boutons côte à côte (comme Rond | Carré).
   const choix = b2.locator('.bascule-bandeau2 [data-champ-chantier="typeLeve"]');
   await expect(choix).toHaveText(['Centre', '2 pts', '3 pts', 'Voir rem.']);
-  await expect(b2.locator('.avance-centre')).toHaveCount(0);
+  await expect(page.locator('.tuile-pris-a5')).toHaveCount(0);
   await choix.filter({ hasText: '3 pts' }).click();
-  await expect(b2.locator('.avance-centre')).toHaveText('0 / 3');
+  await expect(page.locator('.tuile-pris-a5')).toHaveText('0 sur 3');
   // Trois points sur un cercle de rayon 0,30 m autour de (E + 5, N + 7).
   await montrerListePoints(page);
   const angles = [0.2, 2.1, 4.4];
@@ -33,13 +33,13 @@ test('Arbre : « 3 points » = un seul point au centre du cercle, logo d\'arbre'
     }, [etat(est, nord), est, nord]);
     await page.getByRole('button', { name: /^Enreg\./ }).click();
     if (i < 2) {
-      await expect(b2.locator('.avance-centre')).toHaveText(`${i + 1} / 3`);
+      await expect(page.locator('.tuile-pris-a5')).toHaveText(`${i + 1} sur 3`);
       await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(0);
     }
   }
   // Un seul point, au centre ; la fiche dit comment il a été levé et le diamètre du tronc.
   await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(1);
-  await expect(b2.locator('.avance-centre')).toHaveText('0 / 3');
+  await expect(page.locator('.tuile-pris-a5')).toHaveText('0 sur 3');
   await page.locator('.points-leve-chantier tbody tr').first().click();
   const fiche = page.locator('#fiche-point-plan');
   await expect(fiche).toContainText('2500005.000');

@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.532.0 — Lever : boutons à deux choix empilés, tuile « 1 sur 3 » sur le plan, bandeau réparti sur Android (n° 200)
+
+- **Variante B de la maquette (choisie le 11.12)**, tous les modes : dans les bandeaux de Lever (tablettes), les boutons à **deux choix** (Point / Ligne, Rond / Carré, Tampon / FE, Dessus tuyau / FE, FE / Arrière…) sont **l'un sur l'autre et sans titre** (`.bascule-empilee` ; le titre reste lu par les lecteurs d'écran). Les mots ne sont plus coupés sur le CC180. Les boutons à 3 choix ou plus (Centre / 2 pts / 3 pts) gardent leur titre, côte à côte. Téléphone et panneau (clavier ouvert) : inchangés.
+- **Point levé en plusieurs fois** (rond par 2 ou 3 points, carré par 3 coins, arbre) : la case « Pris 1 / 3 » quitte le bandeau ; une **petite tuile sombre « 1 sur 3 »** est posée sur le plan, à côté des flèches (`tuilePrisA5`, `.tuile-pris-a5`).
+- **Topo Android** : quand le 2e bandeau passe sur deux lignes, les cases sont **réparties** au mieux entre les deux lignes et chaque ligne est remplie jusqu'au bord (`repartirBandeau2` : mesure après dessin, saut de ligne `.saut-bandeau2`) ; vaut aussi pour le bandeau du Stock.
+- Essais : `tests-ecran/boutons-empiles-0532.ecran.js` (Android 600, Windows 1280) ; `arbre-centre`, `lever-bandeaux-0511`, `lever-bandeaux-a5` lisent la tuile.
+
 ## 0.531.0 — Lever : un point entre 2 points d'une ligne déjà levée (n° 198)
 
 - **Intermédiaire** (réponse du 11.12). Case « Ligne en cours » du bandeau › **« Point entre 2 points »** : on choisit la ligne (question seulement s'il y en a plusieurs d'au moins 2 points), puis le tronçon (« 1-1 → 1-2 ») ; le prochain point levé **s'insère dans la ligne** à cet endroit et prend **le nom du point d'avant + une lettre** : `L-HT-1-1a`, puis `1-1b`, `1-1c`… (les suivants se rangent à la suite, toujours avant le point 2 ; après z : aa, ab…). Marche pour le Stock (`S1-L1-1a`), le levé chantier, le Terrain, le Terrassement et le Levé libre ; une ligne fermée reste fermée (on peut insérer entre le dernier et le premier point).

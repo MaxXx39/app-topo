@@ -1542,6 +1542,7 @@ export function creerEcranLeve(conteneur, actions) {
         <div class="ligne-position-delta"><div class="position-leve" data-vivant="position"></div></div>
         ${ligneDelta()}
         <div class="bandeaux-a5">
+          ${stock ? '' : tuilePrisA5()}
           ${stock ? '' : bandeauRaccords()}
           ${stock ? deuxiemeBandeauStock() : deuxiemeBandeau({ a5: true })}
           ${!stock && naturesOuvertes ? `<div class="ancre-natures-a5">${choixNatures()}</div>` : ''}
@@ -1660,7 +1661,7 @@ export function creerEcranLeve(conteneur, actions) {
   function caseRoleA5() {
     if (!donnees.chantier || !donnees.rolesPermis.includes('ligne') || !['isole', 'ligne'].includes(donnees.role)) return '';
     const bouton = (role, texte) => `<button type="button" class="${donnees.role === role ? 'actif' : ''}" data-action="role" data-role="${role}" aria-pressed="${donnees.role === role}">${texte}</button>`;
-    return `<span class="champ-bandeau2 case-bascule2 case-role-a5" role="group" aria-label="Point ou ligne"><small>Je lève</small><span class="bascule-bandeau2">${bouton('isole', 'Point')}${bouton('ligne', 'Ligne')}</span></span>`;
+    return `<span class="champ-bandeau2 case-bascule2 bascule-empilee case-role-a5" role="group" aria-label="Point ou ligne"><small>Je lève</small><span class="bascule-bandeau2">${bouton('isole', 'Point')}${bouton('ligne', 'Ligne')}</span></span>`;
   }
 
   /** La case « Nature » (bord à sa couleur, liste de Topo). Vide si le type n'a pas de nature. */
@@ -1709,6 +1710,59 @@ export function creerEcranLeve(conteneur, actions) {
     </div>`;
   }
 
+  /**
+   * 0.532.0 (n° 200, réponse du 11.12) : point levé en plusieurs fois (rond par 2 ou 3 points, carré par 3 coins, arbre) :
+   * une petite tuile posée sur le plan, à côté des flèches, dit « 1 sur 3 » ; plus de case dans le bandeau de la tablette.
+   */
+  function tuilePrisA5() {
+    const c = donnees.chantier;
+    if (!c || !donnees.recepteur || c.sansType) return '';
+    const l = c.libelle;
+    let pris = null;
+    let total = 0;
+    if (l.ouvrage && c.forme === 'rect') { pris = Math.min(c.coinsFaits ?? 0, 3); total = 3; }
+    else if ((l.ouvrage && c.forme === 'ronde') || l.champs.includes('typeLeve')) { total = pointsDuTypeLeve(c.typeLeve); pris = c.centrePris ?? 0; }
+    if (!(total > 1)) return '';
+    return `<span class="tuile-pris-a5" role="status" aria-label="Points pris : ${pris} sur ${total}"><b>${pris}</b> sur <b>${total}</b></span>`;
+  }
+
+  /**
+   * 0.532.0 (n° 200) : sur Topo Android, quand le 2e bandeau passe sur deux lignes, les cases sont réparties au mieux
+   * entre les deux (plus une seule case perdue sur la 2e ligne) et chaque ligne est remplie.
+   */
+  function repartirBandeau2() {
+    const b2 = conteneur.querySelector('.bandeaux-a5 > .bandeau-2');
+    if (!b2) return;
+    b2.querySelectorAll(':scope > .saut-bandeau2').forEach((e) => e.remove());
+    b2.classList.remove('reparti');
+    const cases = [...b2.children].filter((e) => e.offsetWidth > 0);
+    const hauts = [...new Set(cases.map((e) => e.offsetTop))];
+    if (hauts.length !== 2 || cases.length < 3) return;
+    const style = getComputedStyle(b2);
+    const ecart = parseFloat(style.columnGap) || 0;
+    const place = b2.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    // La remarque s'étire ou se serre : on ne compte que sa largeur utile (150 points).
+    const largeurs = cases.map((e) => (e.classList.contains('grp-remarque') ? Math.min(e.offsetWidth, 150) : e.offsetWidth));
+    const somme = (de, a) => largeurs.slice(de, a).reduce((t, v) => t + v, 0) + ecart * Math.max(0, a - de - 1);
+    const empilee = (e) => e.classList.contains('bascule-empilee');
+    let meilleur = null;
+    for (let k = 1; k < cases.length; k += 1) {
+      const haut = somme(0, k);
+      const bas = somme(k, cases.length);
+      if (haut > place || bas > place) continue;
+      // Les boutons empilés (plus hauts) de préférence sur une seule ligne : le bandeau ne grandit qu'une fois.
+      const hautes = Number(cases.slice(0, k).some(empilee)) + Number(cases.slice(k).some(empilee));
+      const diff = Math.abs(haut - bas);
+      if (!meilleur || hautes < meilleur.hautes || (hautes === meilleur.hautes && diff < meilleur.diff)) meilleur = { k, diff, hautes };
+    }
+    if (!meilleur) return;
+    const saut = document.createElement('i');
+    saut.className = 'saut-bandeau2';
+    saut.style.marginTop = `-${parseFloat(style.rowGap) || 0}px`; // pas de double écart entre les deux lignes
+    b2.insertBefore(saut, cases[meilleur.k]);
+    b2.classList.add('reparti');
+  }
+
   function deuxiemeBandeau({ a5 = false } = {}) {
     const c = donnees.chantier;
     if (!c || !donnees.recepteur || c.sansType) return '';
@@ -1718,7 +1772,8 @@ export function creerEcranLeve(conteneur, actions) {
     if (a5) { const role = caseRoleA5(); if (role) morceaux.push(role); }
     const nomsMode = { dessus: 'Dessus tuyau', tampon: 'Tampon', fe: 'FE', arriere: 'Arrière' };
     // 0.501.0 (maquette A) : toutes les cases ont la même allure (petit titre gris, valeur en gras) ; le choix actif est jaune.
-    const bascule = (champ, options, valeur, titre) => `<span class="champ-bandeau2 case-bascule2"><small>${titre}</small><span class="bascule-bandeau2">${options.map(([v, t]) => `<button type="button" class="${v === valeur ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="${champ}" data-valeur="${echapper(v)}" aria-pressed="${v === valeur}">${t}</button>`).join('')}</span></span>`;
+    // 0.532.0 (n° 200, variante B) : deux choix = l'un sur l'autre, sans titre, dans les bandeaux de la tablette (style.css).
+    const bascule = (champ, options, valeur, titre) => `<span class="champ-bandeau2 case-bascule2 ${options.length === 2 ? 'bascule-empilee' : ''}" role="group" aria-label="${titre}"><small>${titre}</small><span class="bascule-bandeau2">${options.map(([v, t]) => `<button type="button" class="${v === valeur ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="${champ}" data-valeur="${echapper(v)}" aria-pressed="${v === valeur}">${t}</button>`).join('')}</span></span>`;
     const liste = (nom, titre, options, valeur, vide, classe = '') => `<label class="champ-bandeau2 ${classe}"><small>${titre}</small><select data-chantier="${echapper(nom)}" data-redessiner="1" aria-label="${echapper(titre)}">${vide ? '<option value="">—</option>' : ''}${options.map(([v, t]) => `<option value="${echapper(v)}" ${String(v) === String(valeur) ? 'selected' : ''}>${echapper(t)}</option>`).join('')}</select></label>`;
     const texte = (nom, titre, valeur, indice, mode = 'decimal', classe = '') => `<label class="champ-bandeau2 ${classe}"><small>${titre}</small><input type="text" inputmode="${mode}" data-chantier="${nom}" value="${echapper(valeur)}" placeholder="${echapper(indice)}" autocomplete="off" /></label>`;
     if (donnees.role === 'ligne' && donnees.ligne) {
@@ -1733,7 +1788,7 @@ export function creerEcranLeve(conteneur, actions) {
     if (!a5 && c.natures.length > 0) morceaux.push(caseNatureA5());
     if (l.ouvrage) morceaux.push(bascule('forme', [['ronde', 'Rond'], ['rect', 'Carré']], c.forme, 'Forme'));
     // 0.511.0 (n° 174) : ouvrage carré : les coins déjà pris, dans la même case que « Pris » du rond par points.
-    if (l.ouvrage && c.forme === 'rect') morceaux.push(`<span class="champ-bandeau2 info-centre"><small>Coins pris</small><b class="avance-centre" aria-label="Coins pris">${Math.min(c.coinsFaits ?? 0, 3)} / 3</b></span>`);
+    if (l.ouvrage && c.forme === 'rect' && !a5) morceaux.push(`<span class="champ-bandeau2 info-centre"><small>Coins pris</small><b class="avance-centre" aria-label="Coins pris">${Math.min(c.coinsFaits ?? 0, 3)} / 3</b></span>`);
     // 0.504.0 (n° 174, calcul validé le 10.12) : ouvrage rond (chambre, grille ronde) levé au centre, par 2 points face à
     // face ou par 3 points sur le bord : Topo calcule le centre et le Ø. L'arbre a la même case (« Type levé » d'avant).
     const rondParPoints = l.ouvrage && c.forme === 'ronde';
@@ -1741,7 +1796,7 @@ export function creerEcranLeve(conteneur, actions) {
       const choixLeve = [['centre', 'Centre'], ['2points', '2 pts'], ['3points', '3 pts'], ...(l.champs.includes('typeLeve') ? [['remarque', 'Voir rem.']] : [])];
       const total = pointsDuTypeLeve(c.typeLeve);
       morceaux.push(bascule('typeLeve', choixLeve, choixLeve.some(([cle]) => cle === c.typeLeve) ? c.typeLeve : 'centre', l.champs.includes('typeLeve') ? 'Type levé' : 'Rond levé par'));
-      if (total > 1) morceaux.push(`<span class="champ-bandeau2 info-centre"><small><span class="long-a5">Points pris (Ø calculé au ${total}e)</span><span class="court-a5">Pris</span></small><b class="avance-centre" aria-label="Points pris pour le centre">${c.centrePris} / ${total}</b></span>`);
+      if (total > 1 && !a5) morceaux.push(`<span class="champ-bandeau2 info-centre"><small><span class="long-a5">Points pris (Ø calculé au ${total}e)</span><span class="court-a5">Pris</span></small><b class="avance-centre" aria-label="Points pris pour le centre">${c.centrePris} / ${total}</b></span>`);
     }
     if (l.modes.length > 1) morceaux.push(bascule('mode', l.modes.map((m) => [m, nomsMode[m]]), c.mode, 'Levé sur'));
     if (l.champs.includes('diametre')) {
@@ -2149,6 +2204,7 @@ export function creerEcranLeve(conteneur, actions) {
   /** 0.490.0 : hauteur réelle du 2e bandeau (sur Android il passe sur plusieurs lignes) : le reste se place au-dessus. */
   function mesurerBandeau2() {
     requestAnimationFrame(() => {
+      repartirBandeau2();
       const b2 = conteneur.querySelector('.cadre-prise > .bandeau-2');
       const h = b2 && b2.getClientRects().length > 0 ? b2.offsetHeight : 0;
       if (h > 0) document.body.style.setProperty('--h-b2-mesuree', `${h}px`);
