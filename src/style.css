@@ -17689,6 +17689,8 @@ body[data-mode-terrain='lever'] .bande-appli .levee-choix .fleche-levee-bande { 
 }
 /* La fenêtre des natures ouverte : les flèches ⌃ ⌄ d'Android ne passent pas dessus. */
 body:has(#leve-direct .choix-natures-a5) #leve-direct .fleches-a5 { visibility: hidden; }
+/* 0.527.0 (n° 169, capture du 11.12) : ni la languette « ‹ » des points de Topo Tablette Windows. */
+body:has(#leve-direct .choix-natures-a5) .languette-points { visibility: hidden; }
 
 /* 0.512.0 (n° 183) : bibliothèque des types sur une seule page, au style de la « Fiche des types ». */
 dialog.bibliotheque-types { width: min(1100px, calc(100vw - 16px)); }
@@ -18072,3 +18074,23 @@ body.clavier-sur-bandeaux #leve-direct :is(.fleches-a5, .languette-points, .lign
 svg.plan .etiquettes-points .point-choisi-etiquette { fill: rgba(37, 99, 235, 0.18); stroke: #2563eb; stroke-width: 3; pointer-events: none; }
 .voile-cadre-etiquettes { position: absolute; inset: 0; z-index: 12; cursor: crosshair; touch-action: none; }
 .voile-cadre-etiquettes .cadre-etiquettes { position: absolute; border: 2px dashed #2563eb; background: rgba(37, 99, 235, 0.12); pointer-events: none; }
+
+/* 0.527.0 (n° 193) : profil en long d'Implanter › Ligne : le petit se touche, il s'ouvre en grand (zoom, déplacement). */
+.profil-reseau { cursor: pointer; }
+.profil-reseau .titre-profil-reseau { display: flex; justify-content: space-between; align-items: center; }
+.profil-reseau .agrandir-profil { font-size: 0.78rem; background: #ede9fe; color: #5b21b6; border-radius: 999px; padding: 2px 10px; }
+dialog.fenetre-profil-grand { padding: 0; border: 0; border-radius: 14px; overflow: hidden; width: min(1100px, calc(100vw - 32px)); height: min(640px, calc(100vh - 32px)); max-width: none; max-height: none; }
+dialog.fenetre-profil-grand[open] { display: flex; flex-direction: column; }
+@media (max-width: 899px) { dialog.fenetre-profil-grand { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; margin: 0; } }
+.barre-profil-grand { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #1b2b38; color: #fff; font-weight: 800; }
+.barre-profil-grand span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barre-profil-grand button { background: #334155; color: #fff; border: 0; border-radius: 8px; font: inherit; min-width: 44px; min-height: 44px; }
+.zone-profil-grand { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #f8fafc; touch-action: none; cursor: grab; }
+.feuille-profil-grand { position: absolute; left: 0; top: 0; width: 1100px; transform-origin: 0 0; }
+.feuille-profil-grand .svg-coupe-reseau { width: 1100px; height: auto; border: 0; border-radius: 0; }
+.lecture-profil-grand { position: absolute; left: 8px; top: 8px; margin: 0; padding: 4px 8px; background: rgba(255, 255, 255, 0.9); border: 1px solid #cbd5e1; border-radius: 8px; font-weight: 700; font-size: 0.9rem; }
+.zoom-profil-grand { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.zoom-profil-grand button, .bas-profil-grand button { background: #fff; color: #1b2b38; border: 1px solid #94a3b8; border-radius: 10px; font: 800 1.1rem system-ui, sans-serif; min-width: 48px; min-height: 48px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
+.bas-profil-grand { display: flex; gap: 8px; padding: 8px; border-top: 1px solid #cbd5e1; background: #fff; }
+.bas-profil-grand button { flex: 1; font-size: 0.95rem; padding: 0 10px; }
+.bas-profil-grand button.actif { background: #fde68a; border-color: #b45309; }

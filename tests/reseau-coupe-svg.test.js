@@ -52,3 +52,23 @@ describe('coupe dans l\'axe (SVG)', () => {
     expect(exagerationAuto(20, 100, 100.01)).toBe(20);
   });
 });
+
+describe('0.527.0 (n° 193) : profil en grand, exagération des hauteurs choisie', () => {
+  const hauteurDe = (svg) => Number(svg.match(/viewBox="0 0 (\d+) (\d+)"/)[2]);
+  it('sans choix : la hauteur demandée est gardée', () => {
+    const { svg } = svgCoupeAxe({ reseau: eu, largeur: 1100, hauteur: 420 });
+    expect(hauteurDe(svg)).toBe(420);
+  });
+  it('× 20 choisi : gardé, le dessin grandit en hauteur s\'il le faut', () => {
+    const { svg, exageration } = svgCoupeAxe({ reseau: eu, largeur: 1100, hauteur: 420, exageration: 20 });
+    expect(exageration).toBe(20);
+    // 20 m de long sur 1076 px = 53,8 px/m ; 2,865 m de haut (FE 99 − 0,15 − 0,2 à 101 + 0,315 + 0,2) × 20.
+    expect(hauteurDe(svg)).toBeGreaterThan(3000);
+    expect(hauteurDe(svg)).toBeLessThanOrEqual(6000);
+  });
+  it('× 1 choisi sur un dessin qui tient : hauteur inchangée', () => {
+    const { svg, exageration } = svgCoupeAxe({ reseau: eu, largeur: 1100, hauteur: 420, exageration: 1 });
+    expect(exageration).toBe(1);
+    expect(hauteurDe(svg)).toBe(420);
+  });
+});

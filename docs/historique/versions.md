@@ -2,6 +2,17 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.527.0 — Implanter › Ligne : profil en long en grand ; Lever : languette sur la liste des natures (n° 193, 169)
+
+- **Profil en long en grand (n° 193, dès Base, maquette validée le 11.12)** : le petit profil du bas d'Implanter › Ligne porte une pastille « ⤢ agrandir » ; le toucher ouvre une fenêtre (`leve/profil-grand.js`, plein écran sur tablette Android / téléphone, grande fenêtre sur Windows / PC) avec **toute la ligne** : terrain, ligne, pentes, canne en direct (redessiné 2 fois par seconde).
+  - glisser = se déplacer ; pincer, molette ou « + » / « − » = zoomer ; « Tout voir » ;
+  - « Suivre la canne » : la vue reste centrée sur la canne ; coupé dès qu'on glisse à la main ;
+  - « Hauteurs » : auto (comme le petit profil), puis × 1, 2, 5, 10, 20 (`svgCoupeAxe({ exageration })` : le dessin grandit en hauteur pour garder le facteur) ;
+  - en haut : « Canne : distance · Z · ligne » ; ✕ revient à l'implantation.
+  - Marche aussi pour un réseau implanté (même petit profil).
+- **Lever, Topo Tablette Windows (n° 169, capture du 11.12)** : la languette « ‹ » des points passait par-dessus la liste des natures : elle est cachée tant que la liste est ouverte (comme les flèches d'Android). Essai : rien ne recouvre la liste.
+- Tests : `tests/reseau-coupe-svg.test.js` (3 nouveaux), `tests-ecran/profil-grand.ecran.js` (600 × 960 et 1280 × 800), `tests-ecran/lever-bandeaux-0511.ecran.js`.
+
 ## 0.526.0 — « Sans projet » au démarrage (Expert, n° 194)
 
 - Fenêtre du démarrage (« Que veux-tu faire ? ») : en **Expert**, un 4e bouton **« Sans projet »** (après Continuer / Ouvrir / Nouveau), dans les deux formes de la fenêtre (avec ou sans étape « Qui utilise Topo ? »).

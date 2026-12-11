@@ -36,6 +36,17 @@ for (const [appli, largeur, hauteur] of [['android', 600, 960], ['tablette-windo
     const boite = await fenetre.boundingBox();
     expect(boite.x).toBeGreaterThanOrEqual(0);
     expect(boite.x + boite.width).toBeLessThanOrEqual(largeur);
+    // 0.527.0 (n° 169, capture du 11.12) : rien ne passe par-dessus la fenêtre des natures (la flèche du panneau y passait).
+    const cache = await fenetre.evaluate((f) => {
+      const r = f.getBoundingClientRect();
+      const dessus = [];
+      for (let x = r.left + 6; x < r.right; x += 12) for (let y = r.top + 6; y < r.bottom; y += 12) {
+        const e = document.elementFromPoint(x, y);
+        if (e && !f.contains(e)) dessus.push(e.className?.baseVal ?? e.className ?? e.tagName);
+      }
+      return [...new Set(dessus)];
+    });
+    expect(cache).toEqual([]);
     await fenetre.locator('button[data-valeur="EC"]').click();
     await expect(fenetre).toHaveCount(0);
     await expect(page.locator('.bouton-nature-a5 b')).toHaveText('EC');

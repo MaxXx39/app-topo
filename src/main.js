@@ -120,6 +120,7 @@ import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatu
 import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint, libellePourNom } from './topo/chantier.js';
 import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres, partSurTrace, lirePiece, PIECES_TUYAU, texteDeLaPiece } from './topo/chambres.js';
 import { ouvrirFenetreChambres } from './leve/fenetre-chambres.js';
+import { ouvrirProfilGrand } from './leve/profil-grand.js';
 import { SENS_RACCORD, pointSurContour, filEauDuRaccord, tamponDeLOuvrage, numeroDuRaccord, nomDuRaccord, lireRaccord, amorceDuRaccord, texteDuRaccord } from './topo/raccords-chambre.js';
 import { groupeDeLaNature, lireSaisieDeLEditeur } from './topo/editeur-chambre.js';
 import { ouvrirEditeurChambre } from './leve/editeur-chambre.js';
@@ -6951,6 +6952,7 @@ function calculerImplantationLigne(etat, orientation = null) {
     // 0.236.0 : réseau implanté : profil en long, seulement à moins de 1 m de la ligne (G / D).
     // 0.249.0 : toute ligne (pas seulement un réseau) : profil en long à moins de 1 m, avec la case « Cana » pour les réseaux qui la croisent.
     profilReseau: Math.abs(g.ecart) < 1 ? (ligne.reseauId ? profilEnLongDuReseau(position) : profilEnLongDeLaLigne(position)) : null,
+    positionProfil: (dernierePositionProfil = position),
     message: null,
   };
 }
@@ -6960,7 +6962,7 @@ function calculerImplantationLigne(etat, orientation = null) {
  * le long d'elle, sa pente) et la canne, ±20 m autour d'elle. Case « Cana » : les réseaux qui croisent la ligne en plus.
  * null sans altitudes sur la ligne (ni tapées au début et à la fin, ni dans le plan 3D) ou sans altitude de la canne.
  */
-function profilEnLongDeLaLigne(position) {
+function profilEnLongDeLaLigne(position, grand = null) {
   const ligne = implanter.ligne;
   const sommets = sommetsDeLaLigne();
   if (!ligne || sommets.length < 2 || position.altitude == null) return null;
@@ -6994,7 +6996,10 @@ function profilEnLongDeLaLigne(position) {
   const d0 = Math.min(Math.max(d - demi, 0), Math.max(sur.longueur - 2 * demi, 0));
   const fenetre = sur.longueur <= 2 * demi ? null : { d0, d1: d0 + 2 * demi };
   const croisements = terrain.cana && aAcces('intermediaire') ? croisementsSurAxe([...(projet.canalisations ?? []), pseudo], '__ligne') : [];
-  return svgCoupeAxe({ reseau: pseudo, terrain: ligne.terrainProfil, croisements, ifc: ifcLeLongDeLaLigne(ligne, avecZ), position: { d, fe: position.altitude }, fenetre, hauteur: 170 }).svg;
+  const commun = { reseau: pseudo, terrain: ligne.terrainProfil, croisements, ifc: ifcLeLongDeLaLigne(ligne, avecZ), position: { d, fe: position.altitude } };
+  // 0.527.0 (n° 193) : en grand, toute la ligne ; { svg, exageration, d, z, zLigne } pour la fenêtre.
+  if (grand) return { ...svgCoupeAxe({ ...commun, ...grand }), d, z: position.altitude, zLigne: altitudeSurLigne(d, sommets, altitudes) };
+  return svgCoupeAxe({ ...commun, fenetre, hauteur: 170 }).svg;
 }
 
 /**
@@ -7011,7 +7016,7 @@ function ifcLeLongDeLaLigne(ligne, sommets) {
 }
 
 /** Profil en long (SVG) du réseau en cours d'implantation, avec la canne (altitude mesurée) : ±20 m autour d'elle. */
-function profilEnLongDuReseau(position) {
+function profilEnLongDuReseau(position, grand = null) {
   const ligne = implanter.ligne;
   const reseau = (projet.canalisations ?? []).find((r) => r.id === ligne.reseauId);
   if (!reseau || position.altitude == null) return null;
@@ -7030,8 +7035,27 @@ function profilEnLongDuReseau(position) {
   const d = Math.min(Math.max(sur.abscisse, 0), sur.longueur);
   const demi = 20;
   const fenetre = sur.longueur <= 2 * demi ? null : { d0: Math.min(Math.max(d - demi, 0), sur.longueur - 2 * demi), d1: Math.min(Math.max(d - demi, 0), sur.longueur - 2 * demi) + 2 * demi };
-  return svgCoupeAxe({ reseau, terrain: ligne.terrainProfil, ifc: ifcLeLongDeLaLigne(ligne, reseau.sommets), position: { d, fe: position.altitude }, fenetre, hauteur: 170 }).svg;
+  const commun = { reseau, terrain: ligne.terrainProfil, ifc: ifcLeLongDeLaLigne(ligne, reseau.sommets), position: { d, fe: position.altitude } };
+  if (grand) return { ...svgCoupeAxe({ ...commun, ...grand }), d, z: position.altitude, zLigne: null };
+  return svgCoupeAxe({ ...commun, fenetre, hauteur: 170 }).svg;
 }
+
+/**
+ * 0.527.0 (n° 193, dès Base) : le profil en long d'Implanter › Ligne en grand (toute la ligne), pour la fenêtre
+ * `leve/profil-grand.js`. options : { largeur, hauteur, exageration }. null sans position ou sans altitudes.
+ */
+function profilEnLongEnGrand(options) {
+  const ligne = implanter.ligne;
+  const position = dernierePositionProfil;
+  if (!ligne || !position) return null;
+  const dessin = ligne.reseauId ? profilEnLongDuReseau(position, options) : profilEnLongDeLaLigne(position, options);
+  return dessin ? { ...dessin, titre: ligne.nom || 'Ligne' } : null;
+}
+let dernierePositionProfil = null; // dernière position de la canne qui a servi au petit profil
+// Toucher le petit profil du bas (il est redessiné 5 fois par seconde : on écoute sa zone, pas le dessin).
+document.addEventListener('click', (evenement) => {
+  if (evenement.target.closest?.('[data-vivant="profil-reseau"]') && implanter.ligne) ouvrirProfilGrand({ dessiner: profilEnLongEnGrand });
+});
 
 /**
  * Angle à tourner (degrés, + = vers la droite, de -180 à 180) pour que le devant du GNSS soit dans

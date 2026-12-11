@@ -90,10 +90,11 @@ export function exagerationAuto(longueur, zmin, zmax, largeur = 720, hauteur = 3
  * Coupe dans l'axe d'un réseau. terrain : liste de morceaux [[{ d, z }]] (profil de la surface le long du réseau) ;
  * ifc : objets des maquettes IFC coupés le long du réseau (0.262.0, points { x = distance, z }) ;
  * croisements : [{ reseau, d, fe }] ; position : { d, fe } de la canne ou null (fe = altitude de la canne) ;
- * fenetre : { d0, d1 } pour ne montrer qu'une partie du réseau (profil en long autour de la canne).
+ * fenetre : { d0, d1 } pour ne montrer qu'une partie du réseau (profil en long autour de la canne) ;
+ * exageration : facteur des hauteurs imposé (sinon choisi tout seul), la hauteur du dessin grandit alors s'il le faut.
  * Renvoie { svg, exageration }.
  */
-export function svgCoupeAxe({ reseau, terrain = [], croisements = [], ifc = [], position = null, fenetre = null, largeur = 720, hauteur = 300 }) {
+export function svgCoupeAxe({ reseau, terrain = [], croisements = [], ifc = [], position = null, fenetre = null, largeur = 720, hauteur: hauteurVoulue = 300, exageration: exagerationVoulue = null }) {
   const L = longueurReseau(reseau);
   const t = reseau.tranchee;
   const sommetsD = [];
@@ -109,7 +110,11 @@ export function svgCoupeAxe({ reseau, terrain = [], croisements = [], ifc = [], 
   const zmin = Math.min(...zs) - 0.2;
   const zmax = Math.max(...zs) + 0.2;
   const [d0, d1] = fenetre ? [fenetre.d0, fenetre.d1] : [0, L];
-  const exageration = exagerationAuto(d1 - d0, zmin, zmax, largeur, hauteur);
+  // 0.527.0 (n° 193) : exagération choisie (profil en grand) : le dessin grandit en hauteur pour la garder (6000 au plus).
+  const hauteur = exagerationVoulue
+    ? Math.max(hauteurVoulue, Math.min(6000, Math.ceil((zmax - zmin) * ((largeur - 24) / Math.max(d1 - d0, 1e-6)) * exagerationVoulue) + 24))
+    : hauteurVoulue;
+  const exageration = exagerationVoulue ?? exagerationAuto(d1 - d0, zmin, zmax, largeur, hauteur);
   const c = cadre({ x0: d0, x1: d1, z0: zmin, z1: zmax, largeur, hauteur, exageration });
   const P = (d, z) => `${f(c.X(d))},${f(c.Z(z))}`;
   const couleur = couleurDuReseau(reseau);

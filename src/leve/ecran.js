@@ -961,7 +961,7 @@ export function creerEcranLeve(conteneur, actions) {
     if (!zone) return;
     // 0.236.0 : profil en long d'un réseau, seulement à moins de 1 m de la ligne (G / D) ; sinon la zone est vide (cachée).
     const zoneProfil = conteneur.querySelector('[data-vivant="profil-reseau"]');
-    if (zoneProfil) zoneProfil.innerHTML = g?.profilReseau ? `<p class="titre-profil-reseau">Profil en long</p>${g.profilReseau}` : '';
+    if (zoneProfil) zoneProfil.innerHTML = g?.profilReseau ? `<p class="titre-profil-reseau"><span>Profil en long</span><span class="agrandir-profil">⤢ agrandir</span></p>${g.profilReseau}` : '';
     if (!g || g.message) {
       bandeCouloir = 0;
       zone.className = 'guidage-direct attente';
