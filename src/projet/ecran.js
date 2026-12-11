@@ -58,6 +58,11 @@ export function creerEcranProjet(conteneur, actions, conteneurSuite) {
       if (derniers) dessiner(...derniers);
       return;
     }
+    // 0.521.0 (n° 184) : la carte des projets (Base), rangée ici (plus de bouton dans le menu).
+    if (action === 'carte-projets') {
+      actions.carteProjets?.();
+      return;
+    }
     if (['nouveau-dossier', 'renommer-dossier', 'supprimer-dossier'].includes(action)) {
       actions.gererDossier(action, bouton.dataset.dossier);
       return;
@@ -245,6 +250,7 @@ function pageProjets(projet, resumes, partage, menuOuvert, tri, ouverts) {
     <div class="actions-page-projets">
       <button type="button" class="bouton-secondaire bouton-nouveau-page seulement-intermediaire" data-action="nouveau">+ Nouveau projet</button>
       <button type="button" class="bouton-secondaire seulement-expert" data-action="nouveau-dossier">+ Nouveau dossier</button>
+      <button type="button" class="bouton-secondaire bouton-carte-page" data-action="carte-projets" title="Choisir un projet sur la carte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></svg>Carte des projets</button>
     </div>
     <div class="tri-projets" role="group" aria-label="Trier">
       <span class="aide">Trier :</span>

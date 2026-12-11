@@ -17990,3 +17990,18 @@ dialog.fenetre-editeur-chambre[open] { display: flex; flex-direction: column; }
 body.clavier-topo-ouvert dialog.fenetre-editeur-chambre[open] { margin: 6px auto auto; max-height: calc(100dvh - var(--hauteur-clavier-topo, 0px) - 12px); }
 body.clavier-topo-ouvert .fenetre-editeur-chambre .schema-chambre svg { max-height: 16dvh; }
 body.clavier-topo-ouvert .fenetre-editeur-chambre .titre-editeur { padding-top: 2px; padding-bottom: 2px; }
+
+/* ==========================================================================
+   0.521.0 (n° 184, essai du 11.12) : menu : le nom du projet n'est plus coupé (2 lignes, bouton carte rangé dans
+   « Ouvrir projet ») ; sur PC et tablette Windows, plus de bande grise entre le menu et le plan : le menu va jusqu'au plan.
+   ========================================================================== */
+.cadre-projet-applis .texte-bandeau-projet b {
+  white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  font-size: 23px; line-height: 1.12;
+}
+.actions-page-projets .bouton-carte-page { display: inline-flex; align-items: center; gap: 6px; }
+.actions-page-projets .bouton-carte-page svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+@media (min-width: 900px) {
+  .page-applis, body.page-applis-ouverte .page-applis { width: calc(var(--largeur-panneau) + 28px); padding-right: 4px; }
+  body.appli-windows.page-applis-ouverte:not(.menu-range) .languette-menu { left: calc(var(--largeur-panneau) + 24px); }
+}

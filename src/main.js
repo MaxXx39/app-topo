@@ -10255,6 +10255,7 @@ const actionsProjet = {
     ecrireDossiers(rangerProjet(lireDossiers(), id, dossier));
     afficherEcranProjet();
   },
+  carteProjets: () => ouvrirCarteDesProjets(),
   gererDossier: async (action, dossierId) => {
     if (!aAcces('expert')) return;
     const dossiers = lireDossiers();

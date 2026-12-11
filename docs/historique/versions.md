@@ -2,6 +2,12 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.521.0 — Menu : nom du projet entier, carte rangée dans « Ouvrir projet », plus de bande grise (n° 184)
+
+- Essai du 11.12 (n° 184, capture de Topo Tablette Windows) : le **nom du projet** s'écrit sur 2 lignes au besoin (plus coupé par « … ») ; le **bouton carte** (épingle) quitte le menu : « Carte des projets » est un bouton de la page « Ouvrir projet » (tous les modes).
+- Sur PC et tablette Windows : **plus de bande grise** entre le menu et le plan, le menu est élargi jusqu'au plan (languette ‹ décalée d'autant).
+- Essai d'écran `tests-ecran/menu-0521.ecran.js` (1280 × 800, 600 × 960, 800 × 1280).
+
 ## 0.520.0 — Chambres : pièces posées au doigt, pente par tronçon, liaisons élargies (n° 188) ; photo après coup (n° 187)
 
 - **Types Té, Y, Coude, Réduction** dans la bibliothèque (`TE`, `Y`, `CO`, `RED`, catégorie Réseau, après le Tuyau) : levés comme un tuyau (« Levé sur » Dessus tuyau / FE, Ø, matériau, remarque) ; Coude : liste « Angle » (15°, 30°, 45°, 90°) ; Réduction : liste « Ø après ». Ces deux listes sont ajoutées d'office (`LISTES_PERSO_DEPART`). Une bibliothèque déjà enregistrée reçoit les quatre types une fois (`miseAJour520`, drapeau `typesV6`).

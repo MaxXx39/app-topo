@@ -156,7 +156,7 @@ export const TEXTES_AIDE = {
 // de la bulle normale quand la tablette est en Base.
 export const TEXTES_AIDE_BASE = {
   applications:
-    'Touche une tuile pour ouvrir l\'application. ★ = favori. L\'épingle à gauche de « Ouvrir » montre la carte des projets. Réglages et « Fermer l\'appli » sont en bas.',
+    'Touche une tuile pour ouvrir l\'application. ★ = favori. « Ouvrir » montre la liste des projets et la carte des projets. Réglages et « Fermer l\'appli » sont en bas.',
   projets: '« Ouvrir » liste les projets de la tablette (📱) et de Drive (☁). Touche un projet, puis « Ouvrir ».',
   partage:
     'Projets sur Google Drive. Main verte = tu enregistres ; grise ou rouge = lecture seule. Nuage en haut : vert = à jour, orange = une modification pas encore envoyée (elle part dans 1 minute au plus) ou envoi en cours, rouge barré = hors ligne, gris barré = Google pas connecté.',

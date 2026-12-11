@@ -474,7 +474,7 @@ export function creerNavigation(nav, actions) {
             ${detail ? `<span>${echapper(detail)}</span>` : ''}
           </div>
           <div class="boutons-bandeau-projet">
-            <button type="button" class="bouton-bandeau-projet bouton-logo-projet bouton-carte-projets" data-projet="carte" aria-label="Carte des projets" title="Carte des projets">${svg('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" />')}</button>
+            ${''/* 0.521.0 (n° 184) : la carte des projets est rangée dans la page « Ouvrir projet » */}
             <button type="button" class="bouton-bandeau-projet bouton-texte-projet" data-projet="changer" title="Ouvrir un autre projet">Ouvrir</button>
             ${nouveau}
           </div>
