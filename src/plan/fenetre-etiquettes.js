@@ -4,7 +4,8 @@
 // ✎ : réglage d'une règle : 1. Quels points ? (levé / liste, catégorie, type, nature : puces, vide = tous) ;
 // 2. Quoi écrire ? ; 3. Allure (style A / B / C, couleur) ; « Supprimer la règle » et « Enreg. ».
 import { echapper } from '../outils/echapper.js';
-import { CHAMPS_REGLE, STYLES_ETIQUETTE, regleValide, reglageEtiquettes, nombreDePoints, nomDeRegle } from '../topo/regles-etiquettes.js';
+import { CHAMPS_REGLE, STYLES_ETIQUETTE, regleValide, reglageEtiquettes, nombreDePoints, nomDeRegle, pointDansRegle, lignesDuPoint } from '../topo/regles-etiquettes.js';
+import { svgExempleEtiquette } from './etiquettes-points.js';
 
 /**
  * deps = { projet() (le projet en cours), modifie(), listes() ([{ id, nom, points }] montrées), infosDe(point)
@@ -18,7 +19,7 @@ export function ouvrirFenetreEtiquettes(deps) {
   let enCours = null; // règle en réglage (copie), ou null : la liste
   const reglage = () => reglageEtiquettes(deps.projet());
   const enregistrer = (r) => {
-    deps.projet().etiquettesPoints = { montrer: r.montrer, regles: r.regles, decalages: r.decalages };
+    deps.projet().etiquettesPoints = { montrer: r.montrer, regles: r.regles, decalages: r.decalages, particulieres: r.particulieres };
     deps.modifie();
   };
   const puce = (actif, attributs, texte) => `<button type="button" class="puce-etiq ${actif ? 'actif' : ''}" aria-pressed="${actif}" ${attributs}>${actif ? '✓ ' : ''}${echapper(texte)}</button>`;
@@ -33,14 +34,30 @@ export function ouvrirFenetreEtiquettes(deps) {
     const g = reglage();
     const listes = deps.listes();
     const noms = deps.noms();
+    // 0.525.0 (n° 179) : un vrai interrupteur « Montrée / Cachée » par règle ; les groupes de points portent leur titre.
     const lignes = g.regles.map((r, i) => `<div class="regle-etiq ${r.visible ? '' : 'cachee'}">
-        <button type="button" class="oeil-etiq" data-oeil="${i}" aria-pressed="${r.visible}" title="${r.visible ? 'Cacher' : 'Montrer'} cette règle">${r.visible ? '👁' : '—'}</button>
-        <span class="texte-regle-etiq"><b>${echapper(r.nom || nomDeRegle(r, noms))} · ${nombreDePoints(r, listes, deps.infosDe)} points</b><small>${echapper(resume(r))}</small></span>
-        <button type="button" class="crayon-etiq" data-regler="${i}" title="Régler la règle" aria-label="Régler la règle">✎</button>
+        <button type="button" class="inter-etiq ${r.visible ? 'oui' : ''}" data-oeil="${i}" role="switch" aria-checked="${r.visible}" title="${r.visible ? 'Cacher' : 'Montrer'} ces étiquettes"><i></i><span>${r.visible ? 'Montrée' : 'Cachée'}</span></button>
+        <span class="texte-regle-etiq"><b>${r.main ? '<em class="marque-groupe-etiq">Groupe</em> ' : ''}${echapper(r.nom || nomDeRegle(r, noms))} · ${nombreDePoints(r, listes, deps.infosDe)} points</b><small>${echapper(resume(r))}</small></span>
+        <button type="button" class="crayon-etiq" data-regler="${i}" title="Régler" aria-label="Régler">✎</button>
       </div>`).join('');
-    return `<label class="montrer-etiq"><input type="checkbox" data-montrer ${g.montrer ? 'checked' : ''} /> Montrer les étiquettes</label>
+    const aPart = Object.keys(g.particulieres).length;
+    return `<button type="button" class="inter-etiq grand ${g.montrer ? 'oui' : ''}" data-montrer role="switch" aria-checked="${g.montrer}"><i></i><span>${g.montrer ? 'Étiquettes montrées sur le plan' : 'Étiquettes cachées'}</span></button>
       <div class="liste-regles-etiq">${lignes || '<p class="aide">Aucune règle</p>'}</div>
-      <div class="pied-etiq"><button type="button" class="bouton" data-nouvelle>＋ Nouvelle règle</button><button type="button" class="bouton-secondaire" data-main>＋ Toucher des points</button></div>`;
+      ${aPart ? `<div class="a-part-etiq"><span>${aPart} étiquette(s) réglée(s) à part (cachée ou réécrite)</span><button type="button" class="bouton-secondaire petit" data-remettre>Tout remettre</button></div>` : ''}
+      <div class="pied-etiq"><button type="button" class="bouton" data-nouvelle>＋ Nouvelle règle</button><button type="button" class="bouton-secondaire" data-main>＋ Nouveau groupe de points</button></div>`;
+  }
+
+  /** Étiquette d'exemple : le 1er point pris par la règle, sinon un point inventé. */
+  function htmlExemple(r) {
+    let point = null, infos = {};
+    for (const l of deps.listes()) {
+      point = (l.points ?? []).find((p) => pointDansRegle(r, l.id, p, deps.infosDe(p) ?? {}));
+      if (point) { infos = deps.infosDe(point) ?? {}; break; }
+    }
+    point ??= { nom: 'P-EU-CH-1', est: 2500000, nord: 1117000, altitude: 412.48, etiquette: 'Texte libre', chantier: { libelle: 'CH', libelleNom: 'Chambre', nature: 'EU', diametre: 250, materiau: 'PVC', remarque: 'remarque' }, creeLe: '2026-12-11' };
+    const lignes = lignesDuPoint(point, r.champs);
+    const couleur = r.couleur === 'point' ? infos.couleur || '#b45309' : r.couleur === 'noir' ? '#111827' : r.couleur;
+    return `<div class="exemple-etiq"><small>Exemple</small>${svgExempleEtiquette({ lignes, style: r.style, couleur })}</div>`;
   }
 
   function htmlRegle() {
@@ -59,7 +76,7 @@ export function ouvrirFenetreEtiquettes(deps) {
         ${puce(r[champ].length === 0, `data-tous="${champ}"`, tous)}
         ${valeurs.map(([v, t]) => puce(r[champ].includes(v), `data-champ="${champ}" data-valeur="${echapper(v)}"`, t)).join('')}</div></div>`;
     const quels = r.main
-      ? `<p class="aide">${r.points.length} point(s) touché(s) sur le plan. « Toucher des points » en ajoute ou en retire.</p><button type="button" class="bouton-secondaire" data-main-regle>Toucher des points</button>`
+      ? `<p class="aide">${r.points.length} point(s) dans ce groupe.</p><button type="button" class="bouton-secondaire" data-main-regle>Choisir les points sur le plan</button>`
       : [
         groupe('Levé / liste', 'listes', listes.map((l) => [l.id, l.nom]), 'Tous'),
         groupe('Catégorie', 'categories', [...vus.categories].map((c) => [c, noms.categories?.[c] ?? c]), 'Toutes'),
@@ -67,18 +84,19 @@ export function ouvrirFenetreEtiquettes(deps) {
         groupe('Nature', 'natures', [...vus.natures].sort().map((n) => [n, n]), 'Toutes'),
       ].join('');
     const autre = r.couleur !== 'point' && r.couleur !== 'noir';
-    return `<p class="titre-etape-etiq">1. Quels points ?</p>${quels}
+    const champNom = `<label class="nom-regle-etiq">${r.main ? 'Titre du groupe' : 'Nom de la règle'} <input type="text" data-nom-regle value="${echapper(r.nom)}" placeholder="${echapper(r.main ? 'ex. Regards EU' : nomDeRegle(r, noms))}" autocomplete="off" /></label>`;
+    return `${htmlExemple(r)}${r.main ? champNom : ''}<p class="titre-etape-etiq">1. Quels points ?</p>${quels}
       <p class="titre-etape-etiq">2. Quoi écrire ?</p><div class="puces-etiq">${CHAMPS_REGLE.map(([c, t]) => puce(r.champs.includes(c), `data-ecrire="${c}"`, t)).join('')}</div>
       <p class="titre-etape-etiq">3. Allure</p>
       <div class="groupe-etiq"><span class="titre-groupe-etiq">Style</span><div class="puces-etiq">${STYLES_ETIQUETTE.map(([s, t]) => puce(r.style === s, `data-style="${s}"`, t)).join('')}</div></div>
       <div class="groupe-etiq"><span class="titre-groupe-etiq">Couleur</span><div class="puces-etiq">${puce(r.couleur === 'point', 'data-couleur="point"', 'Celle du point')}${puce(r.couleur === 'noir', 'data-couleur="noir"', 'Noir')}
         <label class="puce-etiq ${autre ? 'actif' : ''}">${autre ? '✓ ' : ''}Autre… <input type="color" data-autre-couleur value="${autre ? r.couleur : '#dc2626'}" /></label></div></div>
-      <label class="nom-regle-etiq">Nom de la règle <input type="text" data-nom-regle value="${echapper(r.nom)}" placeholder="${echapper(nomDeRegle(r, noms))}" autocomplete="off" /></label>
-      <div class="pied-etiq"><button type="button" class="bouton-secondaire" data-supprimer>Supprimer la règle</button><button type="button" class="bouton" data-enreg>Enreg.</button></div>`;
+      ${r.main ? '' : champNom}
+      <div class="pied-etiq"><button type="button" class="bouton-secondaire" data-supprimer>${r.main ? 'Supprimer le groupe' : 'Supprimer la règle'}</button><button type="button" class="bouton" data-enreg>Enreg.</button></div>`;
   }
 
   function dessiner() {
-    const titre = enCours ? `Règle · ${echapper(enCours.nom || nomDeRegle(enCours, deps.noms()))}` : 'Étiquettes du plan';
+    const titre = enCours ? `${enCours.main ? 'Groupe' : 'Règle'} · ${echapper(enCours.nom || nomDeRegle(enCours, deps.noms()))}` : 'Étiquettes du plan';
     fenetre.innerHTML = `<div class="titre-type-leve"><h2>${titre}</h2><button type="button" class="fermer-type-leve" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps-etiq">${enCours ? htmlRegle() : htmlListe()}</div>`;
   }
@@ -100,14 +118,20 @@ export function ouvrirFenetreEtiquettes(deps) {
     if (!cible) return;
     const d = cible.dataset;
     const g = reglage();
-    if (cible.hasAttribute('data-montrer')) { g.montrer = cible.checked; enregistrer(g); return; }
+    if (cible.hasAttribute('data-montrer')) { g.montrer = !g.montrer; enregistrer(g); dessiner(); return; }
+    if (cible.hasAttribute('data-remettre')) { g.particulieres = {}; enregistrer(g); dessiner(); return; }
     if (d.oeil !== undefined) { g.regles[Number(d.oeil)].visible = !g.regles[Number(d.oeil)].visible; enregistrer(g); dessiner(); return; }
     if (d.regler !== undefined) { enCours = { ...g.regles[Number(d.regler)] }; dessiner(); return; }
     if (cible.hasAttribute('data-nouvelle')) { enCours = regleValide({ champs: ['nom', 'altitude'] }); dessiner(); return; }
-    if (cible.hasAttribute('data-main') || cible.hasAttribute('data-main-regle')) {
-      // Règle « à la main » : la 1re existante, sinon une nouvelle ; on touche ensuite les points sur le plan.
-      let r = cible.hasAttribute('data-main-regle') ? garderRegle() : g.regles.find((x) => x.main);
-      if (!r) { r = regleValide({ main: true, champs: ['nom', 'altitude'] }); g.regles.push(r); enregistrer(g); }
+    // 0.525.0 (n° 179) : chaque « Nouveau groupe » est un groupe à part, avec son titre et ses réglages.
+    if (cible.hasAttribute('data-main')) {
+      const numero = g.regles.filter((x) => x.main).length + 1;
+      enCours = regleValide({ main: true, nom: `Groupe ${numero}`, champs: ['nom', 'altitude'] });
+      dessiner();
+      return;
+    }
+    if (cible.hasAttribute('data-main-regle')) {
+      const r = garderRegle();
       fenetre.close();
       deps.toucherPoints(r.id);
       return;

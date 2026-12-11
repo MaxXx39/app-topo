@@ -490,7 +490,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     // 0.207.0 : les lignes (levé, implantation, mesures) passent sous les points, puis les noms passent au-dessus.
     for (const element of svg.querySelectorAll('.points, .points-controle, .points-legers, .noms')) svg.append(element);
     // 0.506.0 (n° 179) : étiquettes des points par règles, par-dessus tout ; elles se déplacent au doigt.
-    if (vue && etiquettesPoints) dessinerEtiquettesPoints(svg, etiquettesPoints.lister(), (est, nord) => versEcran(est, nord, vue), etiquettesPoints.deplacer);
+    if (vue && etiquettesPoints) dessinerEtiquettesPoints(svg, etiquettesPoints.lister(), (est, nord) => versEcran(est, nord, vue), etiquettesPoints.deplacer, { toucher: etiquettesPoints.toucher, choisis: etiquettesPoints.choisis?.() ?? [] });
   }
 
   function dessinerCouches() {
@@ -3309,6 +3309,54 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       etiquettesPoints = source;
       boutonEtiquettes.hidden = !source?.ouvrir;
       dessinerBientot();
+    },
+    /** 0.525.0 (n° 179) : redessine le plan après un changement des étiquettes ou des points choisis. */
+    redessinerEtiquettes() {
+      dessinerBientot();
+    },
+    /**
+     * 0.525.0 (n° 179) : sélection rapide par rectangle. Le prochain glisser sur le plan dessine un cadre (le plan ne
+     * bouge pas) ; au lâcher, surFin(dedans) est appelé, dedans(est, nord) = vrai si le point est dans le cadre.
+     * Renvoie une fonction qui arrête ce mode.
+     */
+    choisirParCadre(surFin) {
+      cadre.querySelector('.voile-cadre-etiquettes')?.remove();
+      const voile = document.createElement('div');
+      voile.className = 'voile-cadre-etiquettes';
+      const trace = document.createElement('div');
+      trace.className = 'cadre-etiquettes';
+      trace.hidden = true;
+      voile.append(trace);
+      let depart = null;
+      const ici = (ev) => { const r = voile.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+      const boite = (q) => ({ x: Math.min(depart.x, q.x), y: Math.min(depart.y, q.y), l: Math.abs(q.x - depart.x), h: Math.abs(q.y - depart.y) });
+      voile.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault(); ev.stopPropagation();
+        depart = ici(ev);
+        voile.setPointerCapture?.(ev.pointerId);
+      });
+      voile.addEventListener('pointermove', (ev) => {
+        if (!depart) return;
+        const b = boite(ici(ev));
+        trace.hidden = false;
+        trace.style.cssText = `left:${b.x}px;top:${b.y}px;width:${b.l}px;height:${b.h}px`;
+      });
+      const finir = (ev) => {
+        if (!depart) return;
+        const b = boite(ici(ev));
+        depart = null;
+        trace.hidden = true;
+        if (!vue || b.l < 6 || b.h < 6) return;
+        const pos = positionDansPlan({ clientX: voile.getBoundingClientRect().left + b.x, clientY: voile.getBoundingClientRect().top + b.y });
+        surFin((est, nord) => {
+          const q = versEcran(est, nord, vue);
+          return q.x >= pos.x && q.x <= pos.x + b.l && q.y >= pos.y && q.y <= pos.y + b.h;
+        });
+      };
+      voile.addEventListener('pointerup', finir);
+      voile.addEventListener('pointercancel', () => { depart = null; trace.hidden = true; });
+      cadre.append(voile);
+      return () => voile.remove();
     },
     /** 0.438.0 (n° 112) : montre l'endroit du curseur de la fenêtre Coupe ({ est, nord, couleur }), ou rien (null). */
     montrerPointCoupe(point) {

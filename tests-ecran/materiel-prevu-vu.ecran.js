@@ -51,6 +51,10 @@ test('Matériel : « Prévu + vu » en deux bandes, jour à vérifier encadré',
   expect(fond7).toBe('rgb(47, 111, 214)');
   expect(fond9).toBe('rgb(138, 79, 208)');
   await expect(materiel.locator('.legende-recap')).toContainText('en haut : prévu');
+  // 0.525.0 (n° 195) : le mois entier tient dans la page (le style du Planning chantier le réduisait à 4 jours).
+  const place = await grille.evaluate((g) => ({ fin: g.querySelector('.ligne-pl[data-article="a1"] .jour-pl[data-j="31"]').getBoundingClientRect().right, page: g.closest('dialog').getBoundingClientRect().right, affichage: getComputedStyle(g).display }));
+  expect(place.affichage).not.toBe('grid');
+  expect(place.fin).toBeLessThanOrEqual(place.page);
   if (process.env.IMAGES) await page.screenshot({ path: 'tests-ecran/tmp/materiel-prevu-vu.png' });
   expect(erreurs).toEqual([]);
 });

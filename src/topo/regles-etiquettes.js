@@ -23,6 +23,8 @@ export function reglageEtiquettes(projet) {
     montrer: e.montrer !== false,
     regles: Array.isArray(e.regles) ? e.regles.map(regleValide) : [],
     decalages: e.decalages && typeof e.decalages === 'object' ? e.decalages : {},
+    // 0.525.0 (n° 179) : étiquettes réglées une par une : { clé du point: { cachee: true } ou { texte: '…' } }.
+    particulieres: e.particulieres && typeof e.particulieres === 'object' ? e.particulieres : {},
   };
 }
 
@@ -103,7 +105,10 @@ export function etiquettesAMontrer(reglage, listes, infosDe) {
       const infos = infosDe(point) ?? {};
       const regle = regles.find((r) => pointDansRegle(r, liste.id, point, infos));
       if (!regle) continue;
-      const lignes = lignesDuPoint(point, regle.champs);
+      // Étiquette réglée à part : cachée, ou un texte écrit à la place (une ligne par retour à la ligne).
+      const aPart = reglage.particulieres?.[cle];
+      if (aPart?.cachee) continue;
+      const lignes = aPart?.texte ? String(aPart.texte).split('\n').map((t) => t.trim()).filter(Boolean) : lignesDuPoint(point, regle.champs);
       if (!lignes.length) continue;
       faites.add(cle);
       const [dx, dy] = Array.isArray(reglage.decalages[cle]) ? reglage.decalages[cle] : DECALAGE_DEPART;
@@ -123,10 +128,43 @@ export function nombreDePoints(regle, listes, infosDe) {
 
 /** Nom proposé pour une règle : ses choix mis bout à bout (« Chambre · EU »), sinon « Tous les points ». */
 export function nomDeRegle(regle, noms = {}) {
-  if (regle.main) return 'À la main';
+  if (regle.main) return 'Groupe de points';
   const parties = [
     ...regle.types.map((t) => noms.types?.[t] ?? t), ...regle.natures,
     ...regle.categories.map((c) => noms.categories?.[c] ?? c), ...regle.listes.map((l) => noms.listes?.[l] ?? l),
   ];
   return parties.length ? parties.join(' · ') : 'Tous les points';
+}
+
+/**
+ * 0.525.0 (n° 179) : « Par type » : clés de tous les points des listes qui ont le même type et la même nature que le
+ * point touché (infosDe(point) = { type, nature }). Un point sans type (hors levé chantier) ne ramène que lui.
+ */
+export function pointsDuMemeType(listes, infosDe, listeId, point) {
+  const ref = infosDe(point) ?? {};
+  if (!ref.type) return [clePoint(listeId, point.nom)];
+  const cles = [];
+  for (const liste of listes) {
+    for (const p of liste.points ?? []) {
+      const i = infosDe(p) ?? {};
+      if (i.type === ref.type && (i.nature ?? '') === (ref.nature ?? '')) cles.push(clePoint(liste.id, p.nom));
+    }
+  }
+  return cles;
+}
+
+/** Ajoute ces clés aux points d'un groupe (sans doublon). Renvoie le nombre de points ajoutés. */
+export function ajouterAuGroupe(regle, cles) {
+  const avant = regle.points.length;
+  regle.points = [...new Set([...regle.points, ...cles])];
+  return regle.points.length - avant;
+}
+
+/** Règle une étiquette à part : { cachee: true }, { texte: '…' } ou null (comme la règle). Renvoie le nouveau réglage. */
+export function reglerEtiquette(reglage, cle, quoi) {
+  const particulieres = { ...reglage.particulieres };
+  if (quoi?.cachee) particulieres[cle] = { cachee: true };
+  else if (String(quoi?.texte ?? '').trim()) particulieres[cle] = { texte: String(quoi.texte).trim() };
+  else delete particulieres[cle];
+  return { ...reglage, particulieres };
 }

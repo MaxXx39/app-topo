@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reglageEtiquettes, regleValide, pointDansRegle, lignesDuPoint, etiquettesAMontrer, nombreDePoints, nomDeRegle, clePoint, DECALAGE_DEPART } from '../src/topo/regles-etiquettes.js';
+import { reglageEtiquettes, regleValide, pointDansRegle, lignesDuPoint, etiquettesAMontrer, nombreDePoints, nomDeRegle, clePoint, DECALAGE_DEPART, pointsDuMemeType, ajouterAuGroupe, reglerEtiquette } from '../src/topo/regles-etiquettes.js';
 
 const ch = { nom: 'P-CH-12', est: 2500000, nord: 1117000, altitude: 412.356, chantier: { libelle: 'CH', libelleNom: 'Chambre', nature: 'EU', diametre: 800, materiau: 'Béton', remarque: 'fonte' } };
 const tuy = { nom: 'L-TUY-3-2', est: 2500010, nord: 1117000, altitude: 411.2, chantier: { libelle: 'TUY', libelleNom: 'Tuyau', nature: 'EC', diametre: 300 } };
@@ -9,7 +9,7 @@ const listes = [{ id: 'L1', points: [ch, tuy] }, { id: 'L2', points: [tn] }];
 
 describe('0.506.0 (n° 179) : étiquettes par règles', () => {
   it('un ancien projet : rien à montrer, réglage sûr', () => {
-    expect(reglageEtiquettes({})).toEqual({ montrer: true, regles: [], decalages: {} });
+    expect(reglageEtiquettes({})).toEqual({ montrer: true, regles: [], decalages: {}, particulieres: {} });
     const r = regleValide({ style: 'Z', couleur: 'rose', champs: ['inconnu'] });
     expect(r).toMatchObject({ style: 'A', couleur: 'point', champs: ['nom'], visible: true, listes: [] });
   });
@@ -51,7 +51,7 @@ describe('0.506.0 (n° 179) : étiquettes par règles', () => {
     expect(nombreDePoints(r, listes, infos)).toBe(1);
     expect(nomDeRegle(r, { types: { CH: 'Chambre' } })).toBe('Chambre · EU');
     expect(nomDeRegle(regleValide({}))).toBe('Tous les points');
-    expect(nomDeRegle(regleValide({ main: true }))).toBe('À la main');
+    expect(nomDeRegle(regleValide({ main: true }))).toBe('Groupe de points');
   });
 });
 
@@ -67,5 +67,32 @@ describe('0.506.0 (n° 179) : étiquettes par règles dans le PDF du plan', () =
       expect(texte).toContain('(Z 500.000)');
       expect(texte.match(/\(P1\)/g)).toHaveLength(1);
     }
+  });
+});
+
+describe('0.525.0 (n° 179) : groupes de points, sélection rapide, étiquette réglée à part', () => {
+  const ch2 = { ...ch, nom: 'P-CH-13', est: 2500030 };
+  const mesListes = [{ id: 'L1', points: [ch, tuy, tn, ch2] }];
+  it('« Par type » ramène tous les points du même type et de la même nature', () => {
+    expect(pointsDuMemeType(mesListes, infos, 'L1', ch)).toEqual(['L1|P-CH-12', 'L1|P-CH-13']);
+    expect(pointsDuMemeType(mesListes, infos, 'L1', tn)).toEqual(['L1|P-TN-48']); // sans type : lui seul
+  });
+  it('ajouter au groupe ne fait pas de doublon', () => {
+    const g = regleValide({ main: true, nom: 'Regards EU', points: ['L1|P-CH-12'] });
+    expect(ajouterAuGroupe(g, ['L1|P-CH-12', 'L1|P-CH-13'])).toBe(1);
+    expect(g.points).toEqual(['L1|P-CH-12', 'L1|P-CH-13']);
+    expect(nomDeRegle(regleValide({ main: true }))).toBe('Groupe de points');
+  });
+  it('une étiquette cachée ou réécrite, puis remise', () => {
+    let r = reglageEtiquettes({ etiquettesPoints: { regles: [{ id: 'a', champs: ['nom', 'altitude'] }] } });
+    expect(etiquettesAMontrer(r, mesListes, infos)).toHaveLength(4);
+    r = reglerEtiquette(r, 'L1|P-TN-48', { cachee: true });
+    r = reglerEtiquette(r, 'L1|P-CH-12', { texte: ' Regard à refaire\nvoir photo ' });
+    const vues = etiquettesAMontrer(r, mesListes, infos);
+    expect(vues.map((e) => e.cle)).toEqual(['L1|P-CH-12', 'L1|L-TUY-3-2', 'L1|P-CH-13']);
+    expect(vues[0].lignes).toEqual(['Regard à refaire', 'voir photo']);
+    r = reglerEtiquette(reglerEtiquette(r, 'L1|P-TN-48', null), 'L1|P-CH-12', { texte: '  ' });
+    expect(r.particulieres).toEqual({});
+    expect(etiquettesAMontrer(r, mesListes, infos)).toHaveLength(4);
   });
 });

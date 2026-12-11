@@ -45,7 +45,7 @@ function attache(b) {
 }
 
 /** Une étiquette dessinée (groupe placé sur le point). */
-function groupeEtiquette(e) {
+export function groupeEtiquette(e) {
   const g = el('g', { class: `etiquette-point style-${e.style}`, 'data-cle': e.cle });
   const b = boiteEtiquette(e);
   const a = attache(b);
@@ -85,10 +85,15 @@ function groupeEtiquette(e) {
  * Dessine les étiquettes dans le SVG du plan. etiquettes = [{ cle, est, nord, lignes, style, couleur, dx, dy }] ;
  * versEcran(est, nord) = { x, y } ; deplacer(cle, dx, dy) est appelé à la fin d'un glisser.
  */
-export function dessinerEtiquettesPoints(svg, etiquettes, versEcran, deplacer) {
-  if (!etiquettes?.length) return;
+export function dessinerEtiquettesPoints(svg, etiquettes, versEcran, deplacer, { toucher = null, choisis = [] } = {}) {
+  if (!etiquettes?.length && !choisis.length) return;
   const couche = el('g', { class: 'etiquettes-points' });
-  for (const e of etiquettes) {
+  // 0.525.0 (n° 179) : points choisis à la main, entourés pendant « Toucher des points ».
+  for (const c of choisis) {
+    const q = versEcran(c.est, c.nord);
+    if (Number.isFinite(q.x) && Number.isFinite(q.y)) couche.append(el('circle', { class: 'point-choisi-etiquette', cx: q.x, cy: q.y, r: 13 }));
+  }
+  for (const e of etiquettes ?? []) {
     const q = versEcran(e.est, e.nord);
     if (!Number.isFinite(q.x) || !Number.isFinite(q.y)) continue;
     const g = groupeEtiquette(e);
@@ -113,6 +118,8 @@ export function dessinerEtiquettesPoints(svg, etiquettes, versEcran, deplacer) {
         g.removeEventListener('pointerup', lacher);
         g.removeEventListener('pointercancel', lacher);
         if (fin.dx !== e.dx || fin.dy !== e.dy) deplacer?.(e.cle, fin.dx, fin.dy);
+        // 0.525.0 (n° 179) : un simple toucher (sans glisser) ouvre les choix de cette étiquette.
+        else if (ev.type === 'pointerup') toucher?.(e.cle, ev.clientX, ev.clientY);
       };
       g.addEventListener('pointermove', bouger);
       g.addEventListener('pointerup', lacher);
@@ -123,4 +130,16 @@ export function dessinerEtiquettesPoints(svg, etiquettes, versEcran, deplacer) {
     couche.append(g);
   }
   svg.append(couche);
+}
+
+/**
+ * 0.525.0 (n° 179) : étiquette d'exemple (SVG en texte) pour la fenêtre des réglages : lignes, style, couleur.
+ * Le point est à gauche, l'étiquette à droite, comme sur le plan.
+ */
+export function svgExempleEtiquette({ lignes, style, couleur }) {
+  const e = { cle: 'exemple', lignes: lignes.length ? lignes : ['—'], style, couleur, dx: 34, dy: -6 };
+  const b = boiteEtiquette(e);
+  const svg = el('svg', { class: 'exemple-etiquette', width: Math.ceil(b.x + b.l + 24), height: Math.ceil(b.h + 28), viewBox: `-14 ${Math.floor(b.y - 8)} ${Math.ceil(b.x + b.l + 24)} ${Math.ceil(b.h + 28)}`, role: 'img', 'aria-label': 'Exemple d\'étiquette' });
+  svg.append(el('circle', { cx: 0, cy: 0, r: 5, fill: couleur, stroke: '#111827', 'stroke-width': 1 }), groupeEtiquette(e));
+  return svg.outerHTML;
 }

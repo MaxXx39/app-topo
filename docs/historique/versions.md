@@ -2,6 +2,18 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.525.0 — Étiquettes : groupes de points, rectangle, par type, étiquette cachée ou réécrite ; Matériel : le mois entier (n° 179, 195)
+
+- **Matériel › Planning (n° 195)** : la vue « Mois » ne montrait que 4 jours. Cause : le style de la grille de l'appli Planning chantier (0.495.0, même nom de classe `.grille-planning`) s'appliquait aussi à Matériel ; il est maintenant limité à `.gantt-planning`. Essai d'écran : le 31 tient dans la page.
+- **Étiquettes du plan (n° 179, essai du 10.12, « Oui, c'est ça » du 11.12)** :
+  - points choisis **entourés en bleu** pendant le choix (`.point-choisi-etiquette`) ;
+  - **interrupteurs** bien visibles : « Étiquettes montrées sur le plan » et « Montrée / Cachée » par règle (plus de petite case ni d'œil) ;
+  - **groupes de points** (l'ancienne règle « à la main ») : plusieurs groupes, chacun avec son titre et ses réglages ; bouton « ＋ Nouveau groupe de points » ;
+  - choix rapide dans le bandeau : **Un par un**, **Rectangle** (glisser un cadre, `plan.choisirParCadre`), **Par type** (toucher un point = tous ceux du même type et de la même nature, `pointsDuMemeType`) ;
+  - **étiquette d'exemple** en haut des réglages, qui suit ce qu'on coche (`svgExempleEtiquette`) ;
+  - toucher une étiquette du plan : **la cacher** ou **écrire un autre texte** pour ce point seulement (`particulieres` du réglage, `reglerEtiquette`) ; « Tout remettre » dans la fenêtre.
+- Tests : `tests/regles-etiquettes.test.js` (3 nouveaux), `tests-ecran/etiquettes-regles.ecran.js` (PC 1280 et tablette 600 × 960), `tests-ecran/materiel-prevu-vu.ecran.js`.
+
 ## 0.524.0 — Lever : plus d'ancien affichage clavier ouvert, 2e bandeau plus discret, titres des cases en haut (n° 169)
 
 - Essai du 11.12 (n° 169, capture de Topo Tablette Windows) : clavier de Topo ouvert pour une **fenêtre** (« Nom du nouveau levé »…) : la page derrière ne se réarrange plus (classe `clavier-dans-fenetre` au lieu de `clavier-ouvert`, `outils/clavier-tablette.js`) : on ne voit plus l'ancienne mise en page de Lever derrière la fenêtre. Vaut pour toutes les fenêtres de Topo.

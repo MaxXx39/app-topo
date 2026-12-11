@@ -17105,7 +17105,7 @@ dialog.page-planning[open] {
 .travail-planning { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px; padding: 4px 8px; }
 .gantt-planning { overflow: auto; min-height: 0; min-width: 0; background: var(--fond-carte, #fff); border: 1px solid var(--bordure); border-radius: 8px; }
 .gantt-planning .vide { padding: 12px; }
-.grille-planning { display: grid; width: max-content; --noms-planning: 200px; }
+.gantt-planning .grille-planning { display: grid; width: max-content; --noms-planning: 200px; }
 .coin-planning { position: sticky; top: 0; left: 0; z-index: 4; display: flex; align-items: flex-end; padding: 0 8px 6px; font-weight: 700; font-size: 0.85em; background: var(--fond-doux, #f1f5f9); border-bottom: 1px solid var(--bordure); border-right: 1px solid var(--bordure); box-sizing: border-box; }
 .tete-planning { position: sticky; top: 0; z-index: 3; display: block; background: var(--fond-doux, #f1f5f9); border-bottom: 1px solid var(--bordure); font-size: 11px; fill: var(--encre); }
 .noms-planning { position: sticky; left: 0; z-index: 2; background: var(--fond-carte, #fff); border-right: 1px solid var(--bordure); }
@@ -17142,7 +17142,7 @@ dialog.page-planning[open] {
   .travail-planning { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .gantt-planning { max-height: 48vh; }
   .gantt-planning:has(.vide) { min-height: 0; }
-  .grille-planning { --noms-planning: 140px; }
+  .gantt-planning .grille-planning { --noms-planning: 140px; }
 }
 
 /* 0.499.0 (n° 172, maquettes T1 à T5) : fenêtre « Type du point » : chaque catégorie sur UNE ligne (on glisse la ligne si
@@ -18044,3 +18044,31 @@ body.clavier-sur-bandeaux #leve-direct :is(.fleches-a5, .languette-points, .lign
 @media (min-width: 1000px) {
   #leve-direct .bandeaux-a5 .id-a5 { justify-content: flex-start; padding-top: 6px; }
 }
+
+/* 0.525.0 (n° 179, essai du 10.12) : étiquettes : interrupteurs « Montrée / Cachée », groupes de points, étiquette
+   d'exemple, points choisis entourés, sélection par rectangle. */
+.fenetre-etiquettes .inter-etiq {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px 4px 6px; border: 2px solid #9ca3af; border-radius: 999px;
+  background: #e5e7eb; color: #4b5563; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: none;
+}
+.fenetre-etiquettes .inter-etiq > i { width: 34px; height: 20px; border-radius: 999px; background: #9ca3af; position: relative; flex: none; }
+.fenetre-etiquettes .inter-etiq > i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 0.12s; }
+.fenetre-etiquettes .inter-etiq.oui { background: #dcfce7; border-color: #16a34a; color: #166534; }
+.fenetre-etiquettes .inter-etiq.oui > i { background: #16a34a; }
+.fenetre-etiquettes .inter-etiq.oui > i::after { left: 16px; }
+.fenetre-etiquettes .inter-etiq.grand { align-self: flex-start; min-height: 46px; font-size: 15px; padding-right: 16px; }
+.fenetre-etiquettes .marque-groupe-etiq { font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: #dbeafe; color: #1e40af; }
+.fenetre-etiquettes .a-part-etiq { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; background: #fef9c3; font-size: 13px; font-weight: 700; }
+.fenetre-etiquettes .exemple-etiq {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px dashed #9ca3af; border-radius: 10px; background: #f3f4f6; overflow-x: auto;
+}
+.fenetre-etiquettes .exemple-etiq > small { flex: none; font-size: 11px; font-weight: 800; text-transform: uppercase; color: #6b7280; }
+.fenetre-etiquettes .exemple-etiq svg { flex: none; max-width: none; }
+.fenetre-etiquettes .exemple-etiq text { font-family: system-ui, sans-serif; }
+.bandeau-toucher-etiquettes { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 16px); }
+.bandeau-toucher-etiquettes .modes-toucher { display: inline-flex; border-radius: 10px; overflow: hidden; border: 2px solid #6b7280; }
+.bandeau-toucher-etiquettes .modes-toucher button { min-height: 40px; padding: 4px 10px; border: 0; border-radius: 0; background: #374151; color: #e5e7eb; font-weight: 800; box-shadow: none; }
+.bandeau-toucher-etiquettes .modes-toucher button.actif { background: #eab308; color: #111827; }
+svg.plan .etiquettes-points .point-choisi-etiquette { fill: rgba(37, 99, 235, 0.18); stroke: #2563eb; stroke-width: 3; pointer-events: none; }
+.voile-cadre-etiquettes { position: absolute; inset: 0; z-index: 12; cursor: crosshair; touch-action: none; }
+.voile-cadre-etiquettes .cadre-etiquettes { position: absolute; border: 2px dashed #2563eb; background: rgba(37, 99, 235, 0.12); pointer-events: none; }

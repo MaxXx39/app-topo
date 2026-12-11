@@ -22,7 +22,7 @@ import { texteDuDxf, lirePlanDxf, estEnMn95 } from './topo/dxf-plan.js';
 import { bornesMaquette, couleurCalqueIfc } from './topo/ifc.js';
 import { estPlanIfc, lireChoixCoupeIfc, enregistrerChoixCoupeIfc, niveauxDesIfc, altitudeCoupeIfc, planIfcCoupe, arrondiRecepteur, objetsIfcSurCoupe, objetsIfcLeLong, signatureIfc, objetIfcEn, maquettesPourCoupe } from './plan/coupe-ifc.js';
 import { etiquettesDuProjet, couleurEtiquette, ajouterEtiquette, fixerEtiquette } from './topo/etiquettes-leve.js';
-import { reglageEtiquettes, etiquettesAMontrer, clePoint, regleValide } from './topo/regles-etiquettes.js';
+import { reglageEtiquettes, etiquettesAMontrer, clePoint, regleValide, pointsDuMemeType, ajouterAuGroupe, reglerEtiquette } from './topo/regles-etiquettes.js';
 import { ouvrirFenetreEtiquettes } from './plan/fenetre-etiquettes.js';
 import { nuageDriveRouge } from './topo/etat-drive.js';
 import { dansAffaire, pastillesVisibles, affairesDe, aPlusieursAffaires, ajouterAffaire, modifierAffaire, retirerAffaire, affaireChoisie, definirAffaire, rangerNouveauxDansAffaire, definirPastilles, pastillesDe, fusionnerProjet, numeroDeLAffaire, cartoucheActif, elementsDesAffaires, retenirAffaire, lireAffaireRetenue, categoriesAffaires, enregistrerCategoriesAffaires, nettoyerCategories, PRINCIPALE } from './topo/affaires.js';
@@ -10654,30 +10654,108 @@ function infosPourEtiquette(point) {
     couleur: sansNat ? (lib ? couleurDuType(lib) : '#6b7280') : couleurNatureChantier(point.chantier.nature, lireNaturesChantier().couleurs),
   };
 }
-let regleAToucher = null; // « Toucher des points » en cours : id de la règle « à la main »
+let regleAToucher = null; // « Choisir les points » en cours : id du groupe de points
+let modeToucher = 'un'; // 0.525.0 (n° 179) : 'un' (un par un), 'cadre' (rectangle) ou 'type' (tous ceux du même type)
+let arreterCadre = null;
 function finirToucherEtiquettes() {
   regleAToucher = null;
+  arreterCadre?.();
+  arreterCadre = null;
   document.querySelector('.bandeau-toucher-etiquettes')?.remove();
+  plan.redessinerEtiquettes();
 }
-/** Toucher un point pendant « Toucher des points » : il entre dans la règle à la main (ou en sort). */
-function toucherPointEtiquette(point) {
-  const liste = listesPourEtiquettes().find((l) => l.points.some((p) => p.nom === point.nom && p.est === point.est && p.nord === point.nord));
-  if (!liste) return false;
+/** Le groupe en cours de choix et le réglage relu (ou null si le groupe n'existe plus). */
+function groupeAToucher() {
   const reglage = reglageEtiquettes(projet);
   const regle = reglage.regles.find((r) => r.id === regleAToucher);
-  if (!regle) { finirToucherEtiquettes(); return false; }
-  const cle = clePoint(liste.id, point.nom);
-  regle.points = regle.points.includes(cle) ? regle.points.filter((c) => c !== cle) : [...regle.points, cle];
+  return regle ? { reglage, regle } : null;
+}
+function garderGroupe({ reglage }, message = '') {
   projet.etiquettesPoints = { ...reglage, regles: reglage.regles.map(regleValide) };
   modifie();
-  const n = regle.points.length;
-  const texte = document.querySelector('.bandeau-toucher-etiquettes span');
-  if (texte) texte.textContent = `Touche les points à étiqueter · ${n} choisi(s)`;
-  plan.redessinerEtiquettes?.();
+  dessinerBandeauToucher();
+  plan.redessinerEtiquettes();
+  if (message) afficherMessage(message, 2500);
+}
+/** Bandeau du choix des points : nombre de points, les trois façons de choisir, « Terminer ». */
+function dessinerBandeauToucher() {
+  const g = groupeAToucher();
+  const bandeau = document.querySelector('.bandeau-toucher-etiquettes');
+  if (!g || !bandeau) return;
+  const bouton = (mode, texte) => `<button type="button" class="${modeToucher === mode ? 'actif' : ''}" data-mode="${mode}" aria-pressed="${modeToucher === mode}">${texte}</button>`;
+  bandeau.innerHTML = `<span><b>${echapper(g.regle.nom || 'Groupe de points')}</b> · ${g.regle.points.length} point(s)</span>
+    <span class="modes-toucher" role="group" aria-label="Façon de choisir">${bouton('un', 'Un par un')}${bouton('cadre', 'Rectangle')}${bouton('type', 'Par type')}</span>
+    <button type="button" class="bouton" data-terminer>Terminer</button>`;
+}
+function choisirModeToucher(mode) {
+  modeToucher = mode;
+  arreterCadre?.();
+  arreterCadre = null;
+  if (mode === 'cadre') {
+    arreterCadre = plan.choisirParCadre((dedans) => {
+      const g = groupeAToucher();
+      if (!g) return;
+      const cles = listesPourEtiquettes().flatMap((l) => l.points.filter((p) => Number.isFinite(p.est) && dedans(p.est, p.nord)).map((p) => clePoint(l.id, p.nom)));
+      const n = ajouterAuGroupe(g.regle, cles);
+      garderGroupe(g, cles.length ? `${n} point(s) ajouté(s)` : 'Aucun point dans ce rectangle');
+    });
+  }
+  dessinerBandeauToucher();
+}
+/** Toucher un point pendant le choix : un par un = il entre dans le groupe ou en sort ; par type = tous ceux du même type entrent. */
+function toucherPointEtiquette(point) {
+  const listes = listesPourEtiquettes();
+  const liste = listes.find((l) => l.points.some((p) => p.nom === point.nom && p.est === point.est && p.nord === point.nord));
+  if (!liste) return false;
+  const g = groupeAToucher();
+  if (!g) { finirToucherEtiquettes(); return false; }
+  const cle = clePoint(liste.id, point.nom);
+  if (modeToucher === 'type') {
+    const n = ajouterAuGroupe(g.regle, pointsDuMemeType(listes, infosPourEtiquette, liste.id, point));
+    garderGroupe(g, `${n} point(s) ajouté(s)`);
+    return true;
+  }
+  g.regle.points = g.regle.points.includes(cle) ? g.regle.points.filter((c) => c !== cle) : [...g.regle.points, cle];
+  garderGroupe(g);
   return true;
+}
+/** 0.525.0 (n° 179) : toucher une étiquette = la régler à part (la cacher, écrire un autre texte, la remettre). */
+async function reglerUneEtiquette(cle) {
+  if (regleAToucher || refuserEnLectureSeule()) return;
+  const reglage = reglageEtiquettes(projet);
+  const aPart = reglage.particulieres[cle];
+  const nom = cle.split('|').slice(1).join('|');
+  const choix = await demanderChoix({
+    titre: `Étiquette de ${nom}`,
+    boutons: [
+      { cle: 'texte', texte: 'Écrire un autre texte…', detail: aPart?.texte ? `aujourd'hui : ${aPart.texte}` : 'à la place de ce que la règle écrit' },
+      { cle: 'cacher', texte: 'Cacher cette étiquette' },
+      ...(aPart ? [{ cle: 'remettre', texte: 'Remettre comme la règle' }] : []),
+    ],
+  });
+  if (!choix) return;
+  let quoi = null;
+  if (choix === 'cacher') quoi = { cachee: true };
+  else if (choix === 'texte') {
+    const texte = await demanderTexte({ titre: `Texte de l'étiquette de ${nom}`, valeur: aPart?.texte ?? '' });
+    if (texte === null) return;
+    quoi = { texte };
+  }
+  projet.etiquettesPoints = reglerEtiquette(reglage, cle, quoi);
+  modifie();
+  plan.redessinerEtiquettes();
+  if (choix === 'cacher') afficherMessage('Étiquette cachée (bouton « Étiquettes » › « Tout remettre » pour la revoir)', 4000);
 }
 plan.definirEtiquettesPoints({
   lister: () => (aAcces('intermediaire') ? etiquettesAMontrer(reglageEtiquettes(projet), listesPourEtiquettes(), infosPourEtiquette) : []),
+  // Points du groupe en cours de choix : entourés sur le plan, même si leur étiquette est cachée.
+  choisis: () => {
+    const g = regleAToucher ? groupeAToucher() : null;
+    if (!g) return [];
+    const cles = new Set(g.regle.points);
+    return listesPourEtiquettes().flatMap((l) => l.points.filter((p) => cles.has(clePoint(l.id, p.nom)) && Number.isFinite(p.est)).map((p) => ({ est: p.est, nord: p.nord })));
+  },
+  toucher: (cle) => reglerUneEtiquette(cle),
   deplacer: (cle, dx, dy) => {
     const reglage = reglageEtiquettes(projet);
     projet.etiquettesPoints = { ...reglage, decalages: { ...reglage.decalages, [cle]: [dx, dy] } };
@@ -10685,7 +10763,7 @@ plan.definirEtiquettesPoints({
   },
   ouvrir: () => ouvrirFenetreEtiquettes({
     projet: () => projet,
-    modifie: () => modifie(),
+    modifie: () => { modifie(); plan.redessinerEtiquettes(); },
     listes: listesPourEtiquettes,
     infosDe: infosPourEtiquette,
     noms: () => ({
@@ -10696,12 +10774,17 @@ plan.definirEtiquettesPoints({
     toucherPoints: (id) => {
       finirToucherEtiquettes();
       regleAToucher = id;
+      modeToucher = 'un';
       const bandeau = document.createElement('div');
       bandeau.className = 'bandeau-toucher-etiquettes';
-      const n = reglageEtiquettes(projet).regles.find((r) => r.id === id)?.points.length ?? 0;
-      bandeau.innerHTML = `<span>Touche les points à étiqueter · ${n} choisi(s)</span><button type="button" class="bouton">Terminer</button>`;
-      bandeau.querySelector('button').addEventListener('click', finirToucherEtiquettes);
+      bandeau.addEventListener('click', (evenement) => {
+        const b = evenement.target.closest('button');
+        if (b?.dataset.mode) choisirModeToucher(b.dataset.mode);
+        else if (b?.hasAttribute('data-terminer')) finirToucherEtiquettes();
+      });
       document.body.append(bandeau);
+      dessinerBandeauToucher();
+      plan.redessinerEtiquettes();
     },
   }),
 });
