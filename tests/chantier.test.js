@@ -324,3 +324,11 @@ describe('0.522.0 (n° 158, réponse C) : nature du réseau devant le type dans 
     expect(lireNomLeve('P-5')).toEqual({ type: 'P', libelle: '', element: null, numero: 5 });
   });
 });
+
+describe('type de levé proposé (0.533.0, n° 199)', () => {
+  it('« Voir remarque » n\'est plus proposé, mais un ancien point le garde', async () => {
+    const { TYPES_LEVE_CHOIX, TYPES_LEVE } = await import('../src/topo/chantier.js');
+    expect(TYPES_LEVE_CHOIX.map(([cle]) => cle)).toEqual(['centre', '2points', '3points']);
+    expect(TYPES_LEVE.some(([cle]) => cle === 'remarque')).toBe(true);
+  });
+});

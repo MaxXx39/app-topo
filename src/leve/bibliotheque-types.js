@@ -8,13 +8,13 @@
 import { echapper } from '../outils/echapper.js';
 import { demanderTexte, demanderChoix } from '../outils/choix.js';
 import { FORMES, symboleDeForme } from '../plan/formes.js';
-import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, couleurDeNature, listesDeCategorie, listesDuType, titreDeListe, estListePerso, cleListePerso, refusTitreListe, NOMS_MODES_LEVE, TYPES_LEVE } from '../topo/chantier.js';
+import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, couleurDeNature, listesDeCategorie, listesDuType, titreDeListe, estListePerso, cleListePerso, refusTitreListe, NOMS_MODES_LEVE, TYPES_LEVE_CHOIX } from '../topo/chantier.js';
 import { lireLibellesChantier, libellesAChoisir, lireNaturesChantier, enregistrerNaturesChantier, lireListesChantier, enregistrerListesChantier, retirerListePerso } from './libelles-chantier.js';
 
 /** Sorte de chaque liste de Topo (fixe) : 'choix' (valeurs à choisir) ou 'tape' (valeur tapée sur le terrain). */
 const SORTES = { nature: 'Choix', forme: 'Choix', leveSur: 'Choix', diametre: 'Choix', materiau: 'Choix', nombre: 'Choix', typeLeve: 'Choix', arrivees: 'Choix', profondeur: 'Nombre', gaine: 'Texte', largeur: 'Texte', remarque: 'Texte' };
 /** Listes de Topo dont les choix sont fixes (les calculs en dépendent). */
-const CHOIX_FIXES = { forme: ['Rond', 'Carré'], leveSur: Object.values(NOMS_MODES_LEVE), typeLeve: TYPES_LEVE.map(([, t]) => t), arrivees: ['Arrivée', 'Sortie'] };
+const CHOIX_FIXES = { forme: ['Rond', 'Carré'], leveSur: Object.values(NOMS_MODES_LEVE), typeLeve: TYPES_LEVE_CHOIX.map(([, t]) => t), arrivees: ['Arrivée', 'Sortie'] };
 /** Listes de Topo dont on change les valeurs (clé dans lireListesChantier). */
 const LISTES_A_VALEURS = ['diametre', 'materiau', 'nombre'];
 

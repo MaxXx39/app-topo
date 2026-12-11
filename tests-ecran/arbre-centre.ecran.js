@@ -18,7 +18,7 @@ test('Arbre : « 3 points » = un seul point au centre du cercle, logo d\'arbre'
   const b2 = page.locator('.bandeau-2');
   // 0.504.0 (n° 174) : « Type levé » = boutons côte à côte (comme Rond | Carré).
   const choix = b2.locator('.bascule-bandeau2 [data-champ-chantier="typeLeve"]');
-  await expect(choix).toHaveText(['Centre', '2 pts', '3 pts', 'Voir rem.']);
+  await expect(choix).toHaveText(['Centre', '2 pts', '3 pts']); // 0.533.0 (n° 199) : plus de « Voir rem. »
   await expect(page.locator('.tuile-pris-a5')).toHaveCount(0);
   await choix.filter({ hasText: '3 pts' }).click();
   await expect(page.locator('.tuile-pris-a5')).toHaveText('0 sur 3');

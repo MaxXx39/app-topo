@@ -262,6 +262,8 @@ export function cadreDeTroisCoins(points) {
 
 /** 0.500.0 (n° 173) : liste « Type levé » (fiche du 10.12) : [clé, texte, nombre de points à lever]. */
 export const TYPES_LEVE = [['centre', 'Centre', 1], ['2points', '2 points', 2], ['3points', '3 points', 3], ['remarque', 'Voir remarque', 1]];
+/** 0.533.0 (n° 199, « Enlever remarques » du 11.12) : « Voir remarque » n'est plus proposé ; un point déjà levé ainsi le garde. */
+export const TYPES_LEVE_CHOIX = TYPES_LEVE.filter(([cle]) => cle !== 'remarque');
 /** Nombre de points à lever pour ce « Type levé » (1 si inconnu). */
 export const pointsDuTypeLeve = (typeLeve) => TYPES_LEVE.find(([cle]) => cle === typeLeve)?.[2] ?? 1;
 

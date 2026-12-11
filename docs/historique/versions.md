@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.533.0 — Arbre : plus de « Voir rem. » dans le type de levé (n° 199)
+
+- Réponse « Enlever remarques » du 11.12 : le type de levé de l'arbre ne propose plus « Voir remarque » (bandeau, panneau, fiche du point, bibliothèque des types) : il reste Centre / 2 pts / 3 pts (`TYPES_LEVE_CHOIX`, `topo/chantier.js`). La case Remarque reste. Un arbre déjà levé avec « Voir remarque » le garde (sa fiche le montre encore).
+- En question dans l'Atelier (n° 199) : maquette du crayon sur le plan et de « relier à une chambre » (rien de codé).
+
 ## 0.532.0 — Lever : boutons à deux choix empilés, tuile « 1 sur 3 » sur le plan, bandeau réparti sur Android (n° 200)
 
 - **Variante B de la maquette (choisie le 11.12)**, tous les modes : dans les bandeaux de Lever (tablettes), les boutons à **deux choix** (Point / Ligne, Rond / Carré, Tampon / FE, Dessus tuyau / FE, FE / Arrière…) sont **l'un sur l'autre et sans titre** (`.bascule-empilee` ; le titre reste lu par les lecteurs d'écran). Les mots ne sont plus coupés sur le CC180. Les boutons à 3 choix ou plus (Centre / 2 pts / 3 pts) gardent leur titre, côte à côte. Téléphone et panneau (clavier ouvert) : inchangés.

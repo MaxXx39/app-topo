@@ -98,7 +98,7 @@ export function htmlEditionPoint({ nom, liste, point, libelle = null, libelles =
     if (libelle.champs.includes('profondeur')) lignes.push(champ('Profondeur (m)', texte('profondeur', c.profondeur, 'decimal')));
     if (libelle.champs.includes('materiau')) lignes.push(champ('Matériau', texte('materiau', c.materiau)));
     if (libelle.champs.includes('largeur')) lignes.push(champ('Largeur', texte('largeur', c.largeur)));
-    if (libelle.champs.includes('typeLeve')) lignes.push(champ('Type levé', choix('typeLeve', TYPES_LEVE.map(([cle, t]) => [cle, t]), c.typeLeve ?? 'centre')));
+    if (libelle.champs.includes('typeLeve')) lignes.push(champ('Type levé', choix('typeLeve', TYPES_LEVE.filter(([cle]) => cle !== 'remarque' || c.typeLeve === 'remarque').map(([cle, t]) => [cle, t]), c.typeLeve ?? 'centre'))); // 0.533.0 : « Voir remarque » gardé seulement s'il était choisi
     else if (libelle.ouvrage && c.forme !== 'rect') lignes.push(champ('Levé par', choix('typeLeve', TYPES_LEVE.filter(([cle]) => cle !== 'remarque').map(([cle, t]) => [cle, t]), c.typeLeve ?? 'centre')));
     // 0.501.0 (n° 174) : listes ajoutées par l'entreprise.
     for (const cle of libelle.champs.filter(estListePerso)) lignes.push(champ(titreDeListe(cle), texte(`autre:${titreDeListe(cle)}`, c[`autre:${titreDeListe(cle)}`] ?? c.autres?.[titreDeListe(cle)])));

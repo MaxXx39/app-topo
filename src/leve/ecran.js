@@ -33,7 +33,7 @@ import { formaterNombre } from '../topo/format.js';
 import { correctionsTropAnciennes, texteAgeCorrections } from '../topo/age-corrections.js';
 import { ROLES_LEVE, debutDeNom } from '../topo/leve-direct.js';
 import { prefixeDuNom } from '../topo/surface.js';
-import { TYPES_LEVE, pointsDuTypeLeve, estListePerso, titreDeListe, categorieDuLibelle, couleurDuType } from '../topo/chantier.js';
+import { TYPES_LEVE_CHOIX, pointsDuTypeLeve, estListePerso, titreDeListe, categorieDuLibelle, couleurDuType } from '../topo/chantier.js';
 import { svgCoupeDirecte, controlesEchelleCoupe } from './coupe-directe.js';
 import { svgCoupeTalus } from './coupe-talus.js';
 import { svgCroquisTalus } from './croquis-talus.js';
@@ -1793,7 +1793,7 @@ export function creerEcranLeve(conteneur, actions) {
     // face ou par 3 points sur le bord : Topo calcule le centre et le Ø. L'arbre a la même case (« Type levé » d'avant).
     const rondParPoints = l.ouvrage && c.forme === 'ronde';
     if (rondParPoints || l.champs.includes('typeLeve')) {
-      const choixLeve = [['centre', 'Centre'], ['2points', '2 pts'], ['3points', '3 pts'], ...(l.champs.includes('typeLeve') ? [['remarque', 'Voir rem.']] : [])];
+      const choixLeve = [['centre', 'Centre'], ['2points', '2 pts'], ['3points', '3 pts']]; // 0.533.0 (n° 199) : plus de « Voir rem. »
       const total = pointsDuTypeLeve(c.typeLeve);
       morceaux.push(bascule('typeLeve', choixLeve, choixLeve.some(([cle]) => cle === c.typeLeve) ? c.typeLeve : 'centre', l.champs.includes('typeLeve') ? 'Type levé' : 'Rond levé par'));
       if (total > 1 && !a5) morceaux.push(`<span class="champ-bandeau2 info-centre"><small><span class="long-a5">Points pris (Ø calculé au ${total}e)</span><span class="court-a5">Pris</span></small><b class="avance-centre" aria-label="Points pris pour le centre">${c.centrePris} / ${total}</b></span>`);
@@ -1968,8 +1968,8 @@ export function creerEcranLeve(conteneur, actions) {
         ${l.champs.includes('profondeur') && (c.mode === 'tampon' || l.modes.length === 0) ? champ('profondeur', 'Prof.', c.profondeur, 'p', { indice: 'ex. 1,25 m' }) : ''}
         ${l.champs.includes('materiau') ? `<label class="champ-chantier m"><select data-chantier="materiau" aria-label="Matériau">${materiaux.map((m) => `<option ${m === c.materiau ? 'selected' : ''}>${echapper(m)}</option>`).join('')}</select></label>` : ''}
         ${l.champs.includes('largeur') ? champ('largeur', 'Larg.', c.largeur, 'p', { mode: 'text', indice: 'ex. 15 cm' }) : ''}
-        ${l.champs.includes('typeLeve') ? liste('typeLeve', 'Type levé', TYPES_LEVE.map(([cle, t]) => [cle, t]), c.typeLeve, 'm', false) : ''}
-        ${!l.champs.includes('typeLeve') && l.ouvrage && c.forme === 'ronde' ? liste('typeLeve', 'Levé par', TYPES_LEVE.filter(([cle]) => cle !== 'remarque').map(([cle, t]) => [cle, t]), c.typeLeve, 'm', false) : ''}
+        ${l.champs.includes('typeLeve') ? liste('typeLeve', 'Type levé', TYPES_LEVE_CHOIX.map(([cle, t]) => [cle, t]), c.typeLeve, 'm', false) : ''}
+        ${!l.champs.includes('typeLeve') && l.ouvrage && c.forme === 'ronde' ? liste('typeLeve', 'Levé par', TYPES_LEVE_CHOIX.map(([cle, t]) => [cle, t]), c.typeLeve, 'm', false) : ''}
         ${listesPersoDuType(c).map((p) => liste(`autre:${p.titre}`, echapper(p.titre), avecValeur(p.valeurs, c.autres[p.titre]).map((v) => [v, v]), c.autres[p.titre] ?? '', 'm', true)).join('')}
         ${l.champs.includes('remarque') ? champ('remarque', 'Rem.', c.remarque, 'r', { mode: 'text', indice: 'facultatif' }) : ''}
         <label class="bouton-photo-levee photo-chantier" title="Photo du prochain point" aria-label="Photo du prochain point"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg><input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden /></label>
