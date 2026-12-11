@@ -16828,7 +16828,7 @@ body.appli-windows.bande-action:not(.mode-telephone)[data-onglet='terrain'][data
 body.appli-windows .case-role-bandeau button { font-size: 17px; }
 .case-role-bandeau button.actif { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 /* Levé chantier : les boutons Contour / Ligne / Point du haut sont remplacés par la case. */
-body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(.case-role-bandeau) #leve-direct .roles-leve { display: none; }
+body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever']:has(:is(.case-role-bandeau, .case-role-a5)) #leve-direct .roles-leve { display: none; }
 /* 2e bandeau : une seule bande, posée sur le bandeau du point. */
 body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain='lever'] .cadre-prise > .bandeau-2 {
   position: fixed; z-index: 19;
@@ -17889,3 +17889,20 @@ dialog.fenetre-photo-nord { width: min(420px, calc(100vw - 16px)); }
 .fenetre-photo-nord .bouton-nord.ok { background: #16a34a; border-color: #15803d; }
 .fenetre-photo .nord-photo { margin: 4px 0; font-size: 13px; font-weight: 700; color: #15803d; }
 #leve-direct .bandeaux-a5 .bouton-photo-nord { border: 0; background: none; box-shadow: none; font: inherit; cursor: pointer; }
+
+/* 0.518.0 (n° 169, essai du 11.12) : bandeaux de Lever sur tablette : Point | Ligne en tête du 2e bandeau ; la nature
+   descend dans le bandeau du point, à côté du type. */
+#leve-direct .bandeaux-a5 .rg-type-a5 .nature-bandeau2 { flex: 0 0 auto; align-self: stretch; border-left: 2px solid var(--a5-jaune); }
+#leve-direct .bandeaux-a5 .rg-type-a5 .nature-bandeau2 > i { border-radius: 0; }
+#leve-direct .bandeaux-a5 .rg-type-a5 .nature-bandeau2 > .champ-bandeau2 {
+  border: 0; border-radius: 0; margin: 0; height: 100%; min-width: 92px; display: flex; flex-direction: column; justify-content: center; background: #fff;
+}
+/* La fenêtre des natures s'ouvre au-dessus du bandeau du point (hors de son cadre arrondi, qui la couperait). */
+#leve-direct .bandeaux-a5 > .ancre-natures-a5 { position: relative; height: 0; z-index: 30; }
+#leve-direct .bandeaux-a5 > .ancre-natures-a5 > .choix-natures-a5 { left: 0; bottom: 6px; }
+#leve-direct .bandeaux-a5 .rg-type-a5 .nature-bandeau2 > i { position: static; flex: 0 0 10px; width: 10px; }
+#leve-direct .bandeaux-a5 .rg-type-a5 .nature-bandeau2 > .champ-bandeau2 { padding-left: 8px; }
+@media (min-width: 1000px) {
+  #leve-direct .bandeaux-a5 .b1-a5 > .nature-bandeau2, #leve-direct .bandeaux-a5 .rg-type-a5 .nature-bandeau2 { order: 5; border-right: 2px solid var(--a5-jaune); }
+  #leve-direct .bandeaux-a5 > .ancre-natures-a5 > .choix-natures-a5 { left: 200px; }
+}

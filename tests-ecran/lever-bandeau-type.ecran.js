@@ -68,20 +68,20 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   expect(couleurs).toBeGreaterThan(5);
   await page.locator('.fenetre-type-leve button', { hasText: 'Tuyau' }).click();
   // Tuyau = ligne : la case passe sur « Ligne », le 2e bandeau montre Fin de ligne, la nature et Dessus | FE.
-  await expect(page.locator('.case-role-bandeau button.actif')).toHaveText('Ligne');
-  // 0.501.0 (n° 174, maquette A) : Point | Ligne est dans la case du type, qui vient avant l'ID point ; choix actif en jaune.
-  await expect(page.locator('.groupe-type-bandeau .case-role-bandeau')).toBeVisible();
-  await expect(page.locator('.bandeau-2 .case-role-bandeau')).toHaveCount(0);
+  await expect(page.locator('.case-role-a5 button.actif')).toHaveText('Ligne');
+  // 0.518.0 (n° 169) : Point | Ligne est la 1re case du 2e bandeau ; la nature est à côté du type ; choix actif en jaune.
+  await expect(page.locator('.bandeau-2 > .case-role-a5')).toBeVisible();
+  await expect(page.locator('.groupe-type-bandeau .bouton-nature-a5')).toBeVisible();
   // 0.504.0 (n° 174, 5e maquette) : sur Android, le type est sur la 1re rangée du bandeau, l'ID point dessous.
   const [xType, xId] = [await page.locator('.groupe-type-bandeau').boundingBox(), await page.locator('.champ-id-point').boundingBox()];
   expect(xType.y + xType.height).toBeLessThanOrEqual(xId.y + 1);
-  expect(await page.locator('.case-role-bandeau button.actif').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(234, 179, 8)');
+  expect(await page.locator('.case-role-a5 button.actif').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(234, 179, 8)');
   // Le nom du point tient en entier dans sa case.
   expect(await page.locator('[data-champ="nom-point"]').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   // Tuyau levé sur le dessus sans Ø : la case du Ø est en rouge et le dit.
   await expect(page.locator('.bandeau-2 .champ-bandeau2.manque small')).toHaveText('Ø obligatoire');
   await expect(page.locator('.bandeau-2 .case-bascule2 small', { hasText: 'Levé sur' })).toBeVisible();
-  expect(await page.locator('.bandeau-2 .bascule-bandeau2 button.actif').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(234, 179, 8)');
+  expect(await page.locator('.bandeau-2 .bascule-bandeau2 button.actif').last().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(234, 179, 8)');
   await expect(page.locator('.bandeau-2 .ligne-bandeau2 b')).toHaveText('L-TUY-1');
   // 0.488.2 : plus de cadre « Ligne en cours » en haut ; ses actions s'ouvrent depuis la case du 2e bandeau.
   await expect(page.locator('.element-en-cours.role-ligne .corps-element')).toBeHidden();
@@ -92,7 +92,7 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   const b2 = page.locator('.bandeau-2');
   await expect(b2).toBeVisible();
   await expect(b2.locator('.fin-ligne-bandeau2')).toBeVisible();
-  await expect(b2.locator('.bouton-nature-a5')).toBeVisible();
+  await expect(b2.locator('.bouton-nature-a5')).toHaveCount(0);
   await expect(b2.locator('.bascule-bandeau2 button', { hasText: 'FE' })).toBeVisible();
   const fond = await b2.evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(fond).toBe('rgb(255, 255, 255)');
@@ -104,7 +104,7 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   // Terrain naturel : point ; sur Android, le 2e bandeau ne garde que Point | Ligne et la remarque.
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Terrain naturel' }).click();
-  await expect(page.locator('.case-role-bandeau button.actif')).toHaveText('Point');
+  await expect(page.locator('.case-role-a5 button.actif')).toHaveText('Point');
   await expect(page.locator('.bandeau-2 select')).toHaveCount(0);
   await expect(page.locator('[data-champ="nom-point"]')).toHaveValue(/TN/);
 });

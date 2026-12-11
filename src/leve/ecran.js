@@ -1526,9 +1526,10 @@ export function creerEcranLeve(conteneur, actions) {
         ${ligneDelta()}
         <div class="bandeaux-a5">
           ${stock ? '' : bandeauRaccords()}
-          ${stock ? deuxiemeBandeauStock() : deuxiemeBandeau()}
+          ${stock ? deuxiemeBandeauStock() : deuxiemeBandeau({ a5: true })}
+          ${!stock && naturesOuvertes ? `<div class="ancre-natures-a5">${choixNatures()}</div>` : ''}
           <div class="b1-a5 ${stock ? 'b1-stock' : ''}">
-            <div class="rg-type-a5">${stock ? rolesStock() : caseTypeBandeau()}</div>
+            <div class="rg-type-a5">${stock ? rolesStock() : caseTypeBandeau({ a5: true })}</div>
             <div class="rg-outils-a5">
               ${!stock && donnees.chantier?.photoNord
                 // 0.517.0 (n° 185, tous les modes) : chambre, grille… : « Photo Nord » (la boussole d'abord, puis l'appareil photo).
@@ -1589,7 +1590,10 @@ export function creerEcranLeve(conteneur, actions) {
    * entre l'ID point et Enreg. ; la toucher ouvre la fenêtre du type (fenetre-type.js). Montrée seulement sur tablette
    * (voir style.css) : la rangée des types du haut y est cachée. Rien pour un contour, ni sans libellés (Base, hors chantier).
    */
-  function caseTypeBandeau() {
+  function caseTypeBandeau({ a5 = false } = {}) {
+    // 0.518.0 (n° 169, essai du 11.12) : dans les bandeaux de la tablette, la nature est ici, à la place de Point | Ligne
+    // (qui passe en tête du 2e bandeau).
+    const aCote = () => (a5 ? caseNatureA5({ avecChoix: false }) : caseRoleBandeau());
     if (donnees.role === 'contour') return '';
     const titre = donnees.role === 'ligne' ? 'Type de la ligne' : 'Type du point';
     let symbole = '';
@@ -1599,7 +1603,7 @@ export function creerEcranLeve(conteneur, actions) {
     if (donnees.chantier?.sansType) {
       // 0.509.0 : à l'arrivée dans Lever, aucun type : il faut le choisir avant d'enregistrer un point.
       return `<div class="groupe-type-bandeau sans-type" style="--couleur-type: #dc2626"><button type="button" class="case-type-bandeau manque" data-action="ouvrirTypeLeve" data-titre="${titre}" aria-label="${titre} : à choisir">
-        <span class="nom-type-bandeau"><span>Choisir le type</span><i class="chev-rond">${chevron()}</i></span></button>${caseRoleBandeau()}</div>`;
+        <span class="nom-type-bandeau"><span>Choisir le type</span><i class="chev-rond">${chevron()}</i></span></button>${aCote()}</div>`;
     }
     if (donnees.chantier) {
       const c = donnees.chantier;
@@ -1621,7 +1625,7 @@ export function creerEcranLeve(conteneur, actions) {
     }
     // 0.501.0 (n° 174, maquette A) : le type vient en premier, en grand, avec une bande à sa couleur ; Point | Ligne est dedans.
     return `<div class="groupe-type-bandeau" style="--couleur-type: ${couleurBande}"><button type="button" class="case-type-bandeau" data-action="ouvrirTypeLeve" data-titre="${titre}" aria-label="${titre} : ${echapper(nom)} (changer)">
-        <span class="pile-type">${abreviation ? `<em class="abrev-type">${echapper(abreviation)}</em>` : ''}${symbole}</span><span class="nom-type-bandeau"><span>${echapper(nom)}</span><i class="chev-rond">${chevron()}</i></span></button>${caseRoleBandeau()}</div>`;
+        <span class="pile-type">${abreviation ? `<em class="abrev-type">${echapper(abreviation)}</em>` : ''}${symbole}</span><span class="nom-type-bandeau"><span>${echapper(nom)}</span><i class="chev-rond">${chevron()}</i></span></button>${aCote()}</div>`;
   }
 
   /**
@@ -1632,6 +1636,20 @@ export function creerEcranLeve(conteneur, actions) {
     if (!donnees.chantier || !donnees.rolesPermis.includes('ligne') || !['isole', 'ligne'].includes(donnees.role)) return '';
     const bouton = (role, texte) => `<button type="button" class="${donnees.role === role ? 'actif' : ''}" data-action="role" data-role="${role}" aria-pressed="${donnees.role === role}">${texte}</button>`;
     return `<span class="case-role-bandeau" role="group" aria-label="Point ou ligne">${bouton('isole', 'Point')}${bouton('ligne', 'Ligne')}</span>`;
+  }
+
+  /** 0.518.0 (n° 169) : Point | Ligne, première case du 2e bandeau (tablette). Rien en Base ni hors chantier. */
+  function caseRoleA5() {
+    if (!donnees.chantier || !donnees.rolesPermis.includes('ligne') || !['isole', 'ligne'].includes(donnees.role)) return '';
+    const bouton = (role, texte) => `<button type="button" class="${donnees.role === role ? 'actif' : ''}" data-action="role" data-role="${role}" aria-pressed="${donnees.role === role}">${texte}</button>`;
+    return `<span class="champ-bandeau2 case-bascule2 case-role-a5" role="group" aria-label="Point ou ligne"><small>Je lève</small><span class="bascule-bandeau2">${bouton('isole', 'Point')}${bouton('ligne', 'Ligne')}</span></span>`;
+  }
+
+  /** La case « Nature » (bord à sa couleur, liste de Topo). Vide si le type n'a pas de nature. */
+  function caseNatureA5({ avecChoix = true } = {}) {
+    const c = donnees.chantier;
+    if (!c || c.sansType || !c.natures?.length) return '';
+    return `<span class="nature-bandeau2"><i style="background: ${c.couleursNatures[c.nature] ?? '#6b7280'}"></i><button type="button" class="champ-bandeau2 bouton-nature-a5" data-action="ouvrirNaturesA5" aria-expanded="${naturesOuvertes}" aria-label="Nature : ${echapper(c.nature)} (changer)"><small>Nature</small><span class="valeur-nature-a5"><b>${echapper(c.nature)}</b><i class="chev-rond">${chevron()}</i></span></button>${avecChoix && naturesOuvertes ? choixNatures() : ''}</span>`;
   }
 
   /**
@@ -1671,11 +1689,13 @@ export function creerEcranLeve(conteneur, actions) {
     </div>`;
   }
 
-  function deuxiemeBandeau() {
+  function deuxiemeBandeau({ a5 = false } = {}) {
     const c = donnees.chantier;
     if (!c || !donnees.recepteur || c.sansType) return '';
     const l = c.libelle;
     const morceaux = [];
+    // 0.518.0 (n° 169) : Point | Ligne en premier dans le 2e bandeau de la tablette.
+    if (a5) { const role = caseRoleA5(); if (role) morceaux.push(role); }
     const nomsMode = { dessus: 'Dessus tuyau', tampon: 'Tampon', fe: 'FE', arriere: 'Arrière' };
     // 0.501.0 (maquette A) : toutes les cases ont la même allure (petit titre gris, valeur en gras) ; le choix actif est jaune.
     const bascule = (champ, options, valeur, titre) => `<span class="champ-bandeau2 case-bascule2"><small>${titre}</small><span class="bascule-bandeau2">${options.map(([v, t]) => `<button type="button" class="${v === valeur ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="${champ}" data-valeur="${echapper(v)}" aria-pressed="${v === valeur}">${t}</button>`).join('')}</span></span>`;
@@ -1704,10 +1724,9 @@ export function creerEcranLeve(conteneur, actions) {
       morceaux.push(`<button type="button" class="ligne-bandeau2" data-action="menuLigne" aria-label="Ligne en cours : actions"><small>Ligne en cours</small><b>${echapper(debutDeNom('L', donnees.ligne.libelle))}${donnees.ligne.numero}</b><em>${donnees.ligne.nbPoints} pt(s)${donnees.ligne.fermee ? ' · fermée' : ''}</em><i class="chev-rond">${chevron()}</i></button>
         <button type="button" class="fin-ligne-bandeau2" data-action="nouvelleLigne" ${donnees.ligne.nbPoints === 0 ? 'aria-disabled="true"' : ''}>Fin de ligne</button>`);
     }
-    if (c.natures.length > 0) {
-      // 0.511.0 (n° 174) : la nature s'ouvre dans une fenêtre de Topo qui montre la couleur de chaque nature (choixNatures).
-      morceaux.push(`<span class="nature-bandeau2"><i style="background: ${c.couleursNatures[c.nature] ?? '#6b7280'}"></i><button type="button" class="champ-bandeau2 bouton-nature-a5" data-action="ouvrirNaturesA5" aria-expanded="${naturesOuvertes}" aria-label="Nature : ${echapper(c.nature)} (changer)"><small>Nature</small><span class="valeur-nature-a5"><b>${echapper(c.nature)}</b><i class="chev-rond">${chevron()}</i></span></button>${naturesOuvertes ? choixNatures() : ''}</span>`);
-    }
+    // 0.511.0 (n° 174) : la nature s'ouvre dans une fenêtre de Topo qui montre la couleur de chaque nature (choixNatures).
+    // 0.518.0 (n° 169) : sur tablette, elle est dans le bandeau du point, à côté du type (caseNatureA5).
+    if (!a5 && c.natures.length > 0) morceaux.push(caseNatureA5());
     if (l.ouvrage) morceaux.push(bascule('forme', [['ronde', 'Rond'], ['rect', 'Carré']], c.forme, 'Forme'));
     // 0.511.0 (n° 174) : ouvrage carré : les coins déjà pris, dans la même case que « Pris » du rond par points.
     if (l.ouvrage && c.forme === 'rect') morceaux.push(`<span class="champ-bandeau2 info-centre"><small>Coins pris</small><b class="avance-centre" aria-label="Coins pris">${Math.min(c.coinsFaits ?? 0, 3)} / 3</b></span>`);

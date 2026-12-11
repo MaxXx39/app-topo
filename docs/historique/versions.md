@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.518.0 — Lever : Point | Ligne en tête du 2e bandeau, nature à côté du type (n° 169)
+
+- Essai du 11.12 (n° 169) : dans les bandeaux de la tablette (Android et Windows), **Point | Ligne** est la première case du 2e bandeau (« Je lève », `caseRoleA5`) ; la **nature** descend dans le bandeau du point, à côté du type, à la place de Point | Ligne (`caseNatureA5`). Sa fenêtre de choix s'ouvre au-dessus du bandeau du point (`.ancre-natures-a5`).
+- Rien ne change sur téléphone ni pour un stock. Essai d'écran `tests-ecran/lever-bandeaux-0518.ecran.js` (600 × 960, 800 × 1280, 1280 × 800).
+
 ## 0.517.0 — Chambres : fiche, liste, tuyaux raccordés avec pente et flèche, pièces, exports (n° 185, 2e étape, Expert)
 
 - **Fenêtre « Chambres »** (`leve/fenetre-chambres.js`) : ouverte par le bouton « Chambres » du bandeau « Arrivées / sorties » ou par « Fiche de la chambre » dans la fiche d'un point touché sur le plan (aussi au bureau). Une fiche par chambre : tampon, profondeur, FE, photos (dont Nord), puis ses arrivées et ses sorties (Ø, matériau, profondeur, FE, chute et sa hauteur = FE de l'arrivée − FE de la chambre, raccordée à).

@@ -19,7 +19,7 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
     await page.locator('.case-type-bandeau').click();
     await page.locator('.fenetre-type-leve button', { hasText: 'Bordure' }).first().click();
-    await expect(page.locator('.case-role-bandeau [data-role="ligne"]')).toHaveClass(/actif/);
+    await expect(page.locator('.case-role-a5 [data-role="ligne"]')).toHaveClass(/actif/);
     // Nature choisie dans la fenêtre des natures (0.511.0) : gardée après la remarque et un redessin.
     await page.locator('.bouton-nature-a5').click();
     await page.locator('.choix-natures-a5 button[data-valeur="Basse"]').click();
@@ -38,7 +38,7 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
       // La remarque ne sert qu'au point pris.
       await expect(page.locator('.bandeau-2 input[data-chantier="remarque"]')).toHaveValue('');
     }
-    await expect(page.locator('.bandeau-2 .bouton-nature-a5 b')).toHaveText('Basse');
+    await expect(page.locator('.bouton-nature-a5 b')).toHaveText('Basse');
     const premiere = page.locator('.points-leve-chantier tbody tr').first();
     await expect(premiere).toContainText('L-BORD-1-3');
     await expect(premiere).toContainText('Basse');
@@ -58,8 +58,8 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await (android ? fleches.locator('[data-action="monterA5"]') : page.locator('.languette-points')).click();
     await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(3);
     // Point puis Ligne : question « Continuer / Nouvelle ligne ».
-    await page.locator('.case-role-bandeau [data-role="isole"]').click();
-    await page.locator('.case-role-bandeau [data-role="ligne"]').click();
+    await page.locator('.case-role-a5 [data-role="isole"]').click();
+    await page.locator('.case-role-a5 [data-role="ligne"]').click();
     const question = page.locator('dialog[open]');
     await expect(question).toContainText('Continuer L-BORD-1');
     await question.getByRole('button', { name: 'Nouvelle ligne' }).click();
