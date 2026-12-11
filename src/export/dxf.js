@@ -20,6 +20,7 @@ import { lireLibellesChantier } from '../leve/libelles-chantier.js';
 import { texteDuPoint, calqueChantier } from '../topo/chantier.js';
 import { dessinDuTuyau } from '../topo/chambres.js';
 import { nomsDeLaMesure } from '../topo/mesure.js';
+import { blocDesPoints, insertionDuPoint } from './dxf-blocs-points.js';
 import { lignesEtiquette, texteMorceau, placeEtiquetteMesure, aciDeMesure } from '../mesures/valeurs.js';
 
 // Couleurs AutoCAD (numéros) : 1 rouge, 2 jaune, 3 vert, 4 cyan, 5 bleu, 6 magenta, 7 blanc/noir, 8 gris, 30 orange.
@@ -36,23 +37,38 @@ const COULEURS = { POINTS: 7, NOMS: 8, ALTITUDES: 5, CONTOURS: 1, LIGNES_RUPTURE
  * - dessins : [{ ferme, lignes (vrai : relier les sommets), points: [{ nom, est, nord, altitude }] }]
  *   (Calculs › Dessin ; altitude inconnue écrite à 0)
  * - parcelles : [{ numero, est, nord }] numéros du cadastre importé (0.249.0), calque PARCELLES (magenta), à part du reste
+ * - blocsPoints : null, ou la liste des infos cochées (0.528.0, n° 196, Expert) : chaque point devient un bloc TOPO_POINT
+ *   avec ses attributs (voir dxf-blocs-points.js) à la place du point et de ses textes ; lignes et tuyaux inchangés
  */
-export function genererDxf({ points, stocks = [], resultats = [], surfaces = [], equidistance = null, dessins = [], chantier = null, parcelles = [] }) {
+export function genererDxf({ points, stocks = [], resultats = [], surfaces = [], equidistance = null, dessins = [], chantier = null, parcelles = [], blocsPoints = null }) {
   const entites = [];
   const calques = new Map(Object.entries(COULEURS).filter(([nom]) => !nom.startsWith('COURBES') || equidistance));
   const parNom = new Map(points.map((p) => [p.nom, p]));
 
   // Couleur du libellé (P-RG-1 : regard en noir…) sur le point et sa ligne, sinon celle du calque.
   const libelles = lireLibelles();
-  for (const p of points) {
+  const enBlocs = Array.isArray(blocsPoints) && points.length > 0;
+  if (enBlocs) {
+    calques.set('0', 7);
+    calques.set('INFOS', 8);
+    const libellesChantier = lireLibellesChantier();
+    for (const p of points) {
+      // Point du Levé chantier : le bloc va sur le calque de son type et de sa nature (CHANT_CHAMBRE_EU), comme avant.
+      const c = p.chantier;
+      const calque = c ? calqueChantier(libellesChantier.find((l) => l.abreviation === c.libelle)?.nom ?? c.libelle, c.nature) : 'POINTS';
+      if (c && !calques.has(calque)) calques.set(calque, 30);
+      entites.push(insertionDuPoint(p, blocsPoints, calque, c ? [] : codeCouleur(aciDeCouleurLibelle(couleurDuNom(p.nom, libelles)))));
+    }
+  }
+  for (const p of enBlocs ? [] : points) {
     entites.push(['0', 'POINT', '8', 'POINTS', ...codeCouleur(aciDeCouleurLibelle(couleurDuNom(p.nom, libelles))), ...xyz(p, 0)]);
     entites.push(['0', 'TEXT', '8', 'NOMS', ...xyz({ ...p, est: p.est + 0.2, nord: p.nord + 0.2 }, 0), '40', '0.3', '1', p.nom]);
     // Altitude sous le nom (texte de 0.25 m de haut)
     entites.push(['0', 'TEXT', '8', 'ALTITUDES', ...xyz({ ...p, est: p.est + 0.2, nord: p.nord - 0.4 }, 0), '40', '0.25', '1', formaterNombre(p.altitude)]);
   }
 
-  if (chantier || points.some((p) => p.chantier)) ecrireChantierDxf({ points, chantier, calques, entites });
-  if (points.some((p) => p.annotation)) ecrireAnnotationsDxf({ points, calques, entites });
+  if (chantier || points.some((p) => p.chantier)) ecrireChantierDxf({ points, chantier, calques, entites, sansPoints: enBlocs });
+  if (!enBlocs && points.some((p) => p.annotation)) ecrireAnnotationsDxf({ points, calques, entites });
 
   stocks.forEach((stock, i) => {
     const contour = (stock.contour ?? []).map((nom) => parNom.get(nom)).filter(Boolean);
@@ -105,7 +121,7 @@ export function genererDxf({ points, stocks = [], resultats = [], surfaces = [],
     for (const p of parcelles) entites.push(texteCentre({ est: p.est, nord: p.nord, altitude: 0 }, 2.5, 0, texteAscii(String(p.numero)), 'PARCELLES'));
   }
 
-  return ecrireDxf(calques, entites);
+  return ecrireDxf(calques, entites, enBlocs ? [blocDesPoints(blocsPoints)] : []);
 }
 
 /**
@@ -171,12 +187,12 @@ function ecrireAnnotationsDxf({ points, calques, entites }) {
  * Levé chantier dans le DXF (0.175.0) : points sur le calque CHANT_<libellé>_<nature>, leur texte (Ø, FE, profondeur…)
  * sur CHANT_…_TXT, lignes 3D et cadres sur le calque de leur libellé et nature.
  */
-function ecrireChantierDxf({ points, chantier, calques, entites }) {
+function ecrireChantierDxf({ points, chantier, calques, entites, sansPoints = false }) {
   const libelles = lireLibellesChantier();
   const calque = (abreviation, nature) => calqueChantier(libelles.find((l) => l.abreviation === abreviation)?.nom ?? abreviation, nature);
   const parNom = new Map(points.map((p) => [p.nom, p]));
   const ajouter = (nom, couleur) => { if (!calques.has(nom)) calques.set(nom, couleur); };
-  for (const p of points) {
+  for (const p of sansPoints ? [] : points) {
     const c = p.chantier;
     if (!c) continue;
     const nomCalque = calque(c.libelle, c.nature);

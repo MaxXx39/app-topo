@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.528.0 — Exporter › DXF : un bloc par point avec ses infos (n° 196)
+
+- **Un bloc par point (n° 196, Expert)** : Exporter › DXF › Réglages du DXF › « modifier » : case « Un bloc par point (nom + infos cochées) » et les infos à cocher (Altitude, Type, Nature, Fil d'eau, Radier, Ø, Matériau, Profondeur, Remarque). Chaque point des listes cochées sort en bloc AutoCAD `TOPO_POINT` (INSERT) avec des attributs : `NOM` puis un par info cochée (`export/dxf-blocs-points.js`, `genererDxf({ blocsPoints })`).
+  - valeurs brutes du point (altitudes en m à 3 décimales, Ø en mm) ; une info que le point n'a pas = attribut vide et caché (tous les blocs ont les mêmes attributs, pour l'extraction de données) ;
+  - bloc sur le calque du type pour un point du Levé chantier (`CHANT_CHAMBRE_EU`), sinon `POINTS` ; nom sur `NOMS`, altitude sur `ALTITUDES`, le reste sur `INFOS` ;
+  - lignes, cadres et tuyaux entre chambres inchangés ; sans la case : DXF comme avant ; réglage retenu sur l'appareil (`topo-export-plan`).
+  - Fichier vérifié avec un lecteur DXF indépendant (ezdxf : 0 erreur, R12). Pas encore essayé dans AutoCAD ni Mensura.
+
 ## 0.527.0 — Implanter › Ligne : profil en long en grand ; Lever : languette sur la liste des natures (n° 193, 169)
 
 - **Profil en long en grand (n° 193, dès Base, maquette validée le 11.12)** : le petit profil du bas d'Implanter › Ligne porte une pastille « ⤢ agrandir » ; le toucher ouvre une fenêtre (`leve/profil-grand.js`, plein écran sur tablette Android / téléphone, grande fenêtre sur Windows / PC) avec **toute la ligne** : terrain, ligne, pentes, canne en direct (redessiné 2 fois par seconde).

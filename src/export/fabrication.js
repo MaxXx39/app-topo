@@ -15,7 +15,7 @@ import { octetsDxf } from './dxf-recale.js';
 import { txtPoints } from './points.js';
 import { fusionnerDxf, csvListesReunies, assemblerCsv, fusionnerPdf, empilerImages, coupesACote } from './assemblage.js';
 import { contenuDuNom } from './categories-export.js';
-import { lireCalquesPdf, dateSuisse, reglagesPhoto } from './ecran.js';
+import { lireCalquesPdf, dateSuisse, reglagesPhoto, infosBlocsDxf } from './ecran.js';
 import { zipDxfAvecPhoto } from './dxf-photo.js';
 import { lireMiseEnPage, texteFeuille } from './mise-en-page.js';
 import { lireCartouche } from './cartouche.js';
@@ -159,7 +159,7 @@ export async function fabriquerExport({ format, selection, categories, conteneur
     for (const id of coches('listes')) {
       const l = sources.liste(id);
       if (!l?.points?.length) continue;
-      morceaux.push({ texte: genererDxf({ points: l.points, chantier: l.chantier }), prefixe: l.titre });
+      morceaux.push({ texte: genererDxf({ points: l.points, chantier: l.chantier, blocsPoints: infosBlocsDxf(conteneur) }), prefixe: l.titre });
     }
     // Surfaces, dessins et numéros de parcelles : calques TRIANGLES_<nom>, SURFACE_<nom>, CONTOURS, DESSINS, PARCELLES.
     const d = sources.donneesPlan(selection);

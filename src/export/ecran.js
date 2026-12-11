@@ -7,6 +7,8 @@ import { champsCartouche } from './cartouche.js';
 import { PALIERS } from '../plan/ecarts.js';
 import { estDansAppliAndroid, enregistrerDansAndroid } from '../android/pont.js';
 import { ouvrirFenetreExport } from './fenetre-export.js';
+import { INFOS_BLOC } from './dxf-blocs-points.js';
+import { aAcces } from '../reglages/reglages.js';
 
 // Cases du PDF : [clé, texte, cochée au départ]. « Photos » (celles des surfaces) en dernier.
 // 0.403.0 : la photo aérienne et le cadastre sont dans « Fond du plan » de la liste « Quoi ? ».
@@ -68,6 +70,12 @@ export function htmlReglagesFormats() {
     <div data-pour="landxml">
       <label class="case"><input type="checkbox" data-champ="landxml-contour" checked /> Avec le contour et les lignes de rupture du levé</label>
     </div>
+    <div class="options-blocs-dxf seulement-expert" data-pour="dxf">
+      <label class="case"><input type="checkbox" data-champ="dxf-blocs" /> Un bloc par point (nom + infos cochées)</label>
+      <div class="liste-calques-pdf">
+        ${INFOS_BLOC.map(([cle, , titre]) => `<label class="case"><input type="checkbox" data-champ="dxf-bloc-${cle}" checked /> ${titre}</label>`).join('')}
+      </div>
+    </div>
     <div class="options-geotiff" data-pour="dxf">
       <label class="case"><input type="checkbox" data-champ="geotiff" /> Avec la photo aérienne swisstopo (ZIP : DXF + JPG + JGW)</label>
       <div class="champs-export">
@@ -97,7 +105,7 @@ export function resumerReglages(conteneur, format) {
     const couleurs = COULEURS.find(([cle]) => conteneur.querySelector(`[data-couleurs="${cle}"]`)?.checked)?.[1] ?? '';
     return [miseEnPage, cases.join(', ') || 'sans options', `couleurs : ${couleurs.toLowerCase()}`].join(' · ');
   }
-  if (format === 'dxf') return champ('geotiff')?.checked ? 'avec la photo aérienne (ZIP)' : 'sans photo aérienne';
+  if (format === 'dxf') return [champ('geotiff')?.checked ? 'avec la photo aérienne (ZIP)' : 'sans photo aérienne', ...(infosBlocsDxf(conteneur) ? ['un bloc par point'] : [])].join(' · ');
   if (format === 'landxml') return champ('landxml-contour')?.checked ? 'avec contour et lignes de rupture' : 'triangles seulement';
   return '';
 }
@@ -113,6 +121,15 @@ export function lireCalquesPdf(conteneur) {
   const equidistance = conteneur.querySelector('[data-champ="equidistance-pdf"]')?.value ?? 'auto';
   if (equidistance !== 'auto') calques.equidistance = Number(equidistance);
   return calques;
+}
+
+/**
+ * 0.528.0 (n° 196, Expert) : « Un bloc par point » coché ? Renvoie la liste des infos cochées (clés de INFOS_BLOC), ou
+ * null si la case n'est pas cochée ou si le mode n'est pas Expert.
+ */
+export function infosBlocsDxf(conteneur) {
+  if (!aAcces('expert') || !conteneur.querySelector('[data-champ="dxf-blocs"]')?.checked) return null;
+  return INFOS_BLOC.map(([cle]) => cle).filter((cle) => conteneur.querySelector(`[data-champ="dxf-bloc-${cle}"]`)?.checked);
 }
 
 /** 0.474.0 : marge et taille du pixel de la photo aérienne lues dans le formulaire : { marge, pixel } ou { erreur }. */
