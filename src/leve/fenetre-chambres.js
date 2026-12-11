@@ -14,7 +14,8 @@ function htmlChambre(ch, { libres, tuyaux, lectureSeule }) {
   const photos = `${ch.photos} photo${ch.photos > 1 ? 's' : ''} (${ch.photosNord} Nord)`;
   const lignes = ch.raccords.map((r) => {
     const tuyau = r.tuyau ? tuyaux.find((t) => t.id === r.tuyau) : null;
-    const possibles = libres.filter((l) => l.sens !== r.sens && l.chambre !== ch.nom);
+    // Une sortie va à une arrivée ; un départ (fourreaux, tuyau simple : 0.519.0) va à un autre départ.
+    const possibles = libres.filter((l) => (r.sens === 'depart' ? l.sens === 'depart' : l.sens !== 'depart' && l.sens !== r.sens) && l.chambre !== ch.nom);
     let lien;
     if (tuyau) {
       const pieces = (tuyau.pieces ?? []).map((p) => `<span class="piece-tuyau">${echapper(PIECES_TUYAU.find(([cle]) => cle === p.type)?.[1] ?? p.type)}${lectureSeule ? '' : `<button type="button" data-action="retirer-piece" data-tuyau="${tuyau.id}" data-piece="${p.id}" aria-label="Retirer la pièce">✕</button>`}</span>`).join('');
@@ -26,7 +27,7 @@ function htmlChambre(ch, { libres, tuyaux, lectureSeule }) {
       lien = `<select data-action="lier" data-nom="${echapper(r.nom)}" aria-label="Raccorder ${echapper(r.court)} à"><option value="">Raccorder à…</option>${possibles.map((l) => `<option value="${echapper(l.nom)}">${echapper(`${l.chambre} ${l.court}`)}</option>`).join('')}</select>
         <button type="button" class="bouton-lien" data-action="raccorder-plan" data-nom="${echapper(r.nom)}">sur le plan</button>`;
     }
-    return `<tr><th>${r.sens === 'sortie' ? 'Sort.' : 'Arr.'}${r.principale ? ' ★' : ''}</th><td><b>${echapper(r.court)}</b></td><td>${r.diametre ?? '—'}</td><td>${echapper(r.materiau || '—')}</td>
+    return `<tr><th>${r.sens === 'sortie' ? 'Sort.' : r.sens === 'depart' ? 'Dép.' : 'Arr.'}${r.principale ? ' ★' : ''}</th><td><b>${echapper(r.court)}</b></td><td>${r.fourreaux?.length ? echapper(r.fourreaux.map((f) => `${f.nombre}${f.gaine ? ` × ${f.gaine}` : ''}`).join(' + ')) : r.diametre ?? '—'}</td><td>${echapper(r.materiau || '—')}</td>
       <td>${nombre(r.profondeur, 2)}</td><td>${nombre(r.fe)}${r.chute ? `<small> · chute${r.hauteurChute != null ? ` ${r.hauteurChute.toFixed(2)}` : ''}</small>` : ''}</td><td class="lien-chambre">${lien}</td></tr>`;
   }).join('');
   return `<section class="fiche-chambre" data-chambre="${echapper(ch.nom)}">

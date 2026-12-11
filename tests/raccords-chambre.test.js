@@ -92,4 +92,10 @@ describe('modifier une arrivée après coup', () => {
     expect(p.chantier.raccord.numero).toBe(1);
     expect(p.chantier.forme).toBeUndefined();
   });
+
+  it('0.519.0 (n° 186) : texte d\'un départ de fourreaux, sans FE', () => {
+    expect(texteDuRaccord({ raccord: { sens: 'depart', numero: 2, fourreaux: [{ nombre: 6, gaine: '80/92' }, { nombre: 2 }], disposition: '2 × 4' } }, 412)).toBe('D2 · 6 × Ø80/92 + 2 (2 × 4)');
+    expect(texteDuRaccord({ diametre: 125, materiau: 'PE', raccord: { sens: 'depart', numero: 1 } }, 412)).toBe('D1 · Ø125 PE');
+    expect(nomDuRaccord('CH-1', 'depart', 3)).toBe('CH-1-D3');
+  });
 });

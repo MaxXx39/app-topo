@@ -398,6 +398,10 @@ export function creerEcranLeve(conteneur, actions) {
       });
       return;
     }
+    if (action === 'editerChambre' || action === 'desarmerRaccord') {
+      actions[action]?.();
+      return;
+    }
     if (action === 'ouvrirChambres') {
       actions.ouvrirChambres?.();
       return;
@@ -1676,15 +1680,17 @@ export function creerEcranLeve(conteneur, actions) {
    * autre du levé) et « Je lève » : Chambre | Arrivée | Sortie. Arrivée / Sortie : le 2e bandeau montre leurs réglages.
    */
   function bandeauRaccords() {
+    // 0.519.0 (n° 186, réponse du 11.12) : le bandeau « Arrivées / sorties » devient un bouton « Éditer la chambre ».
+    // Un tuyau rempli dans l'éditeur attend sa direction : on le rappelle ici, ✕ revient à l'éditeur.
     const r = donnees.chantier?.raccords;
     if (!r || !donnees.recepteur || donnees.chantier.sansType) return '';
-    const languette = `<button type="button" class="languette-raccords" data-action="reglerChantier" data-champ-chantier="raccordOuvert" data-valeur="${r.ouvert ? '' : '1'}" aria-expanded="${r.ouvert}" aria-label="Arrivées et sorties : ${r.ouvert ? 'replier' : 'déplier'}"><b>${r.ouvert ? 'Arrivées<br />sorties' : 'Arrivées / sorties'}</b><i class="chev-rond">${chevron(r.ouvert ? 'bas' : 'haut')}</i></button>`;
-    if (!r.ouvert) return `<div class="bandeau-3 replie">${languette}</div>`;
-    if (!r.ouvrage) return `<div class="bandeau-3">${languette}<span class="champ-bandeau2 info-raccords"><small>Chambre</small><b>à lever d'abord</b></span></div>`;
-    const sens = [['', 'Chambre'], ['arrivee', 'Arrivée'], ['sortie', 'Sortie']];
-    return `<div class="bandeau-3" role="group" aria-label="Arrivées et sorties">${languette}
-      <label class="champ-bandeau2 ouvrage-raccords ${r.tampon == null ? 'manque' : ''}"><small>Chambre · ${r.tampon == null ? 'tampon inconnu' : `T ${formaterNombre(r.tampon)}`}</small><select data-chantier="raccordOuvrage" data-redessiner="1" aria-label="Chambre des arrivées et sorties">${r.ouvrages.map((nom) => `<option value="${echapper(nom)}" ${nom === r.ouvrage ? 'selected' : ''}>${echapper(nom)}</option>`).join('')}</select></label>
-      <span class="champ-bandeau2 case-bascule2"><small>Je lève</small><span class="bascule-bandeau2">${sens.map(([v, t]) => `<button type="button" class="${v === r.sens ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="raccordSens" data-valeur="${v}" aria-pressed="${v === r.sens}">${t}</button>`).join('')}</span></span>
+    if (r.arme) {
+      return `<div class="bandeau-3 arme" role="group" aria-label="Direction à lever">
+        <span class="champ-bandeau2 info-raccords"><small>${echapper(r.ouvrage)} · lève la direction du tuyau</small><b>${echapper(r.arme.texte)}</b></span>
+        <button type="button" class="bouton-chambres-bandeau" data-action="desarmerRaccord" aria-label="Revenir à l'éditeur sans lever">✕ Éditeur</button></div>`;
+    }
+    return `<div class="bandeau-3" role="group" aria-label="Chambre ${echapper(r.ouvrage)}">
+      <button type="button" class="bouton-chambres-bandeau bouton-editer-chambre" data-action="editerChambre">Éditer la chambre ${echapper(r.ouvrage)}</button>
       <button type="button" class="bouton-chambres-bandeau" data-action="ouvrirChambres" aria-label="Fiches des chambres du levé">Chambres</button>
     </div>`;
   }
@@ -1701,22 +1707,6 @@ export function creerEcranLeve(conteneur, actions) {
     const bascule = (champ, options, valeur, titre) => `<span class="champ-bandeau2 case-bascule2"><small>${titre}</small><span class="bascule-bandeau2">${options.map(([v, t]) => `<button type="button" class="${v === valeur ? 'actif' : ''}" data-action="reglerChantier" data-champ-chantier="${champ}" data-valeur="${echapper(v)}" aria-pressed="${v === valeur}">${t}</button>`).join('')}</span></span>`;
     const liste = (nom, titre, options, valeur, vide, classe = '') => `<label class="champ-bandeau2 ${classe}"><small>${titre}</small><select data-chantier="${echapper(nom)}" data-redessiner="1" aria-label="${echapper(titre)}">${vide ? '<option value="">—</option>' : ''}${options.map(([v, t]) => `<option value="${echapper(v)}" ${String(v) === String(valeur) ? 'selected' : ''}>${echapper(t)}</option>`).join('')}</select></label>`;
     const texte = (nom, titre, valeur, indice, mode = 'decimal', classe = '') => `<label class="champ-bandeau2 ${classe}"><small>${titre}</small><input type="text" inputmode="${mode}" data-chantier="${nom}" value="${echapper(valeur)}" placeholder="${echapper(indice)}" autocomplete="off" /></label>`;
-    // 0.516.0 (n° 185, Expert) : on lève une arrivée ou une sortie : ses réglages remplacent ceux de la chambre.
-    const r = c.raccords;
-    if (r?.sens) {
-      const diametres = c.listes.diametre.map((d) => [d, d]);
-      if (r.diametre && !c.listes.diametre.includes(Number(r.diametre))) diametres.push([r.diametre, r.diametre]);
-      diametres.push([DIAMETRE_AUTRE, 'Autre…']);
-      const nomSens = r.sens === 'sortie' ? 'la sortie' : 'l\'arrivée';
-      return `<div class="bandeau-2 bandeau-2-raccord" role="group" aria-label="Réglages de ${nomSens}">${[
-        bascule('raccordPrincipale', [['', 'Non'], ['1', 'Oui']], r.principale ? '1' : '', 'Principale'),
-        liste('raccordDiametre', 'Ø (mm)', diametres, r.diametre, true),
-        liste('raccordMateriau', 'Matériau', avecValeur(c.listes.materiau, r.materiau).map((m) => [m, m]), r.materiau, true),
-        texte('raccordProf', 'Prof. FE sous tampon', r.prof, 'ex. 1,62', 'decimal', r.prof ? '' : 'manque'),
-        bascule('raccordChute', [['', 'Non'], ['1', 'Oui']], r.chute ? '1' : '', 'Chute'),
-        texte('remarque', 'Remarque', c.remarque, 'facultatif', 'text', 'remarque-bandeau2'),
-      ].join('')}</div>`;
-    }
     if (donnees.role === 'ligne' && donnees.ligne) {
       // 0.488.1 : la ligne en cours en grand (nom et nombre de points), comme l'ancien cadre « Ligne en cours ».
       // 0.488.2 (essai du 09.12) : le cadre « Ligne en cours » du haut est retiré sur tablette ; toucher la case ouvre

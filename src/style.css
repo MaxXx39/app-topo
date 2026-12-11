@@ -17906,3 +17906,79 @@ dialog.fenetre-photo-nord { width: min(420px, calc(100vw - 16px)); }
   #leve-direct .bandeaux-a5 .b1-a5 > .nature-bandeau2, #leve-direct .bandeaux-a5 .rg-type-a5 .nature-bandeau2 { order: 5; border-right: 2px solid var(--a5-jaune); }
   #leve-direct .bandeaux-a5 > .ancre-natures-a5 > .choix-natures-a5 { left: 200px; }
 }
+
+/* ==========================================================================
+   0.519.0 (n° 186, maquette validée le 11.12, Expert) : éditeur de chambre (schéma tourné comme la tablette),
+   bouton « Éditer la chambre » du bandeau, petite barre après l'enregistrement d'une chambre.
+   ========================================================================== */
+#leve-direct .bandeaux-a5 > .bandeau-3 .bouton-chambres-bandeau { min-height: 44px; }
+#leve-direct .bandeaux-a5 > .bandeau-3 .bouton-editer-chambre { flex: 1 1 auto; background: #fef9c3; border-color: var(--a5-brun); font-weight: 800; }
+#leve-direct .bandeaux-a5 > .bandeau-3.arme > .info-raccords { flex: 1 1 auto; min-height: 44px; background: #fef9c3; }
+.barre-editer-chambre {
+  position: fixed; z-index: 45; top: calc(var(--hauteur-entete, 96px) + 104px); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px);
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 16px; border-radius: 16px; background: #1f2937; color: #fff;
+  font-size: 15px; font-weight: 800; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); white-space: nowrap;
+}
+.barre-editer-chambre button { min-height: 40px; padding: 4px 12px; font-size: 15px; }
+dialog.fenetre-editeur-chambre {
+  width: min(660px, calc(100vw - 12px)); max-width: none; max-height: calc(100dvh - 12px); padding: 0; border: 0; border-radius: 16px;
+  overflow: hidden; background: #f3f4f6; color: #111827; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+}
+dialog.fenetre-editeur-chambre[open] { display: flex; flex-direction: column; }
+.fenetre-editeur-chambre .titre-editeur { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 14px; background: #1b2b36; color: #fff; font-size: 16px; }
+.fenetre-editeur-chambre .titre-editeur button { min-width: 40px; min-height: 40px; border: 0; background: none; color: #fff; font-size: 18px; box-shadow: none; }
+.fenetre-editeur-chambre .schema-chambre { background: #fafafa; flex: 0 1 auto; min-height: 0; }
+.fenetre-editeur-chambre .schema-chambre svg { display: block; width: 100%; height: auto; max-height: 52dvh; touch-action: manipulation; }
+.fenetre-editeur-chambre .bord-schema { fill: #fff; stroke-width: 5; }
+.fenetre-editeur-chambre .trait-accroche { stroke: #1b2b36; stroke-width: 1.5; }
+.fenetre-editeur-chambre .trait-accroche.forte { stroke-width: 3; }
+.fenetre-editeur-chambre .accroche, .fenetre-editeur-chambre .touche-tuyau { fill: transparent; cursor: pointer; }
+.fenetre-editeur-chambre .accroche-choisie { fill: none; stroke: #2563eb; stroke-width: 4; stroke-dasharray: 5 4; }
+.fenetre-editeur-chambre .amorce-nouvelle { stroke: #2563eb; stroke-width: 9; stroke-dasharray: 10 7; opacity: 0.7; }
+.fenetre-editeur-chambre .amorce-schema { stroke-width: 13; opacity: 0.35; stroke-linecap: round; }
+.fenetre-editeur-chambre .point-schema { stroke: #fff; stroke-width: 2; }
+.fenetre-editeur-chambre .tuyau-schema.choisi .point-schema { stroke: #2563eb; stroke-width: 4; }
+.fenetre-editeur-chambre .texte-schema { font-size: 13px; fill: #111827; paint-order: stroke; stroke: #fafafa; stroke-width: 3px; }
+.fenetre-editeur-chambre .texte-schema .titre { font-weight: 800; }
+.fenetre-editeur-chambre .centre-schema { font-size: 14px; fill: #111827; }
+.fenetre-editeur-chambre .centre-schema .nom { font-size: 20px; font-weight: 900; }
+.fenetre-editeur-chambre .centre-schema .fe { font-weight: 800; }
+.fenetre-editeur-chambre .devant-schema { font-size: 13px; font-weight: 800; fill: #2563eb; }
+.fenetre-editeur-chambre .nord-schema path { stroke: #dc2626; stroke-width: 4; fill: none; }
+.fenetre-editeur-chambre .nord-schema .pointe { fill: #dc2626; stroke: none; }
+.fenetre-editeur-chambre .nord-schema text { font-size: 15px; font-weight: 900; fill: #dc2626; }
+.fenetre-editeur-chambre .panneau-editeur { padding: 8px; background: #fff; border-top: 3px solid #eab308; overflow: auto; }
+.fenetre-editeur-chambre .tete-formulaire { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 16px; }
+.fenetre-editeur-chambre .cases-editeur { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+.fenetre-editeur-chambre .case-editeur {
+  display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 5px 8px 4px; box-sizing: border-box; margin: 0;
+  border: 1.5px solid #d1d5db; border-radius: 10px; background: #f3f4f6; flex: 0 1 auto; min-width: 0;
+}
+.fenetre-editeur-chambre .case-editeur > small { font-size: 11px; font-weight: 700; color: #6b7280; line-height: 1; white-space: nowrap; }
+.fenetre-editeur-chambre .case-editeur > b { font-size: 17px; }
+.fenetre-editeur-chambre .case-editeur :is(input, select) { min-height: 34px; padding: 2px 6px; border: 0; background: transparent; font-size: 18px; font-weight: 800; width: 100%; min-width: 0; box-shadow: none; }
+.fenetre-editeur-chambre .case-editeur input { width: 96px; }
+.fenetre-editeur-chambre .case-editeur input::placeholder { color: #9ca3af; font-weight: 500; font-style: italic; }
+.fenetre-editeur-chambre .case-editeur.manque { background: #fef2f2; border-color: #dc2626; }
+.fenetre-editeur-chambre .case-editeur.manque > small { color: #dc2626; }
+.fenetre-editeur-chambre .case-nature { border-left: 10px solid var(--couleur-nature, #6b7280); background: #fff; }
+.fenetre-editeur-chambre .case-remarque { flex: 1 1 140px; }
+.fenetre-editeur-chambre .case-remarque input { width: 100%; }
+.fenetre-editeur-chambre .ligne-fourreaux { display: flex; align-items: center; gap: 4px; }
+.fenetre-editeur-chambre .ligne-fourreaux input:first-child { width: 52px; }
+.fenetre-editeur-chambre .ligne-fourreaux i { font-style: normal; font-weight: 800; color: #6b7280; }
+.fenetre-editeur-chambre .bascule-editeur { display: flex; gap: 4px; }
+.fenetre-editeur-chambre .bascule-editeur button { min-height: 34px; padding: 4px 10px; border: 1.5px solid #d1d5db; border-radius: 8px; background: #fff; font-size: 15px; font-weight: 800; color: #374151; box-shadow: none; }
+.fenetre-editeur-chambre .bascule-editeur button.actif { background: #eab308; border-color: #eab308; color: #111827; }
+.fenetre-editeur-chambre .boutons-editeur { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.fenetre-editeur-chambre .boutons-editeur button { min-height: 44px; }
+.fenetre-editeur-chambre .boutons-editeur .actif { background: #fef9c3; border-color: #eab308; }
+.fenetre-editeur-chambre .bouton-enreg-editeur { margin-left: auto; background: #eab308; border-color: #eab308; color: #111827; font-weight: 900; padding: 4px 22px; }
+.fenetre-editeur-chambre .bouton-supprimer-editeur { color: #b91c1c; }
+.fenetre-editeur-chambre .lien-editeur { font-size: 14px; }
+.fenetre-editeur-chambre .erreur-editeur { margin: 8px 0 0; padding: 6px 10px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-weight: 700; }
+.fenetre-editeur-chambre .source-cap { margin: 6px 2px 0; font-size: 12px; color: #6b7280; }
+/* Clavier de Topo ouvert : le schéma se fait petit pour que toutes les cases et « Enreg. » restent visibles. */
+body.clavier-topo-ouvert dialog.fenetre-editeur-chambre[open] { margin: 6px auto auto; max-height: calc(100dvh - var(--hauteur-clavier-topo, 0px) - 12px); }
+body.clavier-topo-ouvert .fenetre-editeur-chambre .schema-chambre svg { max-height: 16dvh; }
+body.clavier-topo-ouvert .fenetre-editeur-chambre .titre-editeur { padding-top: 2px; padding-bottom: 2px; }

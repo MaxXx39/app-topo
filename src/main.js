@@ -120,7 +120,9 @@ import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatu
 import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint } from './topo/chantier.js';
 import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres } from './topo/chambres.js';
 import { ouvrirFenetreChambres } from './leve/fenetre-chambres.js';
-import { SENS_RACCORD, pointSurContour, filEauDuRaccord, tamponDeLOuvrage, numeroDuRaccord, nomDuRaccord, lireRaccord, amorceDuRaccord } from './topo/raccords-chambre.js';
+import { SENS_RACCORD, pointSurContour, filEauDuRaccord, tamponDeLOuvrage, numeroDuRaccord, nomDuRaccord, lireRaccord, amorceDuRaccord, texteDuRaccord } from './topo/raccords-chambre.js';
+import { groupeDeLaNature, lireSaisieDeLEditeur } from './topo/editeur-chambre.js';
+import { ouvrirEditeurChambre } from './leve/editeur-chambre.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
 import { modifierLibellesDeSorte } from './leve/fenetre-libelles.js';
 import { ouvrirFenetreChantier } from './leve/fenetre-chantier.js';
@@ -1760,6 +1762,11 @@ function montrerFichePoint(point) {
   boite.style.cssText = `position: fixed; z-index: 40; left: 8px; right: 8px; bottom: ${Math.max(8, window.innerHeight - (zone?.bottom ?? window.innerHeight) + 34)}px; top: 8px; display: flex; justify-content: center; align-items: flex-end; pointer-events: none;`;
   boite.addEventListener('click', (evenement) => {
     if (evenement.target.closest('[data-action="fermer-fiche"]')) fermerFichePoint();
+    if (evenement.target.closest('[data-action="chambre-editer"]')) {
+      fermerFichePoint();
+      ouvrirEditeur(chantierDuPoint(point), chambre);
+      return;
+    }
     if (evenement.target.closest('[data-action="chambre-fiche"]')) {
       fermerFichePoint();
       ouvrirChambres(chantierDuPoint(point), chambre);
@@ -4361,6 +4368,9 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
       modifierLibelles: (sorte) => modifierLibellesDeSorte(sorte, recalculer),
       modifierChantier: () => ouvrirFenetreChantier(recalculer),
       ouvrirChambres: () => ouvrirChambres(stockEnCours()), // 0.517.0 (n° 185)
+      // 0.519.0 (n° 186) : éditeur de la dernière chambre levée ; ✕ : le tuyau qui attendait sa direction est oublié.
+      editerChambre: () => { const st = stockEnCours(); const rac = raccordEnCours(st); if (rac?.ouvrage) ouvrirEditeur(st, rac.ouvrage.nom); },
+      desarmerRaccord: () => { const st = stockEnCours(); const nom = raccordArme?.ouvrage; raccordArme = null; recalculer(); if (st && nom) ouvrirEditeur(st, nom); },
       choisirMode: choisirModeTerrain,
       // --- Guidage de lame (mode Lame) ---
       choisirSurfaceLame: (id) => {
@@ -9096,19 +9106,25 @@ function ouvragesARaccords(stock) {
   return pointsDuLeve(stock.leveId).filter((p) => p.chantier && !p.chantier.raccord && libelles.find((l) => l.abreviation === p.chantier.libelle)?.champs.includes('arrivees')).reverse();
 }
 
+// 0.519.0 (n° 186) : « Lever la direction » lancé depuis l'éditeur de chambre : le tuyau rempli dans l'éditeur attend le
+// prochain point levé (sa direction). { stockId, ouvrage (nom de la chambre), raccord, nature }.
+let raccordArme = null;
+
 /**
- * 0.516.0 (n° 185, Expert) : bandeau « Arrivées / sorties » de Lever : { ouvert, ouvrages (points des chambres),
- * ouvrage (la chambre choisie, sinon la dernière levée), sens ('' = on lève la chambre, 'arrivee', 'sortie') } ;
- * null si le type en cours n'a pas d'arrivées / sorties, hors Expert ou hors point isolé.
+ * 0.519.0 (n° 186, Expert) : bandeau de la chambre dans Lever : { ouvrages (points des chambres, la dernière d'abord),
+ * ouvrage (celle du tuyau qui attend, sinon la dernière levée), arme (le tuyau qui attend sa direction, ou null),
+ * sens } ; null hors Expert, ou si le type en cours n'a pas d'arrivées / sorties et qu'aucun tuyau n'attend.
  */
 function raccordEnCours(stock) {
-  if (!stock || stock.nature !== 'chantier' || !aAcces('expert') || leveDirect.role !== 'isole') return null;
-  const libelle = lireLibellesChantier().find((l) => l.abreviation === terrain.chantier.libelle);
-  if (!libelle?.champs.includes('arrivees')) return null;
+  if (!stock || stock.nature !== 'chantier' || !aAcces('expert')) return null;
   const ouvrages = ouvragesARaccords(stock);
-  const ouvrage = ouvrages.find((p) => p.nom === terrain.chantier.raccordOuvrage) ?? ouvrages[0] ?? null;
-  const ouvert = terrain.chantier.raccordOuvert === '1';
-  return { ouvert, ouvrages, ouvrage, sens: ouvert && ouvrage && SENS_RACCORD[terrain.chantier.raccordSens] ? terrain.chantier.raccordSens : '' };
+  const arme = raccordArme && raccordArme.stockId === stock.id && ouvrages.some((p) => p.nom === raccordArme.ouvrage) ? raccordArme : null;
+  if (!arme) {
+    if (leveDirect.role !== 'isole') return null;
+    if (!lireLibellesChantier().find((l) => l.abreviation === terrain.chantier.libelle)?.champs.includes('arrivees')) return null;
+  }
+  const ouvrage = (arme ? ouvrages.find((p) => p.nom === arme.ouvrage) : null) ?? ouvrages[0] ?? null;
+  return { ouvrages, ouvrage, arme, sens: arme ? arme.raccord.sens : '' };
 }
 
 /** Rayon (m) du bord d'une chambre ronde : la moitié du Ø calculé (levée par 2 ou 3 points), sinon le cercle de 60 cm du plan. */
@@ -9117,62 +9133,214 @@ function rayonDeLOuvrage(point) {
   return Number.isFinite(d) && d > 0 ? d / 2 : RAYON_TAMPON_ROND;
 }
 
+/** Le bord d'une chambre pour les calculs : { centre, coins } (carrée, cadre à 3 coins) ou { centre, rayon } (ronde). */
+function bordDeLOuvrage(stock, ouvrage) {
+  const cadre = ouvrage.chantier.cadre ? (stock.cadres ?? []).find((c) => c.id === ouvrage.chantier.cadre) : null;
+  return cadre?.coins ? { centre: ouvrage, coins: cadre.coins } : { centre: ouvrage, rayon: rayonDeLOuvrage(ouvrage) };
+}
+
 /**
- * Arrivée ou sortie à prendre maintenant : null (on lève autre chose), { erreur } ou { ouvrage, tampon, raccord }.
- * Vérifié avant de lire le GNSS : profondeur tapée, tampon de la chambre connu.
+ * Tuyau à prendre maintenant (sa direction) : null (on lève autre chose), { erreur } ou { ouvrage, tampon, raccord, nature }.
+ * Vérifié avant de lire le GNSS : tampon de la chambre connu (gravitaire : FE = tampon − profondeur).
  */
 function raccordAPrendre(stock) {
   const enCours = raccordEnCours(stock);
-  if (!enCours?.sens) return null;
-  const c = terrain.chantier;
-  const lu = lireRaccord({ sens: enCours.sens, profondeur: c.raccordProf, diametre: c.raccordDiametre, materiau: c.raccordMateriau, principale: c.raccordPrincipale === '1', chute: c.raccordChute === '1', remarque: c.remarque });
-  if (lu.erreur) return lu;
+  if (!enCours?.arme) return null;
   const tampon = tamponDeLOuvrage(enCours.ouvrage);
-  if (tampon == null) return { erreur: `altitude du tampon de ${enCours.ouvrage.nom} inconnue (chambre levée au FE sans profondeur)` };
-  return { ouvrage: enCours.ouvrage, tampon, raccord: lu.raccord };
+  if (tampon == null && enCours.arme.raccord.sens !== 'depart') return { erreur: `altitude du tampon de ${enCours.ouvrage.nom} inconnue (chambre levée au FE sans profondeur)` };
+  return { ouvrage: enCours.ouvrage, tampon, raccord: enCours.arme.raccord, nature: enCours.arme.nature };
+}
+
+/**
+ * Crée le point d'un tuyau sur le bord de la chambre (0.516.0 ; 0.519.0 : aussi posé sur le schéma, et « départ »).
+ * bord : { est, nord } ; raccord : lu par lireSaisieDeLEditeur ; base : ce que garde le point (GNSS…) ;
+ * vise : le point levé vers le tuyau (sinon le tuyau est noté « posé sur le schéma »). Altitude = FE du tuyau
+ * (tampon − profondeur, validé le 10.12) ; un départ sans fil d'eau prend l'altitude du tampon. Renvoie { point } ou { erreur }.
+ */
+function creerRaccord(leve, stock, ouvrage, bord, { raccord, nature, tampon }, base = {}, { nom = '', vise = null } = {}) {
+  const mm = (v) => Math.round(v * 1000) / 1000;
+  const numero = numeroDuRaccord(ouvrage.nom, raccord.sens, nomsDuProjet(projet));
+  const depart = raccord.sens === 'depart';
+  const filEau = depart ? null : mm(filEauDuRaccord(tampon, raccord.profondeur));
+  const { sens, principale = false, chute = false, profondeur, diametre, materiau, remarque, fourreaux, disposition } = raccord;
+  const chantier = {
+    libelle: ouvrage.chantier.libelle, libelleNom: ouvrage.chantier.libelleNom ?? '', nature: nature || ouvrage.chantier.nature || '',
+    raccord: { ouvrage: ouvrage.nom, sens, numero, principale, chute, ...(fourreaux ? { fourreaux } : {}), ...(disposition ? { disposition } : {}), ...(vise ? { vise } : { pose: 'schema' }) },
+    ...(profondeur != null ? { profondeur } : {}), ...(diametre != null ? { diametre } : {}), ...(materiau ? { materiau } : {}), ...(remarque ? { remarque } : {}),
+    ...(base.altitude != null ? { altitudeLevee: base.altitude } : {}), filEau, radier: null,
+  };
+  const altitude = depart ? tampon ?? ouvrage.altitude : filEau;
+  const resultat = ajouterPointDirect(leve, stock, 'isole', { ...base, est: mm(bord.est), nord: mm(bord.nord), altitude, nom: nom || nomDuRaccord(ouvrage.nom, sens, numero), chantier }, nomsDuProjet(projet));
+  // Une seule arrivée principale et une seule sortie principale par chambre.
+  if (!resultat.erreur && principale) uneSeulePrincipale(leve, resultat.point);
+  return resultat;
+}
+function uneSeulePrincipale(leve, point) {
+  const r = point.chantier.raccord;
+  for (const p of leve.points) {
+    if (p !== point && p.chantier?.raccord?.ouvrage === r.ouvrage && p.chantier.raccord.sens === r.sens) p.chantier.raccord.principale = false;
+  }
 }
 
 /**
  * 0.516.0 (n° 185, réponses du 10.12) : arrivée ou sortie d'une chambre. Le point levé donne la DIRECTION du tuyau ;
- * le point gardé est sur le bord de la chambre, du centre vers cette direction ; son altitude = FE du tuyau =
- * tampon de la chambre − profondeur tapée. Nom : chambre + « -A1 » (arrivées) ou « -S1 » (sorties).
+ * le point gardé est sur le bord de la chambre, du centre vers cette direction. 0.519.0 : le tuyau vient de l'éditeur
+ * de chambre (« Lever la direction »), qui se rouvre une fois le point pris.
  */
-function prendreRaccord(leve, stock, nomVoulu, point, { ouvrage, tampon, raccord }) {
-  const cadre = ouvrage.chantier.cadre ? (stock.cadres ?? []).find((c) => c.id === ouvrage.chantier.cadre) : null;
+function prendreRaccord(leve, stock, nomVoulu, point, { ouvrage, tampon, raccord, nature }) {
   let bord;
   try {
-    bord = pointSurContour(cadre?.coins ? { centre: ouvrage, coins: cadre.coins } : { centre: ouvrage, rayon: rayonDeLOuvrage(ouvrage) }, point);
+    bord = pointSurContour(bordDeLOuvrage(stock, ouvrage), point);
   } catch (erreur) {
     refuser(`Point refusé : ${erreur.message}`);
     return;
   }
-  const mm = (v) => Math.round(v * 1000) / 1000;
-  const numero = numeroDuRaccord(ouvrage.nom, raccord.sens, nomsDuProjet(projet));
-  const nomAuto = nomDuRaccord(ouvrage.nom, raccord.sens, numero);
-  // Un nom tapé à la main est gardé ; le nom proposé pour la chambre (écran pas encore redessiné) ne l'est pas.
+  // Un nom tapé à la main est gardé ; le nom proposé pour un autre point (écran pas encore redessiné) ne l'est pas.
   const tape = nomVoulu.trim();
-  const nom = tape && tape !== prochainNom(projet, stock, 'isole', ouvrage.chantier.libelle) ? tape : nomAuto;
-  const filEau = mm(filEauDuRaccord(tampon, raccord.profondeur));
-  const { sens, principale, chute, profondeur, diametre, materiau, remarque } = raccord;
-  const chantier = {
-    libelle: ouvrage.chantier.libelle, libelleNom: ouvrage.chantier.libelleNom ?? '', nature: ouvrage.chantier.nature ?? '',
-    raccord: { ouvrage: ouvrage.nom, sens, numero, principale, chute, vise: { est: point.est, nord: point.nord, altitude: point.altitude } },
-    profondeur, ...(diametre != null ? { diametre } : {}), ...(materiau ? { materiau } : {}), ...(remarque ? { remarque } : {}),
-    altitudeLevee: point.altitude, filEau, radier: null,
-  };
-  const resultat = ajouterPointDirect(leve, stock, 'isole', { ...point, est: mm(bord.est), nord: mm(bord.nord), altitude: filEau, nom, chantier }, nomsDuProjet(projet));
+  const numero = numeroDuRaccord(ouvrage.nom, raccord.sens, nomsDuProjet(projet));
+  const nom = tape && tape !== prochainNom(projet, stock, 'isole', libelleDuRole()) && tape !== nomDuRaccord(ouvrage.nom, raccord.sens, numero) ? tape : '';
+  const resultat = creerRaccord(leve, stock, ouvrage, bord, { raccord, nature, tampon }, point, { nom, vise: { est: point.est, nord: point.nord, altitude: point.altitude } });
   if (!resultat.erreur) {
-    // Une seule arrivée principale et une seule sortie principale par chambre.
-    if (principale) {
-      for (const p of leve.points) {
-        if (p !== resultat.point && p.chantier?.raccord?.ouvrage === ouvrage.nom && p.chantier.raccord.sens === sens) p.chantier.raccord.principale = false;
-      }
-    }
-    // Comme pour un point : profondeur, remarque (et ici principale, chute) ne servent qu'à CE tuyau.
-    Object.assign(terrain.chantier, { raccordProf: '', raccordPrincipale: '', raccordChute: '', remarque: '' });
-    retenirReglagesTerrain();
+    raccordArme = null;
+    setTimeout(() => ouvrirEditeur(stock, ouvrage.nom), 600);
   }
   rangerPointPris(resultat);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 0.519.0 (n° 186, maquette validée le 11.12, Expert) : éditeur de chambre (leve/editeur-chambre.js).
+// ---------------------------------------------------------------------------------------------------------------
+/** Données de l'éditeur pour la chambre « nom » du levé chantier ; null si elle n'existe plus. */
+function donneesEditeurChambre(stock, nom) {
+  const tout = donneesChambres(stock);
+  const ch = tout.chambres.find((c) => c.nom === nom);
+  if (!ch) return null;
+  const toutesNatures = lireNaturesChantier();
+  const natures = toutesNatures.reseau;
+  const couleur = (n) => couleurNatureChantier(n, toutesNatures.couleurs);
+  const bord = bordDeLOuvrage(stock, ch.point);
+  const listes = lireListesChantier();
+  return {
+    chambre: { nom, centre: { est: ch.point.est, nord: ch.point.nord }, ...(bord.coins ? { coins: bord.coins } : { rayon: bord.rayon }), tampon: ch.tampon, profondeur: ch.profondeur, fe: ch.fe, nature: ch.nature, couleur: ch.nature ? couleur(ch.nature) : '#b45309' },
+    raccords: ch.raccords.map((r) => ({ nom: r.nom, court: r.court, sens: r.sens, est: r.point.est, nord: r.point.nord, principale: r.principale, chute: r.chute, nature: r.nature || ch.nature, couleur: couleur(r.nature || ch.nature),
+      diametre: r.diametre, materiau: r.materiau, profondeur: r.profondeur, fe: r.fe, fourreaux: r.fourreaux, disposition: r.disposition, remarque: r.remarque, vers: r.vers, tuyau: r.tuyau })),
+    natures, couleurs: Object.fromEntries(natures.map((n) => [n, couleur(n)])), listes: { diametre: listes.diametre, materiau: listes.materiau },
+    lectureSeule: !aAcces('expert') || lectureSeule(),
+    // Sur une tablette de terrain, le schéma tourne comme la tablette ; au bureau (PC, Topo Bureau) : Nord en haut.
+    tourne: Boolean(window.AppliAndroid) && window.AppliAndroid.estBureau !== true,
+  };
+}
+
+/** Ouvre l'éditeur de la chambre « nom » de ce levé chantier. */
+function ouvrirEditeur(stock, nom) {
+  if (!stock || !nom) return;
+  fermerPropositionEditeur();
+  const leve = () => projet.leves.find((l) => l.id === stock.leveId);
+  const lePoint = (n) => leve()?.points.find((p) => p.nom === n);
+  // Ce qui est rempli → tuyau prêt (ou refus) ; le tampon est demandé pour un fil d'eau.
+  const lire = (saisie) => {
+    const lu = lireSaisieDeLEditeur(saisie, lireRaccord);
+    if (lu.erreur) return lu;
+    const tampon = tamponDeLOuvrage(lePoint(nom));
+    if (tampon == null && lu.raccord.sens !== 'depart') return { erreur: `altitude du tampon de ${nom} inconnue (chambre levée au FE sans profondeur)` };
+    return { ...lu, tampon };
+  };
+  const base = () => ({ source: 'schema', creeLe: new Date().toISOString(), creePar: nomDeLAppareil(), ...(appareilDuJournal().utilisateur ? { utilisateur: appareilDuJournal().utilisateur } : {}) });
+  ouvrirEditeurChambre({
+    lire: () => donneesEditeurChambre(stock, nom),
+    capRecepteur: () => (etatRecepteur?.connecte && etatRecepteur.cap != null ? etatRecepteur.cap : null),
+    actions: {
+      poser: (position, saisie) => {
+        if (refuserEnLectureSeule()) return 'projet en lecture seule';
+        const lu = lire(saisie);
+        if (lu.erreur) return lu.erreur;
+        const resultat = creerRaccord(leve(), stock, lePoint(nom), position, lu, base());
+        if (resultat.erreur) return resultat.erreur;
+        modifie();
+        return '';
+      },
+      modifier: (nomTuyau, saisie) => {
+        if (refuserEnLectureSeule()) return 'projet en lecture seule';
+        const point = lePoint(nomTuyau);
+        if (!point?.chantier?.raccord) return 'ce tuyau n\'existe plus';
+        const lu = lire({ ...saisie, sens: point.chantier.raccord.sens });
+        if (lu.erreur) return lu.erreur;
+        if (lu.raccord.sens !== point.chantier.raccord.sens) return 'cette nature n\'a pas le même genre de tuyau : supprime-le et pose-le à nouveau';
+        const c = point.chantier, r = lu.raccord;
+        c.nature = lu.nature;
+        Object.assign(c.raccord, { principale: Boolean(r.principale), chute: Boolean(r.chute) });
+        for (const [cle, valeur] of [['fourreaux', r.fourreaux], ['disposition', r.disposition]]) {
+          if (valeur) c.raccord[cle] = valeur; else delete c.raccord[cle];
+        }
+        for (const [cle, valeur] of [['profondeur', r.profondeur], ['diametre', r.diametre], ['materiau', r.materiau], ['remarque', r.remarque]]) {
+          if (valeur != null && valeur !== '') c[cle] = valeur; else delete c[cle];
+        }
+        if (r.sens !== 'depart') {
+          c.filEau = Math.round(filEauDuRaccord(lu.tampon, r.profondeur) * 1000) / 1000;
+          point.altitude = c.filEau;
+        }
+        if (r.principale) uneSeulePrincipale(leve(), point);
+        modifie();
+        return '';
+      },
+      deplacer: (nomTuyau, position) => {
+        if (refuserEnLectureSeule()) return 'projet en lecture seule';
+        const point = lePoint(nomTuyau);
+        if (!point?.chantier?.raccord) return 'ce tuyau n\'existe plus';
+        Object.assign(point, { est: Math.round(position.est * 1000) / 1000, nord: Math.round(position.nord * 1000) / 1000 });
+        delete point.chantier.raccord.vise;
+        point.chantier.raccord.pose = 'schema';
+        modifie();
+        return '';
+      },
+      supprimer: (nomTuyau) => {
+        if (refuserEnLectureSeule()) return 'projet en lecture seule';
+        if (!retirerPointDuProjet(projet, leve(), nomTuyau)) return 'ce tuyau n\'existe plus';
+        stock.tuyaux = nettoyerTuyaux(stock.tuyaux, new Set(leve().points.map((p) => p.nom)));
+        modifie();
+        return '';
+      },
+      lever: (saisie) => {
+        if (refuserEnLectureSeule()) return 'projet en lecture seule';
+        if (!etatRecepteur?.connecte) return 'pas de récepteur connecté : pose le tuyau sur le schéma';
+        if (stockEnCours()?.id !== stock.id) return 'ce levé n\'est pas le levé en cours dans Lever';
+        const lu = lire(saisie);
+        if (lu.erreur) return lu.erreur;
+        raccordArme = { stockId: stock.id, ouvrage: nom, raccord: lu.raccord, nature: lu.nature };
+        recalculer();
+        return '';
+      },
+      relier: (nomTuyau) => commencerRaccordementPlan(stock, nomTuyau),
+      detacher: (id) => {
+        if (refuserEnLectureSeule()) return 'projet en lecture seule';
+        stock.tuyaux = (stock.tuyaux ?? []).filter((t) => t.id !== id);
+        modifie();
+        return '';
+      },
+      fiche: () => ouvrirChambres(stock, nom),
+    },
+  });
+}
+
+// Après l'enregistrement d'une chambre : petite barre « Éditer la chambre | Continuer » (réponse du 11.12), qui part toute seule.
+let minuterieProposition = null;
+function fermerPropositionEditeur() {
+  clearTimeout(minuterieProposition);
+  document.querySelector('#barre-editer-chambre')?.remove();
+}
+function proposerEditeur(stock, nom) {
+  fermerPropositionEditeur();
+  const barre = document.createElement('div');
+  barre.id = 'barre-editer-chambre';
+  barre.className = 'barre-editer-chambre';
+  barre.innerHTML = `<span>${echapper(nom)}</span><button type="button" class="bouton" data-action="editer">Éditer la chambre</button><button type="button" class="bouton-secondaire" data-action="continuer">Continuer</button>`;
+  barre.addEventListener('click', (evenement) => {
+    const action = evenement.target.closest('button[data-action]')?.dataset.action;
+    if (action === 'editer') ouvrirEditeur(stock, nom);
+    else if (action === 'continuer') fermerPropositionEditeur();
+  });
+  document.body.append(barre);
+  minuterieProposition = setTimeout(fermerPropositionEditeur, 8000);
 }
 
 function rangerPointPris(resultat) {
@@ -9198,6 +9366,8 @@ function rangerPointPris(resultat) {
   if (g?.nbSatellites != null) details.push(`${g.nbSatellites} sat.`);
   if (enAttente.length > 0) details.push(`${enAttente.length} photo(s) rattachée(s)`);
   afficherMessage(`Point ${resultat.point.nom} pris${details.length > 0 ? ` · ${details.join(' · ')}` : ''}`, 2500, { ok: true });
+  // 0.519.0 (n° 186, Expert) : une chambre vient d'être enregistrée : on propose de l'éditer (ou on continue).
+  if (aAcces('expert') && !resultat.point.chantier?.raccord && chambreDuPoint(resultat.point) === resultat.point.nom && stockEnCours()?.nature === 'chantier') proposerEditeur(stockEnCours(), resultat.point.nom);
   modifie();
 }
 
@@ -9408,7 +9578,7 @@ function donneesChantier(stock) {
   return {
     photoNord: libelle.champs.includes('arrivees'), // 0.517.0 (n° 185, tous les modes) : « Photo Nord » pour les chambres
     // 0.516.0 (n° 185, Expert) : bandeau « Arrivées / sorties » (null : pas pour ce type).
-    raccords: rac ? { ouvert: rac.ouvert, sens: rac.sens, ouvrages: rac.ouvrages.map((p) => p.nom), ouvrage: rac.ouvrage?.nom ?? '', tampon: rac.ouvrage ? tamponDeLOuvrage(rac.ouvrage) : null, principale: tc.raccordPrincipale === '1', chute: tc.raccordChute === '1', prof: tc.raccordProf, diametre: tc.raccordDiametre, materiau: tc.raccordMateriau } : null,
+    raccords: rac?.ouvrage ? { ouvrage: rac.ouvrage.nom, arme: rac.arme ? { texte: `${SENS_RACCORD[rac.arme.raccord.sens][1]} · ${texteDuRaccord({ ...rac.arme.raccord, raccord: { ...rac.arme.raccord, numero: '' } }, null).split(' · ').slice(1).join(' · ') || rac.arme.nature}` } : null } : null,
     sansType: !libelles.some((l) => l.abreviation === terrain.chantier.libelle), // 0.509.0 : type à choisir
     libelles: libellesAChoisir(libelles), libelle, natures, nature, mode, couleursNatures: Object.fromEntries(natures.map((n) => [n, couleurNatureChantier(n, toutesNatures.couleurs)])), forme: libelle.ouvrage ? terrain.chantier.forme : 'ronde',
     diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, largeur: terrain.chantier.largeur ?? '', typeLeve: terrain.chantier.typeLeve ?? 'centre', centrePris: stock.centreEnCours?.libelle === libelle.abreviation ? stock.centreEnCours.points.length : 0, remarque: terrain.chantier.remarque,
@@ -9473,7 +9643,7 @@ function donneesLeve() {
   let nomPropose = stock ? prochainNom(projet, stock, leveDirect.role, libelleDuRole()) : '';
   // 0.516.0 (n° 185) : arrivée ou sortie d'une chambre : « P-CH-1-A1 », « P-CH-1-S1 ».
   const racNom = raccordEnCours(stock);
-  if (racNom?.sens) nomPropose = nomDuRaccord(racNom.ouvrage.nom, racNom.sens, numeroDuRaccord(racNom.ouvrage.nom, racNom.sens, nomsDuProjet(projet)));
+  if (racNom?.arme) nomPropose = nomDuRaccord(racNom.ouvrage.nom, racNom.sens, numeroDuRaccord(racNom.ouvrage.nom, racNom.sens, nomsDuProjet(projet)));
   const ligne = stock ? ligneEnCours(stock) : null;
   const numeroLigne = stock ? stock.lignesRupture.indexOf(ligne) + 1 : 0;
   const aReprendre = premiereOuverture ? leveAReprendre() : null;

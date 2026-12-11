@@ -49,7 +49,7 @@ export function htmlFichePoint({ nom, liste, lignes, controle = null, modifiable
         ${modifiable ? '<button type="button" class="bouton-secondaire petit seulement-expert" data-action="modifier-fiche" title="Modifier ce point (Expert)">✎ Modifier</button>' : ''}
         <button type="button" class="fermer-encadre-annotation" data-action="fermer-fiche" aria-label="Fermer">×</button></div>
       <table class="table-fiche-point"><tbody>${lignes.map(([titre, valeur]) => `<tr><th>${echapper(titre)}</th><td>${echapper(valeur)}</td></tr>`).join('')}</tbody></table>
-      ${chambre ? `<button type="button" class="bouton-secondaire seulement-expert" data-action="chambre-fiche">Fiche de la chambre ${echapper(chambre)}</button>` : ''}
+      ${chambre ? `<button type="button" class="bouton-secondaire seulement-expert" data-action="chambre-editer">Éditer la chambre ${echapper(chambre)}</button><button type="button" class="bouton-secondaire seulement-expert" data-action="chambre-fiche">Fiche de la chambre ${echapper(chambre)}</button>` : ''}
       ${controle ? `<button type="button" class="bouton seulement-expert" data-action="controle-fiche" data-valeur="${controle}">${controle === 'ajouter' ? 'Ajouter aux points de contrôle' : 'Retirer des points de contrôle'}</button>` : ''}
     </div>`;
 }

@@ -108,4 +108,17 @@ describe('DXF', () => {
     expect(texte).toContain('1.8 %');
     expect(texte).toContain('411.18');
   });
+
+  it('0.519.0 (n° 186) : départs de fourreaux : reliés entre eux, sans pente ni flèche', () => {
+    const depart = (nom, ouvrage, est) => ({ nom, est, nord: 0, altitude: 412, chantier: { nature: 'Swisscom', raccord: { ouvrage, sens: 'depart', numero: 1, fourreaux: [{ nombre: 6, gaine: '80/92' }] } } });
+    const arrivee = { nom: 'CH-2-A1', est: 19, nord: 1, altitude: 410, chantier: { filEau: 410, raccord: { ouvrage: 'CH-2', sens: 'arrivee', numero: 1 } } };
+    const points = [depart('CH-1-D1', 'CH-1', 1), depart('CH-2-D1', 'CH-2', 19), arrivee];
+    expect(verifierRaccordement(points, [], 'CH-1-D1', 'CH-2-D1')).toEqual({ de: 'CH-1-D1', a: 'CH-2-D1' });
+    expect(verifierRaccordement(points, [], 'CH-1-D1', 'CH-2-A1').erreur).toMatch(/départ/);
+    expect(verifierRaccordement(points, [{ de: 'CH-1-D1', a: 'CH-2-D1' }], 'CH-1-D1', 'CH-2-D1').erreur).toMatch(/déjà raccordé/);
+    const dessin = dessinDuTuyau({ id: 't', de: 'CH-1-D1', a: 'CH-2-D1' }, new Map(points.map((p) => [p.nom, p])));
+    expect(dessin.texte).toBe('6 × Ø80/92');
+    expect(dessin.pente).toBeNull();
+    expect(dessin.fleche).toBeNull();
+  });
 });

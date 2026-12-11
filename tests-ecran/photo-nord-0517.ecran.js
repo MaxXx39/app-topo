@@ -56,8 +56,7 @@ test('Expert : bouton gris hors du Nord, vert au Nord ; la photo est comptée «
     (window.AppliAndroid ??= {}).prendrePoint = () => JSON.stringify({ ok: true, point: { est: 2500000, nord: 1117000, altitude: 412.48, qualite: 4, ageCorrections: 1, precisionH: 0.01, precisionV: 0.01 } });
   });
   await page.locator('.zone-levee .relais-prendre').click();
-  await page.locator('.languette-raccords').click();
-  await page.locator('.bouton-chambres-bandeau').click();
+  await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
   await expect(page.locator('dialog.fenetre-chambres')).toContainText('1 photo (1 Nord)');
 });
 

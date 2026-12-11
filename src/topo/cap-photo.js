@@ -56,3 +56,16 @@ export function boussoleSure(caps, ecartMax = 10) {
   const ecarts = caps.map((c) => ecartAuNord(c - caps[0]));
   return Math.max(...ecarts) - Math.min(...ecarts) <= ecartMax;
 }
+
+/**
+ * 0.519.0 (n° 186) : cap (°) de la direction du HAUT de la tablette (son axe Y), pour tourner le schéma d'une chambre
+ * comme la tablette qu'on tient à plat ou penchée devant soi. Tablette debout (écran face à soi) : le haut pointe vers
+ * le ciel, on prend alors la direction où regarde le dos de la tablette. null si un angle manque.
+ */
+export function capDuHaut({ alpha, beta, gamma } = {}) {
+  if (![alpha, beta, gamma].every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
+  const a = rad(alpha), b = rad(beta);
+  const est = -Math.cos(b) * Math.sin(a), nord = Math.cos(a) * Math.cos(b);
+  if (Math.hypot(est, nord) < 0.35) return capDeLaCamera({ alpha, beta, gamma });
+  return ((Math.atan2(est, nord) * 180) / Math.PI + 360) % 360;
+}

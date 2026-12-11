@@ -8,6 +8,8 @@ import { SENS_RACCORD, tamponDeLOuvrage } from './raccords-chambre.js';
 /** Pièces qu'on peut poser sur un tuyau sans les lever : [clé, nom, lettre écrite sur le plan]. */
 export const PIECES_TUYAU = [['y', 'Y', 'Y'], ['coude', 'Coude', 'C'], ['te', 'Té', 'T'], ['reduction', 'Réduction', 'R']];
 
+const ORDRE_SENS = ['arrivee', 'sortie', 'depart'];
+
 /** Nom court d'une arrivée ou d'une sortie : « A1 », « S2 ». */
 export const nomCourtRaccord = (raccord) => `${SENS_RACCORD[raccord.sens]?.[0] ?? ''}${raccord.numero ?? ''}`;
 
@@ -36,17 +38,18 @@ export function chambresDuLeve(points, { estOuvrage, photos = [], tuyaux = [] } 
     const fe = feDeLaChambre(point);
     const raccords = points.filter((p) => p.chantier?.raccord?.ouvrage === point.nom).map((p) => {
       const r = p.chantier.raccord;
-      const feTuyau = Number.isFinite(p.chantier.filEau) ? p.chantier.filEau : p.altitude ?? null;
+      const feTuyau = r.sens === 'depart' ? null : Number.isFinite(p.chantier.filEau) ? p.chantier.filEau : p.altitude ?? null;
       const tuyau = tuyaux.find((t) => t.de === p.nom || t.a === p.nom) ?? null;
       const autre = tuyau ? parNom.get(tuyau.de === p.nom ? tuyau.a : tuyau.de) : null;
       return {
         nom: p.nom, court: nomCourtRaccord(r), point: p, sens: r.sens, numero: r.numero ?? 0, principale: Boolean(r.principale), chute: Boolean(r.chute),
         hauteurChute: r.chute && fe != null && feTuyau != null ? feTuyau - fe : null,
+        nature: p.chantier.nature ?? '', fourreaux: r.fourreaux ?? null, disposition: r.disposition ?? '', remarque: p.chantier.remarque ?? '', pose: r.pose ?? '',
         diametre: p.chantier.diametre ?? null, materiau: p.chantier.materiau ?? '', profondeur: p.chantier.profondeur ?? null, fe: feTuyau,
         tuyau: tuyau?.id ?? null,
         vers: autre?.chantier?.raccord ? { chambre: autre.chantier.raccord.ouvrage, court: nomCourtRaccord(autre.chantier.raccord) } : null,
       };
-    }).sort((a, b) => (a.sens === b.sens ? a.numero - b.numero : a.sens === 'arrivee' ? -1 : 1));
+    }).sort((a, b) => (a.sens === b.sens ? a.numero - b.numero : ORDRE_SENS.indexOf(a.sens) - ORDRE_SENS.indexOf(b.sens)));
     const noms = new Set([point.nom, ...raccords.map((r) => r.nom)]);
     const lesPhotos = photos.filter((ph) => noms.has(ph.point));
     chambres.push({
@@ -66,6 +69,16 @@ export function verifierRaccordement(points, tuyaux, nom1, nom2) {
   const p1 = points.find((p) => p.nom === nom1), p2 = points.find((p) => p.nom === nom2);
   const r1 = p1?.chantier?.raccord, r2 = p2?.chantier?.raccord;
   if (!r1 || !r2) return { erreur: 'touche une sortie, puis une arrivée' };
+  // 0.519.0 (n° 186) : deux départs (fourreaux, tuyau simple) se relient entre eux ; pas avec une arrivée ou une sortie.
+  const departs = [r1, r2].filter((r) => r.sens === 'depart').length;
+  if (departs === 1) return { erreur: 'un départ (fourreaux, tuyau simple) se relie à un autre départ, pas à une arrivée ou une sortie' };
+  if (departs === 2) {
+    if (r1.ouvrage === r2.ouvrage) return { erreur: 'les deux départs sont sur la même chambre' };
+    for (const nom of [nom1, nom2]) {
+      if ((tuyaux ?? []).some((t) => t.de === nom || t.a === nom)) return { erreur: `${nom} est déjà raccordé` };
+    }
+    return { de: nom1, a: nom2 };
+  }
   if (r1.sens === r2.sens) return { erreur: `il faut une sortie et une arrivée (ici deux ${r1.sens === 'sortie' ? 'sorties' : 'arrivées'})` };
   if (r1.ouvrage === r2.ouvrage) return { erreur: 'la sortie et l\'arrivée sont sur la même chambre' };
   for (const nom of [nom1, nom2]) {
@@ -128,11 +141,14 @@ export function dessinDuTuyau(tuyau, parNom) {
   const de = parNom.get(tuyau.de), a = parNom.get(tuyau.a);
   if (!de || !a) return null;
   const sommets = [de, ...(tuyau.par ?? []).map((nom) => parNom.get(nom)).filter(Boolean), a].map((p) => ({ est: p.est, nord: p.nord }));
-  const fe = (p) => (Number.isFinite(p.chantier?.filEau) ? p.chantier.filEau : p.altitude);
+  // Un départ (fourreaux, tuyau simple) n'a pas de fil d'eau : ni pente ni flèche.
+  const fe = (p) => (p.chantier?.raccord?.sens === 'depart' ? null : Number.isFinite(p.chantier?.filEau) ? p.chantier.filEau : p.altitude);
   const { longueur, pente, versFin } = penteDuTrace(sommets, fe(de), fe(a));
   const diametre = de.chantier?.diametre ?? a.chantier?.diametre ?? null;
   const materiau = de.chantier?.materiau || a.chantier?.materiau || '';
   const parties = [];
+  const fourreaux = de.chantier?.raccord?.fourreaux ?? a.chantier?.raccord?.fourreaux;
+  if (fourreaux?.length) parties.push(fourreaux.map((f) => `${f.nombre}${f.gaine ? ` × Ø${f.gaine}` : ''}`).join(' + '));
   if (diametre != null) parties.push(`Ø${diametre}${materiau ? ` ${materiau}` : ''}`);
   else if (materiau) parties.push(materiau);
   if (pente != null) parties.push(`${pente.toFixed(1)} %`);
@@ -173,7 +189,7 @@ export function tableauDesChambres(chambres) {
       ch.forme === 'rect' ? 'Carrée' : `Ronde${ch.diametre ? ` Ø ${ch.diametre.toFixed(2)}` : ''}`, String(ch.photos), String(ch.photosNord)]);
     for (const r of ch.raccords) {
       lignes.push([ch.nom, r.nom, SENS_RACCORD[r.sens]?.[1] ?? '', r.principale ? 'oui' : '', nombre(r.point.est, 3), nombre(r.point.nord, 3), '', nombre(r.profondeur, 2), nombre(r.fe, 3),
-        r.diametre != null ? String(r.diametre) : '', r.materiau, r.chute ? (r.hauteurChute != null ? nombre(r.hauteurChute, 2) : 'oui') : '', r.vers ? `${r.vers.chambre} ${r.vers.court}` : '', ch.nature, '', '', '']);
+        r.fourreaux?.length ? r.fourreaux.map((f) => `${f.nombre}${f.gaine ? ` × ${f.gaine}` : ''}`).join(' + ') : r.diametre != null ? String(r.diametre) : '', r.materiau, r.chute ? (r.hauteurChute != null ? nombre(r.hauteurChute, 2) : 'oui') : '', r.vers ? `${r.vers.chambre} ${r.vers.court}` : '', r.nature || ch.nature, '', '', '']);
     }
   }
   return { entetes, lignes };

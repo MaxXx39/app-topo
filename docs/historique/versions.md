@@ -2,6 +2,16 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.519.0 — Chambres : éditeur sur un schéma (n° 186, 1re étape, Expert)
+
+- **Éditeur de chambre** (`leve/editeur-chambre.js`, calculs `topo/editeur-chambre.js`) : la chambre dessinée en grand, avec ses arrivées, sorties et départs. Ouvert **seulement par un bouton** : « Éditer la chambre » (qui remplace le 3e bandeau « Arrivées / sorties » de la 0.516.0), « Éditer la chambre X » dans la fiche d'un point touché sur le plan, et une petite barre « Éditer / Continuer » juste après avoir levé une chambre (8 s).
+- **Poser un tuyau** : toucher le bord de la chambre. Chambre ronde : accroches tous les **15°** ; chambre carrée : **milieu et quarts** de chaque côté (`accrochesDeLaChambre`). Puis Arrivée / Sortie / Départ, nature, et la fiche selon la nature (`groupeDeLaNature`) : **EU, EC** = Ø, matériau, profondeur ou FE, principale, chute ; **Swisscom, Elec, Éclairage** = fourreaux (plusieurs lignes « Nb + Ø gaine », disposition, remarque ; pas de profondeur) ; **ESP, Gaz, CAD, Autre** = tuyau simple (Ø, matériau, remarque ; pas de FE).
+- **Le schéma tourne avec la tablette** (cap du récepteur, sinon boussole de la tablette : `capDuHaut`), flèche du Nord, bouton **Figer**. Sans cap, et dans Topo Bureau : Nord en haut.
+- **Lever la direction** d'un tuyau se lance depuis l'éditeur (« Lever avec le GNSS ») : le bandeau passe en « Éditeur », le prochain point pris devient le raccord, puis l'éditeur se rouvre.
+- Nouveau sens **Départ** (`D1`, `CH-1-D1`) : fourreaux et tuyaux simples, sans FE ni pente ni flèche ; un départ se raccorde à un autre départ (`verifierRaccordement`). Fenêtre Chambres, texte sur le plan (« 6 × Ø80/92 ») et exports à jour.
+- Choix faits sans question (dits à l'utilisateur) : sens d'un tuyau posé non modifiable (supprimer et reposer) ; un départ prend l'altitude du tampon ; supprimer un tuyau = deux touchers.
+- Essais : `tests/editeur-chambre.test.js`, `tests-ecran/chambre-editeur-0519.ecran.js` (600 × 960, 800 × 1280, 1280 × 800) ; l'ancien `lever-raccords-0516.ecran.js` est retiré (bandeau remplacé). Suite (0.520.0) : Té, Y, coude, réduction, pièces posées au doigt, pente par tronçon.
+
 ## 0.518.0 — Lever : Point | Ligne en tête du 2e bandeau, nature à côté du type (n° 169)
 
 - Essai du 11.12 (n° 169) : dans les bandeaux de la tablette (Android et Windows), **Point | Ligne** est la première case du 2e bandeau (« Je lève », `caseRoleA5`) ; la **nature** descend dans le bandeau du point, à côté du type, à la place de Point | Ligne (`caseNatureA5`). Sa fenêtre de choix s'ouvre au-dessus du bandeau du point (`.ancre-natures-a5`).

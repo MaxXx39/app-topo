@@ -70,3 +70,19 @@ export async function choisirType(page, nom = 'Libre') {
   await expect(page.locator('dialog.fenetre-type-leve[open]')).toHaveCount(0);
   await page.waitForTimeout(500); // le plan se remet à la hauteur des bandeaux
 }
+
+/**
+ * 0.519.0 (n° 186) : Lever, Expert : pose un tuyau sur le schéma de l'éditeur de chambre (ouvert par le bouton du
+ * bandeau). accroche : numéro de la graduation (ronde : 0 = nord, 6 = est, 12 = sud, 18 = ouest) ; champs : valeurs à
+ * taper ({ profondeur: '1.62', diametre: '250' }) ; sens : 'arrivee' ou 'sortie'. L'éditeur est refermé à la fin.
+ */
+export async function poserTuyauSurSchema(page, { accroche, sens = 'arrivee', champs = {}, fermer = true }) {
+  const editeur = page.locator('dialog.fenetre-editeur-chambre');
+  if (!(await editeur.count())) await page.locator('.bouton-editer-chambre').click();
+  await editeur.locator(`[data-accroche="${accroche}"]`).dispatchEvent('click');
+  if (sens !== 'arrivee') await editeur.locator(`[data-bascule="sens"][data-valeur="${sens}"]`).click();
+  for (const [champ, valeur] of Object.entries(champs)) await editeur.locator(`.panneau-editeur [data-champ="${champ}"]`).first().fill(valeur);
+  await editeur.locator('[data-action="enreg"]').click();
+  await editeur.locator('[data-action="lever"]').waitFor();
+  if (fermer) await editeur.locator('[data-action="fermer"]').click();
+}

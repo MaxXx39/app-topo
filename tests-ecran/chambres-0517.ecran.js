@@ -1,6 +1,6 @@
 // 0.517.0 (n° 185, Expert) : fiche et liste des chambres, tuyau raccordé (pente, flèche), pièce posée, exports.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { poserTuyauSurSchema, ouvrirTopo } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -13,12 +13,9 @@ async function prendre(page, est, nord, altitude) {
   }, [etat(est, nord, altitude), est, nord, altitude]);
   await page.locator('.zone-levee .relais-prendre').click();
 }
-const sens = (page, valeur) => page.locator(`.bandeau-3 [data-champ-chantier="raccordSens"][data-valeur="${valeur}"]`).click();
-async function raccord(page, valeurSens, profondeur, est, nord) {
-  await sens(page, valeurSens);
-  await page.locator('.bandeau-2-raccord [data-chantier="raccordProf"]').fill(profondeur);
-  await page.locator('.bandeau-2-raccord [data-champ-chantier="raccordChute"][data-valeur=""]').click();
-  await prendre(page, est, nord, 412);
+// 0.519.0 (n° 186) : les tuyaux se posent dans l'éditeur de chambre (accroche 6 = est, 18 = ouest).
+async function raccord(page, valeurSens, profondeur, accroche) {
+  await poserTuyauSurSchema(page, { accroche, sens: valeurSens, champs: { profondeur } });
 }
 
 /** Deux chambres à 20 m : P-CH-1 (tampon 412.900, sortie S1 FE 411.180) et P-CH-2 (tampon 412.480, arrivée A1 FE 410.860). */
@@ -34,20 +31,18 @@ async function deuxChambres(page, appli, w, h) {
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
   await page.evaluate((e) => window.recevoirEtatRecepteur(e), etat(E, N, 412.9));
-  await page.locator('.languette-raccords').click();
   await prendre(page, E, N, 412.9);
-  await raccord(page, 'sortie', '1.72', E + 5, N);
-  await sens(page, '');
+  await raccord(page, 'sortie', '1.72', 6);
   await prendre(page, E + 20, N, 412.48);
-  await expect(page.locator('.bandeau-3 .ouvrage-raccords select')).toHaveValue('P-CH-2');
-  await raccord(page, 'arrivee', '1.62', E + 10, N);
-  await expect(page.locator('.id-a5 input')).toHaveValue('P-CH-2-A2');
+  await expect(page.locator('.bouton-editer-chambre')).toContainText('P-CH-2');
+  await raccord(page, 'arrivee', '1.62', 18);
+  await expect(page.locator('.id-a5 input')).toHaveValue('P-CH-3');
 }
 
 test('Topo Android 600 × 960 : liste des chambres, raccorder par la liste, pente, pièce, PDF', async ({ page }) => {
   test.setTimeout(90_000);
   await deuxChambres(page, 'android', 600, 960);
-  await page.locator('.bouton-chambres-bandeau').click();
+  await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
   const fenetre = page.locator('dialog.fenetre-chambres');
   await expect(fenetre.locator('.fiche-chambre')).toHaveCount(2);
   await expect(fenetre).toContainText('Tampon 412.900');
@@ -75,7 +70,7 @@ test('Topo Android 600 × 960 : liste des chambres, raccorder par la liste, pent
   await expect(page.locator('.texte-tuyau')).toContainText('1.6 %');
   await expect(page.locator('.piece-tuyau-plan')).toHaveCount(1);
   // Détacher.
-  await page.locator('.bouton-chambres-bandeau').click();
+  await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
   await fenetre.locator('.fiche-chambre[data-chambre="P-CH-1"] [data-action="detacher"]').click();
   await expect(fenetre).toContainText('Raccorder à…');
   await fenetre.locator('[data-action="fermer"]').click();
@@ -85,7 +80,7 @@ test('Topo Android 600 × 960 : liste des chambres, raccorder par la liste, pent
 test('Topo Tablette Windows 1280 × 800 : raccorder en touchant le plan', async ({ page }) => {
   test.setTimeout(90_000);
   await deuxChambres(page, 'tablette-windows', 1280, 800);
-  await page.locator('.bouton-chambres-bandeau').click();
+  await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
   await page.locator('dialog.fenetre-chambres [data-action="raccorder-plan"][data-nom="P-CH-1-S1"]').click();
   await expect(page.locator('#barre-raccorder')).toContainText('P-CH-1-S1');
   // Le bout de trait (amorce) de chaque arrivée / sortie part de son point : on touche celui de l'arrivée A1.

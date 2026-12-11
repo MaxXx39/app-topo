@@ -5,7 +5,8 @@
 // Coordonnées MN95 Est, Nord, altitude (m) ; diamètres en mm ; profondeurs en m.
 
 /** Les deux sens : [lettre du nom, texte]. */
-export const SENS_RACCORD = { arrivee: ['A', 'Arrivée'], sortie: ['S', 'Sortie'] };
+// 0.519.0 (n° 186) : « départ » (D1, D2…) pour les réseaux sans fil d'eau : fourreaux / câbles, tuyaux simples.
+export const SENS_RACCORD = { arrivee: ['A', 'Arrivée'], sortie: ['S', 'Sortie'], depart: ['D', 'Départ'] };
 
 /**
  * Point du bord de la chambre dans la direction visée. ouvrage = { centre: { est, nord }, rayon (m) } pour une chambre
@@ -102,9 +103,10 @@ export function lireRaccord(saisie = {}) {
 export function texteDuRaccord(attributs, filEau) {
   const r = attributs.raccord;
   const parties = [`${SENS_RACCORD[r.sens]?.[0] ?? ''}${r.numero ?? ''}${r.principale ? ' ★' : ''}`];
+  if (r.fourreaux?.length) parties.push(`${r.fourreaux.map((f) => `${f.nombre}${f.gaine ? ` × Ø${f.gaine}` : ''}`).join(' + ')}${r.disposition ? ` (${r.disposition})` : ''}`);
   if (attributs.diametre != null) parties.push(`Ø${attributs.diametre}${attributs.materiau ? ` ${attributs.materiau}` : ''}`);
   else if (attributs.materiau) parties.push(attributs.materiau);
-  if (filEau != null) parties.push(`FE ${filEau.toFixed(3)}`);
+  if (filEau != null && r.sens !== 'depart') parties.push(`FE ${filEau.toFixed(3)}`);
   if (r.chute) parties.push('chute');
   return parties.join(' · ');
 }
