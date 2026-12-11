@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.523.0 — Lever : bandeaux retouchés (n° 169), photo dans l'éditeur de chambre (n° 190), dessus / profondeur d'une pièce (n° 189)
+
+- **n° 169 (essai du 11.12)** : à l'arrivée sur Lever, avant le choix du type, les anciens gros boutons « Ligne | Point » restaient visibles derrière les bandeaux (Android, Windows, aussi en Base) : ils sont cachés dès que les bandeaux sont là (`#leve-direct:has(.bandeaux-a5) .roles-leve`). Textes « Ligne en cours », type, nature et ID point plus petits (Android : 26 / 27 / 21 / 17 px ; Windows : 23 / 24 / 19 / 18 px).
+- **n° 190 (même mode que l'éditeur)** : l'éditeur de chambre a le même bouton « Photo » que la fiche du point (`htmlPhotosFiche`) ; la photo prend le nom de la chambre, ses photos se rouvrent d'un toucher. Réorienter la photo d'après la boussole : pas fait (l'appareil photo du système prend la photo, Topo ne connaît pas l'orientation à cet instant) : question posée dans l'Atelier.
+- **n° 189 (réponse du 11.12)** : fiche d'une pièce posée au doigt : en plus du FE, « Dessus / terrain » et « Profondeur », tous facultatifs. Dessus + profondeur = FE (dessus − profondeur, comme une arrivée de chambre) ; trois valeurs qui ne vont pas ensemble : refus. Dessus seul : profondeur = dessus − FE (« ≈ » si le FE est calculé sur le tuyau). Fenêtre Chambres (« prof. 1.50 ») et exports (colonnes Tampon et Prof.).
+- Essais : `tests/chambres.test.js`, `tests-ecran/lever-0523.ecran.js` (600 × 960, 800 × 1280, 1280 × 800).
+
 ## 0.522.0 — Lever : la nature du réseau dans le nom du point (n° 158)
 
 - Essai du 11.12 (n° 158), réponse C : pour un type de réseau (chambre, tuyau, té, cap de vanne, fourreau…), la **nature est écrite devant le type** dans le nom des nouveaux points : `P-EU-CH-1`, `L-EC-TUY-2-3` (`libellePourNom`, nature sans tiret ni espace). Un compteur par nature + type. Arrivées / sorties : `P-EU-CH-1-A1` (le nom de leur chambre).

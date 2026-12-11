@@ -8997,7 +8997,7 @@ function donneesChambres(stock) {
         id: t.id, de: t.de, a: t.a, texte: [d?.texte, pentes].filter(Boolean).join(' · '),
         // Vrai si un bout au moins est l'arrivée / la sortie d'une chambre (le tuyau est alors dans la fiche de la chambre).
         deChambre: [t.de, t.a].some((n) => parNom.get(n)?.chantier?.raccord),
-        pieces: (d?.pieces ?? []).map((p) => ({ id: p.id, texte: p.texte, fe: p.fe, feCalcule: p.feCalcule })),
+        pieces: (d?.pieces ?? []).map((p) => ({ id: p.id, texte: p.texte, fe: p.fe, feCalcule: p.feCalcule, profondeur: p.profondeur, profondeurCalculee: p.profondeurCalculee })),
       };
     }),
     // Pièces posées au doigt, pour les exports (CSV, PDF).
@@ -9164,6 +9164,9 @@ async function demanderPiece(piece, tuyau, dessin) {
       { cle: 'angle', titre: 'Angle du coude', choix: [['', '—'], ['15', '15°'], ['30', '30°'], ['45', '45°'], ['90', '90°']], valeur: String(piece.angle ?? ''), visibleSi: { cle: 'type', valeur: 'coude' } },
       { cle: 'materiau', titre: 'Matériau', choix: [['', '—'], ...lireListesChantier().materiau.map((m) => [m, m])], valeur: piece.materiau ?? bout(tuyau.de)?.materiau ?? '' },
       { cle: 'fe', titre: 'FE (altitude, facultatif)', clavier: 'numero', valeur: Number.isFinite(piece.fe) ? formaterNombre(piece.fe) : '', exemple: calcule?.fe != null && calcule.feCalcule ? `calculé : ${formaterNombre(calcule.fe)}` : 'vide = calculé sur le tuyau' },
+      // 0.523.0 (n° 189) : selon le chantier, on connaît le FE, le dessus ou la profondeur : tout est facultatif.
+      { cle: 'dessus', titre: 'Dessus / terrain (altitude, facultatif)', clavier: 'numero', valeur: Number.isFinite(piece.dessus) ? formaterNombre(piece.dessus) : '' },
+      { cle: 'profondeur', titre: 'Profondeur (m, facultatif)', clavier: 'numero', valeur: Number.isFinite(piece.profondeur) ? String(piece.profondeur) : '', exemple: 'dessus − profondeur = FE' },
       { cle: 'remarque', titre: 'Remarque', valeur: piece.remarque ?? '' },
       ...(ancienne ? [{ cle: 'retirer', titre: 'Cette pièce', choix: [['', 'La garder'], ['oui', 'La retirer du tuyau']], valeur: '' }] : []),
     ],
@@ -9343,6 +9346,8 @@ function donneesEditeurChambre(stock, nom) {
       diametre: r.diametre, materiau: r.materiau, profondeur: r.profondeur, fe: r.fe, fourreaux: r.fourreaux, disposition: r.disposition, remarque: r.remarque, vers: r.vers, tuyau: r.tuyau })),
     natures, couleurs: Object.fromEntries(natures.map((n) => [n, couleur(n)])), listes: { diametre: listes.diametre, materiau: listes.materiau },
     lectureSeule: !aAcces('expert') || lectureSeule(),
+    // 0.523.0 (n° 190) : photos de la chambre (celles qui portent son nom), comme dans la fiche du point.
+    photos: { liste: (stock.photos ?? []).filter((ph) => ph.point === nom).map((ph) => ({ id: ph.id, nord: Boolean(ph.nord) })), ajouter: !lectureSeule() },
     // Sur une tablette de terrain, le schéma tourne comme la tablette ; au bureau (PC, Topo Bureau) : Nord en haut.
     tourne: Boolean(window.AppliAndroid) && window.AppliAndroid.estBureau !== true,
   };
@@ -9435,6 +9440,11 @@ function ouvrirEditeur(stock, nom) {
         return '';
       },
       fiche: () => ouvrirChambres(stock, nom),
+      photo: async (fichiers) => {
+        if (refuserEnLectureSeule()) return;
+        await ajouterPhotos(stock, fichiers, { point: nom, dessiner: stock.nature === 'chantier' });
+      },
+      voirPhoto: (id) => montrerPhoto(id),
     },
   });
 }

@@ -9,7 +9,7 @@ const nombre = (v, d = 3) => (Number.isFinite(v) ? (d === 3 ? formaterNombre(v) 
 
 /** Les pièces posées d'un tuyau : « Coude 45° · FE ≈ 410.520 » (≈ = FE calculé sur le tuyau, pente régulière), avec ✕. */
 function htmlPieces(tuyau, lectureSeule) {
-  return (tuyau.pieces ?? []).map((p) => `<span class="piece-tuyau">${echapper(p.texte)}${p.fe != null ? ` · FE ${p.feCalcule ? '≈ ' : ''}${nombre(p.fe)}` : ''}${lectureSeule ? '' : `<button type="button" data-action="retirer-piece" data-tuyau="${tuyau.id}" data-piece="${p.id}" aria-label="Retirer la pièce">✕</button>`}</span>`).join('');
+  return (tuyau.pieces ?? []).map((p) => `<span class="piece-tuyau">${echapper(p.texte)}${p.fe != null ? ` · FE ${p.feCalcule ? '≈ ' : ''}${nombre(p.fe)}` : ''}${p.profondeur != null ? ` · prof. ${p.profondeurCalculee ? '≈ ' : ''}${p.profondeur.toFixed(2)}` : ''}${lectureSeule ? '' : `<button type="button" data-action="retirer-piece" data-tuyau="${tuyau.id}" data-piece="${p.id}" aria-label="Retirer la pièce">✕</button>`}</span>`).join('');
 }
 
 /** 0.520.0 (n° 188) : les tuyaux qui ne touchent aucune chambre (grille → té, té → bout de tuyau…). */

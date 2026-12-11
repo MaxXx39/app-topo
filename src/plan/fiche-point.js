@@ -48,7 +48,7 @@ export function lignesFichePoint(point) {
  * 0.520.0 (n° 187, tous les modes) : photos du point dans sa fiche : celles déjà prises (un bouton par photo) et
  * « Photo » pour en prendre une après coup. photos : { liste: [{ id, nord }], ajouter (vrai si on peut en prendre) } ou null.
  */
-function htmlPhotosFiche(photos) {
+export function htmlPhotosFiche(photos) {
   if (!photos) return '';
   return `<div class="photos-fiche-point">
       ${photos.liste.map((ph, i) => `<button type="button" class="bouton-secondaire petit" data-action="voir-photo-fiche" data-id="${echapper(ph.id)}">${ICONES_LIGNE.photo} ${ph.nord ? 'Nord' : i + 1}</button>`).join('')}

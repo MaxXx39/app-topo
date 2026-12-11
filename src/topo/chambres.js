@@ -196,6 +196,15 @@ export function lirePiece(saisie = {}) {
   const refus = nombre('diametre', 'Ø') || nombre('fe', 'FE', { positif: false })
     || (saisie.type === 'coude' ? nombre('angle', 'Angle') : '') || (saisie.type === 'reduction' ? nombre('diametreApres', 'Ø après') : '');
   if (refus) return { erreur: refus };
+  // 0.523.0 (n° 189, réponse du 11.12) : selon le chantier on connaît le FE, le dessus (terrain) ou la profondeur.
+  // Tout est facultatif ; dessus + profondeur donnent le FE (dessus − profondeur, comme pour une arrivée de chambre).
+  const refus2 = nombre('dessus', 'Dessus', { positif: false }) || nombre('profondeur', 'Profondeur');
+  if (refus2) return { erreur: refus2 };
+  if (piece.dessus != null && piece.profondeur != null) {
+    const fe = Math.round((piece.dessus - piece.profondeur) * 1000) / 1000;
+    if (piece.fe != null && Math.abs(piece.fe - fe) > 0.005) return { erreur: `FE, dessus et profondeur ne vont pas ensemble (dessus − profondeur = ${fe.toFixed(3)}) : vide une des trois cases` };
+    piece.fe = fe;
+  }
   for (const cle of ['materiau', 'remarque']) if (String(saisie[cle] ?? '').trim()) piece[cle] = String(saisie[cle]).trim();
   return { piece };
 }
@@ -205,7 +214,8 @@ export function lirePiece(saisie = {}) {
  * pieces: [{ id, type, t, fe?, diametre?, angle?… }] } ; parNom : Map nom → point. Renvoie null si un bout manque, sinon
  * { id, sommets, texte (« Ø250 PVC · 1.8 % »), pente, longueur, fleche: { est, nord, angle (rad, sens de l'eau, 0 = vers
  * l'est, sens trigonométrique), vers: { est, nord } (1 m plus loin dans ce sens) } ou null,
- * pieces: [{ id, est, nord, lettre, nom, texte, diametre, materiau, remarque, fe (tapé, ou calculé sur le tuyau, ou null), feCalcule (vrai si calculé) }],
+ * pieces: [{ id, est, nord, lettre, nom, texte, diametre, materiau, remarque, fe (tapé, ou calculé sur le tuyau, ou null), feCalcule (vrai si calculé),
+ *   dessus (terrain tapé ou null), profondeur (tapée, sinon dessus − fe, ou null), profondeurCalculee }],
  * troncons: [{ texte, pente, longueur, fleche, milieu: { est, nord } }] }.
  * 0.520.0 (n° 188, réponses 10 et 11) : une pente par tronçon. Un tronçon va d'un FE connu au suivant (bouts, pièces
  * levées en chemin avec un FE, pièces posées avec un FE tapé) ; une pièce sans FE est sur la pente régulière de son
@@ -270,7 +280,13 @@ export function dessinDuTuyau(tuyau, parNom) {
     const type = PIECES_TUYAU.find(([cle]) => cle === piece.type);
     if (!type) return null;
     const tape = !sansFe && Number.isFinite(piece.fe);
-    return { id: piece.id, ...pointSurTrace(sommets, piece.t), lettre: type[2], nom: type[1], texte: texteDeLaPiece(piece), diametre: piece.diametre ?? null, materiau: piece.materiau ?? '', remarque: piece.remarque ?? '', fe: tape ? piece.fe : feA(piece.t), feCalcule: !tape };
+    const fe = tape ? piece.fe : feA(piece.t);
+    // 0.523.0 (n° 189) : dessus (terrain) tapé ; profondeur tapée, sinon dessus − FE (« ≈ » si le FE est calculé).
+    const dessus = Number.isFinite(piece.dessus) ? piece.dessus : null;
+    const profTapee = Number.isFinite(piece.profondeur) ? piece.profondeur : null;
+    const profondeur = profTapee ?? (dessus != null && fe != null ? Math.round((dessus - fe) * 1000) / 1000 : null);
+    return { id: piece.id, ...pointSurTrace(sommets, piece.t), lettre: type[2], nom: type[1], texte: texteDeLaPiece(piece), diametre: piece.diametre ?? null, materiau: piece.materiau ?? '', remarque: piece.remarque ?? '', fe, feCalcule: !tape,
+      dessus, profondeur, profondeurCalculee: profTapee == null && profondeur != null && !tape };
   }).filter(Boolean);
   const seul = troncons.length === 1 ? troncons[0] : null;
   return {
@@ -304,7 +320,7 @@ export function tableauDesChambres(chambres, pieces = []) {
   // 0.520.0 (n° 188) : les pièces posées au doigt (pieces : [{ tuyau (« de → a »), texte, est, nord, fe, feCalcule,
   // diametre, materiau, nature, remarque }]) : une ligne par pièce, à la fin ; FE calculé sur le tuyau = « ≈ ».
   for (const p of pieces) {
-    lignes.push([p.tuyau, p.texte, 'Pièce', '', nombre(p.est, 3), nombre(p.nord, 3), '', '', p.fe != null ? `${p.feCalcule ? '≈ ' : ''}${nombre(p.fe, 3)}` : '',
+    lignes.push([p.tuyau, p.texte, 'Pièce', '', nombre(p.est, 3), nombre(p.nord, 3), nombre(p.dessus, 3), p.profondeur != null ? `${p.profondeurCalculee ? '≈ ' : ''}${nombre(p.profondeur, 2)}` : '', p.fe != null ? `${p.feCalcule ? '≈ ' : ''}${nombre(p.fe, 3)}` : '',
       p.diametre != null ? String(p.diametre) : '', p.materiau ?? '', '', p.tuyau, p.nature ?? '', p.remarque ?? '', '', '']);
   }
   return { entetes, lignes };

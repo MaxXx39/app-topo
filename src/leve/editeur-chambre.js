@@ -7,6 +7,7 @@ import { echapper } from '../outils/echapper.js';
 import { formaterNombre } from '../topo/format.js';
 import { accrochesDeLaChambre, versSchema, porteeDeLaChambre, groupeDeLaNature, texteDesFourreaux } from '../topo/editeur-chambre.js';
 import { capDuHaut } from '../topo/cap-photo.js';
+import { htmlPhotosFiche } from '../plan/fiche-point.js';
 import { SENS_RACCORD } from '../topo/raccords-chambre.js';
 
 const L = 600, H = 470, CX = 300, CY = 235, RAYON_ECRAN = 125;
@@ -161,7 +162,7 @@ export function ouvrirEditeurChambre({ lire, capRecepteur = () => null, actions 
           ${d.lectureSeule ? '' : '<button type="button" class="bouton-secondaire" data-action="lever">＋ Lever la direction</button><button type="button" class="bouton-secondaire" data-action="relier">Relier…</button>'}
           ${d.tourne ? `<button type="button" class="bouton-secondaire ${fige != null ? 'actif' : ''}" data-action="figer" aria-pressed="${fige != null}">Figer</button>` : ''}
           <button type="button" class="bouton-secondaire" data-action="fiche">Fiche</button>
-        </div><p class="source-cap" role="status"></p>`;
+        </div>${htmlPhotosFiche(d.photos)}<p class="source-cap" role="status"></p>`;
     }
   };
   const dessiner = () => {
@@ -235,6 +236,7 @@ export function ouvrirEditeurChambre({ lire, capRecepteur = () => null, actions 
     else if (action === 'retour') { sel = null; dessinerPanneau(); dessinerSchema(); }
     else if (action === 'figer') { fige = fige != null ? null : capActuel().cap; dessinerPanneau(); dessinerSchema(); }
     else if (action === 'fiche') { fenetre.close(); actions.fiche(); }
+    else if (action === 'voir-photo-fiche') actions.voirPhoto(bouton.dataset.id);
     else if (action === 'relier') { fenetre.close(); actions.relier(null); }
     else if (action === 'lever') { sel = { type: 'lever', saisie: saisieNeuve() }; dessinerPanneau(); dessinerSchema(); }
     else if (action === 'plus-fourreaux' && sel) { sel.saisie.fourreaux.push({ nombre: '', gaine: '' }); dessinerPanneau(); }
@@ -260,6 +262,15 @@ export function ouvrirEditeurChambre({ lire, capRecepteur = () => null, actions 
       if (message) refus(message);
       else { sel = null; dessiner(); }
     }
+  });
+
+  // 0.523.0 (n° 190) : le même bouton « Photo » que la fiche du point ; la photo prend le nom de la chambre.
+  fenetre.addEventListener('change', async (evenement) => {
+    if (evenement.target.dataset?.champ !== 'photo-fiche') return;
+    const fichiers = [...(evenement.target.files ?? [])];
+    if (!fichiers.length) return;
+    await actions.photo(fichiers);
+    if (fenetre.isConnected) dessiner();
   });
 
   // Orientation : la boussole de la tablette (cap absolu seulement), et le cap du récepteur relu régulièrement.

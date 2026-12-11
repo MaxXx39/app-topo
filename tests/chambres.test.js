@@ -173,6 +173,21 @@ describe('DXF', () => {
     expect(texteDeLaPiece({ type: 'reduction', diametre: 200, diametreApres: 160 })).toBe('Réduction Ø200 → 160');
     expect(lirePiece({ type: 'coude', angle: 'x' }).erreur).toMatch(/Angle/);
     expect(lirePiece({}).erreur).toMatch(/choisis/);
+    // 0.523.0 (n° 189) : dessus et profondeur facultatifs ; les deux ensemble donnent le FE.
+    expect(lirePiece({ type: 'te', dessus: '412,5', profondeur: '1,25' }).piece).toEqual({ type: 'te', dessus: 412.5, profondeur: 1.25, fe: 411.25 });
+    expect(lirePiece({ type: 'te', dessus: '412.5' }).piece).toEqual({ type: 'te', dessus: 412.5 });
+    expect(lirePiece({ type: 'te', profondeur: '1.25' }).piece).toEqual({ type: 'te', profondeur: 1.25 });
+    expect(lirePiece({ type: 'te', dessus: '412.5', profondeur: '1.25', fe: '411.25' }).piece.fe).toBe(411.25);
+    expect(lirePiece({ type: 'te', dessus: '412.5', profondeur: '1.25', fe: '411' }).erreur).toMatch(/ne vont pas ensemble/);
+    expect(lirePiece({ type: 'te', profondeur: '-1' }).erreur).toMatch(/Profondeur/);
+    // Sur le tuyau CH-11 S1 (411.180) → CH-12 A1 (410.860) : dessus seul = profondeur « ≈ » avec le FE calculé.
+    const parNom2 = new Map(points.map((pt) => [pt.nom, pt]));
+    const [pc] = dessinDuTuyau({ id: 't', de: 'CH-11-S1', a: 'CH-12-A1', pieces: [{ id: 'p', type: 'te', t: 0.5, dessus: 412.52 }] }, parNom2).pieces;
+    expect(pc.fe).toBeCloseTo(411.02, 3);
+    expect(pc.profondeur).toBeCloseTo(1.5, 3);
+    expect(pc.profondeurCalculee).toBe(true);
+    const [pd] = dessinDuTuyau({ id: 't', de: 'CH-11-S1', a: 'CH-12-A1', pieces: [{ id: 'p', type: 'te', t: 0.5, fe: 411, dessus: 412.5 }] }, parNom2).pieces;
+    expect([pd.profondeur, pd.profondeurCalculee, pd.feCalcule]).toEqual([1.5, false, false]);
     expect(morceauDuTrace([{ est: 0, nord: 0 }, { est: 10, nord: 0 }, { est: 10, nord: 10 }], 0.25, 0.75)).toEqual([{ est: 5, nord: 0 }, { est: 10, nord: 0 }, { est: 10, nord: 5 }]);
   });
 });

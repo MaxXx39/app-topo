@@ -18005,3 +18005,17 @@ body.clavier-topo-ouvert .fenetre-editeur-chambre .titre-editeur { padding-top: 
   .page-applis, body.page-applis-ouverte .page-applis { width: calc(var(--largeur-panneau) + 28px); padding-right: 4px; }
   body.appli-windows.page-applis-ouverte:not(.menu-range) .languette-menu { left: calc(var(--largeur-panneau) + 24px); }
 }
+
+/* 0.523.0 (n° 169, essai du 11.12) : avant le choix du type, les anciens boutons « Ligne | Point » ne restent plus
+   derrière les bandeaux ; textes « Ligne en cours », type, nature et ID point un peu plus petits (surtout Windows). */
+body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever'] #leve-direct:has(.bandeaux-a5) .roles-leve { display: none; }
+#leve-direct .bandeaux-a5 .nom-type-bandeau > span { font-size: 26px; }
+#leve-direct .bandeaux-a5 .id-a5 .nom-point { font-size: 27px; }
+#leve-direct .bandeaux-a5 .valeur-nature-a5 > b { font-size: 21px; }
+#leve-direct .bandeaux-a5 .ligne-bandeau2 b { font-size: 17px; }
+@media (min-width: 1000px) {
+  #leve-direct .bandeaux-a5 .nom-type-bandeau > span { font-size: 23px; }
+  #leve-direct .bandeaux-a5 .id-a5 .nom-point { font-size: 24px; }
+  #leve-direct .bandeaux-a5 .valeur-nature-a5 > b { font-size: 19px; }
+  #leve-direct .bandeaux-a5 .ligne-bandeau2 b { font-size: 18px; }
+}
