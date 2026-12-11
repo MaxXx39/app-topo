@@ -2,6 +2,13 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.526.0 — « Sans projet » au démarrage (Expert, n° 194)
+
+- Fenêtre du démarrage (« Que veux-tu faire ? ») : en **Expert**, un 4e bouton **« Sans projet »** (après Continuer / Ouvrir / Nouveau), dans les deux formes de la fenêtre (avec ou sans étape « Qui utilise Topo ? »).
+- Topo s'ouvre sur la page Applications avec un projet vide « Projet sans nom » ; **toutes les applis restent ouvertes** (réponse du 11.12).
+- Ce projet vide **n'est pas gardé** sur l'appareil ni envoyé sur Drive tant qu'on n'y a rien mis (`sansProjetPourLInstant` : `enregistrer()` ne fait rien) ; à la première modification (`modifie`), il devient un projet normal. Au lancement suivant, « Continuer » propose donc toujours le vrai dernier projet.
+- Essai d'écran `tests-ecran/sans-projet.ecran.js` (Expert : bouton, rien de gardé, puis gardé après un import ; Intermédiaire : pas de bouton).
+
 ## 0.525.0 — Étiquettes : groupes de points, rectangle, par type, étiquette cachée ou réécrite ; Matériel : le mois entier (n° 179, 195)
 
 - **Matériel › Planning (n° 195)** : la vue « Mois » ne montrait que 4 jours. Cause : le style de la grille de l'appli Planning chantier (0.495.0, même nom de classe `.grille-planning`) s'appliquait aussi à Matériel ; il est maintenant limité à `.gantt-planning`. Essai d'écran : le 31 tient dans la page.

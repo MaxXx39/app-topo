@@ -2509,7 +2509,7 @@ function afficherOnglet(demande, { partie = null } = {}) {
   // 0.239.0 : la barre « Contrôler le plan » disparaît pour de bon quand on change d'écran (le plan reste « à contrôler » dans la liste des plans).
   if (controlePlan.planId && controlePlan.onglet && nom !== controlePlan.onglet) abandonnerControlePlan();
   // Drive : on travaille sur le projet de départ (fenêtre de démarrage) : il est comparé à Drive.
-  if (nom !== 'projets') partage?.choixFait();
+  if (nom !== 'projets' && !sansProjetPourLInstant) partage?.choixFait();
   // Ajout manuel (0.120.0) : on le quitte en changeant de page (le plan en fait partie).
   if (ajoutLevee.actif && nom !== 'terrain' && nom !== 'plan') arreterAjout();
   if (estPartieCalculs(nom)) partieCalculs = nom;
@@ -11574,6 +11574,11 @@ function modifie(options) {
   recalculer(options);
   historique.memoriser(modifications, projet);
   mettreAJourAnnuler();
+  // 0.526.0 (n° 194) : première modification après « Sans projet » : c'est maintenant un vrai projet (gardé, puis Drive).
+  if (sansProjetPourLInstant) {
+    sansProjetPourLInstant = false;
+    partage?.choixFait();
+  }
   enregistrerBientot();
 }
 
@@ -12449,6 +12454,8 @@ function afficherMessage(texte, duree = 2000, { ok = false } = {}) {
 
 async function enregistrer() {
   enregistrementPrevu = false;
+  // 0.526.0 (n° 194) : « Sans projet » : le projet vide n'est pas gardé sur l'appareil tant qu'on n'y a rien mis.
+  if (sansProjetPourLInstant) return;
   noterAffichage(projet); // affichage gardé par appareil (0.128)
   projet.modifieLe = new Date().toISOString();
   try {
@@ -12504,8 +12511,9 @@ surLibellesProjet((libelles) => {
 
 let dernierProjetNote = null; // dernier projet noté « ouvert » dans le journal de l'appareil
 let dernierProjetFond = null; // 0.213.0 : projet pour lequel le fond de plan a été remis au départ
-async function ouvrir(nouveau, { changerOnglet = true } = {}) {
+async function ouvrir(nouveau, { changerOnglet = true, sansGarder = false } = {}) {
   projet = nouveau;
+  sansProjetPourLInstant = sansGarder;
   // 0.213.0 : à chaque ouverture d'un autre projet, le fond ortho est coché, transparent à 60 % (pas à chaque version reçue de Drive).
   if (projet.id !== dernierProjetFond) {
     dernierProjetFond = projet.id;
@@ -12558,6 +12566,7 @@ async function ouvrir(nouveau, { changerOnglet = true } = {}) {
  * Nouveau projet, avec un nom automatique tant qu'il n'a ni affaire, ni lieu, ni nom (« Projet sans
  * nom 2 »… : jamais le même qu'un projet de l'appareil ou de Drive).
  */
+let sansProjetPourLInstant = false; // 0.526.0 (n° 194) : entré par « Sans projet », rien encore mis dans le projet
 function nouveauProjetSansNom() {
   const nouveau = creerProjet();
   nouveau.nomAuto = nomAutomatique([...resumes.map((r) => r.titre), ...(partage?.etat.projetsDrive ?? []).map((p) => p.titre)]);
@@ -12579,7 +12588,7 @@ async function demarrer() {
     // 0.378.0 : une seule fenêtre en 2 étapes (1/2 « Qui utilise Topo ? », 2/2 « Continuer / Ouvrir / Nouveau ») s'il y a des
     // utilisateurs dans Matériel ; sinon comme avant (seulement la question « Que veux-tu faire ? »).
     majTuileUtilisateur();
-    let choix = await demanderDemarrage({ titreProjet: lu ? titreProjet(projet) : '', nouveau: aAcces('intermediaire') });
+    let choix = await demanderDemarrage({ titreProjet: lu ? titreProjet(projet) : '', nouveau: aAcces('intermediaire'), sansProjet: aAcces('expert') });
     if (choix === null) {
       // Premier lancement (aucun projet sur l'appareil) : rien à demander.
       choix = lu ? await demanderChoix({
@@ -12588,6 +12597,7 @@ async function demarrer() {
           { cle: 'continuer', texte: `Continuer sur « ${titreProjet(projet)} »`, detail: 'le dernier projet ouvert sur cette tablette', principal: true },
           { cle: 'ouvrir', texte: 'Ouvrir un projet', classe: 'choix-ouvrir-projet' },
           ...(aAcces('intermediaire') ? [{ cle: 'nouveau', texte: 'Nouveau projet' }] : []),
+          ...(aAcces('expert') ? [{ cle: 'sans', texte: 'Sans projet', detail: 'aller dans les applis sans ouvrir de projet' }] : []),
         ],
       }) : 'continuer';
     }
@@ -12595,6 +12605,11 @@ async function demarrer() {
     partage.demarrer({ choixEnAttente: choix !== 'continuer' });
     // 0.157.0 : la page Applications est le menu de départ.
     if (choix === 'continuer') navigation.ouvrirPage();
+    // 0.526.0 (n° 194, Expert) : « Sans projet » : un projet vide sans nom, pas gardé tant qu'il est vide ; toutes les applis ouvertes.
+    if (choix === 'sans') {
+      await ouvrir(nouveauProjetSansNom(), { changerOnglet: false, sansGarder: true });
+      navigation.ouvrirPage();
+    }
     if (choix === 'ouvrir') ouvrirPartieProjet('ouvrir');
     else if (choix === 'nouveau') creerNouveauProjet();
   } catch (erreur) {

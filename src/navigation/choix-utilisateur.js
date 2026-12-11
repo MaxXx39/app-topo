@@ -128,7 +128,7 @@ export function majTuileUtilisateur(tuile = document.querySelector('#pastille-ut
  * ('continuer' | 'ouvrir' | 'nouveau'), ou null s'il n'y a pas de liste d'utilisateurs (l'appelant fait comme avant).
  * Sans projet à continuer (premier lancement), il n'y a que l'étape 1 : renvoie 'continuer'.
  */
-export function demanderDemarrage({ titreProjet = '', nouveau = false } = {}) {
+export function demanderDemarrage({ titreProjet = '', nouveau = false, sansProjet = false } = {}) {
   const liste = nettoyerUtilisateurs(lireListesPartagees().utilisateurs ?? []);
   if (!liste.length) return null;
   const actuel = utilisateurNomme(liste, appareil().utilisateur);
@@ -144,7 +144,8 @@ export function demanderDemarrage({ titreProjet = '', nouveau = false } = {}) {
       fenetre.innerHTML = `<p class="aide etape-demarrage">Étape 2 / 2</p><h2>Que veux-tu faire ?</h2>
         <button type="button" class="bouton grand-choix-utilisateur" data-choix="continuer">Continuer sur « ${echapper(titreProjet)} »<span class="aide">le dernier projet ouvert sur cette tablette</span></button>
         <button type="button" class="bouton-secondaire" data-choix="ouvrir">Ouvrir un autre projet</button>
-        ${nouveau ? '<button type="button" class="bouton-secondaire" data-choix="nouveau">Nouveau projet</button>' : ''}`;
+        ${nouveau ? '<button type="button" class="bouton-secondaire" data-choix="nouveau">Nouveau projet</button>' : ''}
+        ${sansProjet ? '<button type="button" class="bouton-secondaire" data-choix="sans">Sans projet<span class="aide">aller dans les applis sans ouvrir de projet</span></button>' : ''}`;
     };
     etape1();
     fenetre.addEventListener('click', (ev) => {
