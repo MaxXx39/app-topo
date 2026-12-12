@@ -42,7 +42,7 @@ describe('bloc par point dans le DXF', () => {
     expect(lignes).toContain('BLOCKS');
     expect(lignes.filter((l) => l === 'INSERT')).toHaveLength(2);
     expect(lignes.filter((l) => l === 'TEXT')).toHaveLength(0);
-    expect(lignes).toContain('CHANT_CHAMBRE_EU');
+    expect(lignes).toContain('CH_EU_PTS');
     expect(lignes).toContain('412.500');
     // Sans l'option : rien ne change (pas de bloc).
     expect(genererDxf({ points: [chambre, simple] }).split('\r\n')).not.toContain('INSERT');

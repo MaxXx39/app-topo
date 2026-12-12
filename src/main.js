@@ -118,9 +118,10 @@ import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './phot
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, retirerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
-import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint, libellePourNom } from './topo/chantier.js';
+import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint, libellePourNom, texteDuPoint } from './topo/chantier.js';
 import { raccordLePlusProche, raccordsLibres, sensDeLAutreBout } from './topo/relier-chambres.js';
-import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres, partSurTrace, lirePiece, PIECES_TUYAU, texteDeLaPiece, nomCourtRaccord } from './topo/chambres.js';
+import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres, partSurTrace, lirePiece, PIECES_TUYAU, texteDeLaPiece, nomCourtRaccord, pointsDesPieces } from './topo/chambres.js';
+import { ordonnerSelonLignes } from './topo/ordre-points.js';
 import { ouvrirFenetreChambres } from './leve/fenetre-chambres.js';
 import { ouvrirProfilGrand } from './leve/profil-grand.js';
 import { SENS_RACCORD, pointSurContour, filEauDuRaccord, tamponDeLOuvrage, numeroDuRaccord, nomDuRaccord, lireRaccord, amorceDuRaccord, texteDuRaccord } from './topo/raccords-chambre.js';
@@ -5375,8 +5376,15 @@ function donneesListe(type, id) {
         lignes: chantierDuLeve.lignesRupture.filter((l) => l.noms.length >= 2).map((l) => ({ noms: l.noms, fermee: Boolean(l.fermee), libelle: l.libelle, nature: parNomChantier.get(l.noms[0])?.chantier?.nature ?? '' })),
         cadres: (chantierDuLeve.cadres ?? []).filter((c) => c.coins),
         tuyaux: chantierDuLeve.tuyaux ?? [], // 0.517.0 (n° 185)
+        // 0.535.0 (n° 201, R34) : arrivées / sorties seulement dans les fichiers des chambres ; gardées ici pour tracer les tuyaux.
+        raccords: points.filter((p) => p.chantier?.raccord),
       }
     : null;
+  if (chantier) {
+    // 0.535.0 (n° 201) : R34 sans les arrivées / sorties ; R11 point inséré à sa place dans la ligne ; R12 pièces posées en points calculés.
+    const mesures = ordonnerSelonLignes(points.filter((p) => !p.chantier?.raccord), chantier.lignes);
+    points = [...mesures, ...pointsDesPieces(chantier.tuyaux, parNomChantier)];
+  }
   return { titre, points, roles, photos, chantier };
 }
 
@@ -9937,7 +9945,8 @@ function donneesChantier(stock) {
     // 0.501.0 (n° 174) : valeurs des listes (Ø, matériaux, nombres, listes ajoutées) et choix faits dans les listes ajoutées.
     listes: lireListesChantier(), autres: terrain.chantier.autres ?? {},
     // 0.489.0 (n° 158) : liste des points du levé (à gauche sur Windows, sous le plan sur Android), le dernier en haut.
-    points: pointsDuLeve(stock.leveId).slice().reverse().map((p) => {
+    // 0.535.0 (n° 201, R34) : seulement les points mesurés (les arrivées / sorties sont dans le schéma de la chambre).
+    points: pointsDuLeve(stock.leveId).filter((p) => !p.chantier?.raccord).slice().reverse().map((p) => {
       const photo = (stock.photos ?? []).some((ph) => ph.point === p.nom);
       const lib = p.chantier ? libelleChantier(p.chantier.libelle, libelles) : null;
       const sansNat = !lib || lib.libre || lib.sansNature;
@@ -11521,6 +11530,8 @@ function donneesPlanExport(selection) {
         .filter((s) => s.triangles.length > 0),
     },
     points: leves.flatMap((l) => l.points),
+    // 0.535.0 (n° 201, R1 / R3) : levés chantier cochés dessinés comme à l'écran, et légende de leurs types.
+    ...chantiersPourPdf(leves),
     fichierPoints: leves.map((l) => l.nom).join(', '),
     // Numéros de parcelles du cadastre importé (calque CADASTRE_PARCELLES visible) : DXF (calque PARCELLES) et PDF.
     parcelles: parcellesDesPlans(projet.plansDxf ?? []),
@@ -11538,6 +11549,47 @@ function donneesPlanExport(selection) {
       .filter((coupe) => selection.has(coupe.id) && coupe.debut && coupe.fin)
       .map((coupe) => fenetreCoupes?.pourPdf(coupe) ?? { ...coupe, profils: profilsDeCoupe(coupe) }),
   };
+}
+
+/**
+ * 0.535.0 (n° 201, R1 / R3) : ce qu'il faut au PDF pour dessiner les levés chantier cochés comme à l'écran.
+ * Renvoie { chantiers: [{ lignes: [{ sommets, fermee, couleur }], formes (formesDuChantier) }], stylesPoints: Map point →
+ * { forme, couleur, texte (profondeur et radier d'un ouvrage) }, typesLeves: [{ texte, forme, couleur, ligne }] }.
+ */
+function chantiersPourPdf(leves) {
+  const ids = new Set(leves.map((l) => l.id));
+  const libelles = lireLibellesChantier();
+  const couleurs = lireNaturesChantier().couleurs;
+  const formes = formesDuChantier();
+  const chantiers = [];
+  const stylesPoints = new Map();
+  const types = new Map();
+  for (const ch of projet.autres.filter((a) => a.nature === 'chantier' && ids.has(a.leveId))) {
+    const points = projet.leves.find((l) => l.id === ch.leveId)?.points ?? [];
+    const parNom = new Map(points.map((p) => [p.nom, p]));
+    // Couleur d'un point : celle de sa nature ; sans nature (grille, mur…), celle de son type (règle du 10.12).
+    const styleDe = (c) => {
+      const lib = c ? libelleChantier(c.libelle, libelles) : null;
+      const sansNat = !lib || lib.libre || lib.sansNature || !c.nature;
+      return { lib, couleur: sansNat ? (lib ? couleurDuType(lib) : '#6b7280') : couleurNatureChantier(c.nature, couleurs) };
+    };
+    const enLigne = new Set((ch.lignesRupture ?? []).flatMap((l) => l.noms));
+    const lignes = (ch.lignesRupture ?? []).filter((l) => l.noms.length >= 2).map((l) => ({
+      sommets: l.noms.map((n) => parNom.get(n)).filter(Boolean),
+      fermee: Boolean(l.fermee),
+      couleur: styleDe(parNom.get(l.noms[0])?.chantier).couleur,
+    }));
+    chantiers.push({ lignes, formes: formes.filter((f) => f.id === ch.id) });
+    for (const p of points) {
+      if (!p.chantier || p.chantier.raccord) continue;
+      const { lib, couleur } = styleDe(p.chantier);
+      stylesPoints.set(p, { forme: lib?.forme ?? '', couleur, texte: lib?.ouvrage ? texteDuPoint(p.chantier, p.chantier) : '' });
+      const nature = lib && !lib.libre && !lib.sansNature ? p.chantier.nature ?? '' : '';
+      const cle = `${p.chantier.libelle}|${nature}`;
+      if (!types.has(cle)) types.set(cle, { texte: [lib?.nom || p.chantier.libelle, nature].filter(Boolean).join(' '), forme: lib?.forme ?? '', couleur, ligne: enLigne.has(p.nom) && !lib?.ouvrage });
+    }
+  }
+  return { chantiers, stylesPoints, typesLeves: [...types.values()] };
 }
 
 /** État d'une surface sous ses réglages : triangles, surface en plan, problèmes. */

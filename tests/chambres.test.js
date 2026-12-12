@@ -1,6 +1,6 @@
 // 0.517.0 (n° 185) : fiche et liste des chambres, tuyaux, pente.
 import { describe, it, expect } from 'vitest';
-import { chambresDuLeve, verifierRaccordement, penteDuTrace, pointSurTrace, partSurTrace, dessinDuTuyau, nettoyerTuyaux, tableauDesChambres, csvDesChambres, feDuBout, lirePiece, texteDeLaPiece, morceauDuTrace } from '../src/topo/chambres.js';
+import { chambresDuLeve, verifierRaccordement, penteDuTrace, pointSurTrace, partSurTrace, dessinDuTuyau, pointsDesPieces, nettoyerTuyaux, tableauDesChambres, csvDesChambres, feDuBout, lirePiece, texteDeLaPiece, morceauDuTrace } from '../src/topo/chambres.js';
 
 const E = 2500000, N = 1117000;
 const chambre = (nom, est, nord, tampon, profondeur) => ({ nom, est, nord, altitude: tampon, chantier: { libelle: 'CH', nature: 'EU', forme: 'ronde', mode: 'tampon', profondeur, altitudeLevee: tampon, radier: tampon - profondeur, tampon } });
@@ -97,6 +97,14 @@ describe('dessinDuTuyau', () => {
   it('null si un bout manque', () => {
     expect(dessinDuTuyau({ id: 't', de: 'X', a: 'CH-12-A1' }, parNom)).toBeNull();
   });
+  it('pièces posées en points calculés (R12)', () => {
+    const pts = pointsDesPieces([{ id: 't1', de: 'CH-11-S1', a: 'CH-12-A1', pieces: [{ id: 'p1', type: 'te', t: 0.5 }, { id: 'p2', type: 'te', t: 0.7 }] }], parNom);
+    expect(pts.map((x) => x.nom)).toEqual(['CH-11-S1-T1', 'CH-11-S1-T2']);
+    expect(pts[0].chantier.piece).toBe(true);
+    expect(pts[0].chantier.calcule).toBe(true);
+    expect(pts[0].altitude).toBeCloseTo(pts[0].chantier.filEau, 6);
+    expect(pts[0].chantier.remarque).toContain('calculé');
+  });
 });
 
 describe('DXF', () => {
@@ -104,7 +112,7 @@ describe('DXF', () => {
     const { genererDxf } = await import('../src/export/dxf.js');
     const dxf = genererDxf({ points, chantier: { lignes: [], cadres: [], tuyaux: [{ id: 't1', de: 'CH-11-S1', a: 'CH-12-A1', pieces: [{ id: 'p', type: 'y', t: 0.5 }] }] } });
     const texte = typeof dxf === 'string' ? dxf : JSON.stringify(dxf);
-    expect(texte).toContain('CHANT_TUYAU_EU');
+    expect(texte).toContain('TUY_EU_LIG');
     expect(texte).toContain('1.8 %');
     expect(texte).toContain('411.18');
   });

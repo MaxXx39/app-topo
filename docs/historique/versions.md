@@ -2,6 +2,17 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.535.0 — Exports du levé réseau corrigés (n° 201, lot 1 : réponses au rapport d'essai)
+
+- **PDF du plan (R1, R3)** : le levé chantier est dessiné comme à l'écran (`export/chantier-pdf.js`) : lignes à la couleur de la nature (ou du type), symbole du type à chaque point, chambres à leur Ø, ouvrages à 3 coins, tuyaux entre chambres avec flèche, « Ø250 PVC · 1.8 % » par tronçon, pièces posées, noms courts S1 / A1 le long du tuyau ; profondeur et radier sous les chambres. Sans stock, le cadre « Volumes » est remplacé par une **légende des types levés** (`chantiersPourPdf` dans `main.js`).
+- **Tableau PDF des points (R2, R27)** : texte sur 2 lignes dans les cases (« Angle de bâtiment »), plus de dernière page avec le cartouche seul (les dernières lignes passent avec lui, `hauteurCartouchePied`).
+- **Arrivées / sorties (R34)** : plus dans la liste des points de Lever (compteur = points mesurés) ni dans les fichiers des points (CSV, PDF, TXT, DXF) : seulement dans le PDF et le CSV des chambres. Le DXF garde les tuyaux qui en partent.
+- **Point inséré (R11)** : rangé à sa place dans la ligne dans les fichiers (`topo/ordre-points.js`).
+- **Pièces posées (R12)** : Té, Y… sortent comme un point « pièce posée » (« calculé » si le FE est calculé), nommé d'après le départ du tuyau (`P-EU-CH-1-S1-T1`, `pointsDesPieces`) ; le PDF des chambres a une partie « Pièces posées ».
+- **DXF (R6 à R9)** : un point du levé chantier n'est écrit qu'une fois (calque de son type) ; calques = abréviation + nature + `PTS` / `LIG` / `TXT` (`CH_EU_PTS`, `TUY_EC_LIG`), le nom du levé devant reste ; points et lignes d'un réseau commencent pareil ; après un Té, chaque tronçon a son texte avec sa pente.
+- **PDF des chambres (R26)** : une seule colonne « Photos » (« 3 (1 Nord) », aussi dans le CSV) et un **schéma de chaque chambre** à gauche de son tableau (Nord en haut, entrées en bleu vers la chambre, sorties en rouge, nom court et Ø, principales en trait épais).
+- Essais : `tests/ordre-points.test.js`, `tests/chantier-pdf.test.js`, `tests/chambres.test.js`, `tests/chantier.test.js`.
+
 ## 0.534.0 — Crayon du plan, « Relier » en touchant deux chambres, arrivées / sorties cachées sur le plan (n° 199)
 
 - **Maquette validée le 11.12 (« Go »)**, avec les deux ajouts de l'utilisateur :

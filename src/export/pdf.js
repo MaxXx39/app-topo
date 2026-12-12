@@ -25,6 +25,7 @@ import { contenuDuPlan, zoneDe } from './zone-plan.js';
 import { miseCommune, nordCommun, barreCommune, cartoucheCommun, titreCommun } from './feuille-commune.js';
 import { tailleElements, cartoucheEnColonne, titreDansCadre, champsDuCartouche, lignesEtiquette } from '../topo/mise-en-page.js';
 
+import { dessinerChantierPdf, dessinerFormePdf, dessinerLegendeTypesPdf } from './chantier-pdf.js';
 export { zoneDe };
 
 // Calques du plan imprimé, et leur état par défaut.
@@ -111,8 +112,10 @@ export const COULEURS = {
  * { document, echelle, format, messageFond } : document jsPDF, échelle utilisée, format de la
  * première feuille ('a4' ou 'a3'), et un message (fond non mis, plan coupé...) ou null.
  */
-export async function creerPdf({ stocks, resultats, points, cartouche, echelleImposee = null, papier = 'auto', orientation = 'paysage', calques = {}, comparaisons = [], photos = [], coupes = [], dessins = [], levesSeuls = [], parcelles = [], etiquettesPoints = [] }) {
-  const choix = { ...CALQUES_PDF, ...calques, etiquettesRegles: etiquettesPoints };
+export async function creerPdf({ stocks, resultats, points, cartouche, echelleImposee = null, papier = 'auto', orientation = 'paysage', calques = {}, comparaisons = [], photos = [], coupes = [], dessins = [], levesSeuls = [], parcelles = [], etiquettesPoints = [], chantiers = [], typesLeves = [], stylesPoints = new Map() }) {
+  // 0.535.0 (n° 201, R1 / R3) : levés chantier comme à l'écran (chantiers, stylesPoints : point → { forme, couleur, texte }),
+  // et légende des types levés (typesLeves) à la place du cadre « Volumes » quand il n'y a pas de stock.
+  const choix = { ...CALQUES_PDF, ...calques, etiquettesRegles: etiquettesPoints, chantiers, typesLeves, stylesPoints };
   // Remblai / déblai et couleurs selon l'altitude ne se lisent pas l'un sur l'autre.
   if (choix.ecarts) choix.couleurs = false;
   const messages = [];
@@ -518,6 +521,7 @@ async function dessinerPlan(doc, calcules, { parNom, pointsMontres, zone }, eche
   trait(doc, COULEURS.contour, 0.35);
   for (const { stock } of calcules) polyligne(stock.contour ?? [], true);
 
+  dessinerChantierPdf(doc, choix.chantiers, versPapier, echelle);
   dessinerDessinsPdf(doc, dessins, versPapier, choix);
   dessinerParcellesPdf(doc, parcelles, versPapier, zone);
   dessinerPointsPdf(doc, pointsMontres, versPapier, echelle, choix);
@@ -590,6 +594,9 @@ function dessinerDessinsPdf(doc, dessins, versPapier, choix) {
  * placés sans chevauchement comme sur l'écran. Taille du texte selon l'échelle (1:250 et plus détaillé : plus grand).
  */
 export function dessinerPointsPdf(doc, pointsMontres, versPapier, echelle, choix) {
+  // 0.535.0 (n° 201, R34) : les entrées / sorties d'une chambre ne sont pas des points du plan (le tuyau en part).
+  pointsMontres = pointsMontres.filter((p) => !p.chantier?.raccord);
+  const styles = choix.stylesPoints ?? new Map();
   const positions = pointsMontres.map(versPapier);
   // Couleur du libellé du nom (P-RG-1 : regard en noir…), sinon la couleur du texte.
   const libelles = lireLibelles();
@@ -603,6 +610,9 @@ export function dessinerPointsPdf(doc, pointsMontres, versPapier, echelle, choix
       doc.setLineDashPattern([], 0);
       return;
     }
+    // Point du levé chantier (R1) : le symbole de son type, à la couleur de sa nature.
+    const style = styles.get(pointsMontres[i]);
+    if (style) return dessinerFormePdf(doc, style.forme, x, y, 0.8, style.couleur);
     const couleur = couleurDuNom(pointsMontres[i].nom, libelles);
     doc.setFillColor(...(couleur ? hexEnRvb(couleur) : COULEURS.texte));
     doc.circle(x, y, 0.3, 'F');
@@ -626,7 +636,8 @@ export function dessinerPointsPdf(doc, pointsMontres, versPapier, echelle, choix
   doc.setTextColor(...COULEURS.texte);
   if (choix.noms || choix.altitudes) {
     // Étiquette de chaque point : son nom et / ou son altitude (m, 3 décimales), sur une ou deux lignes.
-    const textes = pointsMontres.map((p) => [choix.noms ? p.nom : null, choix.altitudes ? formaterNombre(p.altitude) : null].filter(Boolean));
+    // R1 : sous une chambre, sa profondeur et son radier (texte de son style).
+    const textes = pointsMontres.map((p) => [choix.noms ? p.nom : null, choix.altitudes ? formaterNombre(p.altitude) : null, styles.get(p)?.texte || null].filter(Boolean));
     const interligne = hauteurNom * 1.15;
     const places = placerEtiquettes(
       positions.map(({ x, y }, i) => ({
@@ -642,7 +653,7 @@ export function dessinerPointsPdf(doc, pointsMontres, versPapier, echelle, choix
       const lignes = textes[i];
       lignes.forEach((ligne, k) => {
         // Le nom en noir, l'altitude en gris en dessous.
-        const estAltitude = choix.altitudes && k === lignes.length - 1;
+        const estAltitude = k > 0 || !choix.noms;
         doc.setTextColor(...(estAltitude ? COULEURS.gris : COULEURS.texte));
         doc.text(ligne, place.x, place.y - (lignes.length - 1 - k) * interligne, { align: place.aGauche ? 'right' : 'left' });
       });
@@ -966,6 +977,20 @@ function dessinerLegendeEcarts(doc, x, y, legende) {
 /** Colonne de droite : titre, tableau des volumes, remarques, légendes et cartouche. */
 function dessinerColonne(doc, calcules, cartouche, { choix, relief, ecarts, comparaisons }) {
   const x = COLONNE.x;
+  // 0.535.0 (n° 201, R3) : levé sans stock (réseau…) : légende des types levés à la place du cadre « Volumes ».
+  if (calcules.length === 0 && !comparaisons.some(({ resultat }) => resultat && !resultat.erreurs)) {
+    let yl = choix.typesLeves?.length ? dessinerLegendeTypesPdf(doc, choix.typesLeves, x, dessinerTitre(doc, 'Légende'), COLONNE.largeur) : dessinerTitre(doc, 'Légende');
+    if (choix.courbes && relief) {
+      doc.setFontSize(6.5);
+      trait(doc, [107, 79, 42], 0.5);
+      doc.line(x, yl - 1, x + 6, yl - 1);
+      doc.setTextColor(...COULEURS.gris);
+      doc.text(`Courbes de niveau (équidistance ${relief.equidistance} m)`, x + 9, yl);
+      yl += 4;
+    }
+    dessinerCartouche(doc, cartouche);
+    return yl;
+  }
   let y = dessinerTitre(doc, 'Volumes');
 
   // Tableau : Nom | Base | Surface | Remblai | Déblai

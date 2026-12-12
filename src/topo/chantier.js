@@ -308,10 +308,14 @@ export function texteDuPoint(attributs, altitudes = {}) {
   return parties.join(' · ');
 }
 
-/** Nom d'un calque DXF : CHANT_TUYAU_EU (sans accents ni espaces). */
-export function calqueChantier(libelleNom, nature) {
-  const net = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toUpperCase();
-  return ['CHANT', net(libelleNom), net(nature)].filter(Boolean).join('_');
+/**
+ * Nom d'un calque DXF du levé chantier (0.535.0, n° 201, R7 / R8) : abréviation du type, nature, puis la sorte d'objet :
+ * PTS (points), LIG (lignes, cadres, tuyaux), TXT (textes). Ex. TUY_EC_PTS, TUY_EC_LIG, CH_EU_TXT. Les calques d'un même
+ * réseau commencent pareil. Sans accents ni espaces (R12 : 31 caractères au plus avec le nom du levé devant).
+ */
+export function calqueChantier(abreviation, nature, sorte = 'PTS') {
+  const net = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toUpperCase();
+  return [net(abreviation), net(nature), sorte].filter(Boolean).join('_');
 }
 
 /**

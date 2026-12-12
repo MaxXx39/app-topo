@@ -91,6 +91,15 @@ export function titreCommun(doc, B, k, r, champs) {
  * yLibre = bas de ce qui est déjà écrit. S'il n'y a pas la place, une page est ajoutée (même format). Sans mise en page
  * commune ou cartouche décoché : rien. cartouche : celui de l'export ({ affaire, lieu, date, titre… }).
  */
+/** 0.535.0 (n° 201) : hauteur (mm) que prend le cartouche en bas de page (avec son texte et 2 mm d'écart), 0 sans cartouche. */
+export function hauteurCartouchePied(page, marge = 10) {
+  const r = miseCommune();
+  if (!r?.cartoucheActif) return 0;
+  const k = Math.max(page.largeur, page.hauteur) / 420;
+  const ex = r.texteCartouche.texte.trim() ? (r.texteCartouche.texte.split('\n').length * r.texteCartouche.taille * k * 0.3528 * 1.4 + 3 * k) : 0;
+  return 36 * k + ex + 2;
+}
+
 export function cartouchePiedDePage(doc, page, yLibre, cartouche, { format = 'a4', sens = 'paysage', marge = 10 } = {}) {
   const r = miseCommune();
   if (!r?.cartoucheActif) return;

@@ -113,14 +113,12 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     // Les points : A1 déplacé à 45° sur le rond de 60 cm (0.212 / 0.212), A2 levé à l'ouest (−0.300), FE = altitude.
     await montrerListePoints(page);
     const liste = page.locator('.points-leve-chantier tbody');
-    await expect(liste.locator('tr')).toHaveCount(4);
-    await expect(liste).toContainText('Arrivée A1');
-    await expect(liste).toContainText('Sortie S1');
-    await expect(liste).toContainText('410.780');
-    await expect(liste).toContainText('410.430');
-    await liste.locator('tr', { hasText: 'P-EU-CH-1-A1' }).click();
-    await expect(page.locator('#fiche-point-plan')).toContainText('2500000.212');
-    await expect(page.locator('#fiche-point-plan')).toContainText('1117000.212');
+    // 0.535.0 (n° 201, R34) : la liste ne montre que les points mesurés ; arrivées / sorties dans le schéma de la fiche.
+    await expect(liste.locator('tr')).toHaveCount(1);
+    await expect(liste).not.toContainText('Arrivée A1');
+    await liste.locator('tr', { hasText: 'P-EU-CH-1' }).click();
+    await expect(page.locator('#fiche-point-plan')).toContainText('410.780');
+    await expect(page.locator('#fiche-point-plan')).toContainText('410.430');
     // La fiche d'un point de la chambre ouvre aussi l'éditeur.
     await page.locator('#fiche-point-plan [data-action="chambre-editer"]').dispatchEvent('click');
     await expect(editeur.locator('.tuyau-schema')).toHaveCount(3);

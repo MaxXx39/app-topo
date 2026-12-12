@@ -302,26 +302,29 @@ export function nettoyerTuyaux(tuyaux, noms) {
 
 const nombre = (v, decimales) => (Number.isFinite(v) ? v.toFixed(decimales) : '');
 
+/** 0.535.0 (n° 201, R26) : une seule colonne « Photos » : « 3 (1 Nord) », « 2 », ou vide. */
+export const texteDesPhotos = (ch) => (ch.photos ? `${ch.photos}${ch.photosNord ? ` (${ch.photosNord} Nord)` : ''}` : '');
+
 /**
  * Tableau des chambres pour l'export (CSV, PDF) : une ligne par chambre, puis une ligne par arrivée / sortie.
  * Renvoie { entetes: [...], lignes: [[...]] } (textes).
  */
 export function tableauDesChambres(chambres, pieces = []) {
-  const entetes = ['Chambre', 'Point', 'Sens', 'Principale', 'Est', 'Nord', 'Tampon', 'Prof. (m)', 'FE', 'Ø (mm)', 'Matériau', 'Chute (m)', 'Raccordé à', 'Nature', 'Forme', 'Photos', 'Photos Nord'];
+  const entetes = ['Chambre', 'Point', 'Sens', 'Principale', 'Est', 'Nord', 'Tampon', 'Prof. (m)', 'FE', 'Ø (mm)', 'Matériau', 'Chute (m)', 'Raccordé à', 'Nature', 'Forme', 'Photos'];
   const lignes = [];
   for (const ch of chambres) {
     lignes.push([ch.nom, ch.nom, 'Chambre', '', nombre(ch.point.est, 3), nombre(ch.point.nord, 3), nombre(ch.tampon, 3), nombre(ch.profondeur, 2), nombre(ch.fe, 3), '', '', '', '', ch.nature,
-      ch.forme === 'rect' ? 'Carrée' : `Ronde${ch.diametre ? ` Ø ${ch.diametre.toFixed(2)}` : ''}`, String(ch.photos), String(ch.photosNord)]);
+      ch.forme === 'rect' ? 'Carrée' : `Ronde${ch.diametre ? ` Ø ${ch.diametre.toFixed(2)}` : ''}`, texteDesPhotos(ch)]);
     for (const r of ch.raccords) {
       lignes.push([ch.nom, r.nom, SENS_RACCORD[r.sens]?.[1] ?? '', r.principale ? 'oui' : '', nombre(r.point.est, 3), nombre(r.point.nord, 3), '', nombre(r.profondeur, 2), nombre(r.fe, 3),
-        r.fourreaux?.length ? r.fourreaux.map((f) => `${f.nombre}${f.gaine ? ` × ${f.gaine}` : ''}`).join(' + ') : r.diametre != null ? String(r.diametre) : '', r.materiau, r.chute ? (r.hauteurChute != null ? nombre(r.hauteurChute, 2) : 'oui') : '', r.vers ? `${r.vers.chambre} ${r.vers.court}` : '', r.nature || ch.nature, '', '', '']);
+        r.fourreaux?.length ? r.fourreaux.map((f) => `${f.nombre}${f.gaine ? ` × ${f.gaine}` : ''}`).join(' + ') : r.diametre != null ? String(r.diametre) : '', r.materiau, r.chute ? (r.hauteurChute != null ? nombre(r.hauteurChute, 2) : 'oui') : '', r.vers ? `${r.vers.chambre} ${r.vers.court}` : '', r.nature || ch.nature, '', '']);
     }
   }
   // 0.520.0 (n° 188) : les pièces posées au doigt (pieces : [{ tuyau (« de → a »), texte, est, nord, fe, feCalcule,
   // diametre, materiau, nature, remarque }]) : une ligne par pièce, à la fin ; FE calculé sur le tuyau = « ≈ ».
   for (const p of pieces) {
     lignes.push([p.tuyau, p.texte, 'Pièce', '', nombre(p.est, 3), nombre(p.nord, 3), nombre(p.dessus, 3), p.profondeur != null ? `${p.profondeurCalculee ? '≈ ' : ''}${nombre(p.profondeur, 2)}` : '', p.fe != null ? `${p.feCalcule ? '≈ ' : ''}${nombre(p.fe, 3)}` : '',
-      p.diametre != null ? String(p.diametre) : '', p.materiau ?? '', '', p.tuyau, p.nature ?? '', p.remarque ?? '', '', '']);
+      p.diametre != null ? String(p.diametre) : '', p.materiau ?? '', '', p.tuyau, p.nature ?? '', p.remarque ?? '', '']);
   }
   return { entetes, lignes };
 }
@@ -331,4 +334,44 @@ export function csvDesChambres(chambres, pieces = []) {
   const { entetes, lignes } = tableauDesChambres(chambres, pieces);
   const champ = (t) => (/[";\n]/.test(t) ? `"${String(t).replaceAll('"', '""')}"` : t);
   return [entetes, ...lignes].map((l) => l.map(champ).join(';')).join('\r\n');
+}
+
+/**
+ * 0.535.0 (n° 201, R12) : pièces posées sur les tuyaux (Té, Y…) comme points « calculés » pour les exports de points
+ * (CSV, tableau PDF, DXF). Nom : le point de départ du tuyau + la lettre de la pièce et son rang (P-EU-CH-1-S1-T1).
+ * Altitude = FE de la pièce (tapé ou calculé sur le tuyau). tuyaux : ceux du levé ; parNom : Map nom → point
+ * (arrivées / sorties comprises). Renvoie [{ nom, est, nord, altitude, chantier: { libelle, nature, filEau, diametre,
+ * materiau, remarque, piece: true, calcule } }].
+ */
+export function pointsDesPieces(tuyaux, parNom) {
+  const points = [];
+  for (const tuyau of tuyaux ?? []) {
+    const dessin = dessinDuTuyau(tuyau, parNom);
+    if (!dessin) continue;
+    const depart = parNom.get(tuyau.de);
+    const nature = depart?.chantier?.nature ?? '';
+    const rangs = new Map();
+    for (const piece of dessin.pieces) {
+      const rang = (rangs.get(piece.lettre) ?? 0) + 1;
+      rangs.set(piece.lettre, rang);
+      points.push({
+        nom: `${tuyau.de}-${piece.lettre}${rang}`,
+        est: piece.est,
+        nord: piece.nord,
+        altitude: piece.fe ?? null,
+        chantier: {
+          libelle: piece.nom,
+          libelleNom: piece.texte || piece.nom,
+          nature,
+          filEau: piece.fe ?? null,
+          diametre: piece.diametre ?? depart?.chantier?.diametre ?? null,
+          materiau: piece.materiau || depart?.chantier?.materiau || '',
+          remarque: [piece.feCalcule ? 'calculé (pièce posée)' : 'pièce posée', piece.remarque].filter(Boolean).join(' · '),
+          piece: true,
+          calcule: Boolean(piece.feCalcule),
+        },
+      });
+    }
+  }
+  return points;
 }

@@ -85,8 +85,9 @@ describe('textes et calques', () => {
     expect(texteDuPoint({ profondeur: 2.4 }, { radier: 429.8 })).toBe('Prof. 2.40 · Radier 429.800');
   });
   it('calque DXF', () => {
-    expect(calqueChantier('Cap de vanne', 'Éclairage')).toBe('CHANT_CAP_DE_VANNE_ECLAIRAGE');
-    expect(calqueChantier('Tuyau', 'EU')).toBe('CHANT_TUYAU_EU');
+    expect(calqueChantier('CAP', 'Éclairage')).toBe('CAP_ECLAIRAGE_PTS');
+    expect(calqueChantier('TUY', 'EU', 'LIG')).toBe('TUY_EU_LIG');
+    expect(calqueChantier('GRIL', '', 'TXT')).toBe('GRIL_TXT');
   });
 });
 
@@ -109,10 +110,13 @@ describe('export du Levé chantier', () => {
   });
   it('DXF : calque par libellé et nature, texte et ligne', () => {
     const dxf = genererDxf({ points, chantier: { lignes: [{ noms: ['L-T-1-1', 'L-T-1-2'], fermee: false, libelle: 'T', nature: 'EU' }], cadres: [] } });
-    expect(dxf).toContain('CHANT_TUYAU_EU');
-    expect(dxf).toContain('CHANT_TUYAU_EU_TXT');
+    expect(dxf).toContain('T_EU_PTS');
+    expect(dxf).toContain('T_EU_LIG');
+    expect(dxf).toContain('T_EU_TXT');
     expect(dxf).toContain('Ø300 · FE 432.150');
-    expect(dxf).toContain('CHANT_CHAMBRE_EU_TXT');
+    expect(dxf).toContain('CH_EU_TXT');
+    // R6 : un point du levé chantier n'est écrit qu'une fois (sur le calque de son type).
+    expect(dxf.split('\r\n').filter((l) => l === 'POINT')).toHaveLength(3);
     expect(dxf).toContain('Prof. 2.40 · Radier 430.700');
   });
   it('PDF : se fabrique avec les colonnes chantier', () => {

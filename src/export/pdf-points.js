@@ -2,7 +2,7 @@
 // les infos connues de chaque point (mêmes colonnes que le CSV), sur A4 paysage, autant de feuilles
 // que nécessaire. Option : des feuilles de photos à la suite (les photos rattachées aux points).
 import { jsPDF } from 'jspdf';
-import { cartouchePiedDePage } from './feuille-commune.js';
+import { cartouchePiedDePage, hauteurCartouchePied } from './feuille-commune.js';
 import { TITRES_INFOS, TITRES_CHANTIER, TITRES_ANNOTATION, infosDuPoint, avecChantier, infosChantier, avecAnnotation, infosAnnotation, TITRES_QUI, infosQui } from './points.js';
 import { appliquerFormat, dessinerPagePhotos, PHOTOS_PAR_PAGE, COULEURS } from './pdf.js';
 
@@ -17,7 +17,7 @@ const COLONNES = [
 const COLONNES_CHANTIER = [['g', 23], ['d', 22], ['d', 22], ['d', 19], ['g', 12], ['g', 16], ['g', 16], ['g', 13], ['d', 12], ['d', 10], ['d', 18], ['d', 16], ['d', 16], ['d', 15], ['g', 14], ['d', 9], ['g', 10], ['g', 14], ['g', 20], ['g', 22], ['g', 26]]; // 0.502.0 : + Utilisateur, Appareil ; 0.501.0 : + « Autres listes » (les largeurs sont ramenées à 277 mm)
 // Annotations (0.180.0) : colonnes propres (total 277 mm), les remarques ont la plus grande place.
 const COLONNES_ANNOTATION = [['g', 30], ['d', 24], ['d', 24], ['d', 19], ['g', 20], ['g', 14], ['g', 20], ['d', 14], ['g', 112]];
-const TITRES_PDF_CHANTIER = [...TITRES_INFOS.slice(0, 4), ...TITRES_CHANTIER, ...TITRES_QUI];
+const TITRES_PDF_CHANTIER = [...TITRES_INFOS.slice(0, 4), ...TITRES_CHANTIER.map((t) => (t === 'Nombre' ? 'Nb' : t)), ...TITRES_QUI];
 const TITRES = [...TITRES_INFOS.map((t) => t.replace('Précision', 'Préc.').replace('Âge corrections', 'Âge corr.').replace('Satellites', 'Sat.')), 'Photo', ...TITRES_QUI];
 
 /**
@@ -57,11 +57,20 @@ export function pdfPoints({ titre, points, roles = new Map(), cartouche = {}, ph
     return enteteTableau(doc, 24, titres, colonnes);
   };
   let y = feuille();
-  for (const l of lignesDuTableau) {
-    if (y > 210 - MARGE - HAUTEUR_LIGNE) y = feuille();
-    ligne(doc, y, garder(l), false, colonnes);
-    y += HAUTEUR_LIGNE;
-  }
+  // 0.535.0 (n° 201, R2) : place du cartouche en bas de la dernière page : si les dernières lignes ne la laissent pas, une
+  // partie d'entre elles passe sur la page suivante, avec le cartouche (plus de page avec le cartouche seul).
+  const basPage = 210 - MARGE;
+  const basDerniere = basPage - hauteurCartouchePied({ largeur: 297, hauteur: 210 }, MARGE);
+  const hauteurs = lignesDuTableau.map((l) => hauteurLigne(doc, garder(l), colonnes));
+  hauteurs.forEach((h, i) => {
+    const reste = hauteurs.slice(i).reduce((a, b) => a + b, 0);
+    const tientIci = y + h <= basPage;
+    // Tout le reste tient sur cette page mais pas avec le cartouche : la dernière ligne au moins part sur la suivante.
+    const laisserPlace = i === hauteurs.length - 1 && y + reste > basDerniere && y > 40;
+    if (!tientIci || laisserPlace) y = feuille();
+    ligne(doc, y, garder(lignesDuTableau[i]), false, colonnes);
+    y += h;
+  });
   if (points.length === 0) {
     doc.setFontSize(9);
     doc.text('Aucun point.', MARGE + 2, y + 2);
@@ -81,26 +90,45 @@ export function pdfPoints({ titre, points, roles = new Map(), cartouche = {}, ph
 
 /** Ligne de titres du tableau (fond gris) ; renvoie le y de la première ligne de points. */
 function enteteTableau(doc, y, titres, colonnes) {
+  const h = hauteurLigne(doc, titres, colonnes, true);
   doc.setFillColor(232, 236, 239);
-  doc.rect(MARGE, y - 3.8, 277, HAUTEUR_LIGNE, 'F');
+  doc.rect(MARGE, y - 3.8, 277, h, 'F');
   ligne(doc, y, titres, true, colonnes);
-  return y + HAUTEUR_LIGNE;
+  return y + h;
 }
 
-/** Une ligne de texte, une case par colonne (texte coupé s'il ne tient pas). */
+const INTERLIGNE = 2.5; // mm entre les deux lignes d'une case
+/** 0.535.0 (n° 201, R27) : le texte d'une case sur 2 lignes au plus (« Angle de bâtiment » n'est plus coupé). */
+function lignesDeCase(doc, texte, largeur) {
+  const morceaux = doc.splitTextToSize(String(texte ?? ''), largeur - 2);
+  if (morceaux.length <= 2) return morceaux;
+  return [morceaux[0], `${doc.splitTextToSize(morceaux.slice(1).join(' '), largeur - 3)[0]}…`];
+}
+
+/** Hauteur d'une ligne du tableau (mm) : 1 ou 2 lignes de texte selon la case la plus longue. */
+function hauteurLigne(doc, textes, colonnes, gras = false) {
+  doc.setFont('helvetica', gras ? 'bold' : 'normal');
+  doc.setFontSize(6.8);
+  const deux = colonnes.some(([, largeur], i) => lignesDeCase(doc, textes[i], largeur).length > 1);
+  return HAUTEUR_LIGNE + (deux ? INTERLIGNE : 0);
+}
+
+/** Une ligne de texte, une case par colonne (2 lignes au plus par case). */
 function ligne(doc, y, textes, gras, colonnes) {
   doc.setFont('helvetica', gras ? 'bold' : 'normal');
   doc.setFontSize(6.8);
   doc.setTextColor(...COULEURS.texte);
   let x = MARGE;
+  let deux = false;
   colonnes.forEach(([aligne, largeur], i) => {
-    const texte = doc.splitTextToSize(String(textes[i] ?? ''), largeur - 2)[0] ?? '';
-    doc.text(texte, aligne === 'd' ? x + largeur - 1 : x + 1, y, { align: aligne === 'd' ? 'right' : 'left' });
+    const morceaux = lignesDeCase(doc, textes[i], largeur);
+    if (morceaux.length > 1) deux = true;
+    morceaux.forEach((texte, k) => doc.text(texte, aligne === 'd' ? x + largeur - 1 : x + 1, y + k * INTERLIGNE, { align: aligne === 'd' ? 'right' : 'left' }));
     x += largeur;
   });
   if (!gras) {
     doc.setDrawColor(225, 229, 232);
     doc.setLineWidth(0.1);
-    doc.line(MARGE, y + 1.4, MARGE + 277, y + 1.4);
+    doc.line(MARGE, y + 1.4 + (deux ? INTERLIGNE : 0), MARGE + 277, y + 1.4 + (deux ? INTERLIGNE : 0));
   }
 }

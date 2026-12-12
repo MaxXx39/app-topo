@@ -16,7 +16,6 @@ import { bornesDesPaires, variablesEtendue, tableVueR12 } from './entete-dxf.js'
 import { courbesDeNiveau, estMaitresse, chainerCourbes, cotesDesCourbes, texteCote } from '../topo/courbes.js';
 import { formaterNombre } from '../topo/format.js';
 import { lireLibelles, couleurDuNom, couleurDeLigne, aciDeCouleurLibelle } from '../leve/libelles.js';
-import { lireLibellesChantier } from '../leve/libelles-chantier.js';
 import { texteDuPoint, calqueChantier } from '../topo/chantier.js';
 import { dessinDuTuyau } from '../topo/chambres.js';
 import { nomsDeLaMesure } from '../topo/mesure.js';
@@ -44,6 +43,8 @@ export function genererDxf({ points, stocks = [], resultats = [], surfaces = [],
   const entites = [];
   const calques = new Map(Object.entries(COULEURS).filter(([nom]) => !nom.startsWith('COURBES') || equidistance));
   const parNom = new Map(points.map((p) => [p.nom, p]));
+  // 0.535.0 (n° 201, R34) : les arrivées / sorties ne sont plus des points du fichier, mais les tuyaux en partent.
+  const parNomChantier = new Map([...(chantier?.raccords ?? []), ...points].map((p) => [p.nom, p]));
 
   // Couleur du libellé (P-RG-1 : regard en noir…) sur le point et sa ligne, sinon celle du calque.
   const libelles = lireLibelles();
@@ -51,23 +52,23 @@ export function genererDxf({ points, stocks = [], resultats = [], surfaces = [],
   if (enBlocs) {
     calques.set('0', 7);
     calques.set('INFOS', 8);
-    const libellesChantier = lireLibellesChantier();
     for (const p of points) {
-      // Point du Levé chantier : le bloc va sur le calque de son type et de sa nature (CHANT_CHAMBRE_EU), comme avant.
+      // Point du Levé chantier : le bloc va sur le calque de son type et de sa nature (CH_EU_PTS).
       const c = p.chantier;
-      const calque = c ? calqueChantier(libellesChantier.find((l) => l.abreviation === c.libelle)?.nom ?? c.libelle, c.nature) : 'POINTS';
+      const calque = c ? calqueChantier(c.libelle, c.nature) : 'POINTS';
       if (c && !calques.has(calque)) calques.set(calque, 30);
       entites.push(insertionDuPoint(p, blocsPoints, calque, c ? [] : codeCouleur(aciDeCouleurLibelle(couleurDuNom(p.nom, libelles)))));
     }
   }
   for (const p of enBlocs ? [] : points) {
-    entites.push(['0', 'POINT', '8', 'POINTS', ...codeCouleur(aciDeCouleurLibelle(couleurDuNom(p.nom, libelles))), ...xyz(p, 0)]);
+    // 0.535.0 (n° 201, R6) : un point du levé chantier n'est écrit qu'une fois, sur le calque de son type (plus sur POINTS).
+    if (!p.chantier) entites.push(['0', 'POINT', '8', 'POINTS', ...codeCouleur(aciDeCouleurLibelle(couleurDuNom(p.nom, libelles))), ...xyz(p, 0)]);
     entites.push(['0', 'TEXT', '8', 'NOMS', ...xyz({ ...p, est: p.est + 0.2, nord: p.nord + 0.2 }, 0), '40', '0.3', '1', p.nom]);
     // Altitude sous le nom (texte de 0.25 m de haut)
     entites.push(['0', 'TEXT', '8', 'ALTITUDES', ...xyz({ ...p, est: p.est + 0.2, nord: p.nord - 0.4 }, 0), '40', '0.25', '1', formaterNombre(p.altitude)]);
   }
 
-  if (chantier || points.some((p) => p.chantier)) ecrireChantierDxf({ points, chantier, calques, entites, sansPoints: enBlocs });
+  if (chantier || points.some((p) => p.chantier)) ecrireChantierDxf({ points, parNom: parNomChantier, chantier, calques, entites, sansPoints: enBlocs });
   if (!enBlocs && points.some((p) => p.annotation)) ecrireAnnotationsDxf({ points, calques, entites });
 
   stocks.forEach((stock, i) => {
@@ -187,10 +188,8 @@ function ecrireAnnotationsDxf({ points, calques, entites }) {
  * Levé chantier dans le DXF (0.175.0) : points sur le calque CHANT_<libellé>_<nature>, leur texte (Ø, FE, profondeur…)
  * sur CHANT_…_TXT, lignes 3D et cadres sur le calque de leur libellé et nature.
  */
-function ecrireChantierDxf({ points, chantier, calques, entites, sansPoints = false }) {
-  const libelles = lireLibellesChantier();
-  const calque = (abreviation, nature) => calqueChantier(libelles.find((l) => l.abreviation === abreviation)?.nom ?? abreviation, nature);
-  const parNom = new Map(points.map((p) => [p.nom, p]));
+function ecrireChantierDxf({ points, parNom, chantier, calques, entites, sansPoints = false }) {
+  const calque = calqueChantier;
   const ajouter = (nom, couleur) => { if (!calques.has(nom)) calques.set(nom, couleur); };
   for (const p of sansPoints ? [] : points) {
     const c = p.chantier;
@@ -200,18 +199,21 @@ function ecrireChantierDxf({ points, chantier, calques, entites, sansPoints = fa
     entites.push(['0', 'POINT', '8', nomCalque, ...xyz(p, 0)]);
     const texte = texteDuPoint(c, c);
     if (!texte) continue;
-    ajouter(`${nomCalque}_TXT`, 8);
-    entites.push(['0', 'TEXT', '8', `${nomCalque}_TXT`, ...xyz({ ...p, est: p.est + 0.2, nord: p.nord - 0.9 }, 0), '40', '0.25', '1', texte]);
+    const calqueTexte = calque(c.libelle, c.nature, 'TXT');
+    ajouter(calqueTexte, 8);
+    entites.push(['0', 'TEXT', '8', calqueTexte, ...xyz({ ...p, est: p.est + 0.2, nord: p.nord - 0.9 }, 0), '40', '0.25', '1', texte]);
   }
   for (const ligne of chantier?.lignes ?? []) {
     const sommets = ligne.noms.map((nom) => parNom.get(nom)).filter(Boolean);
-    const nomCalque = calque(ligne.libelle, ligne.nature);
+    // R8 : même début de nom que ses points (le type du 1er point, pas le nom composé « EC-TUY »).
+    const premier = parNom.get(ligne.noms[0])?.chantier;
+    const nomCalque = calque(premier?.libelle ?? ligne.libelle, premier?.nature ?? ligne.nature, 'LIG');
     ajouter(nomCalque, 30);
     if (sommets.length >= 2) entites.push(...polyligne3D(sommets, ligne.fermee, nomCalque));
   }
   for (const cadre of chantier?.cadres ?? []) {
     if (!cadre.coins) continue;
-    const nomCalque = calque(cadre.libelle, cadre.nature);
+    const nomCalque = calque(cadre.libelle, cadre.nature, 'LIG');
     ajouter(nomCalque, 30);
     entites.push(...polyligne3D(cadre.coins.map((k) => ({ ...k, altitude: cadre.tampon ?? 0 })), true, nomCalque));
   }
@@ -220,14 +222,19 @@ function ecrireChantierDxf({ points, chantier, calques, entites, sansPoints = fa
   for (const tuyau of chantier?.tuyaux ?? []) {
     const dessin = dessinDuTuyau(tuyau, parNom);
     if (!dessin) continue;
-    const nomCalque = calqueChantier('Tuyau', parNom.get(tuyau.de)?.chantier?.nature);
+    const nature = parNom.get(tuyau.de)?.chantier?.nature;
+    const nomCalque = calque('TUY', nature, 'LIG');
+    const calqueTexte = calque('TUY', nature, 'TXT');
     ajouter(nomCalque, 30);
     const sommets = [tuyau.de, ...(tuyau.par ?? []), tuyau.a].map((nom) => parNom.get(nom)).filter(Boolean);
     entites.push(...polyligne3D(sommets, false, nomCalque));
-    ajouter(`${nomCalque}_TXT`, 8);
-    const milieu = dessin.fleche ?? dessin.sommets[0];
-    if (dessin.texte) entites.push(['0', 'TEXT', '8', `${nomCalque}_TXT`, ...xyz({ est: milieu.est + 0.2, nord: milieu.nord + 0.3, altitude: 0 }, 0), '40', '0.25', '1', dessin.texte]);
-    for (const piece of dessin.pieces) entites.push(['0', 'TEXT', '8', `${nomCalque}_TXT`, ...xyz({ est: piece.est + 0.1, nord: piece.nord + 0.1, altitude: 0 }, 0), '40', '0.25', '1', piece.nom]);
+    ajouter(calqueTexte, 8);
+    // R9 : un texte par tronçon (après un Té, chaque morceau a sa pente), au milieu du tronçon.
+    for (const tr of dessin.troncons?.length ? dessin.troncons : [dessin]) {
+      const ou = tr.fleche ?? tr.milieu ?? dessin.sommets[0];
+      if (tr.texte) entites.push(['0', 'TEXT', '8', calqueTexte, ...xyz({ est: ou.est + 0.2, nord: ou.nord + 0.3, altitude: 0 }, 0), '40', '0.25', '1', tr.texte]);
+    }
+    for (const piece of dessin.pieces) entites.push(['0', 'TEXT', '8', calqueTexte, ...xyz({ est: piece.est + 0.1, nord: piece.nord + 0.1, altitude: 0 }, 0), '40', '0.25', '1', piece.nom]);
   }
 }
 
