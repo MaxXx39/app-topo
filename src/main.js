@@ -118,7 +118,7 @@ import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './phot
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, retirerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
-import { CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint, libellePourNom, texteDuPoint } from './topo/chantier.js';
+import { naturesDuType, CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint, libellePourNom, texteDuPoint } from './topo/chantier.js';
 import { raccordLePlusProche, raccordsLibres, sensDeLAutreBout } from './topo/relier-chambres.js';
 import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres, partSurTrace, lirePiece, PIECES_TUYAU, texteDeLaPiece, nomCourtRaccord, pointsDesPieces } from './topo/chambres.js';
 import { ordonnerSelonLignes } from './topo/ordre-points.js';
@@ -1764,7 +1764,7 @@ function montrerFichePoint(point) {
   const montrerEdition = () => {
     const libelles = lireLibellesChantier();
     const libelle = point.chantier ? libelleChantier(edition?.libelle ?? point.chantier.libelle, libelles) : null;
-    const natures = libelle ? lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'] : [];
+    const natures = libelle ? naturesDuType(libelle, lireNaturesChantier()) : [];
     const vu = edition ? { ...point, etiquette: edition.etiquette ?? point.etiquette, chantier: { ...point.chantier, ...edition } } : point;
     boite.innerHTML = htmlEditionPoint({ nom: point.nom, liste: liste?.nom ?? '', point: vu, libelle, libelles, natures });
   };
@@ -3981,6 +3981,8 @@ function reglerChantier(champ, valeur, redessiner = true) {
     return;
   }
   terrain.chantier[champ] = String(valeur ?? '');
+  // 0.536.0 (n° 201 R31) : le matériau choisi est retenu pour ce type (repris au prochain choix du type).
+  if (champ === 'materiau') terrain.materiauxParType = { ...(terrain.materiauxParType ?? {}), [terrain.chantier.libelle]: String(valeur ?? '') };
   // 0.516.0 (n° 185) : bandeau « Arrivées / sorties » replié, ou autre type : on revient au levé de la chambre.
   if ((champ === 'raccordOuvert' && !valeur) || champ === 'libelle') terrain.chantier.raccordSens = '';
   // 0.500.0 (n° 173) : changer de type ou de « Type levé » : les points déjà pris pour un centre sont oubliés.
@@ -4001,8 +4003,11 @@ function reglerChantier(champ, valeur, redessiner = true) {
     terrain.chantier.typeLeve = 'centre';
     terrain.chantier.autres = {};
     const libelle = libelleChantier(valeur);
-    const natures = lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'];
-    if (!libelle.libre && !libelle.sansNature && !natures.includes(terrain.chantier.nature)) terrain.chantier.nature = natures[0];
+    // 0.536.0 (n° 201 R5) : la nature revient vide : à choisir pour chaque nouveau type (case rouge, point refusé sans elle).
+    terrain.chantier.nature = '';
+    // 0.536.0 (n° 201 R31) : matériau = le dernier utilisé pour ce type (sinon celui d'avant reste).
+    const materiauRetenu = terrain.materiauxParType?.[valeur];
+    if (materiauRetenu != null) terrain.chantier.materiau = materiauRetenu;
     // 0.488.0 (n° 158, idée A) : le type choisit Point ou Ligne (sa case « Ligne » de la bibliothèque) ; un toucher sur la case change.
     const stockChantier = stockEnCours();
     if (stockChantier?.nature === 'chantier' && ['isole', 'ligne'].includes(leveDirect.role)) {
@@ -5095,7 +5100,7 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         retenirReglagesTerrain();
         recalculer();
       },
-      annulerDernierPoint: () => {
+      annulerDernierPoint: async () => {
         const leve = leveEnCours();
         // 0.377.0 : un cadre à 3 coins en attente (coins pas encore devenus un point) : ↶ retire le dernier coin pris.
         const enAttente = stockEnCours()?.cadres?.find((c) => !c.coins && c.coinsPris?.length > 0);
@@ -5106,12 +5111,25 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
           modifie();
           return;
         }
+        // 0.536.0 (n° 201 R33) : juste après « Relier », ↶ Retirer défait le Relier ; question dans une fenêtre de Topo.
+        const relie = relierADefaire();
+        if (relie) {
+          const choix = await demanderChoix({ titre: `Retirer le tuyau ${relie.texte} ?`, texte: 'Les deux chambres ne sont plus reliées.', boutons: [{ cle: 'oui', texte: 'Retirer', principal: true }, { cle: 'non', texte: 'Garder' }] });
+          if (choix !== 'oui') return;
+          relie.stock.tuyaux = relie.stock.tuyaux.filter((t) => t.id !== relie.tuyauId);
+          derniereActionLever = null;
+          afficherMessage(`Tuyau ${relie.texte} retiré`);
+          modifie();
+          return;
+        }
         const dernier = leve?.points[leve.points.length - 1];
-        if (!dernier || !confirm(`Effacer le dernier point (${dernier.nom}) ?`)) return;
+        if (!dernier) return;
+        const choix = await demanderChoix({ titre: `Retirer le dernier point (${dernier.nom}) ?`, boutons: [{ cle: 'oui', texte: 'Retirer', principal: true }, { cle: 'non', texte: 'Garder' }] });
+        if (choix !== 'oui' || leve.points.at(-1) !== dernier) return;
         for (const c of projet.autres) if (c.cadres) c.cadres = c.cadres.map((cadre) => ({ ...cadre, noms: cadre.noms.filter((n) => n !== dernier.nom) })).filter((cadre) => cadre.noms.length > 0 || cadre.coinsPris?.length > 0);
         annulerDernierPoint(leve, [...projet.surfaces, ...projet.autres]);
         retirerPointDesMesures(projet, dernier.nom); // le point sort aussi des mesures (Calculs › Mesures)
-        afficherMessage(`Point ${dernier.nom} effacé`);
+        afficherMessage(`Point ${dernier.nom} retiré`);
         modifie();
       },
     });
@@ -9058,6 +9076,7 @@ function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
     }
   }
   const alt = altitudesDuPoint(pointFinal.altitude, attributs);
+  if (attributs.materiau) terrain.materiauxParType = { ...(terrain.materiauxParType ?? {}), [attributs.libelle]: attributs.materiau }; // 0.536.0 (R31)
   const role = rect || nbCentre > 1 ? 'isole' : leveDirect.role;
   const finir = (roleFinal) => {
     const nom = (roleFinal === role && nomVoulu.trim()) || prochainNom(projet, stock, roleFinal, attributs.libelle);
@@ -9138,9 +9157,21 @@ function raccorderTuyau(stock, nom1, nom2, par = []) {
   const v = verifierRaccordement(pointsDuLeve(stock.leveId), stock.tuyaux, nom1, nom2);
   if (v.erreur) return v.erreur;
   // Le tracé va de la sortie vers l'arrivée : les pièces touchées sont remises dans ce sens.
-  stock.tuyaux = [...(stock.tuyaux ?? []), { id: nouvelIdentifiant(), de: v.de, a: v.a, par: v.de === nom1 ? [...par] : [...par].reverse(), pieces: [] }];
+  const id = nouvelIdentifiant();
+  stock.tuyaux = [...(stock.tuyaux ?? []), { id, de: v.de, a: v.a, par: v.de === nom1 ? [...par] : [...par].reverse(), pieces: [] }];
+  // 0.536.0 (n° 201 R33) : « ↶ Retirer » juste après défait ce Relier (tant qu'aucun point n'a été levé depuis).
+  derniereActionLever = { sorte: 'relier', stockId: stock.id, tuyauId: id, texte: `${v.de} → ${v.a}`, nbPoints: pointsDuLeve(stock.leveId).length };
   modifie();
   return '';
+}
+let derniereActionLever = null; // 0.536.0 (n° 201 R33) : dernier Relier, que « ↶ Retirer » peut défaire
+
+/** 0.536.0 (n° 201 R33) : Relier à défaire par « ↶ Retirer » (le dernier geste, aucun point levé depuis), sinon null. */
+function relierADefaire() {
+  const a = derniereActionLever;
+  const stock = a ? projet.autres.find((x) => x.id === a.stockId) : null;
+  if (!a || !stock || stock !== stockEnCours() || !(stock.tuyaux ?? []).some((t) => t.id === a.tuyauId) || pointsDuLeve(stock.leveId).length !== a.nbPoints) return null;
+  return { stock, ...a };
 }
 
 /** Ouvre la fenêtre « Chambres » du levé chantier : une seule chambre (seule = son nom) ou toutes. */
@@ -9568,7 +9599,7 @@ function donneesEditeurChambre(stock, nom) {
   const bord = bordDeLOuvrage(stock, ch.point);
   const listes = lireListesChantier();
   return {
-    chambre: { nom, centre: { est: ch.point.est, nord: ch.point.nord }, ...(bord.coins ? { coins: bord.coins } : { rayon: bord.rayon }), tampon: ch.tampon, profondeur: ch.profondeur, fe: ch.fe, nature: ch.nature, couleur: ch.nature ? couleur(ch.nature) : '#b45309' },
+    chambre: { nom, centre: { est: ch.point.est, nord: ch.point.nord }, ...(bord.coins ? { coins: bord.coins } : { rayon: bord.rayon }), tampon: ch.tampon, profondeur: ch.profondeur, fe: ch.fe, nature: ch.nature, couleur: ch.nature ? couleur(ch.nature) : '#b45309', diametre: ch.point.chantier?.diametre ?? null }, // 0.536.0 (R41) : Ø du bandeau = Ø proposé pour ses tuyaux
     raccords: ch.raccords.map((r) => ({ nom: r.nom, court: r.court, sens: r.sens, est: r.point.est, nord: r.point.nord, principale: r.principale, chute: r.chute, nature: r.nature || ch.nature, couleur: couleur(r.nature || ch.nature),
       diametre: r.diametre, materiau: r.materiau, profondeur: r.profondeur, fe: r.fe, fourreaux: r.fourreaux, disposition: r.disposition, remarque: r.remarque, vers: r.vers, tuyau: r.tuyau })),
     natures, couleurs: Object.fromEntries(natures.map((n) => [n, couleur(n)])), listes: { diametre: listes.diametre, materiau: listes.materiau },
@@ -9912,8 +9943,8 @@ function libelleDuRole() {
   if (stockEnCours()?.nature === 'chantier') {
     // 0.522.0 (n° 158, réponse C) : réseau : la nature devant le type (P-EU-CH-1).
     const libelle = libelleChantier(terrain.chantier.libelle);
-    const natures = lireNaturesChantier()[libelle.reseau ? 'reseau' : 'bordure'];
-    return libellePourNom(libelle, natures.includes(terrain.chantier.nature) ? terrain.chantier.nature : natures[0]);
+    const natures = naturesDuType(libelle, lireNaturesChantier());
+    return libellePourNom(libelle, natures.includes(terrain.chantier.nature) ? terrain.chantier.nature : '');
   }
   const sorte = leveDirect.role === 'aire' ? 'aires' : ['ligne', 'longueur'].includes(leveDirect.role) ? 'lignes' : 'points';
   const liste = lireLibelles()[sorte];
@@ -9928,8 +9959,8 @@ function donneesChantier(stock) {
   const toutesNatures = lireNaturesChantier();
   // « Libre » : pas de nature (liste vide, nature vide).
   const sansNature = libelle.libre || libelle.sansNature;
-  const natures = sansNature ? [] : toutesNatures[libelle.reseau ? 'reseau' : 'bordure'];
-  const nature = sansNature ? '' : natures.includes(terrain.chantier.nature) ? terrain.chantier.nature : natures[0];
+  const natures = sansNature ? [] : naturesDuType(libelle, toutesNatures);
+  const nature = sansNature ? '' : natures.includes(terrain.chantier.nature) ? terrain.chantier.nature : ''; // 0.536.0 (R5) : vide = à choisir
   const mode = libelle.modes.includes(terrain.chantier.mode) ? terrain.chantier.mode : libelle.modes[0] ?? '';
   const cadre = (stock.cadres ?? []).find((c) => !c.coins && c.libelle === libelle.abreviation);
   const dernier = (stock.cadres ?? []).filter((c) => c.coins).at(-1);
@@ -10019,7 +10050,8 @@ function donneesLeve() {
     ligne: ligne ? { libelle: ligne.libelle, numero: ligne.numero ?? numeroLigne, nom: nomDeLigne(ligne, numeroLigne - 1), nbPoints: ligne.noms.length, fermee: ligne.fermee, insertion: leveDirect.role === 'ligne' && insertionEnCours(stock) ? { apres: insertionEnCours(stock).apres, avant: insertionEnCours(stock).avant } : null } : null,
     nomPropose,
     rolesPermis: rolesDuMode(stock),
-    dernierPoint: leve?.points[leve.points.length - 1]?.nom ?? null,
+    // 0.536.0 (n° 201 R33) : ce que « ↶ Retirer » enlève : le tuyau tout juste relié, sinon le dernier point.
+    dernierPoint: (() => { const r = relierADefaire(); return r ? `tuyau ${r.texte}` : leve?.points[leve.points.length - 1]?.nom ?? null; })(),
     resume: stock ? resumeStock(stock) : null,
     volume: stock ? volumeDuStock(stock) : null,
     // 0.513.0 (n° 158) : stock numéroté (S1…) : 2e bandeau (stock, contrôle, volume en direct) et boutons Contour | Ligne | Point.

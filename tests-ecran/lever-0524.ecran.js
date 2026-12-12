@@ -1,7 +1,7 @@
 // 0.523.0 : n° 169 (avant le choix du type, plus d'anciens boutons « Ligne | Point » derrière les bandeaux ; textes plus
 // petits), n° 190 (bouton Photo dans l'éditeur de chambre), n° 189 (dessus / profondeur d'une pièce posée au doigt).
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo, choisirType, poserTuyauSurSchema } from './outils.js';
+import { ouvrirTopo, choisirType, poserTuyauSurSchema, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -78,6 +78,7 @@ test('n° 190 et n° 189 (android 600) : photo dans l\'éditeur de chambre, dess
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await page.evaluate((e) => window.recevoirEtatRecepteur(e), etat(E, N, 412.9));
   await prendre(page, E, N, 412.9);
   await poserTuyauSurSchema(page, { accroche: 6, sens: 'sortie', champs: { profondeur: '1.72', diametre: '250' } });

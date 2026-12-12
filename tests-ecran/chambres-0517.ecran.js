@@ -1,6 +1,6 @@
 // 0.517.0 (n° 185, Expert) : fiche et liste des chambres, tuyau raccordé (pente, flèche), pièce posée, exports.
 import { test, expect } from '@playwright/test';
-import { poserTuyauSurSchema, ouvrirTopo } from './outils.js';
+import { poserTuyauSurSchema, ouvrirTopo, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -30,6 +30,7 @@ async function deuxChambres(page, appli, w, h) {
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await page.evaluate((e) => window.recevoirEtatRecepteur(e), etat(E, N, 412.9));
   await prendre(page, E, N, 412.9);
   await raccord(page, 'sortie', '1.72', 6);

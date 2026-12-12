@@ -1,7 +1,7 @@
 // 0.517.0 (n° 185, tous les modes) : « Photo Nord » d'une chambre : la boussole d'abord (réglette, bouton gris puis
 // vert à ± 15° du Nord), puis l'appareil photo ; la photo est notée « vers le Nord » et comptée dans la fiche.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -25,6 +25,7 @@ async function ouvrirChambre(page, mode) {
   }
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await expect(page.locator('.case-type-bandeau .abrev-type')).toHaveText('CH');
   await page.evaluate((e) => window.recevoirEtatRecepteur(e), etat(E, N, 412.48));
 }
@@ -72,6 +73,7 @@ test('Intermédiaire : « Photo Nord » aussi ; sans boussole : « Je suis face 
   // Un type sans arrivées / sorties garde « Photo point ».
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Borne' }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await expect(page.locator('.bouton-photo-nord')).toHaveCount(0);
   await expect(page.locator('.photo-a5')).toContainText('Photo point');
 });

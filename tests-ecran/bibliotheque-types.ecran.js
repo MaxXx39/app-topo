@@ -1,7 +1,7 @@
 // 0.512.0 (n° 183) : bibliothèque des types sur une seule page (style de la « Fiche des types »), ouverte par la roue ⚙
 // d'une catégorie (Expert) : valeurs des listes, couleurs des natures, nouvelle liste, types modifiés / ajoutés / retirés.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 for (const [nom, largeur, hauteur] of [['Topo Android 600', 600, 960], ['Topo Android 800', 800, 1280]]) {
@@ -74,11 +74,13 @@ for (const [nom, largeur, hauteur] of [['Topo Android 600', 600, 960], ['Topo An
     // Dans Lever : Bordures demande « État » ; Tuyau propose 110 et plus 1000.
     await page.locator('.case-type-bandeau').click();
     await page.locator('.fenetre-type-leve button', { hasText: 'Bordures' }).first().click();
+    await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
     const b2 = page.locator('.bandeau-2');
     await expect(b2.locator('select[data-chantier="autre:État"] option')).toHaveText(['—', 'Bon', 'Usé']);
     await page.locator('.case-type-bandeau').click();
     await expect(page.locator('.fenetre-type-leve')).toContainText('Talus milieu');
     await page.locator('.fenetre-type-leve button', { hasText: 'Tuyau' }).first().click();
+    await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
     const diametres = await b2.locator('select[data-chantier="diametre"] option').allTextContents();
     expect(diametres).toContain('110');
     expect(diametres).not.toContain('1000');

@@ -64,11 +64,31 @@ export async function montrerListePoints(page) {
 }
 
 /** 0.509.0 : en arrivant dans Lever, aucun type n'est choisi : choisit le type « nom » dans la fenêtre des types. */
-export async function choisirType(page, nom = 'Libre') {
+export async function choisirType(page, nom = 'Libre', nature = 'EU') {
   await page.locator('.case-type-bandeau').first().click();
   await page.locator('dialog.fenetre-type-leve[open] button', { hasText: nom }).first().click();
   await expect(page.locator('dialog.fenetre-type-leve[open]')).toHaveCount(0);
   await page.waitForTimeout(500); // le plan se remet à la hauteur des bandeaux
+  if (nature) await choisirNature(page, nature);
+}
+
+/** 0.536.0 (n° 201 R5) : la nature revient vide à chaque type : on la choisit (la 1re de la liste si « nature » n'y est pas). */
+export async function choisirNature(page, nature = 'EU') {
+  await page.waitForTimeout(150); // le bandeau se redessine après le choix du type
+  const vide = page.locator('.bouton-nature-a5.manque:visible');
+  if (await vide.count()) {
+    await vide.first().click();
+    const cases = page.locator('.choix-natures-a5 button:visible');
+    const voulue = cases.filter({ hasText: new RegExp(`^${nature}$`) });
+    await ((await voulue.count()) ? voulue.first() : cases.first()).click();
+    return;
+  }
+  // Panneau (téléphone) : les puces de nature.
+  const puces = page.locator('.nat-chantier:visible');
+  if ((await puces.count()) && !(await page.locator('.nat-chantier.actif:visible').count())) {
+    const voulue = puces.filter({ hasText: new RegExp(`^${nature}$`) });
+    await ((await voulue.count()) ? voulue.first() : puces.first()).click();
+  }
 }
 
 /**
@@ -81,7 +101,12 @@ export async function poserTuyauSurSchema(page, { accroche, sens = 'arrivee', ch
   if (!(await editeur.count())) await page.locator('.bouton-editer-chambre').click();
   await editeur.locator(`[data-accroche="${accroche}"]`).dispatchEvent('click');
   if (sens !== 'arrivee') await editeur.locator(`[data-bascule="sens"][data-valeur="${sens}"]`).click();
-  for (const [champ, valeur] of Object.entries(champs)) await editeur.locator(`.panneau-editeur [data-champ="${champ}"]`).first().fill(valeur);
+  for (const [champ, valeur] of Object.entries(champs)) {
+    const c = editeur.locator(`.panneau-editeur [data-champ="${champ}"]`).first();
+    // 0.536.0 (n° 201 R36) : le Ø est une liste.
+    if (await c.evaluate((e) => e.tagName === 'SELECT')) await c.selectOption(valeur);
+    else await c.fill(valeur);
+  }
   await editeur.locator('[data-action="enreg"]').click();
   await editeur.locator('[data-action="lever"]').waitFor();
   if (fermer) await editeur.locator('[data-action="fermer"]').click();

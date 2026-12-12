@@ -1,7 +1,7 @@
 // 0.497.0 (n° 168) : les types de la fiche du 10.12 dans Lever : grille sans nature (carré rayé), Ø « Autre… » tapé,
 // Ø de gaine tapé, largeur d'une bordure, profondeur d'un cap de vanne.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 test('n° 168 : types de la fiche (grille, Ø Autre, gaine, largeur) dans Lever (Topo Android)', async ({ page }) => {
@@ -17,6 +17,7 @@ test('n° 168 : types de la fiche (grille, Ø Autre, gaine, largeur) dans Lever 
   const choisir = async (nom) => {
     await page.locator('.case-type-bandeau').click();
     await page.locator('.fenetre-type-leve button', { hasText: nom }).first().click();
+    await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   };
   const b2 = page.locator('.bandeau-2');
   // Les types de la fiche sont proposés, les anciennes abréviations ne le sont pas deux fois.
@@ -26,6 +27,7 @@ test('n° 168 : types de la fiche (grille, Ø Autre, gaine, largeur) dans Lever 
   expect(noms.filter((t) => t.includes('Tuyau'))).toHaveLength(1);
   // Grille : pas de nature, Rond | Carré.
   await page.locator('.fenetre-type-leve button', { hasText: /Grille/ }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await expect(b2.locator('.bouton-nature-a5')).toHaveCount(0);
   await expect(b2.locator('.bascule-bandeau2 button', { hasText: 'Carré' })).toBeVisible();
   // Tuyau : « Dessus tuyau | FE », Ø « Autre… » = on tape la valeur.
@@ -39,7 +41,7 @@ test('n° 168 : types de la fiche (grille, Ø Autre, gaine, largeur) dans Lever 
   await expect(diametre).toHaveValue('315');
   // Câble : Ø de gaine tapé ; bordure : largeur ; cap de vanne : profondeur.
   await choisir('Câble');
-  await expect(b2.locator('input[data-chantier="gaine"]')).toBeVisible();
+  await expect(b2.locator('select[data-chantier="gaine"]')).toBeVisible(); // 0.536.0 : liste (R37)
   await choisir('Bordures');
   await expect(b2.locator('input[data-chantier="largeur"]')).toBeVisible();
   await choisir('Cap de vanne');

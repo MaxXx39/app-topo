@@ -386,7 +386,7 @@ export function creerEcranPlanning({ obtenirParc, changer, message, enregistrer,
         </span>` : ''}
         ${etat.vue === 'mois' && recap.affichage !== 'prevu' ? `<button type="button" class="bouton-secondaire" data-action="actualiser-recap" ${recap.chargement ? 'aria-disabled="true"' : ''}>${recap.chargement ? 'Lecture…' : '⟳ Relire le recap'}</button>` : ''}
         ${etat.vue === 'mois' && recap.affichage === 'prevu' ? `
-        <button type="button" class="bouton-secondaire" data-action="annuler" ${pile.length ? '' : 'aria-disabled="true"'} title="Ctrl+Z">↶ Annuler${pile.length ? ` (${pile.length})` : ''}</button>
+        <button type="button" class="bouton-secondaire" data-action="annuler" ${pile.length ? '' : 'aria-disabled="true"'} title="Ctrl+Z">↶ Retirer${pile.length ? ` (${pile.length})` : ''}</button>
         <button type="button" class="bouton-secondaire" data-action="prolonger">↦ Prolonger ${MOIS[moisPrecedent.mois - 1]}</button>
         <button type="button" class="bouton-secondaire" data-action="saisir">＋ Saisie</button>
         <label class="case-logos-pdf" title="Mettre le logo de la catégorie devant chaque article dans le PDF"><input type="checkbox" data-champ="logos-pdf" ${etat.logosPdf ? 'checked' : ''} /> Logos</label>

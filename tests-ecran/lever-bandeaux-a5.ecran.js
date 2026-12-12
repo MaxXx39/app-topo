@@ -1,7 +1,7 @@
 // 0.504.0 (n° 174, 5e maquette validée le 10.12) : levé chantier sur tablette : deux bandeaux en bas, gros Enreg.,
 // écran fixe sur Topo Android ; chambre ronde levée par 3 points = un seul point au centre, avec son Ø calculé.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo, montrerListePoints } from './outils.js';
+import { ouvrirTopo, montrerListePoints, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -18,6 +18,7 @@ async function ouvrirChambre(page, appli, w, h) {
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await expect(page.locator('.case-type-bandeau .abrev-type')).toHaveText('CH');
 }
 

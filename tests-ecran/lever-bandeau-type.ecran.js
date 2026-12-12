@@ -1,7 +1,7 @@
 // 0.487.0 (n° 157) : bandeau de Lever sur tablette : case du type (fenêtre de choix), textes sous les icônes,
 // plan jusqu'au bandeau sous Windows, clavier K1 (Windows) / K2 (Android).
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo, choisirType } from './outils.js';
+import { ouvrirTopo, choisirType, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 async function ouvrirLeve(page, appli, w, h, nature = 'chantier') {
@@ -28,7 +28,7 @@ test('Topo Tablette Windows : type dans le bandeau, plan jusqu\'au bandeau, clav
   await expect(page.locator('.case-type-bandeau')).toBeVisible();
   await expect(page.locator('.chantier-leve .rangee-chantier').first()).toBeHidden();
   await expect(page.locator('.outil-a5', { hasText: 'Photo point' })).toBeVisible(); // 0.504.0 (5e maquette)
-  await expect(page.locator('.outil-a5', { hasText: 'Annuler' })).toBeVisible(); // 0.504.0 (5e maquette)
+  await expect(page.locator('.outil-a5', { hasText: 'Retirer' })).toBeVisible(); // 0.504.0 (5e maquette)
   await expect(page.locator('.outil-a5', { hasText: 'Delta' })).toBeVisible(); // 0.504.0 (5e maquette)
   const plan = await page.locator('.panneau-plan').boundingBox();
   // 0.491.0 : la remarque est toujours dans le 2e bandeau : le plan descend jusqu'à lui.
@@ -38,6 +38,7 @@ test('Topo Tablette Windows : type dans le bandeau, plan jusqu\'au bandeau, clav
   await page.locator('.case-type-bandeau').click();
   await expect(page.locator('.fenetre-type-leve')).toBeVisible();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await expect(page.locator('.fenetre-type-leve')).toHaveCount(0);
   await expect(page.locator('.case-type-bandeau')).toContainText('Chambre');
   await expect(page.locator('[data-champ="nom-point"]')).toHaveValue(/CH/);
@@ -67,6 +68,7 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   const couleurs = await page.locator('.fenetre-type-leve .types-categorie .symbole-libelle').evaluateAll((l) => new Set(l.map((e) => e.style.color)).size);
   expect(couleurs).toBeGreaterThan(5);
   await page.locator('.fenetre-type-leve button', { hasText: 'Tuyau' }).click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   // Tuyau = ligne : la case passe sur « Ligne », le 2e bandeau montre Fin de ligne, la nature et Dessus | FE.
   await expect(page.locator('.case-role-a5 button.actif')).toHaveText('Ligne');
   // 0.518.0 (n° 169) : Point | Ligne est la 1re case du 2e bandeau ; la nature est à côté du type ; choix actif en jaune.
@@ -106,6 +108,7 @@ test('Topo Android : levé unique, type par catégorie, Ligne tout seul et 2e ba
   // Terrain naturel : point ; sur Android, le 2e bandeau ne garde que Point | Ligne et la remarque.
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Terrain naturel' }).click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await expect(page.locator('.case-role-a5 button.actif')).toHaveText('Point');
   await expect(page.locator('.bandeau-2 select')).toHaveCount(0);
   await expect(page.locator('[data-champ="nom-point"]')).toHaveValue(/TN/);

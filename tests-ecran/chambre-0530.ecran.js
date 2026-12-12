@@ -2,7 +2,7 @@
 // par-dessus l'éditeur (elle restait cachée derrière) ; « ▲ devant la tablette » n'est plus sous la flèche du Nord ;
 // la profondeur de la principale est proposée d'office au tuyau suivant du même Ø.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo, poserTuyauSurSchema } from './outils.js';
+import { ouvrirTopo, poserTuyauSurSchema, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -19,6 +19,7 @@ async function chambreLevee(page, appli, w, h) {
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await page.locator('.bandeau-2 [data-chantier="profondeur"]').fill('2.15');
   await page.locator('.bandeau-2 .bascule-bandeau2 button').first().click();
   await page.evaluate(([e]) => {
@@ -62,14 +63,14 @@ test('Éditeur de chambre : « devant la tablette » à gauche, profondeur de la
   await editeur.locator('[data-action="enreg"]').click();
   await editeur.locator('[data-accroche="18"]').dispatchEvent('click');
   await editeur.locator('[data-bascule="sens"][data-valeur="sortie"]').click();
-  await editeur.locator('[data-champ="diametre"]').fill('250');
+  await editeur.locator('[data-champ="diametre"]').selectOption('250');
   await expect(editeur.locator('[data-champ="profondeur"]')).toHaveValue('1,62');
   await page.screenshot({ path: info.outputPath('propose.png') });
-  await editeur.locator('[data-champ="diametre"]').fill('200');
+  await editeur.locator('[data-champ="diametre"]').selectOption('200');
   await expect(editeur.locator('[data-champ="profondeur"]')).toHaveValue('');
   // Une profondeur tapée à la main n'est jamais remplacée.
   await editeur.locator('[data-champ="profondeur"]').fill('1,10');
-  await editeur.locator('[data-champ="diametre"]').fill('250');
+  await editeur.locator('[data-champ="diametre"]').selectOption('250');
   await expect(editeur.locator('[data-champ="profondeur"]')).toHaveValue('1,10');
   expect(erreurs).toEqual([]);
 });

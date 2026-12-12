@@ -2,6 +2,16 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.536.0 — Saisie du levé réseau (n° 201, lot 2 : réponses au rapport d'essai)
+- **Clavier de Topo (R4, toute l'appli, tablettes)** : ce qu'on tape au vrai clavier (CC180 avec clavier, Windows) est gardé (OK remettait l'ancienne valeur ou vidait le champ) ; la valeur tapée est écrite en grand, avec le nom du champ et la fenêtre où il se trouve ; la page derrière est floutée (dans une fenêtre : le fond de la fenêtre). Les touchers passent toujours (toucher un autre champ marche). Bandeaux de Lever : pas de flou (la case tapée reste visible).
+- **Nature (R5)** : vide à chaque changement de type (case rouge « À choisir », point refusé sans elle) ; borne hydrante : ESP ou Autre ; cap de vanne : ESP, Gaz ou Autre (`NATURES_DU_TYPE`, `naturesDuType`).
+- **Poser une pièce (R16)** : la fenêtre tient au-dessus du clavier, ses boutons restent visibles en bas.
+- **Fourreau (R17 / R37)** : « Ø gaine » en liste 80/92, 100/112, 120/132, 148/163, 195/214 + « Autre… », en rouge dès le choix du fourreau (levé sur le dessus) ; même liste dans l'éditeur de chambre.
+- **Matériau (R31)** : le dernier utilisé pour ce type.
+- **« ↶ Retirer » (R33)** : un seul nom dans toute l'appli (Lever, Plans de chantier, Plateformes, Calage, Matériel, Annotation) ; dans Lever, juste après « Relier », il retire le tuyau relié ; question dans une fenêtre de Topo (plus la fenêtre du navigateur).
+- **Ø (R36 / R41 / R44)** : liste de Lever = la sienne + celle de Réseaux (80, 315) ; Ø de l'éditeur de chambre en liste + « Autre… » ; un nouveau tuyau reprend Ø et matériau du tuyau d'avant (sinon le Ø du bandeau de la chambre, renommé « Ø tuyaux »), avec sa profondeur proposée.
+- Essais : `tests-ecran/saisie-0536.ecran.js` ; l'outil des essais `choisirType` choisit aussi la nature.
+
 ## 0.535.0 — Exports du levé réseau corrigés (n° 201, lot 1 : réponses au rapport d'essai)
 
 - **PDF du plan (R1, R3)** : le levé chantier est dessiné comme à l'écran (`export/chantier-pdf.js`) : lignes à la couleur de la nature (ou du type), symbole du type à chaque point, chambres à leur Ø, ouvrages à 3 coins, tuyaux entre chambres avec flèche, « Ø250 PVC · 1.8 % » par tronçon, pièces posées, noms courts S1 / A1 le long du tuyau ; profondeur et radier sous les chambres. Sans stock, le cadre « Volumes » est remplacé par une **légende des types levés** (`chantiersPourPdf` dans `main.js`).

@@ -1,6 +1,6 @@
 // 0.500.0 (n° 173) : arbre levé par 3 points autour du tronc : un seul point, au centre du cercle (Topo Android, Base).
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo, montrerListePoints } from './outils.js';
+import { ouvrirTopo, montrerListePoints, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -15,6 +15,7 @@ test('Arbre : « 3 points » = un seul point au centre du cercle, logo d\'arbre'
   await page.locator('.tuile-appli[data-appli="lever"]').click();
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Arbre' }).click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   const b2 = page.locator('.bandeau-2');
   // 0.504.0 (n° 174) : « Type levé » = boutons côte à côte (comme Rond | Carré).
   const choix = b2.locator('.bascule-bandeau2 [data-champ-chantier="typeLeve"]');

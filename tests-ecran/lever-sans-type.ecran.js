@@ -1,7 +1,7 @@
 // 0.509.0 (demande du 10.12) : en arrivant dans Lever, aucun type n'est choisi ; Enreg. refuse le point et ouvre la liste
 // des types tant qu'il n'y en a pas.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const etat = { connecte: true, recu: true, qualite: 4, libelleQualite: 'FIXE', nbSatellites: 22, ageCorrections: 1, inclinaisonPrete: true, autorise: true, precisionH: 0.01, precisionV: 0.01, position: { est: 2500000, nord: 1117000, altitude: 400 } };
@@ -30,6 +30,7 @@ for (const [appli, largeur, hauteur] of [['android', 600, 960], ['tablette-windo
     await page.locator('.zone-levee .relais-prendre').click();
     await expect(page.locator('dialog.fenetre-type-leve[open]')).toBeVisible();
     await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
+    await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
     await expect(caseType).toContainText('Chambre');
     await page.locator('.zone-levee .relais-prendre').click();
     await expect(page.locator('#leve-direct .points-leve-chantier')).toContainText('(1)');

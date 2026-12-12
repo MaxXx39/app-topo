@@ -33,7 +33,7 @@ import { formaterNombre } from '../topo/format.js';
 import { correctionsTropAnciennes, texteAgeCorrections } from '../topo/age-corrections.js';
 import { ROLES_LEVE, debutDeNom } from '../topo/leve-direct.js';
 import { prefixeDuNom } from '../topo/surface.js';
-import { TYPES_LEVE_CHOIX, pointsDuTypeLeve, estListePerso, titreDeListe, categorieDuLibelle, couleurDuType } from '../topo/chantier.js';
+import { TYPES_LEVE_CHOIX, pointsDuTypeLeve, estListePerso, titreDeListe, categorieDuLibelle, couleurDuType, GAINES_TEXTE } from '../topo/chantier.js';
 import { svgCoupeDirecte, controlesEchelleCoupe } from './coupe-directe.js';
 import { svgCoupeTalus } from './coupe-talus.js';
 import { svgCroquisTalus } from './croquis-talus.js';
@@ -478,8 +478,8 @@ export function creerEcranLeve(conteneur, actions) {
         // 0.497.0 : « Autre… » de la liste des Ø : on tape la valeur (rien de tapé = la liste revient comme avant).
         // 0.516.0 : la même liste sert au Ø d'une arrivée / sortie (champ « raccordDiametre »).
         const champ = cible.dataset.chantier;
-        const avant = champ === 'raccordDiametre' ? donnees.chantier?.raccords?.diametre : donnees.chantier?.diametre;
-        demanderTexte({ titre: 'Ø (mm)', valeur: '' }).then((v) => {
+        const avant = champ === 'raccordDiametre' ? donnees.chantier?.raccords?.diametre : champ === 'gaine' ? donnees.chantier?.gaine : donnees.chantier?.diametre;
+        demanderTexte({ titre: champ === 'gaine' ? 'Ø gaine (mm, ex. 80/92)' : 'Ø (mm)', valeur: '' }).then((v) => {
           actions.reglerChantier(champ, String(v ?? '').trim().replace(',', '.') || (avant ?? ''), true);
         });
         return;
@@ -1494,7 +1494,7 @@ export function creerEcranLeve(conteneur, actions) {
           </button>
         </div>
         <button type="button" class="bouton-secondaire" data-action="annulerDernierPoint" ${donnees.dernierPoint ? '' : 'disabled'}>
-          ↶ Effacer le dernier point${donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : ''}</button>
+          ↶ Retirer${donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : ''}</button>
       </div>`;
     }
     // 0.504.0 (n° 174) : tablette (pas le mode téléphone) : les deux bandeaux de la 5e maquette.
@@ -1523,8 +1523,8 @@ export function creerEcranLeve(conteneur, actions) {
         ${deuxiemeBandeau()}
         <p class="raison-leve" data-vivant="raison" hidden></p>
         <button type="button" class="bouton-secondaire" data-action="annulerDernierPoint" ${donnees.dernierPoint ? '' : 'disabled'}
-          title="Effacer le dernier point${donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : ''}" aria-label="Effacer le dernier point">
-          ↶ Effacer le dernier point${donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : ''}<small class="legende-bandeau">Annuler</small></button>
+          title="Retirer${donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : ''}" aria-label="Retirer${donnees.dernierPoint ? ` ${echapper(donnees.dernierPoint)}` : ''}">
+          ↶ Retirer${donnees.dernierPoint ? ` (${echapper(donnees.dernierPoint)})` : ''}<small class="legende-bandeau">Retirer</small></button>
       </div>`;
   }
 
@@ -1558,7 +1558,7 @@ export function creerEcranLeve(conteneur, actions) {
                 <em><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg></em><span>Photo point</span>
                 <input type="file" data-champ="photo-levee" accept="image/*" capture="environment" hidden /></label>`}
               <button type="button" class="outil-a5 annuler-a5" data-action="annulerDernierPoint" ${donnees.dernierPoint ? '' : 'disabled'}
-                title="Effacer le dernier point${dernier}" aria-label="Effacer le dernier point${dernier}"><em aria-hidden="true">↶</em><span>Annuler</span></button>
+                title="Retirer${dernier}" aria-label="Retirer${dernier}"><em aria-hidden="true">↶</em><span>Retirer</span></button>
               <button type="button" class="outil-a5 delta-a5 bouton-ouvrir-delta seulement-intermediaire ${deltaOuvert ? 'actif' : ''}" data-action="reglerDelta" data-champ-delta="ouvrir"
                 title="Décaler le prochain point (delta)" aria-label="Delta : décaler le prochain point"><em aria-hidden="true">Δ</em><span>Delta</span></button>
               <label class="champ-id-point id-a5"><span>ID point</span>
@@ -1668,7 +1668,9 @@ export function creerEcranLeve(conteneur, actions) {
   function caseNatureA5({ avecChoix = true } = {}) {
     const c = donnees.chantier;
     if (!c || c.sansType || !c.natures?.length) return '';
-    return `<span class="nature-bandeau2"><i style="background: ${c.couleursNatures[c.nature] ?? '#6b7280'}"></i><button type="button" class="champ-bandeau2 bouton-nature-a5" data-action="ouvrirNaturesA5" aria-expanded="${naturesOuvertes}" aria-label="Nature : ${echapper(c.nature)} (changer)"><small>Nature</small><span class="valeur-nature-a5"><b>${echapper(c.nature)}</b><i class="chev-rond">${chevron()}</i></span></button>${avecChoix && naturesOuvertes ? choixNatures() : ''}</span>`;
+    // 0.536.0 (n° 201 R5) : nature vide après un changement de type : case rouge « à choisir » (comme le Ø obligatoire).
+    const vide = !c.nature;
+    return `<span class="nature-bandeau2"><i style="background: ${c.couleursNatures[c.nature] ?? '#6b7280'}"></i><button type="button" class="champ-bandeau2 bouton-nature-a5${vide ? ' manque' : ''}" data-action="ouvrirNaturesA5" aria-expanded="${naturesOuvertes}" aria-label="Nature : ${echapper(c.nature || 'à choisir')} (changer)"><small>Nature</small><span class="valeur-nature-a5"><b>${echapper(c.nature || 'À choisir')}</b><i class="chev-rond">${chevron()}</i></span></button>${avecChoix && naturesOuvertes ? choixNatures() : ''}</span>`;
   }
 
   /**
@@ -1804,10 +1806,17 @@ export function creerEcranLeve(conteneur, actions) {
       if (c.diametre && !c.listes.diametre.includes(Number(c.diametre))) diametres.push([c.diametre, c.diametre]);
       diametres.push([DIAMETRE_AUTRE, 'Autre…']); // 0.497.0 : « Autre » = taper le Ø
       const manque = l.modes[0] === 'dessus' && c.mode === 'dessus' && !(Number(String(c.diametre).replace(',', '.')) > 0);
-      morceaux.push(liste('diametre', manque ? 'Ø obligatoire' : 'Ø (mm)', diametres, c.diametre, true, manque ? 'manque' : ''));
+      // 0.536.0 (n° 201 R41) : chambre / grille : ce Ø est celui du réseau principal, proposé pour ses tuyaux dans l'éditeur.
+      morceaux.push(liste('diametre', manque ? 'Ø obligatoire' : l.ouvrage ? 'Ø tuyaux' : 'Ø (mm)', diametres, c.diametre, true, manque ? 'manque' : ''));
     }
     // 0.497.0 (fiche du 10.12) : Ø de gaine tapé à la main (« 92 » ou « 80/92 »).
-    if (l.champs.includes('gaine')) morceaux.push(texte('gaine', 'Ø gaine', c.gaine, 'ex. 80/92', 'text'));
+    // 0.536.0 (n° 201 R17 / R37) : liste des gaines + « Autre… » ; en rouge dès le choix du fourreau (levé sur le dessus).
+    if (l.champs.includes('gaine')) {
+      const gaines = avecValeur(GAINES_TEXTE, c.gaine).map((g) => [g, g]);
+      gaines.push([DIAMETRE_AUTRE, 'Autre…']);
+      const manqueGaine = l.modes[0] === 'dessus' && c.mode === 'dessus' && !String(c.gaine ?? '').trim();
+      morceaux.push(liste('gaine', manqueGaine ? 'Ø gaine obligatoire' : 'Ø gaine', gaines, c.gaine, true, manqueGaine ? 'manque' : ''));
+    }
     if (l.champs.includes('nombre')) morceaux.push(liste('nombre', 'Nb', avecValeur(c.listes.nombre, c.nombre).map((n) => [n, n]), c.nombre, false));
     // 0.516.0 (n° 185) : ouvrage à arrivées / sorties levé au FE : sa profondeur donne l'altitude du tampon.
     if (l.champs.includes('profondeur') && (c.mode === 'tampon' || l.modes.length === 0 || (c.mode === 'fe' && l.champs.includes('arrivees')))) morceaux.push(texte('profondeur', 'Prof.', c.profondeur, 'ex. 1,25'));
@@ -1963,7 +1972,7 @@ export function creerEcranLeve(conteneur, actions) {
       ${reglages ? `<div class="reglages-chantier">${reglages}${bulle('chantier')}</div>` : ''}
       <div class="attributs-chantier">
         ${l.champs.includes('diametre') ? liste('diametre', l.ouvrage ? 'Ø tuyau' : 'Ø', diametres, c.diametre, `d ${diametreRequis && diametreVide ? 'manque' : ''}`, true) : ''}
-        ${l.champs.includes('gaine') ? champ('gaine', 'Ø gaine', c.gaine, `g ${diametreRequis && !c.gaine ? 'manque' : ''}`, { mode: 'text', indice: '80/92' }) : ''}
+        ${l.champs.includes('gaine') ? liste('gaine', 'Ø gaine', [...avecValeur(GAINES_TEXTE, c.gaine).map((g) => [g, g]), [DIAMETRE_AUTRE, 'Autre…']], c.gaine, `g ${diametreRequis && !c.gaine ? 'manque' : ''}`, true) : ''}
         ${l.champs.includes('nombre') ? liste('nombre', 'Nb', avecValeur(c.listes.nombre, c.nombre).map((n) => [n, n]), c.nombre, 'n', false) : ''}
         ${l.champs.includes('profondeur') && (c.mode === 'tampon' || l.modes.length === 0) ? champ('profondeur', 'Prof.', c.profondeur, 'p', { indice: 'ex. 1,25 m' }) : ''}
         ${l.champs.includes('materiau') ? `<label class="champ-chantier m"><select data-chantier="materiau" aria-label="Matériau">${materiaux.map((m) => `<option ${m === c.materiau ? 'selected' : ''}>${echapper(m)}</option>`).join('')}</select></label>` : ''}

@@ -467,7 +467,7 @@ export function ouvrirPlateformes({
       <main class="contenu-calage en-calage contenu-plateformes">
         <div class="ruban-calage ruban-plateformes" role="toolbar" aria-label="Outils des plateformes">
           <div class="groupe-ruban"><div class="boutons-groupe">${OUTILS.map(([c, i, t, aide]) => `<button type="button" class="outil-ruban" data-outil="${c}" title="${echapper(aide)}">${ico(i)}<span>${t}</span></button>`).join('')}
-            <button type="button" class="outil-ruban" data-action="annuler" title="Annuler (Ctrl+Z)">${ico('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>')}<span>Annuler</span></button>
+            <button type="button" class="outil-ruban" data-action="annuler" title="↶ Retirer (Ctrl+Z)">${ico('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>')}<span>Retirer</span></button>
             <button type="button" class="outil-ruban" data-action="effacer" title="Effacer la plateforme choisie">${ico('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}<span>Effacer</span></button></div></div>
           <div class="groupe-ruban"><div class="boutons-groupe">${VOIR.map(([c, i, t]) => `<button type="button" class="outil-ruban" data-voir="${c}" title="Montrer / cacher : ${t}">${ico(i)}<span>${t}</span></button>`).join('')}
             <button type="button" class="outil-ruban" data-action="tout-voir" title="Tout voir">${ico('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}<span>Tout</span></button></div></div>
@@ -2327,7 +2327,7 @@ export function ouvrirPlateformes({
       return message(err, 3000);
     }
     if (etat.selPoint === nom) etat.selPoint = null;
-    message(`Point ${nom} retiré (↶ Annuler le remet).`, 2500);
+    message(`Point ${nom} retiré (↶ Retirer le remet).`, 2500);
     enregistrer();
   }
 
@@ -2638,7 +2638,7 @@ export function ouvrirPlateformes({
     }
     if (!pf) return;
     if (b.dataset.action === 'effacer') {
-      const ok = await demanderChoix({ titre: `Effacer « ${pf.nom} » ?`, texte: 'Sa surface du projet part aussi. ↶ Annuler la remet.', boutons: [{ cle: 'oui', texte: 'Effacer', principal: true }, { cle: '', texte: 'Garder' }] });
+      const ok = await demanderChoix({ titre: `Effacer « ${pf.nom} » ?`, texte: 'Sa surface du projet part aussi. ↶ Retirer la remet.', boutons: [{ cle: 'oui', texte: 'Effacer', principal: true }, { cle: '', texte: 'Garder' }] });
       if (ok !== 'oui' || !avantChangement()) return;
       // Les angles des autres plateformes liés à elle gardent leur position et leur altitude (deviennent propres).
       for (const q of liste()) {

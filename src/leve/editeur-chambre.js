@@ -9,6 +9,17 @@ import { accrochesDeLaChambre, versSchema, porteeDeLaChambre, groupeDeLaNature, 
 import { capDuHaut } from '../topo/cap-photo.js';
 import { htmlPhotosFiche } from '../plan/fiche-point.js';
 import { SENS_RACCORD } from '../topo/raccords-chambre.js';
+import { GAINES_TEXTE } from '../topo/chantier.js';
+import { demanderTexte } from '../outils/choix.js';
+
+/** « Autre… » des listes de Ø et de gaine : on tape la valeur (0.536.0, n° 201 R36 / R37, comme le bandeau de Lever). */
+const AUTRE = '__autre';
+/** 0.536.0 (n° 201 R44) : Ø et matériau du dernier tuyau saisi (repris pour le suivant, d'une chambre à l'autre). */
+const dernierTuyau = { diametre: '', materiau: '' };
+const retenirTuyau = (saisie) => {
+  if (String(saisie?.diametre ?? '').trim()) dernierTuyau.diametre = String(saisie.diametre).trim();
+  if (saisie?.materiau) dernierTuyau.materiau = saisie.materiau;
+};
 
 const L = 600, H = 470, CX = 300, CY = 235, RAYON_ECRAN = 125;
 const COULEUR_SENS = { arrivee: '#16a34a', sortie: '#dc2626' };
@@ -89,11 +100,13 @@ function htmlFormulaire(d, sel) {
   const bascule = (champ, options, valeur, titre) => `<span class="case-editeur"><small>${titre}</small><span class="bascule-editeur">${options.map(([v, t]) => `<button type="button" class="${v === valeur ? 'actif' : ''}" data-bascule="${champ}" data-valeur="${v}" aria-pressed="${v === valeur}">${t}</button>`).join('')}</span></span>`;
   const liste = (champ, titre, options, valeur, vide = true) => `<label class="case-editeur"><small>${titre}</small><select data-champ="${champ}" aria-label="${titre}">${vide ? '<option value="">—</option>' : ''}${[...options, ...(valeur !== '' && valeur != null && !options.some((o) => String(o) === String(valeur)) ? [valeur] : [])].map((o) => `<option value="${echapper(o)}" ${String(o) === String(valeur) ? 'selected' : ''}>${echapper(o)}</option>`).join('')}</select></label>`;
   const texte = (champ, titre, valeur, indice, mode = 'decimal', classe = '') => `<label class="case-editeur ${classe}"><small>${titre}</small><input type="text" inputmode="${mode}" data-champ="${champ}" value="${echapper(valeur ?? '')}" placeholder="${echapper(indice)}" autocomplete="off" /></label>`;
+  // 0.536.0 (n° 201 R36) : Ø en liste (la même que le bandeau de Lever) + « Autre… » pour taper.
+  const listeAutre = (champ, titre, options, valeur, attributs = '') => `<label class="case-editeur"><small>${titre}</small><select data-champ="${champ}" ${attributs} aria-label="${titre}"><option value="">—</option>${[...options, ...(valeur !== '' && valeur != null && !options.some((o) => String(o) === String(valeur)) ? [valeur] : [])].map((o) => `<option value="${echapper(o)}" ${String(o) === String(valeur) ? 'selected' : ''}>${echapper(o)}</option>`).join('')}<option value="${AUTRE}">Autre…</option></select></label>`;
   const cases = [`<label class="case-editeur case-nature" style="--couleur-nature: ${d.couleurs[s.nature] ?? '#6b7280'}"><small>Nature</small><select data-champ="nature" data-redessiner="1" aria-label="Nature">${natures.map((n) => `<option value="${echapper(n)}" ${n === s.nature ? 'selected' : ''}>${echapper(n)}</option>`).join('')}</select></label>`];
   if (groupe === 'gravitaire') {
     cases.push(existant ? `<span class="case-editeur"><small>Sens</small><b>${SENS_RACCORD[s.sens]?.[1] ?? ''}</b></span>` : bascule('sens', [['arrivee', 'Arrivée'], ['sortie', 'Sortie']], s.sens, 'Sens'));
     cases.push(bascule('principale', [['1', 'Oui'], ['', 'Non']], s.principale ? '1' : '', 'Principale'));
-    cases.push(texte('diametre', 'Ø (mm)', s.diametre, `ex. ${d.listes.diametre[0] ?? 250}`, 'numeric'));
+    cases.push(listeAutre('diametre', 'Ø (mm)', d.listes.diametre, s.diametre));
     cases.push(liste('materiau', 'Matériau', d.listes.materiau, s.materiau));
     cases.push(texte('profondeur', 'Prof. FE sous tampon', s.profondeur, 'ex. 1,62', 'decimal', String(s.profondeur ?? '').trim() ? '' : 'manque'));
     cases.push(bascule('chute', [['1', 'Oui'], ['', 'Non']], s.chute ? '1' : '', 'Chute'));
@@ -101,12 +114,12 @@ function htmlFormulaire(d, sel) {
     s.fourreaux.forEach((ligne, i) => {
       cases.push(`<span class="case-editeur case-fourreaux"><small>${i === 0 ? 'Fourreaux : nombre × Ø gaine' : 'Autre taille'}</small><span class="ligne-fourreaux">
         <input type="text" inputmode="numeric" data-fourreau="${i}" data-champ="nombre" value="${echapper(ligne.nombre ?? '')}" placeholder="nb" aria-label="Nombre de fourreaux" autocomplete="off" /><i>×</i>
-        <input type="text" inputmode="text" data-fourreau="${i}" data-champ="gaine" value="${echapper(ligne.gaine ?? '')}" placeholder="ex. 80/92" aria-label="Ø de gaine" autocomplete="off" /></span></span>`);
+        <select data-fourreau="${i}" data-champ="gaine" aria-label="Ø de gaine"><option value="">Ø gaine</option>${[...GAINES_TEXTE, ...(ligne.gaine && !GAINES_TEXTE.includes(ligne.gaine) ? [ligne.gaine] : [])].map((g) => `<option value="${echapper(g)}" ${g === ligne.gaine ? 'selected' : ''}>${echapper(g)}</option>`).join('')}<option value="${AUTRE}">Autre…</option></select></span></span>`);
     });
     cases.push('<button type="button" class="bouton-secondaire plus-fourreaux" data-action="plus-fourreaux">＋ autre taille</button>');
     cases.push(texte('disposition', 'Disposition', s.disposition, 'ex. 2 × 3', 'text'));
   } else {
-    cases.push(texte('diametre', 'Ø (mm)', s.diametre, 'ex. 125', 'numeric'));
+    cases.push(listeAutre('diametre', 'Ø (mm)', d.listes.diametre, s.diametre));
     cases.push(liste('materiau', 'Matériau', d.listes.materiau, s.materiau));
   }
   cases.push(texte('remarque', 'Remarque', s.remarque, 'facultatif', 'text', 'case-remarque'));
@@ -186,10 +199,29 @@ export function ouvrirEditeurChambre({ lire, capRecepteur = () => null, actions 
   };
   const saisieNeuve = (sens = 'arrivee') => {
     const nature = d.natures.includes(d.chambre.nature) ? d.chambre.nature : d.natures[0] ?? '';
-    return { nature, sens, principale: false, chute: false, diametre: '', materiau: d.listes.materiau.includes('PVC') && groupeDeLaNature(nature) === 'gravitaire' ? 'PVC' : '', profondeur: '', fourreaux: [{ nombre: '', gaine: '' }], disposition: '', remarque: '' };
+    // 0.536.0 (n° 201 R41 / R44) : Ø et matériau repris du tuyau d'avant de la chambre ; sinon le Ø du bandeau (Ø du réseau
+    // principal) et le dernier tuyau saisi ; sinon PVC pour un réseau gravitaire.
+    const avant = [...d.raccords].reverse().find((r) => groupeDeLaNature(r.nature) === groupeDeLaNature(nature) && (r.diametre != null || r.materiau));
+    const diametre = avant?.diametre ?? d.chambre.diametre ?? (dernierTuyau.diametre || '');
+    const materiau = avant?.materiau || dernierTuyau.materiau || (d.listes.materiau.includes('PVC') && groupeDeLaNature(nature) === 'gravitaire' ? 'PVC' : '');
+    const p = diametre !== '' ? profondeurProposee(d.raccords, diametre) : null;
+    return { nature, sens, principale: false, chute: false, diametre: diametre ?? '', materiau, profondeur: p != null ? String(p).replace('.', ',') : '', proposee: p != null, fourreaux: [{ nombre: '', gaine: '' }], disposition: '', remarque: '' };
   };
   const saisieDe = (r) => ({ nature: r.nature, sens: r.sens, principale: r.principale, chute: r.chute, diametre: r.diametre ?? '', materiau: r.materiau ?? '', profondeur: r.profondeur != null ? String(r.profondeur).replace('.', ',') : '',
     fourreaux: r.fourreaux?.length ? r.fourreaux.map((f) => ({ nombre: String(f.nombre), gaine: f.gaine ?? '' })) : [{ nombre: '', gaine: '' }], disposition: r.disposition ?? '', remarque: r.remarque ?? '' });
+  /** 0.530.0 (n° 199) : profondeur proposée d'après la principale du même Ø (tant que la case est vide ou proposée). */
+  const proposerProfondeur = (diametre) => {
+    if (sel?.saisie?.proposee) { sel.propose = true; sel.saisie.proposee = false; }
+    if (!sel || sel.type === 'existant' || !(sel.propose || !String(sel.saisie.profondeur ?? '').trim())) return;
+    const p = profondeurProposee(d.raccords, diametre);
+    const caseProfondeur = panneau.querySelector('[data-champ="profondeur"]');
+    if (caseProfondeur && (p != null || sel.propose)) {
+      sel.saisie.profondeur = p != null ? String(p).replace('.', ',') : '';
+      sel.propose = p != null;
+      caseProfondeur.value = sel.saisie.profondeur;
+      caseProfondeur.closest('.case-editeur')?.classList.toggle('manque', !sel.saisie.profondeur);
+    }
+  };
   const accroche = (i) => {
     const ch = d.chambre;
     return accrochesDeLaChambre(ch.coins ? { centre: ch.centre, coins: ch.coins } : { centre: ch.centre, rayon: ch.rayon })[i];
@@ -199,21 +231,25 @@ export function ouvrirEditeurChambre({ lire, capRecepteur = () => null, actions 
   panneau.addEventListener('input', (evenement) => {
     const champ = evenement.target.closest('[data-champ]');
     if (!champ || !sel) return;
+    if (champ.value === AUTRE) {
+      // « Autre… » : on tape la valeur ; rien de tapé = la valeur d'avant revient.
+      const i = champ.dataset.fourreau;
+      const avant = i != null ? sel.saisie.fourreaux[Number(i)].gaine : sel.saisie[champ.dataset.champ];
+      demanderTexte({ titre: champ.dataset.champ === 'gaine' ? 'Ø gaine (mm, ex. 80/92)' : 'Ø (mm)', valeur: '' }).then((v) => {
+        const tape = String(v ?? '').trim().replace(',', '.') || avant || '';
+        if (i != null) sel.saisie.fourreaux[Number(i)].gaine = tape;
+        else sel.saisie[champ.dataset.champ] = tape;
+        if (champ.dataset.champ === 'diametre') proposerProfondeur(tape);
+        dessinerPanneau();
+      });
+      return;
+    }
     if (champ.dataset.fourreau != null) sel.saisie.fourreaux[Number(champ.dataset.fourreau)][champ.dataset.champ] = champ.value;
     else sel.saisie[champ.dataset.champ] = champ.value;
     // 0.530.0 (n° 199) : nouveau tuyau du même Ø que la principale déjà saisie : sa profondeur est proposée d'office
     // (tant que la case est vide ou porte encore la proposition ; elle se corrige à la main).
-    if (champ.dataset.champ === 'profondeur') sel.propose = false;
-    if (champ.dataset.champ === 'diametre' && sel.type !== 'existant' && (sel.propose || !String(sel.saisie.profondeur ?? '').trim())) {
-      const p = profondeurProposee(d.raccords, champ.value);
-      const caseProfondeur = panneau.querySelector('[data-champ="profondeur"]');
-      if (caseProfondeur && (p != null || sel.propose)) {
-        sel.saisie.profondeur = p != null ? String(p).replace('.', ',') : '';
-        sel.propose = p != null;
-        caseProfondeur.value = sel.saisie.profondeur;
-        caseProfondeur.closest('.case-editeur')?.classList.toggle('manque', !sel.saisie.profondeur);
-      }
-    }
+    if (champ.dataset.champ === 'profondeur') { sel.propose = false; sel.saisie.proposee = false; }
+    if (champ.dataset.champ === 'diametre') proposerProfondeur(champ.value);
     if (champ.dataset.redessiner) { dessinerPanneau(); dessinerSchema(); }
     else if (champ.dataset.champ === 'profondeur') champ.closest('.case-editeur')?.classList.toggle('manque', !champ.value.trim());
   });
@@ -276,12 +312,13 @@ export function ouvrirEditeurChambre({ lire, capRecepteur = () => null, actions 
       if (sel.type === 'lever') {
         const message = actions.lever(sel.saisie);
         if (message) refus(message);
-        else fenetre.close();
+        else { retenirTuyau(sel.saisie); fenetre.close(); }
         return;
       }
-      const message = sel.type === 'nouveau' ? actions.poser(accroche(sel.accroche), sel.saisie) : actions.modifier(sel.nom, sel.saisie);
+      const saisie = sel.saisie;
+      const message = sel.type === 'nouveau' ? actions.poser(accroche(sel.accroche), saisie) : actions.modifier(sel.nom, saisie);
       if (message) refus(message);
-      else { sel = null; dessiner(); }
+      else { retenirTuyau(saisie); sel = null; dessiner(); }
     }
   });
 

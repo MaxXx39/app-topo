@@ -1,7 +1,7 @@
 // 0.489.0 (demande n° 158) : levé chantier : nature gardée (liste qui n'envoie que « change »), remarque vidée après
 // chaque point, liste des points du levé, question « Continuer / Nouvelle ligne » en revenant de Point à Ligne.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo, montrerListePoints } from './outils.js';
+import { ouvrirTopo, montrerListePoints, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const etat = (est) => ({ connecte: true, recu: true, qualite: 4, libelleQualite: 'FIXE', nbSatellites: 22, ageCorrections: 1, inclinaisonPrete: true, autorise: true, precisionH: 0.01, precisionV: 0.01, position: { est, nord: 1117000, altitude: 400 } });
@@ -19,6 +19,7 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
     await page.locator('.case-type-bandeau').click();
     await page.locator('.fenetre-type-leve button', { hasText: 'Bordure' }).first().click();
+    await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
     await expect(page.locator('.case-role-a5 [data-role="ligne"]')).toHaveClass(/actif/);
     // Nature choisie dans la fenêtre des natures (0.511.0) : gardée après la remarque et un redessin.
     await page.locator('.bouton-nature-a5').click();

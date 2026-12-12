@@ -1,7 +1,7 @@
 // 0.520.0 (n° 188, Expert) : pièce posée en touchant un tuyau du plan (FE calculé, pente par tronçon), types Té / Y /
 // Coude / Réduction dans la bibliothèque, tuyau qui finit sur un point levé (« Finir sur … »).
 import { test, expect } from '@playwright/test';
-import { poserTuyauSurSchema, ouvrirTopo, montrerListePoints } from './outils.js';
+import { poserTuyauSurSchema, ouvrirTopo, montrerListePoints, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -28,6 +28,7 @@ async function deuxChambres(page, appli, w, h) {
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await page.evaluate((e) => window.recevoirEtatRecepteur(e), etat(E, N, 412.9));
   await prendre(page, E, N, 412.9);
   await poserTuyauSurSchema(page, { accroche: 6, sens: 'sortie', champs: { profondeur: '1.72', diametre: '250' } });
@@ -89,12 +90,14 @@ test('Topo Tablette Windows 1280 × 800 : té de la bibliothèque levé, tuyau �
   // Un té levé au FE (411.000) entre les deux chambres : nouveau type de la bibliothèque.
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Té' }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await page.locator('.bandeaux-a5 [data-valeur="fe"]').first().click();
   await prendre(page, E + 10, N, 411.0);
   await expect(page.locator('.id-a5 input')).toHaveValue('P-EU-TE-2');
   // Raccorder sur le plan : sortie S1 → té (« Finir sur P-EU-TE-1 »), puis té → arrivée A1.
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
   await page.locator('dialog.fenetre-chambres [data-action="raccorder-plan"][data-nom="P-EU-CH-1-S1"]').click();
   const bouts = await page.evaluate(() => [...document.querySelectorAll('.panneau-plan svg path.ouvrage-reseau')].map((e) => { const p = e.getPointAtLength(0); const m = e.getScreenCTM(); return [p.x * m.a + p.y * m.c + m.e, p.x * m.b + p.y * m.d + m.f]; }));
@@ -132,6 +135,7 @@ for (const [mode, w, h] of [['expert', 600, 960], ['intermediaire', 800, 1280]])
     await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
     await page.locator('.case-type-bandeau').click();
     await page.locator('.fenetre-type-leve button', { hasText: 'Terrain naturel' }).first().click();
+    await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
     await page.evaluate((e) => window.recevoirEtatRecepteur(e), etat(E, N, 412));
     await prendre(page, E, N, 412);
     // Toucher la ligne du point dans la liste = sa fiche (comme sur le plan).

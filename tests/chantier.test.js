@@ -156,7 +156,7 @@ import { DIAMETRES_LISTE, DIAMETRES_LEVER, GAINES_LISTE } from '../src/topo/chan
 describe('gaines, nombre et listes de diamètres', () => {
   it('listes demandées le 09.11', () => {
     expect(DIAMETRES_LISTE).toEqual([80, 100, 125, 160, 200, 250, 315, 400, 500, 600, 800, 1000]);
-    expect(DIAMETRES_LEVER).toEqual([100, 125, 160, 200, 250, 300, 400, 500, 600, 800, 1000]); // 0.497.0 : liste de Lever (fiche du 10.12)
+    expect(DIAMETRES_LEVER).toEqual([80, 100, 125, 160, 200, 250, 300, 315, 400, 500, 600, 800, 1000]); // 0.536.0 : + liste de Réseaux (R36)
     expect(GAINES_LISTE).toEqual([[80, 92], [100, 112], [120, 132], [148, 163], [195, 214]]);
   });
   it('fourreau levé sur le dessus : gaine obligatoire, Ø extérieur = fil d\'eau', () => {
@@ -334,5 +334,23 @@ describe('type de levé proposé (0.533.0, n° 199)', () => {
     const { TYPES_LEVE_CHOIX, TYPES_LEVE } = await import('../src/topo/chantier.js');
     expect(TYPES_LEVE_CHOIX.map(([cle]) => cle)).toEqual(['centre', '2points', '3points']);
     expect(TYPES_LEVE.some(([cle]) => cle === 'remarque')).toBe(true);
+  });
+});
+
+import { naturesDuType, GAINES_TEXTE, LIBELLES_CHANTIER_DEPART as DEPART_536 } from '../src/topo/chantier.js';
+describe('0.536.0 (n° 201) : natures par type et gaines', () => {
+  const toutes = { reseau: ['EU', 'EC', 'ESP', 'Gaz', 'Autre'], bordure: ['Haute', 'Basse'] };
+  const type = (a) => DEPART_536.find((l) => l.abreviation === a);
+  it('borne hydrante et cap de vanne : leurs natures (R5)', () => {
+    expect(naturesDuType(type('BH'), toutes)).toEqual(['ESP', 'Autre']);
+    expect(naturesDuType(type('CAP'), toutes)).toEqual(['ESP', 'Gaz', 'Autre']);
+  });
+  it('les autres types : toute la liste ; sans nature : rien', () => {
+    expect(naturesDuType(type('CH'), toutes)).toEqual(toutes.reseau);
+    expect(naturesDuType(type('BORD'), toutes)).toEqual(toutes.bordure);
+    expect(naturesDuType(type('TN'), toutes)).toEqual([]);
+  });
+  it('gaines en texte (R37)', () => {
+    expect(GAINES_TEXTE).toEqual(['80/92', '100/112', '120/132', '148/163', '195/214']);
   });
 });

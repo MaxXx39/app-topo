@@ -1,7 +1,7 @@
 // 0.519.0 (n° 186, maquette validée le 11.12, Expert) : éditeur de chambre : schéma avec graduations, tuyau posé au
 // doigt, « Lever la direction », fourreaux, déplacer, supprimer ; barre « Éditer la chambre | Continuer » après l'Enreg.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo, montrerListePoints, poserTuyauSurSchema } from './outils.js';
+import { ouvrirTopo, montrerListePoints, poserTuyauSurSchema, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -19,6 +19,7 @@ async function ouvrirChambre(page, appli, w, h, mode = 'expert') {
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await expect(page.locator('.case-type-bandeau .abrev-type')).toHaveText('CH');
   return erreurs;
 }
@@ -56,7 +57,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await editeur.locator('[data-action="enreg"]').click();
     await expect(editeur.locator('.erreur-editeur')).toContainText('profondeur');
     await editeur.locator('[data-champ="profondeur"]').fill('1,62');
-    await editeur.locator('[data-champ="diametre"]').fill('250');
+    await editeur.locator('[data-champ="diametre"]').selectOption('250');
     await editeur.locator('[data-bascule="principale"][data-valeur="1"]').click();
     await capture(page, `ed-${appli}-${w}-2-formulaire`);
     await editeur.locator('[data-action="enreg"]').click();
@@ -70,10 +71,13 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await editeur.locator('[data-champ="nature"]').selectOption('Swisscom');
     await expect(editeur.locator('[data-champ="profondeur"]')).toHaveCount(0);
     await editeur.locator('[data-fourreau="0"][data-champ="nombre"]').fill('6');
-    await editeur.locator('[data-fourreau="0"][data-champ="gaine"]').fill('80/92');
+    await editeur.locator('[data-fourreau="0"][data-champ="gaine"]').selectOption('80/92');
     await editeur.locator('[data-action="plus-fourreaux"]').click();
     await editeur.locator('[data-fourreau="1"][data-champ="nombre"]').fill('2');
-    await editeur.locator('[data-fourreau="1"][data-champ="gaine"]').fill('110');
+    // 0.536.0 (R37) : gaine absente de la liste : « Autre… » puis on la tape.
+    await editeur.locator('[data-fourreau="1"][data-champ="gaine"]').selectOption('__autre');
+    await page.locator('dialog[open] input').last().fill('110');
+    await page.locator('dialog[open] [data-cle="ok"]').last().click();
     await editeur.locator('[data-champ="disposition"]').fill('2 × 4');
     await capture(page, `ed-${appli}-${w}-3-fourreaux`);
     await editeur.locator('[data-action="enreg"]').click();
@@ -98,7 +102,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     // « Lever la direction » : mêmes cases, puis le point se prend au récepteur ; l'éditeur se rouvre.
     await editeur.locator('[data-action="lever"]').click();
     await editeur.locator('[data-champ="profondeur"]').fill('2.05');
-    await editeur.locator('[data-champ="diametre"]').fill('160');
+    await editeur.locator('[data-champ="diametre"]').selectOption('160');
     await editeur.locator('[data-action="enreg"]').click();
     await expect(editeur).toHaveCount(0);
     await expect(page.locator('.bandeau-3.arme')).toContainText('P-EU-CH-1');

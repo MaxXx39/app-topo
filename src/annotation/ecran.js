@@ -86,7 +86,7 @@ export function htmlBandeauAnnotation({ nom, remarque, photos, position, dernier
         <svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_PHOTO}</svg>${photos > 0 ? `<span class="badge-photos">${photos}</span>` : ''}
         <input type="file" data-champ="photo-annotation-bandeau" accept="image/*" capture="environment" multiple hidden /></label>
       <button type="button" class="pastille-annotation retour" data-action="effacer-dernier-annotation" ${dernier ? '' : 'disabled'}
-        title="Effacer le dernier point${dernier ? ` (${echapper(dernier)})` : ''}" aria-label="Effacer le dernier point">↶</button>
+        title="Retirer le dernier point${dernier ? ` (${echapper(dernier)})` : ''}" aria-label="Retirer le dernier point">↶</button>
       <div class="champs-annotation-bandeau">
         <label class="id-annotation ligne-champ-annotation">
           <input type="text" data-champ="nom-annotation" value="${echapper(nom)}" placeholder="Nom libre" autocomplete="off" aria-label="Nom libre de l'annotation" /></label>

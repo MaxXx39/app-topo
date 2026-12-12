@@ -769,7 +769,7 @@ export function ouvrirPlansChantier({
     const groupe = (titre, html, classe = '') => `<div class="groupe-ruban ${classe}" role="group" aria-label="${titre}"><span class="mini-titre">${titre}</span>${html}</div>`;
     // Mots courts sous les icônes (le nom complet est dans l'infobulle) : un juste milieu entre icônes seules et textes longs.
     const COURTS = {
-      'Sélectionner': 'Choisir', 'Effacer': 'Effacer', 'Annuler (Ctrl+Z)': 'Annuler', 'Zone': 'Zone', 'Ligne': 'Ligne', 'Flèche': 'Flèche', 'Texte': 'Texte',
+      'Sélectionner': 'Choisir', 'Effacer': 'Effacer', '↶ Retirer (Ctrl+Z)': 'Retirer', 'Zone': 'Zone', 'Ligne': 'Ligne', 'Flèche': 'Flèche', 'Texte': 'Texte',
       'Décaler': 'Décaler', 'Prolonger': 'Prolonger', 'Ajuster': 'Ajuster', 'Cotation': 'Cote', 'Construction': 'Constr.', 'Mesure': 'Mesure', 'Bibliothèque de symboles': 'Symboles', 'Grue : réglage des modèles de grues': 'Régl. grues', 'Groupes d\'éléments (liste, Ctrl+G = grouper)': 'Groupes',
       'Accroche : point levé': 'Point', 'Accroche : sommet': 'Sommet', 'Accroche : milieu': 'Milieu', 'Accroche : sur la ligne': 'Ligne', 'Accroche : croisement': 'Croisem.', 'Accroche : perpendiculaire': 'Perpend.',
       'Plans du projet dessous (par phase)': 'Plans', 'Calques des plans affichés (masquer, couleur)': 'Calques', 'Points levés': 'Points', 'Fond : carte nationale': 'Carte', 'Fond : photo aérienne': 'Ortho', 'Fond : cadastre': 'Cadastre', 'Fond : surfaces du projet': 'Surfaces',
@@ -3042,7 +3042,7 @@ export function ouvrirPlansChantier({
     const bt = (attrs, icone, titre, court) => `<button type="button" class="outil-ruban" ${attrs} title="${titre}" aria-label="${titre}">${ico(icone)}<span>${court}</span></button>`;
     return `<span class="reglages-entete groupe-tete tete-affichage"><span class="mini-titre">Affichage</span><label class="champ-bande" title="Échelle d'impression 1 : (choisis dans la liste ou tape-la)"><span>Échelle 1 :</span><input type="text" inputmode="numeric" list="echelles-chantier" value="${plan()?.echelle ?? ECHELLE_PAPIER}" data-champ="echelle" aria-label="Échelle d'impression" size="6" autocomplete="off"></label><label class="case-bande" title="Décoché : symboles aux couleurs unies, sans dégradé ni ombre (écran et feuille)"><input type="checkbox" data-champ="rendu3d" ${plan()?.rendu3d === false ? '' : 'checked'}> <span>Effet 3D</span></label><label class="champ-bande" title="Texte des symboles, en mm sur le papier (0.355.0 : remonté dans Affichage)"><span>Texte (mm)</span><input type="number" min="0.5" max="12" step="0.5" value="${plan()?.tailleTexteMm ?? TAILLE_TEXTE_MM}" data-champ="tailleTexteMm" size="4" aria-label="Texte des symboles en mm sur le papier"></label>${bt('data-action="vue-3d"', '<path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5Z"/><path d="M4 7.5L12 12L20 7.5M12 12V21"/>', 'Vue 3D du chantier (phase montrée)', '3D')}</span><span class="groupe-tete tete-edition"><span class="mini-titre">Édition</span>${bt('data-outil="choisir"', ICONE_CHOISIR, 'Sélectionner', 'Choisir')}
       ${bt('data-action="effacer"', '<path d="M5 5L19 19M19 5L5 19"/>', 'Effacer', 'Effacer')}
-      ${bt('data-action="annuler"', '<path d="M9 14L4 9L9 4"/><path d="M4 9H14A6 6 0 0 1 14 21H11"/>', 'Annuler (Ctrl+Z)', 'Annuler')}
+      ${bt('data-action="annuler"', '<path d="M9 14L4 9L9 4"/><path d="M4 9H14A6 6 0 0 1 14 21H11"/>', '↶ Retirer (Ctrl+Z)', 'Retirer')}
       ${bt('data-zoom="tout"', '<path d="M4 9V4H9M20 9V4H15M4 15V20H9M20 15V20H15"/>', 'Tout voir', 'Tout')}</span>`;
   }
 
@@ -4025,7 +4025,7 @@ export function ouvrirPlansChantier({
         supprimer: async (id) => {
           const ph = plan().phases.find((x) => x.id === id);
           const nb = plan().objets.filter((o) => o.phase === id).length;
-          const ok = await demanderChoix({ titre: `Supprimer « ${ph?.nom} » ?`, texte: nb ? `Ses ${nb} élément(s) seront supprimés aussi (↶ Annuler possible).` : '', boutons: [{ cle: 'oui', texte: 'Supprimer', principal: true }, { cle: '', texte: 'Annuler' }] });
+          const ok = await demanderChoix({ titre: `Supprimer « ${ph?.nom} » ?`, texte: nb ? `Ses ${nb} élément(s) seront supprimés aussi (↶ Retirer possible).` : '', boutons: [{ cle: 'oui', texte: 'Supprimer', principal: true }, { cle: '', texte: 'Annuler' }] });
           if (ok !== 'oui' || !avantChangement()) return false;
           retirerPhase(plan(), id);
           if (!plan().objets.some((o) => o.id === etat.choisi)) etat.choisi = null;
@@ -4391,7 +4391,7 @@ export function ouvrirPlansChantier({
     if (b.dataset.phaseSuppr) {
       const ph = p.phases.find((x) => x.id === b.dataset.phaseSuppr);
       const nb = p.objets.filter((o) => o.phase === ph.id).length;
-      const ok = await demanderChoix({ titre: `Supprimer « ${ph.nom} » ?`, texte: nb ? `Ses ${nb} élément(s) seront supprimés aussi (↶ Annuler possible).` : '', boutons: [{ cle: 'non', texte: 'Garder', principal: true }, { cle: 'oui', texte: 'Supprimer', classe: 'danger' }] });
+      const ok = await demanderChoix({ titre: `Supprimer « ${ph.nom} » ?`, texte: nb ? `Ses ${nb} élément(s) seront supprimés aussi (↶ Retirer possible).` : '', boutons: [{ cle: 'non', texte: 'Garder', principal: true }, { cle: 'oui', texte: 'Supprimer', classe: 'danger' }] });
       if (ok !== 'oui' || !avantChangement()) return;
       retirerPhase(p, ph.id);
       if (!p.objets.some((o) => o.id === etat.choisi)) etat.choisi = null;

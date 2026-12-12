@@ -1,7 +1,7 @@
 // 0.532.0 (n° 200, variante B) : boutons à deux choix l'un sur l'autre et sans titre dans les bandeaux de Lever ; le
 // compteur des points pris (« 0 sur 3 ») est une petite tuile sur le plan ; Topo Android : cases réparties sur 2 lignes.
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 const etat = { connecte: true, recu: true, qualite: 4, libelleQualite: 'FIXE', nbSatellites: 22, ageCorrections: 1, inclinaisonPrete: true, autorise: true, precisionH: 0.01, precisionV: 0.01, position: { est: 2500000, nord: 1117000, altitude: 400 } };
 for (const [appli, largeur, hauteur] of [['android', 600, 960], ['tablette-windows', 1280, 800]]) {
@@ -18,6 +18,7 @@ for (const [appli, largeur, hauteur] of [['android', 600, 960], ['tablette-windo
     await page.evaluate((e) => { window.AppliAndroid ??= {}; window.recevoirEtatRecepteur(e); }, etat);
     await page.locator('.case-type-bandeau').click();
     await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
+    await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
     const b2 = page.locator('.bandeaux-a5 > .bandeau-2');
     // Deux choix : pas de titre, l'un sur l'autre, lisibles en entier.
     for (const [haut, bas] of [['Point', 'Ligne'], ['Rond', 'Carré'], ['Tampon', 'FE']]) {

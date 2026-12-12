@@ -443,7 +443,7 @@ export function ouvrirCalage({ projet, simple = false, depart = null, controlerP
     const bouton = (action, icone, texte, extra = '') => `<button type="button" class="outil-ruban" data-action="${action}" ${extra}>${icone}<span>${texte}</span></button>`;
     return `
       <div class="ruban-calage" role="toolbar" aria-label="Outils du nettoyage">
-        ${groupeRuban('Calques choisis', `${bouton('choisir-calques', '☝', 'Choisir des calques', 'data-zone="bouton-choisir"')}${bouton('ecarter-selection', '✕', 'Écarter la sélection', 'data-zone="bouton-ecarter"')}${bouton('vider-selection', '◌', 'Tout désélectionner')}${bouton('annuler-nettoyage', '↶', 'Annuler')}`)}
+        ${groupeRuban('Calques choisis', `${bouton('choisir-calques', '☝', 'Choisir des calques', 'data-zone="bouton-choisir"')}${bouton('ecarter-selection', '✕', 'Écarter la sélection', 'data-zone="bouton-ecarter"')}${bouton('vider-selection', '◌', 'Tout désélectionner')}${bouton('annuler-nettoyage', '↶', 'Retirer')}`)}
         ${groupeRuban('Zone à garder', '', 'data-zone="boutons-zone"')}
         ${groupeRuban('À la main', `${bouton('enlever-main', '✂', 'Enlever des objets', 'data-zone="bouton-enlever"')}${bouton('voir-enleves', '◍', 'Voir les enlevés', 'data-zone="bouton-voir-enleves"')}${bouton('restaurer-tout', '↺', 'Tout restaurer', 'data-zone="bouton-restaurer"')}`)}
         ${groupeRuban('Affichage', `${etat.modeReference || etat.dejaCale ? '' : bouton('voir-reference', '▥', 'Référence', `data-zone="bouton-reference" aria-pressed="${etat.refVisible}"`)}${ni ? bouton('voir-changements', '±', 'Ce qui a changé') : ''}`)}

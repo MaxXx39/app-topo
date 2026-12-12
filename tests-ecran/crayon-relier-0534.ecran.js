@@ -1,7 +1,7 @@
 // 0.534.0 (n° 199, maquette validée le 11.12) : arrivées / sorties cachées sur le plan, crayon du plan, « Relier » en
 // touchant deux chambres (choix par la direction, schéma en cas de doute), noms le long du tuyau, schéma dans la fiche.
 import { test, expect } from '@playwright/test';
-import { poserTuyauSurSchema, ouvrirTopo } from './outils.js';
+import { poserTuyauSurSchema, ouvrirTopo, choisirNature } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -27,6 +27,7 @@ async function deuxChambres(page, appli, w, h, sorties, mode = 'expert') {
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
+  await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
   await page.evaluate((e) => window.recevoirEtatRecepteur(e), etat(E, N, 412.9));
   await prendre(page, E, N, 412.9);
   for (const [i, accroche] of sorties.entries()) await poserTuyauSurSchema(page, { accroche, sens: 'sortie', champs: { profondeur: '1.72' }, fermer: i === sorties.length - 1 });

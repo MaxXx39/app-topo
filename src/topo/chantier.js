@@ -17,7 +17,9 @@ export const MATERIAUX = ['PVC', 'PE', 'PP', 'Béton', 'Grès', 'Fonte', 'Acier'
 
 export const DIAMETRES_LISTE = [80, 100, 125, 160, 200, 250, 315, 400, 500, 600, 800, 1000]; // appli Réseaux
 // 0.497.0 (fiche du 10.12) : Ø de Lever, liste de l'utilisateur ; « Autre » (dans le bandeau) = taper le Ø.
-export const DIAMETRES_LEVER = [100, 125, 160, 200, 250, 300, 400, 500, 600, 800, 1000];
+// 0.536.0 (n° 201 R36) : la liste de Lever reprend aussi celle de Réseaux (80, 315) : une seule liste pour le bandeau,
+// l'éditeur de chambre et les tuyaux (Ø extérieur, réponse du 12.12).
+export const DIAMETRES_LEVER = [...new Set([80, 100, 125, 160, 200, 250, 300, ...DIAMETRES_LISTE, 400, 500, 600, 800, 1000])].sort((a, b) => a - b);
 /** Gaines des câbles et fourreaux : [Ø intérieur, Ø extérieur] en mm (« 80 / 92 ») ; le Ø extérieur sert au fil d'eau. À confirmer : intérieur / extérieur. */
 export const GAINES_LISTE = [[80, 92], [100, 112], [120, 132], [148, 163], [195, 214]];
 /** Nombre de câbles ou de fourreaux côte à côte. */
@@ -30,6 +32,23 @@ export const RAYON_TAMPON_ROND = 0.3;
 
 /** Natures proposées pour les réseaux et pour les bordures (listes de départ, modifiables en Expert). */
 export const NATURES_RESEAU_DEPART = ['EU', 'EC', 'ESP', 'Swisscom', 'Gaz', 'Elec', 'CAD', 'Éclairage', 'Autre'];
+
+/** 0.536.0 (n° 201 R37) : gaines proposées dans Lever, en texte (« 80/92 ») ; « Autre… » pour taper. */
+export const GAINES_TEXTE = GAINES_LISTE.map(([int, ext]) => `${int}/${ext}`);
+
+/**
+ * 0.536.0 (n° 201 R5, réponse du 12.12) : types qui n'ont que quelques natures (ESP = eau potable) :
+ * borne hydrante ESP ou autre, cap de vanne ESP, Gaz ou autre. Les autres types prennent toute la liste.
+ */
+export const NATURES_DU_TYPE = { BH: ['ESP', 'Autre'], CAP: ['ESP', 'Gaz', 'Autre'] };
+
+/** Natures proposées pour un type : toutes = { reseau, bordure } (listes de la bibliothèque) ; [] pour un type sans nature. */
+export function naturesDuType(libelle, toutes = {}) {
+  if (!libelle || libelle.libre || libelle.sansNature) return [];
+  const propres = libelle.natures ?? NATURES_DU_TYPE[libelle.abreviation];
+  if (Array.isArray(propres) && propres.length) return [...propres];
+  return [...((libelle.reseau ? toutes.reseau : toutes.bordure) ?? [])];
+}
 export const NATURES_BORDURE_DEPART = ['Haute', 'Basse', 'Bordurette', 'Volige', 'Bordure bus']; // 0.511.0 : Bordure bus // 0.497.0 : Caniveau est devenu un type
 
 /** Libellé « Libre » du Levé chantier : pas de nature, pas de Ø ; seulement la remarque (et les photos de Lever). */

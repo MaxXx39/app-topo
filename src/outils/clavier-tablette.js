@@ -15,6 +15,7 @@ export const clavierTopoDisponible = () => estDansAppliAndroid() && !estDansAppl
 export const clavierTopoActif = () => clavierTopoDisponible() && lireReglages().clavierTopo !== false;
 
 let clavier = null; // élément du clavier
+let voile = null; // 0.536.0 (n° 201 R4) : fond flouté derrière le clavier (ne prend pas les touchers)
 let champ = null; // champ en cours de saisie
 let couche = 'lettres'; // 'lettres' | 'symboles' | 'pave' | 'numero' | 'calc'
 let majuscule = 'non'; // ⇧ : 'non' | 'une' (la prochaine lettre) | 'verrou' (0.384.0 : deux appuis rapides)
@@ -43,6 +44,16 @@ function titreDuChamp() {
   return String(lib).replace(/\s+/g, ' ').trim().slice(0, 60);
 }
 
+/** Où se trouve le champ (0.536.0, n° 201 R4 : « ce qu'on tape et pourquoi ») : titre de la fenêtre ou du bandeau. */
+function contexteDuChamp() {
+  if (!champ) return '';
+  const fenetre = champ.closest('dialog');
+  const titre = fenetre?.querySelector('h1, h2, h3, .titre-fenetre, .titre-editeur, header strong')?.textContent
+    || champ.closest('fieldset')?.querySelector('legend')?.textContent || '';
+  const t = String(titre).replace(/\s+/g, ' ').trim().slice(0, 60);
+  return t && t !== titreDuChamp() ? t : '';
+}
+
 const touche = (k, texte, classes = '') => `<button type="button" tabindex="-1" class="clavier-topo-touche${k.a ? ' action' : ''}${classes}${k.v === 'ok' ? ' ok' : ''}" data-touche="${echapper(k.v)}" style="flex: ${k.l ?? 1}">${echapper(texte ?? k.t)}</button>`;
 const lignesDe = (lignes, f = (k) => touche(k)) => lignes.map((ligne) => `<div class="clavier-topo-ligne">${ligne.map(f).join('')}</div>`).join('');
 
@@ -59,7 +70,8 @@ function dessiner() {
   }
   clavier.className = `clavier-topo ${pave ? 'clavier-topo-pave' : couche === 'calc' ? 'clavier-topo-calc' : 'clavier-topo-texte'}`;
   const fleches = texte ? '<button type="button" tabindex="-1" class="clavier-topo-bandeau-bouton" data-touche="gauche" aria-label="Curseur à gauche">◀</button><button type="button" tabindex="-1" class="clavier-topo-bandeau-bouton" data-touche="droite" aria-label="Curseur à droite">▶</button>' : '';
-  const bandeau = `<div class="clavier-topo-saisie"><span class="clavier-topo-titre">${couche === 'calc' ? 'Calculatrice · ' : ''}${echapper(titreDuChamp() || 'Saisie')}</span>
+  const contexte = contexteDuChamp();
+  const bandeau = `<div class="clavier-topo-saisie"><span class="clavier-topo-titre">${contexte ? `<small class="clavier-topo-contexte">${echapper(contexte)}</small>` : ''}${couche === 'calc' ? 'Calculatrice · ' : ''}${echapper(titreDuChamp() || 'Saisie')}</span>
       <span class="clavier-topo-valeur${remplace && couche === 'pave' ? ' selectionne' : ''}">${echapper(affiche || '')}</span>${apercu ? `<span class="clavier-topo-apercu">${apercu}</span>` : ''}
       ${fleches}<button type="button" tabindex="-1" class="clavier-topo-bandeau-bouton clavier-topo-fermer" data-touche="fermer" aria-label="Fermer le clavier">✕</button></div>`;
   let corps;
@@ -188,6 +200,9 @@ function ouvrir(nouveau) {
     });
   }
   const hote = champ.closest('dialog[open]') ?? document.body; // une fenêtre modale bloque tout ce qui est en dehors d'elle
+  // Le voile floute la page ; dans une fenêtre, c'est le fond de la fenêtre (::backdrop) qui est flouté (style.css).
+  if (!voile) { voile = document.createElement('div'); voile.className = 'clavier-topo-voile'; voile.setAttribute('aria-hidden', 'true'); }
+  if (hote === document.body) { if (voile.parentElement !== hote) hote.append(voile); } else voile.remove();
   if (clavier.parentElement !== hote) hote.append(clavier);
   dessiner();
   // 0.524.0 (n° 169) : clavier ouvert pour une fenêtre (nom d'un levé…) : la page derrière ne bouge pas
@@ -210,6 +225,7 @@ function ouvrir(nouveau) {
 
 function fermer() {
   clavier?.remove();
+  voile?.remove();
   champ = null;
   document.body.classList.remove('clavier-topo-ouvert', 'clavier-ouvert', 'clavier-dans-fenetre', 'clavier-sur-bandeaux');
   document.documentElement.style.removeProperty('--hauteur-clavier-topo');
@@ -243,6 +259,13 @@ export function installerClavierTopo() {
       if (!champSaisissable(actif)) fermer(); // on a touché ailleurs : le clavier part (un autre champ le reprend)
     }, 120);
   });
+  // 0.536.0 (n° 201 R4) : touches d'un vrai clavier (Windows) : le pavé reprend ce qui est tapé, sinon OK remettait
+  // l'ancienne valeur (ou vidait le champ). Les frappes du clavier de Topo ne sont pas « vraies » (isTrusted faux).
+  document.addEventListener('input', (ev) => {
+    if (!champ || ev.target !== champ || !ev.isTrusted) return;
+    if (couche === 'pave') { tampon = String(champ.value ?? ''); remplace = false; }
+    dessiner();
+  }, true);
   // 0.512.0 : une fenêtre fermée pendant la frappe (ou le champ retiré de l'écran) : le clavier part aussi.
   document.addEventListener('close', (ev) => {
     if (champ && (!champ.isConnected || ev.target.contains?.(champ))) fermer();
