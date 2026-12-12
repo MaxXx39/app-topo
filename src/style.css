@@ -18197,9 +18197,16 @@ dialog.fenetre-choix-raccord { width: min(520px, calc(100vw - 12px)); max-height
 .clavier-topo-touche.ok { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
 .clavier-topo-pave .clavier-topo-touche.ok, .clavier-topo-pave .clavier-topo-touche[data-touche="suivant"] { font-size: 1.15rem; }
 body.clavier-topo-ouvert { padding-bottom: 0; }
-body.appli-windows .clavier-topo.clavier-topo-plein { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 14px; }
-body.appli-windows .clavier-topo-plein .clavier-topo-tete { grid-column: 1 / -1; }
-body.appli-windows .clavier-topo-plein .clavier-topo-gauche { overflow-y: auto; }
-body.appli-windows .clavier-topo-plein .clavier-topo-cases { flex-direction: column; flex-wrap: nowrap; }
-body.appli-windows .clavier-topo-plein .clavier-topo-case { flex-direction: row; justify-content: space-between; align-items: center; width: 100%; }
-body.appli-windows .clavier-topo-plein .clavier-topo-touches { margin-top: 0; align-self: end; }
+/* 0.542.0 (n° 204, essai 0.541.0) : ce qu'on tape écrit plus gros ; en paysage, les touches prennent toute la largeur
+   (cases du formulaire sur une rangée en haut, qu'on fait glisser s'il y en a beaucoup). */
+.clavier-topo-plein .clavier-topo-saisie { min-height: 0; padding: 10px 14px; }
+.clavier-topo-plein .clavier-topo-titre { font-size: 1.35rem; }
+.clavier-topo-plein .clavier-topo-valeur { line-height: 1.15; }
+body.appli-windows .clavier-topo-plein .clavier-topo-gauche { flex: none; }
+body.appli-windows .clavier-topo-plein .clavier-topo-cases { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+body.appli-windows .clavier-topo-plein .clavier-topo-case { flex: none; }
+.clavier-topo-plein .clavier-topo-touche { height: clamp(52px, 8vh, 80px); }
+.clavier-topo-plein.clavier-topo-pave .clavier-topo-touche { height: clamp(64px, 10vh, 96px); font-size: 2rem; }
+.clavier-topo-plein .clavier-topo-valeur { font-size: clamp(2.6rem, 6vh, 3.6rem); }
+.clavier-topo-plein.clavier-topo-pave .clavier-topo-valeur { font-size: clamp(3rem, 7vh, 4.2rem); }
+.clavier-topo-plein.clavier-topo-pave :is(.clavier-topo-touche.ok, .clavier-topo-touche[data-touche="suivant"]) { font-size: 1.3rem; white-space: nowrap; }

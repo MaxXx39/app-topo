@@ -17,6 +17,8 @@ for (const [appli, w, h] of [['android', 600, 960], ['tablette-windows', 1280, 8
     const r = await clavier.boundingBox();
     expect(r.y).toBeLessThanOrEqual(1);
     expect(r.height).toBeGreaterThanOrEqual(h - 2);
+    // 0.542.0 : les touches prennent toute la largeur, aussi en paysage.
+    expect((await clavier.locator('.clavier-topo-touches').boundingBox()).width).toBeGreaterThan(w * 0.9);
     await expect(clavier.locator('.clavier-topo-contexte')).toHaveText('Taper un point');
     await expect(clavier.locator('.clavier-topo-case')).toHaveCount(4);
     for (const t of '2500012') await clavier.locator(`[data-touche="${t}"]`).click();
