@@ -58,6 +58,7 @@ describe('clavier de Topo : 0.384.0', () => {
     expect(COUCHES_TEXTE.lettres.flat().some((k) => k.v === 'Ø')).toBe(true);
     expect(PAVE.flat().some((k) => k.v === 'calc')).toBe(true);
     expect(PAVE_NUMERO.flat().some((k) => k.v === 'calc')).toBe(false);
+    expect(PAVE_NUMERO.flat().some((k) => k.v === '/')).toBe(true); // 0.540.0 : Ø gaine 80/92, pente 5/4
   });
   it('quel clavier', () => {
     expect(typeDeClavier('text', '', 'numero')).toBe('numero');

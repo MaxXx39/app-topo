@@ -90,7 +90,7 @@ export function creerEcranDessin(conteneur, actions) {
         actions.reglerTalusDessin(id, cle, champ.value);
         return;
       }
-      demanderTexte({ titre: 'Pente du talus en H/V (ex. 5/4)' }).then((texte) => {
+      demanderTexte({ titre: 'Pente du talus en H/V (ex. 5/4)', clavier: 'numero' }).then((texte) => {
         actions.reglerTalusDessin(id, texte?.trim() ? cle : 'rien', texte ?? '');
       });
     }

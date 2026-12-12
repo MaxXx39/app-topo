@@ -2402,7 +2402,7 @@ export function ouvrirPlateformes({
     }
     if (b.dataset.decapageEpaisseur) {
       const d = decapages().find((x) => x.id === b.dataset.decapageEpaisseur);
-      const t = d ? await demanderTexte({ titre: `Épaisseur de ${d.nom} (m)`, valeur: f2(d.epaisseur) }) : null;
+      const t = d ? await demanderTexte({ titre: `Épaisseur de ${d.nom} (m)`, valeur: f2(d.epaisseur), clavier: 'chiffres' }) : null;
       const ep = nombre(t);
       if (t == null) return;
       if (!(ep > 0)) return message('Épaisseur illisible (en m, exemple : 0.30).', 3500);

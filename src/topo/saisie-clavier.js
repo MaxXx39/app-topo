@@ -47,12 +47,13 @@ export const PAVE = [
   [{ t: '0', v: '0', l: 2 }, { t: '.', v: '.' }, { t: 'OK', v: 'ok', a: true }],
 ];
 
-/** Pavé des numéros (affaire, n° de chantier… 0.384.0) : chiffres, espace, tiret et point ; le texte va tel quel dans le champ. */
+/** Pavé des numéros (affaire, n° de chantier… 0.384.0) : chiffres, espace, tiret et point ; le texte va tel quel dans le champ.
+ * 0.540.0 (n° 204) : aussi « / » (Ø gaine 80/92, pente H/V 5/4). */
 export const PAVE_NUMERO = [
   [{ t: '7', v: '7' }, { t: '8', v: '8' }, { t: '9', v: '9' }, { t: '⌫', v: 'retour', a: true }],
   [{ t: '4', v: '4' }, { t: '5', v: '5' }, { t: '6', v: '6' }, { t: '-', v: '-' }],
   [{ t: '1', v: '1' }, { t: '2', v: '2' }, { t: '3', v: '3' }, { t: 'espace', v: ' ', a: true }],
-  [{ t: '0', v: '0', l: 2 }, { t: '.', v: '.' }, { t: 'OK', v: 'ok', a: true }],
+  [{ t: '0', v: '0' }, { t: '.', v: '.' }, { t: '/', v: '/' }, { t: 'OK', v: 'ok', a: true }],
 ];
 
 /** Pavé de chiffres à droite du clavier de texte (0.384.0 : séparé des lettres, dans un cadre d'une autre couleur). */

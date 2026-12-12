@@ -187,11 +187,18 @@ if (EDITION_TEST) {
   document.title = `${document.title} TEST`;
 }
 // 0.267.0 : appli Windows (Topo.exe) : marque sur la page pour sa mise en page (panneau de gauche à 50 %, voir fin de style.css).
+// 0.540.0 (n° 206) : la mise en page « paysage » (marque appli-windows) suit la forme de l'écran (voir outils/orientation.js) ;
+// le reste ci-dessous (bouton ⇄, caméra) dépend de l'appareil.
+suivreOrientation(() => quandOrientationChange());
 if (estDansAppliWindows()) {
-  document.body.classList.add('appli-windows');
-  // 0.503.0 (n° 178) : marque de la tablette Windows seule (pas Topo Bureau) : Réglages y est en plein écran, sans le plan.
-  if (window.AppliAndroid?.estBureau !== true) document.body.classList.add('tablette-windows');
+  brancherCameraWindows(); // 0.273.0 : le bouton photo ouvre la caméra (pas l'explorateur de fichiers)
+}
+// 0.503.0 (n° 178) : marque des tablettes de terrain (pas Topo Bureau) : Réglages y est en plein écran, sans le plan.
+// 0.540.0 (n° 206) : aussi Topo Android (en paysage, il prend la mise en page de la tablette Windows).
+if (estDansAppliAndroid() && !estDansAppliBureau()) document.body.classList.add('tablette-windows');
+if (estDansAppliAndroid() && !estDansAppliBureau()) {
   // 0.273.0 : bouton ⇄ d'Implanter › Point : inverse la cible (grande) et le plan (petit), voir « cible-inversee » dans style.css.
+  // 0.540.0 (n° 206) : sur Topo Android aussi (montré seulement en paysage, voir style.css).
   const boutonInverser = document.createElement('button');
   boutonInverser.type = 'button';
   boutonInverser.className = 'bouton-inverser-cible';
@@ -205,7 +212,6 @@ if (estDansAppliWindows()) {
     document.dispatchEvent(new CustomEvent('cible-en-haut'));
   });
   document.body.appendChild(boutonInverser);
-  brancherCameraWindows(); // 0.273.0 : le bouton photo ouvre la caméra (pas l'explorateur de fichiers)
 }
 import { sortesDePhrases, lignesBatterie } from './topo/nmea-sortes.js';
 import { laserDisponible, choisirLaser, deconnecterLaser, mesurerLaser, ecouterLaser } from './android/pont.js';
@@ -213,6 +219,7 @@ import { journalNmeaDisponible, demarrerJournalNmea, lireJournalNmea } from './a
 import { peutConvertirDwg } from './android/pont.js';
 import { recepteur2Disponible, ecouterRecepteur2, choisirRecepteur2, deconnecterRecepteur2, choisirModeCorrections2, lireReglagesCorrections2, demarrerCorrections2, arreterCorrections2 } from './android/pont.js';
 import { creerNavigation } from './navigation/bande.js';
+import { suivreOrientation, enPaysage } from './outils/orientation.js';
 import { mesureRapide } from './topo/mesure-rapide.js';
 import { titreStock, controleStock, roleStockPermis } from './topo/categories-stock.js';
 import { enregistrerMesure, prochainNomMesure, couleurProchaineMesure, COULEURS_MESURES } from './topo/mesures-enregistrees.js';
@@ -752,7 +759,7 @@ function contenuBande() {
   if (cle === 'implanter') {
     if (trouver('implanter')) {
       // 0.445.0 (n° 90) : Topo Tablette Windows / Topo Bureau : le plan reste en grand, le gros bouton donne les coordonnées.
-      const windows = estDansAppliWindows();
+      const windows = enPaysage(); // 0.540.0 (n° 206) : paysage, quel que soit l'appareil
       if (implanter.ligneAValider && implanter.ligne) {
         if (!windows) return boutonDeBande('implanter', 'Implanter', implanter.ligne.nom);
         const sommets = sommetsDeLaLigne();
@@ -944,6 +951,14 @@ function mesureRapideActive() {
 }
 
 /** Redessine l'écran (sous le plan), le plan et la bande. */
+/** 0.540.0 (n° 206) : on a tourné la tablette : la mise en page change, on redessine ce qui en dépend. */
+function quandOrientationChange() {
+  ecranLeve?.redessiner?.();
+  if (document.body.dataset.onglet === 'mesure-rapide') afficherMesureRapide();
+  navigation?.mettreAJour?.();
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+}
+
 function afficherMesureRapide() {
   const mesure = mesureRapide(mesureRapideEtat.points, { fermee: mesureRapideEtat.fermee });
   for (const [cle, n] of [['points', mesure.points.length], ['cotes', mesure.cotes.length]]) {
@@ -956,7 +971,7 @@ function afficherMesureRapide() {
     barre: sourisPc() ? barreMesure.html() : '', // 0.484.0 (n° 156)
     centre: mesureRapideEtat.accroche === 'centrepts' ? { points: centrePts.points.length, pret: centrePtsCalcule() != null } : null, manuel: { candidat: Boolean(mesureRapideEtat.candidat), zoom: terrain.zoomLoupe ?? 4 }, fermee: mesureRapideEtat.fermee, afficherAngles: mesureRapideEtat.angles, accrochesOuvertes: Boolean(mesureRapideEtat.accrochesOuvertes),
     enregistrees: projet.mesuresRapides ?? [], ouverteId: mesureRapideEtat.ouverteId ?? null, enCoursId: mesureRapideEtat.enCoursId ?? null,
-    repliable: estDansAppliWindows(), replie: Boolean(mesureRapideEtat.replie), // 0.465.0 (n° 138)
+    repliable: enPaysage(), replie: Boolean(mesureRapideEtat.replie), // 0.465.0 (n° 138)
   });
   envoyerImplantationAuPlan();
   plan.rafraichirImplantation();
@@ -3354,7 +3369,7 @@ const ecranImport = creerEcranImport(document.querySelector('#importer'), docume
       let page = 1;
       if (pages > 1) {
         afficherMessage(`PDF ouvert : ${pages} pages`, 1500);
-        const choix = await demanderChamps({ titre: `Plan PDF « ${fichier.name} »`, champs: [{ cle: 'page', titre: `Page (1 à ${pages})`, valeur: '1' }] });
+        const choix = await demanderChamps({ titre: `Plan PDF « ${fichier.name} »`, champs: [{ cle: 'page', titre: `Page (1 à ${pages})`, valeur: '1', clavier: 'chiffres' }] });
         if (!choix) return;
         page = Number(choix.page);
         if (!Number.isInteger(page) || page < 1 || page > pages) throw new Error(`page « ${choix.page} » : choisis un nombre de 1 à ${pages}`);
@@ -3382,7 +3397,7 @@ const ecranImport = creerEcranImport(document.querySelector('#importer'), docume
           // 0.230.0 (retour sur le 0.145) : au choix, convertir les traits en DXF ou importer la page en image.
           // Un PDF scanné n'a pas de traits : il ne peut être qu'une image.
           ...(scanne ? [] : [{ cle: 'mode', titre: 'Importer', choix: [['dxf', 'Convertir en DXF (traits, textes, calques)'], ['image', 'En image (la page telle quelle)']], valeur: 'dxf' }]),
-          { cle: 'echelle', titre: 'Échelle du plan 1:', valeur: '', exemple: '500 (vide si inconnue)' },
+          { cle: 'echelle', titre: 'Échelle du plan 1:', valeur: '', exemple: '500 (vide si inconnue)', clavier: 'chiffres' },
           // 0.239.0 : la netteté n'a de sens que pour une image : cachée quand on convertit en DXF.
           { cle: 'nettete', titre: 'Netteté de l\'image', choix: NETTETES.map(([cle, titre, dpi]) => [cle, `${titre} (${dpi} dpi)`]), valeur: NETTETE_DEPART, ...(scanne ? {} : { visibleSi: { cle: 'mode', valeur: 'image' } }) },
         ],
@@ -4699,8 +4714,8 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
           titre: `Décaler ${implanter.ligne.nom}`,
           champs: [
             { cle: 'sens', titre: 'Côté (en regardant vers la fin)', choix: [['droite', 'Droite ▶'], ['gauche', '◀ Gauche']], valeur: 'droite' },
-            { cle: 'distance', titre: 'Distance (m)', exemple: '1.500' },
-            { cle: 'z', titre: 'Z ± (m)', exemple: '0.000' },
+            { cle: 'distance', titre: 'Distance (m)', exemple: '1.500', clavier: 'chiffres' },
+            { cle: 'z', titre: 'Z ± (m)', exemple: '0.000', clavier: 'chiffres' },
           ],
         });
         if (!valeurs) return;
@@ -5688,7 +5703,7 @@ document.querySelector('.panneau-plan [data-action="delta-plan"]')?.addEventList
 // 0.151.0 : encart du plan déplaçable, + / −, toucher = plan en grand (voir plan/encart.js).
 creerEncartPlan(document.querySelector('.panneau-plan'), {
   // Windows (paysage) : la cible a sa place à droite, l'encart ne la remplace pas (0.273.0).
-  quandToucher: () => { if (!estDansAppliWindows()) ecranLeve.planEnGrand(true); },
+  quandToucher: () => { if (!enPaysage()) ecranLeve.planEnGrand(true); },
   quandCible: () => ecranLeve.planEnGrand(false),
   zoomer: (facteur) => document.querySelector(`#plan [data-action="${facteur > 1 ? 'zoom-plus' : 'zoom-moins'}"]`)?.click(),
 });
@@ -8179,7 +8194,7 @@ function validerCandidatAxes() {
     }
     const [p1, p2] = axes.miseEchelle.points;
     const longueur = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-    demanderTexte({ titre: 'Distance réelle entre les 2 points (m)', valeur: longueur.toFixed(3) }).then((texte) => {
+    demanderTexte({ titre: 'Distance réelle entre les 2 points (m)', valeur: longueur.toFixed(3), clavier: 'chiffres' }).then((texte) => {
       const distance = texte == null ? null : lireNombreTape(texte);
       const echelle = distance == null ? null : echelleParDeuxPoints(p1, p2, distance);
       axes.miseEchelle = null;
@@ -9013,7 +9028,7 @@ async function enregistrerJournalNmea() {
     afficherMessage('Connecte d\'abord le récepteur', 3000);
     return;
   }
-  const hauteur = await demanderTexte({ titre: 'Hauteur de canne dans Emlid Flow (m)', valeur: '' });
+  const hauteur = await demanderTexte({ titre: 'Hauteur de canne dans Emlid Flow (m)', valeur: '', clavier: 'chiffres' });
   if (hauteur === null) return;
   const duree = 60;
   demarrerJournalNmea(duree);
@@ -9561,10 +9576,10 @@ async function demanderPiece(piece, tuyau, dessin) {
       { cle: 'diametreApres', titre: 'Ø après la réduction (mm)', clavier: 'numero', valeur: String(piece.diametreApres ?? ''), visibleSi: { cle: 'type', valeur: 'reduction' } },
       { cle: 'angle', titre: 'Angle du coude', choix: [['', '—'], ['15', '15°'], ['30', '30°'], ['45', '45°'], ['90', '90°']], valeur: String(piece.angle ?? ''), visibleSi: { cle: 'type', valeur: 'coude' } },
       { cle: 'materiau', titre: 'Matériau', choix: [['', '—'], ...lireListesChantier().materiau.map((m) => [m, m])], valeur: piece.materiau ?? bout(tuyau.de)?.materiau ?? '' },
-      { cle: 'fe', titre: 'FE (altitude, facultatif)', clavier: 'numero', valeur: Number.isFinite(piece.fe) ? formaterNombre(piece.fe) : '', exemple: calcule?.fe != null && calcule.feCalcule ? `calculé : ${formaterNombre(calcule.fe)}` : 'vide = calculé sur le tuyau' },
+      { cle: 'fe', titre: 'FE (altitude, facultatif)', clavier: 'chiffres', valeur: Number.isFinite(piece.fe) ? formaterNombre(piece.fe) : '', exemple: calcule?.fe != null && calcule.feCalcule ? `calculé : ${formaterNombre(calcule.fe)}` : 'vide = calculé sur le tuyau' },
       // 0.523.0 (n° 189) : selon le chantier, on connaît le FE, le dessus ou la profondeur : tout est facultatif.
-      { cle: 'dessus', titre: 'Dessus / terrain (altitude, facultatif)', clavier: 'numero', valeur: Number.isFinite(piece.dessus) ? formaterNombre(piece.dessus) : '' },
-      { cle: 'profondeur', titre: 'Profondeur (m, facultatif)', clavier: 'numero', valeur: Number.isFinite(piece.profondeur) ? String(piece.profondeur) : '', exemple: 'dessus − profondeur = FE' },
+      { cle: 'dessus', titre: 'Dessus / terrain (altitude, facultatif)', clavier: 'chiffres', valeur: Number.isFinite(piece.dessus) ? formaterNombre(piece.dessus) : '' },
+      { cle: 'profondeur', titre: 'Profondeur (m, facultatif)', clavier: 'chiffres', valeur: Number.isFinite(piece.profondeur) ? String(piece.profondeur) : '', exemple: 'dessus − profondeur = FE' },
       { cle: 'remarque', titre: 'Remarque', valeur: piece.remarque ?? '' },
       ...(ancienne ? [{ cle: 'retirer', titre: 'Cette pièce', choix: [['', 'La garder'], ['oui', 'La retirer du tuyau']], valeur: '' }] : []),
     ],

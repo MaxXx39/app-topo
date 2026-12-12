@@ -237,7 +237,7 @@ export function ouvrirEditeurChambre({ lire, capRecepteur = () => null, actions 
       // « Autre… » : on tape la valeur ; rien de tapé = la valeur d'avant revient.
       const i = champ.dataset.fourreau;
       const avant = i != null ? sel.saisie.fourreaux[Number(i)].gaine : sel.saisie[champ.dataset.champ];
-      demanderTexte({ titre: champ.dataset.champ === 'gaine' ? 'Ø gaine (mm, ex. 80/92)' : 'Ø (mm)', valeur: '' }).then((v) => {
+      demanderTexte({ titre: champ.dataset.champ === 'gaine' ? 'Ø gaine (mm, ex. 80/92)' : 'Ø (mm)', valeur: '', clavier: champ.dataset.champ === 'gaine' ? 'numero' : 'chiffres' }).then((v) => {
         const tape = String(v ?? '').trim().replace(',', '.') || avant || '';
         if (i != null) sel.saisie.fourreaux[Number(i)].gaine = tape;
         else sel.saisie[champ.dataset.champ] = tape;

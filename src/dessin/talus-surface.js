@@ -89,7 +89,7 @@ export function creerEcranTalusSurface(conteneur, actions) {
         Object.assign(f, lirePente(champ.value));
         return;
       }
-      demanderTexte({ titre: 'Pente du talus en H/V (ex. 5/4)' }).then((texte) => {
+      demanderTexte({ titre: 'Pente du talus en H/V (ex. 5/4)', clavier: 'numero' }).then((texte) => {
         const lue = lirePente(texte);
         if (lue) Object.assign(f, lue);
         else if (texte) alert(`Pente « ${texte} » illisible : écris H/V, par exemple 5/4.`);

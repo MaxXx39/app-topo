@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.540.0 — Mise en page selon le sens de l'écran (n° 206 étape 1) et pavé des chiffres (n° 204 Q5)
+- **Portrait / paysage (n° 206, tous les modes)** : Topo Android et Topo Tablette Windows regardent la forme de l'écran au lieu de l'appareil (`outils/orientation.js` : `paysageVoulu`, `enPaysage`, `suivreOrientation`). Plus large que haut (et au moins 500 px de haut) = mise en page « paysage » (celle de la tablette Windows d'avant, marque `appli-windows`) ; sinon celle d'Android. Ça change tout seul quand on tourne la tablette (Lever, Mesure rapide et la bande du bas se redessinent). Topo Bureau, Topo Web et un téléphone couché : inchangés. Plan agrandi, bandeau repliable d'Implanter, repli de Mesure rapide, bouton ⇄ de la cible et fenêtres flottantes suivent le sens ; les textes liés à l'appareil (« Vol. − », caméra) restent. Réglages en plein écran : toutes les tablettes de terrain (`tablette-windows`).
+- **Pavé des chiffres (n° 204 Q5)** : les champs de nombres qui ouvraient le clavier de lettres ouvrent le pavé : Décaler (distance, Z), Distance réelle, Hauteur de canne Emlid, page et échelle du PDF, Épaisseur (Plateformes), Vraie longueur (Comparer des PDF), FE / dessus / profondeur d'une pièce, Ø « Autre… ». Pavé des numéros avec « / » (Ø gaine 80/92, pente H/V).
+- Essai : `orientation-0540.ecran.js`.
+
 ## 0.539.0 — Réponses au rapport d'essai de la 0.538 (n° 203, tout en un lot)
 - **Outils du crayon** : pendant Relier, Poser une pièce et Point entre 2 points, le plan ne suit plus le GNSS ; un toucher va toujours à l'outil, même pendant une ligne (`quandToucherOutil` du plan). Relier : au 1er toucher, le plan se cadre sur la chambre et ses 4 voisines à moins de 80 m, avec une marge qui évite les boutons du plan (`cadrerSurVoisins`, `cadrerSur(…, { marge })`) ; le bout d'une ligne de tuyau levée peut finir sur une entrée (n° 9).
 - **Point entre 2 points (n° 5)** : plus de liste : on touche la ligne sur le plan (cadré sur les lignes du levé), le tronçon s'allume en orange et une fenêtre en bas (plan non assombri : `demanderChoix({ enBas })`) demande « Oui, lever entre ces 2 points ». Marche aussi dans les stocks.

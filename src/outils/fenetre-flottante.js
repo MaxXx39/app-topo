@@ -2,11 +2,13 @@
 //  - Site PC, Topo Bureau, Topo Tablette : fenêtre flottante, déplacée par sa barre de titre (souris ou doigt), taille réglée
 //    par le coin ; place et taille gardées sur l'appareil (localStorage, clé donnée).
 //  - Tablette Android, téléphone, écran étroit : plein écran (réglages en tiroir, géré par chaque fenêtre).
-import { estDansAppliAndroid, estDansAppliWindows } from '../android/pont.js';
+import { estDansAppliAndroid } from '../android/pont.js';
+import { enPaysage } from './orientation.js';
 
 /** Vrai si une fenêtre d'outil s'ouvre en plein écran (tablette Android, téléphone, écran de moins de 900 px). */
 export function fenetreEnPleinEcran() {
-  return (estDansAppliAndroid() && !estDansAppliWindows() && !window.AppliAndroid?.estBureau) || !window.matchMedia('(min-width: 900px)').matches;
+  // 0.540.0 (n° 206) : tablette de terrain tenue en portrait = plein écran ; en paysage = fenêtre flottante.
+  return (estDansAppliAndroid() && !window.AppliAndroid?.estBureau && !enPaysage()) || !window.matchMedia('(min-width: 900px)').matches;
 }
 
 function lire(cle) {

@@ -12,6 +12,7 @@
 // L'état du récepteur arrive 5 fois par seconde (mettreAJourRecepteur) : on ne change alors que
 // quelques textes et l'état du bouton, sans redessiner l'écran (le doigt peut être dessus).
 import { estDansAppliWindows } from '../android/pont.js';
+import { enPaysage } from '../outils/orientation.js';
 import { echapper } from '../outils/echapper.js';
 import { aAcces, estModeBase } from '../reglages/reglages.js';
 import { demanderChoix } from '../outils/choix.js';
@@ -170,7 +171,7 @@ export function creerEcranLeve(conteneur, actions) {
   let listePointsRepliee = false; // 0.490.0 : liste des points du levé chantier repliée (gardé d'un dessin à l'autre)
   // 0.508.0 (n° 174) : Topo Android (portrait) : trois positions par les flèches ⌃ ⌄ : liste des points + bandeaux,
   // bandeaux seuls (au départ), tout caché (le plan prend tout l'écran).
-  const androidPortrait = () => typeof matchMedia === 'function' && matchMedia('(min-width: 500px) and (max-width: 899px)').matches && !document.body.classList.contains('appli-windows');
+  const androidPortrait = () => typeof matchMedia === 'function' && matchMedia('(min-width: 500px) and (max-width: 899px)').matches && !enPaysage();
   if (androidPortrait()) listePointsRepliee = true;
   // 0.538.0 (n° 201, R42) : hors Android portrait (Topo Tablette Windows, PC), la liste retient le dernier choix
   // (pliée / dépliée), même après un redémarrage (réglage de l'appareil `topo-liste-points-lever`).
@@ -490,7 +491,7 @@ export function creerEcranLeve(conteneur, actions) {
         // 0.516.0 : la même liste sert au Ø d'une arrivée / sortie (champ « raccordDiametre »).
         const champ = cible.dataset.chantier;
         const avant = champ === 'raccordDiametre' ? donnees.chantier?.raccords?.diametre : champ === 'gaine' ? donnees.chantier?.gaine : donnees.chantier?.diametre;
-        demanderTexte({ titre: champ === 'gaine' ? 'Ø gaine (mm, ex. 80/92)' : 'Ø (mm)', valeur: '' }).then((v) => {
+        demanderTexte({ titre: champ === 'gaine' ? 'Ø gaine (mm, ex. 80/92)' : 'Ø (mm)', valeur: '', clavier: champ === 'gaine' ? 'numero' : 'chiffres' }).then((v) => {
           actions.reglerChantier(champ, String(v ?? '').trim().replace(',', '.') || (avant ?? ''), true);
         });
         return;
@@ -842,7 +843,7 @@ export function creerEcranLeve(conteneur, actions) {
    * Les coordonnées sont dans le gros bouton « Implanter » de la bande du bas (main.js).
    */
   function carteChoixPlan() {
-    if (!estDansAppliWindows() || planAgrandiFerme) return '';
+    if (!enPaysage() || planAgrandiFerme) return '';
     const imp = donnees.implanter;
     const retour = (action) => `<button type="button" class="bouton-secondaire" data-action="${action}">‹ Retour</button>`;
     if (donnees.controle.implantation === 'point' && imp.choix && !imp.cible) {
@@ -862,7 +863,7 @@ export function creerEcranLeve(conteneur, actions) {
   function invitation(titre, selection = false) {
     // 0.425.0 (n° 90) : choix sur le plan dans Topo Tablette Windows : le plan s'agrandit (voir style.css, .invite-selection-plan).
     // 0.450.0 (n° 90, « enlève ») : plus de « ✕ Fini » (il remettait l'écran 50 / 50) ; le panneau revient une fois le choix fait.
-    const agrandi = selection && estDansAppliWindows() && !planAgrandiFerme;
+    const agrandi = selection && enPaysage() && !planAgrandiFerme;
     return `<div class="invite-choix invite-courte ${agrandi ? 'invite-selection-plan' : ''}" role="status">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6" /></svg>
       <strong>${titre}</strong>
@@ -1121,7 +1122,7 @@ export function creerEcranLeve(conteneur, actions) {
           <div class="guidage-direct attente" data-vivant="guidage"></div>
           ${reglages.guidage === 'nseo' ? boussole() : ''}
         </div>`;
-    const repliable = ligne && !talus && estDansAppliWindows();
+    const repliable = ligne && !talus && enPaysage();
     return `<div class="vue-guidage ${repliable && bandeauReplie ? 'replie' : ''}">
       ${repliable ? colonneRepliee() : ''}
       ${autocontrole ? '' : bandeauImplantation()}
@@ -2164,6 +2165,10 @@ export function creerEcranLeve(conteneur, actions) {
     afficher(nouvellesDonnees) {
       donnees = nouvellesDonnees;
       dessiner();
+    },
+    /** 0.540.0 (n° 206) : redessine avec les mêmes données (la tablette a tourné). */
+    redessiner() {
+      if (donnees) dessiner();
     },
 
     /**

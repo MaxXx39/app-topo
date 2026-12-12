@@ -790,7 +790,7 @@ export function ouvrirComparateur({ projet, modifie, qui = () => '', enregistrer
           const d = mesurerLongueur(a, b, p.metresParPoint);
           ajouterAnnotation({ genre: 'distance', points: [a, b], texte: d.reelleM !== null ? `${fixe(d.reelleM, 3)} m` : `${fixe(d.papierMm, 1)} mm (papier)` });
         } else {
-          const texte = await demanderTexte({ titre: 'Vraie longueur (m) de ce que vous avez cliqué', valeur: '' });
+          const texte = await demanderTexte({ titre: 'Vraie longueur (m) de ce que vous avez cliqué', valeur: '', clavier: 'chiffres' });
           const L = Number(String(texte ?? '').replace(',', '.'));
           const k = etalonner(a, b, L);
           if (!k) message('Longueur non comprise : tapez un nombre en mètres (ex. 5.40).', 4000);
