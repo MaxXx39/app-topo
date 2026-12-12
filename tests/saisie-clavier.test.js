@@ -75,3 +75,28 @@ describe('clavier de Topo : 0.384.0', () => {
     expect(majApresLettre('verrou')).toBe('verrou');
   });
 });
+
+describe('clavier en page complète (0.541.0, n° 204)', () => {
+  it('OK prend le nom de l\'action, « Suivant ▶ » avant lui s\'il y a une case après', async () => {
+    const { touchesDuFormulaire, PAVE, COUCHES_TEXTE } = await import('../src/topo/saisie-clavier.js');
+    const bas = touchesDuFormulaire(PAVE, { action: 'Ajouter', suivant: true }).at(-1);
+    expect(bas.map((k) => k.v)).toEqual(['0', '.', 'suivant', 'ok']);
+    expect(bas.at(-1).t).toBe('Ajouter');
+    expect(touchesDuFormulaire(PAVE, { action: 'OK' }).at(-1).map((k) => k.v)).toEqual(['0', '.', 'ok']);
+    const lettres = touchesDuFormulaire(COUCHES_TEXTE.lettres, { action: 'Ajouter', suivant: true });
+    expect(lettres).toHaveLength(5); // une ligne en plus pour Suivant et l'action
+    expect(lettres.at(-1).map((k) => k.t)).toEqual(['Suivant ▶', 'Ajouter']);
+    expect(lettres.at(-2).some((k) => k.v === 'ok')).toBe(false);
+    expect(touchesDuFormulaire(COUCHES_TEXTE.lettres, { action: 'OK' })).toHaveLength(4); // case seule : comme avant
+    expect(PAVE.at(-1).at(-1).t).toBe('OK'); // l'original ne change pas
+  });
+  it('nom de l\'action d\'un bouton', async () => {
+    const { nomAction } = await import('../src/topo/saisie-clavier.js');
+    expect(nomAction('+ Ajouter le point')).toBe('Ajouter le point');
+    expect(nomAction(' OK ')).toBe('OK');
+    expect(nomAction('Enreg.')).toBe('Enreg.');
+    expect(nomAction('Créer')).toBe('Créer');
+    expect(nomAction('Liste')).toBe('');
+    expect(nomAction('Okapi')).toBe('');
+  });
+});

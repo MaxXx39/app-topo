@@ -8,13 +8,15 @@ const PONT_WINDOWS = readFileSync(new URL('../windows/Topo/pont-windows.js', imp
 /**
  * Ouvre Topo sur une page neuve. appli : 'web' (défaut), 'android', 'tablette-windows' ou 'bureau' ; mode : 'base',
  * 'intermediaire' (défaut) ou 'expert'. Rend la liste des erreurs de la page (à vérifier vide à la fin de l'essai).
+ * clavier : 0.541.0 (n° 204) : le clavier de Topo prend toute la page sur tablette ; il est éteint (comme dans Réglages)
+ * sauf pour les essais du clavier (clavier: true), sinon il cache les fenêtres que l'essai remplit.
  */
-export async function ouvrirTopo(page, { appli = 'web', mode = 'intermediaire' } = {}) {
+export async function ouvrirTopo(page, { appli = 'web', mode = 'intermediaire', clavier = false } = {}) {
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
   // Pas d'Internet pendant les essais (fonds swisstopo, Drive…) : l'appli doit tenir sans.
   await page.route((url) => url.hostname !== 'localhost', (route) => route.abort());
-  await page.addInitScript((m) => localStorage.setItem('topo-reglages', JSON.stringify({ mode: m })), mode);
+  await page.addInitScript(([m, c]) => localStorage.setItem('topo-reglages', JSON.stringify({ mode: m, clavierTopo: c })), [mode, clavier]);
   if (appli === 'android') {
     // Faux pont Android (comme l'APK) : juste ce qu'il faut pour que l'appli se croie dans Topo Android.
     await page.addInitScript(() => {
@@ -150,4 +152,11 @@ export async function centrePoint(page, nom) {
     for (const b of formes) { const cx = b.x + b.width / 2, cy = b.y + b.height / 2; const dd = Math.hypot(cx - r.x, cy - (r.y + r.height)); if (dd < d) { d = dd; meilleur = { x: cx, y: cy }; } }
     return meilleur;
   }, nom);
+}
+
+/** 0.541.0 (n° 204) : range le clavier de Topo s'il est ouvert (✕ : garde ce qui est tapé). */
+export async function rangerClavier(page) {
+  await page.waitForTimeout(150);
+  const fermer = page.locator('.clavier-topo-fermer');
+  if (await fermer.isVisible()) await fermer.click();
 }

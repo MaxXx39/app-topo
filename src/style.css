@@ -18176,3 +18176,30 @@ dialog.fenetre-choix-raccord { width: min(520px, calc(100vw - 12px)); max-height
 .fenetre-choix-raccord .choix-raccord p { margin: 0; font-weight: 700; }
 .fenetre-choix-raccord .ligne-choix-raccord { display: flex; align-items: baseline; gap: 10px; min-height: 44px; text-align: left; }
 .fenetre-choix-raccord .ligne-choix-raccord small { color: #6b7280; }
+
+/* 0.541.0 (n° 204) : clavier de Topo en page complète (même allure que le clavier d'avant). En haut : où on est et ✕ ;
+   les autres cases du formulaire en boutons avec leur valeur ; la valeur en grand ; les touches en bas.
+   Paysage (appli-windows) : cases et valeur à gauche, touches à droite (maquette f). */
+.clavier-topo.clavier-topo-plein { top: 0; max-width: none; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; gap: 6px; padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); overflow: hidden; }
+.clavier-topo-tete { display: flex; align-items: center; gap: 10px; padding: 0 2px 4px; border-bottom: 1px solid #2a3844; }
+.clavier-topo-tete .clavier-topo-contexte { flex: 1; font-size: 1.05rem; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clavier-topo-tete .clavier-topo-fermer { width: 52px; height: 44px; font-size: 1.3rem; }
+.clavier-topo-gauche { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+.clavier-topo-cases { display: flex; flex-wrap: wrap; gap: 6px; }
+.clavier-topo-case { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 88px; max-width: 100%; min-height: 48px; padding: 4px 10px; border: 2px solid #3b4b57; border-radius: 9px; background: #2a3844; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.clavier-topo-case small { font-size: 0.75rem; color: #cbd5e1; white-space: nowrap; }
+.clavier-topo-case span { font-size: 1.05rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.clavier-topo-case.actif { border-color: #f4b000; background: #3d3416; }
+.clavier-topo-case.actif small { color: #fde68a; }
+.clavier-topo-plein .clavier-topo-saisie { border: 2px solid #f4b000; border-radius: 10px; background: #0f1c25; padding: 8px 10px; }
+.clavier-topo-touches { flex: none; margin-top: auto; }
+.clavier-topo-touche[data-touche="suivant"] { background: #334155; font-weight: 700; font-size: 1.05rem; }
+.clavier-topo-touche.ok { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+.clavier-topo-pave .clavier-topo-touche.ok, .clavier-topo-pave .clavier-topo-touche[data-touche="suivant"] { font-size: 1.15rem; }
+body.clavier-topo-ouvert { padding-bottom: 0; }
+body.appli-windows .clavier-topo.clavier-topo-plein { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 14px; }
+body.appli-windows .clavier-topo-plein .clavier-topo-tete { grid-column: 1 / -1; }
+body.appli-windows .clavier-topo-plein .clavier-topo-gauche { overflow-y: auto; }
+body.appli-windows .clavier-topo-plein .clavier-topo-cases { flex-direction: column; flex-wrap: nowrap; }
+body.appli-windows .clavier-topo-plein .clavier-topo-case { flex-direction: row; justify-content: space-between; align-items: center; width: 100%; }
+body.appli-windows .clavier-topo-plein .clavier-topo-touches { margin-top: 0; align-self: end; }

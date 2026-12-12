@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.541.0 — Clavier de Topo en page complète (n° 204, maquettes validées)
+- **Page complète** (toutes les tablettes, tous les modes) : le clavier prend tout l'écran, dans une fenêtre, pour les bandeaux de Lever et sur une page ; rien ne bouge derrière (plus de `clavier-ouvert`, `clavier-dans-fenetre`, `clavier-sur-bandeaux`, plus de fond flouté). Même allure qu'avant (fond sombre, touches), réponse M1 « on garde la DA de l'appli ».
+- En haut : où on est (titre de la fenêtre, « Lever · type », titre de la partie) et ✕ (ferme en gardant ce qui est tapé, M4).
+- **Les autres cases du formulaire** (fenêtre, bandeaux de Lever, formulaire) en boutons avec leur valeur ; un toucher passe à la case (ce qui est tapé est gardé) ; au plus 10 (`casesDuGroupe`).
+- **« Suivant ▶ »** passe à la case d'après ; la touche OK prend le nom du bouton d'action du formulaire (« Ajouter », « Enregistrer »… : `boutonAction`, `nomAction`) et l'actionne ; sans bouton d'action, comme la touche Entrée. Bandeaux de Lever : « OK » (retour aux bandeaux, M2). Clavier de lettres : Suivant et l'action sur une ligne à eux (`touchesDuFormulaire`).
+- **Paysage** (M3) : cases et valeur à gauche, touches à droite.
+- Essai : `clavier-plein-0541.ecran.js` ; essais du clavier mis à jour.
+
 ## 0.540.0 — Mise en page selon le sens de l'écran (n° 206 étape 1) et pavé des chiffres (n° 204 Q5)
 - **Portrait / paysage (n° 206, tous les modes)** : Topo Android et Topo Tablette Windows regardent la forme de l'écran au lieu de l'appareil (`outils/orientation.js` : `paysageVoulu`, `enPaysage`, `suivreOrientation`). Plus large que haut (et au moins 500 px de haut) = mise en page « paysage » (celle de la tablette Windows d'avant, marque `appli-windows`) ; sinon celle d'Android. Ça change tout seul quand on tourne la tablette (Lever, Mesure rapide et la bande du bas se redessinent). Topo Bureau, Topo Web et un téléphone couché : inchangés. Plan agrandi, bandeau repliable d'Implanter, repli de Mesure rapide, bouton ⇄ de la cible et fenêtres flottantes suivent le sens ; les textes liés à l'appareil (« Vol. − », caméra) restent. Réglages en plein écran : toutes les tablettes de terrain (`tablette-windows`).
 - **Pavé des chiffres (n° 204 Q5)** : les champs de nombres qui ouvraient le clavier de lettres ouvrent le pavé : Décaler (distance, Z), Distance réelle, Hauteur de canne Emlid, page et échelle du PDF, Épaisseur (Plateformes), Vraie longueur (Comparer des PDF), FE / dessus / profondeur d'une pièce, Ø « Autre… ». Pavé des numéros avec « / » (Ø gaine 80/92, pente H/V).

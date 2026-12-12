@@ -2,17 +2,18 @@
 // hydrante, gaine du fourreau en liste et en rouge (R17 / R37), clavier de Topo : vrai clavier gardé, valeur en grand,
 // fond flouté (R4), « ↶ Retirer » (R33).
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, rangerClavier } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 async function ouvrirLeve(page, appli, w, h) {
   await page.setViewportSize({ width: w, height: h });
-  await ouvrirTopo(page, { appli, mode: 'expert' });
+  await ouvrirTopo(page, { appli, mode: 'expert', clavier: appli === 'tablette-windows' });
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'c.topo.json', mimeType: 'application/json', buffer: Buffer.from(ecrireFichierProjet(creerProjet('Essai'))) });
   await page.locator('.tuile-appli[data-appli="lever"]').click();
   await page.locator('.bouton-nature[data-valeur="chantier"]').click();
   await page.locator('dialog[open]').getByRole('button', { name: 'Sans étiquette' }).click();
+  await rangerClavier(page);
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   await page.waitForTimeout(400);
 }

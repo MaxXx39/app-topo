@@ -78,6 +78,39 @@ export const COUCHES_TEXTE = {
   ],
 };
 
+/**
+ * 0.541.0 (n° 204) : clavier en page complète : la touche OK prend le nom de l'action du formulaire (« Ajouter »…) et,
+ * s'il y a une case après, une touche « Suivant ▶ » est ajoutée juste avant. Rend une copie des lignes.
+ */
+export function touchesDuFormulaire(lignes, { action = 'OK', suivant = false } = {}) {
+  const sortie = [];
+  for (const ligne of lignes) {
+    const ok = ligne.find((k) => k.v === 'ok');
+    if (!ok) { sortie.push(ligne); continue; }
+    const nom = action || 'OK';
+    if (ligne.length > 5 && (suivant || nom.length > 3)) {
+      // Clavier de texte : la ligne du bas est pleine : OK (et Suivant) passent sur une ligne à eux, en dessous.
+      sortie.push(ligne.filter((k) => k !== ok).map((k) => (k.v === ' ' ? { ...k, l: (k.l ?? 1) + (ok.l ?? 1) } : k)));
+      sortie.push([...(suivant ? [{ t: 'Suivant ▶', v: 'suivant', a: true }] : []), { ...ok, t: nom, l: 1 }]);
+      continue;
+    }
+    const copie = [];
+    for (const k of ligne) {
+      if (k === ok && suivant) copie.push({ t: 'Suivant ▶', v: 'suivant', a: true, l: k.l ?? 1 });
+      copie.push(k === ok ? { ...k, t: nom } : k);
+    }
+    sortie.push(copie);
+  }
+  return sortie;
+}
+
+/** Nom court d'un bouton d'action pour la touche OK (« + Ajouter le point » → « Ajouter le point ») ; vide si ce n'en est pas un. */
+export function nomAction(texte) {
+  const t = String(texte ?? '').replace(/\s+/g, ' ').replace(/^[+＋✓]\s*/, '').trim();
+  if (!t || t.length > 22) return '';
+  return /^(OK|Ajouter|Enregistrer|Enreg\.?|Valider|Créer|Renommer|Appliquer|Décaler|Calculer|Garder|Remplacer|Modifier|Poser|Lever)(?![\p{L}])/iu.test(t) ? t : '';
+}
+
 /** Délai (ms) entre deux appuis sur ⇧ pour verrouiller les majuscules. */
 export const DOUBLE_APPUI_MS = 450;
 

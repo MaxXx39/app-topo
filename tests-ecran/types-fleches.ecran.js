@@ -4,9 +4,9 @@ import { test, expect } from '@playwright/test';
 import { ouvrirTopo } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
-async function ouvrirProjet(page, appli, largeur, hauteur) {
+async function ouvrirProjet(page, appli, largeur, hauteur, clavier = false) {
   await page.setViewportSize({ width: largeur, height: hauteur });
-  const erreurs = await ouvrirTopo(page, { appli, mode: 'expert' });
+  const erreurs = await ouvrirTopo(page, { appli, mode: 'expert', clavier });
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'c.topo.json', mimeType: 'application/json', buffer: Buffer.from(ecrireFichierProjet(creerProjet('Essai'))) });
   return erreurs;
@@ -47,18 +47,15 @@ test('n° 163 : languette de la liste des points à la couleur de Lever ; n° 16
   expect(erreurs).toEqual([]);
 });
 
-test('n° 164 : Implanter › « + Point » : la fenêtre monte au-dessus du clavier de Topo (Topo Android)', async ({ page }) => {
-  const erreurs = await ouvrirProjet(page, 'android', 600, 900);
+test('n° 164 / 0.541.0 : Implanter › « + Point » : clavier de Topo en page complète, cases de la fenêtre en boutons (Topo Android)', async ({ page }) => {
+  const erreurs = await ouvrirProjet(page, 'android', 600, 900, true);
   await page.locator('.tuile-appli[data-appli="implanter"]').click();
   await page.locator('[data-action="ouvrirFormulairePoint"]').first().click();
-  const fenetre = page.locator('dialog[open]');
-  await fenetre.locator('[data-point="nord"]').click();
   await expect(page.locator('body.clavier-topo-ouvert')).toHaveCount(1);
-  const haut = await page.evaluate(() => {
-    const d = document.querySelector('dialog[open]').getBoundingClientRect();
-    const c = document.querySelector('.clavier-topo')?.getBoundingClientRect() ?? { top: innerHeight };
-    return { basFenetre: d.bottom, hautClavier: c.top };
-  });
-  expect(haut.basFenetre).toBeLessThanOrEqual(haut.hautClavier);
+  await page.locator('.clavier-topo-case', { hasText: 'Nord' }).click();
+  await expect(page.locator('.clavier-topo-case.actif')).toContainText('Nord');
+  const c = await page.locator('.clavier-topo').boundingBox();
+  expect(c.y).toBeLessThanOrEqual(1);
+  expect(c.height).toBeGreaterThanOrEqual(898);
   expect(erreurs).toEqual([]);
 });

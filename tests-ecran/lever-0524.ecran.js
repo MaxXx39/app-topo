@@ -14,9 +14,9 @@ async function prendre(page, est, nord, altitude) {
   }, [etat(est, nord, altitude), est, nord, altitude]);
   await page.locator('.zone-levee .relais-prendre').click();
 }
-async function nouveauLeve(page, appli, w, h, mode) {
+async function nouveauLeve(page, appli, w, h, mode, clavier = false) {
   await page.setViewportSize({ width: w, height: h });
-  const erreurs = await ouvrirTopo(page, { appli, mode });
+  const erreurs = await ouvrirTopo(page, { appli, mode, clavier });
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'c.topo.json', mimeType: 'application/json', buffer: Buffer.from(ecrireFichierProjet(creerProjet('Essai'))) });
   await page.locator('.tuile-appli[data-appli="lever"]').click();
@@ -25,15 +25,16 @@ async function nouveauLeve(page, appli, w, h, mode) {
 
 for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['tablette-windows', 1280, 800]]) {
   test(`n° 169 ${appli} ${w} : rien derrière les bandeaux avant le type, textes plus petits`, async ({ page }) => {
-    const erreurs = await nouveauLeve(page, appli, w, h, 'intermediaire');
+    const erreurs = await nouveauLeve(page, appli, w, h, 'intermediaire', true);
     await page.getByRole('button', { name: '+ Nouveau levé' }).click();
     await page.locator('dialog[open]').getByRole('button', { name: 'Sans étiquette' }).click();
     // 0.524.0 (capture du 11.12) : clavier ouvert pour le nom du levé : la page derrière ne change pas.
-    await page.locator('dialog[open] input').first().click();
+    if (!(await page.locator('.clavier-topo').isVisible())) await page.locator('dialog[open] input').first().click();
     await expect(page.locator('.clavier-topo')).toBeVisible();
     await expect(page.locator('body')).not.toHaveClass(/clavier-ouvert/);
     await expect(page.locator('#leve-direct .roles-leve')).toBeHidden();
-    await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
+    await page.locator('.clavier-topo-touche.ok').click(); // 0.541.0 : clavier en page complète : son OK valide la fenêtre
+    if (await page.locator('dialog[open]').count()) await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
     await page.evaluate((e) => window.recevoirEtatRecepteur(e), etat(E, N, 400));
     await expect(page.locator('.bandeaux-a5 .case-type-bandeau')).toContainText('Choisir le type');
     await expect(page.locator('#leve-direct .roles-leve')).toBeHidden();
@@ -54,17 +55,17 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
       expect(t.y - c.y).toBeLessThan(12);
     }
     expect(await page.locator('.bandeaux-a5 > .bandeau-2').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(241, 242, 244)');
-    // Clavier de Topo ouvert sur une case du 2e bandeau : les bandeaux montent au-dessus, sans l'ancien affichage.
+    // 0.541.0 (n° 204) : clavier de Topo sur une case du 2e bandeau : page complète, autres cases du bandeau en boutons, OK.
     await choisirType(page, 'Chambre');
     await page.locator('.bandeau-2 [data-chantier="profondeur"]').click();
-    await expect(page.locator('.clavier-topo')).toBeVisible();
-    await expect(page.locator('body')).toHaveClass(/clavier-sur-bandeaux/);
+    const clavier = page.locator('.clavier-topo-plein');
+    await expect(clavier).toBeVisible();
     await expect(page.locator('body')).not.toHaveClass(/clavier-ouvert/);
-    await expect(page.locator('#leve-direct .roles-leve')).toBeHidden();
-    const clavier = await page.locator('.clavier-topo').boundingBox();
-    const bandeaux = await page.locator('.bandeaux-a5').boundingBox();
-    expect(bandeaux.y + bandeaux.height).toBeLessThanOrEqual(clavier.y + 1);
-    await expect(page.locator('.bandeau-2 [data-chantier="profondeur"]')).toBeInViewport();
+    expect((await clavier.boundingBox()).height).toBeGreaterThanOrEqual(h - 2);
+    await expect(clavier.locator('.clavier-topo-contexte')).toContainText('Lever');
+    await expect(clavier.locator('.clavier-topo-case.actif')).toHaveCount(1);
+    expect(await clavier.locator('.clavier-topo-case').count()).toBeGreaterThan(1);
+    await expect(clavier.locator('.clavier-topo-touche.ok')).toHaveText('OK');
     await capture(page, `l-${appli}-${w}-3-clavier`);
     expect(erreurs).toEqual([]);
   });

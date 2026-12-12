@@ -1,12 +1,12 @@
 // 0.487.0 (n° 157) : bandeau de Lever sur tablette : case du type (fenêtre de choix), textes sous les icônes,
 // plan jusqu'au bandeau sous Windows, clavier K1 (Windows) / K2 (Android).
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo, choisirType, choisirNature } from './outils.js';
+import { ouvrirTopo, choisirType, choisirNature, rangerClavier } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 async function ouvrirLeve(page, appli, w, h, nature = 'chantier') {
   await page.setViewportSize({ width: w, height: h });
-  await ouvrirTopo(page, { appli, mode: 'intermediaire' });
+  await ouvrirTopo(page, { appli, mode: 'intermediaire', clavier: true });
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   await page.locator('input[data-champ="fichier-projet"]').setInputFiles({ name: 'c.topo.json', mimeType: 'application/json', buffer: Buffer.from(ecrireFichierProjet(creerProjet('Essai'))) });
   await page.locator(`.tuile-appli[data-appli="${nature === 'stock' ? 'stock' : 'lever'}"]`).click(); // 0.492.0 : appli Stock
@@ -15,8 +15,10 @@ async function ouvrirLeve(page, appli, w, h, nature = 'chantier') {
   else {
     await page.locator('.fenetre-categorie-stock').getByRole('button', { name: 'Sans catégorie' }).click(); // 0.513.0 (n° 158)
     // Puis le nom du stock : attendre que sa fenêtre soit ouverte (elle vient juste après la catégorie).
+    await rangerClavier(page);
     await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
   }
+  await rangerClavier(page);
   const f = page.locator('dialog[open]');
   if (await f.count()) await f.getByRole('button', { name: /OK|Valider|Enreg/ }).first().click();
   await page.waitForTimeout(500);
