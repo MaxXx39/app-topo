@@ -13842,6 +13842,8 @@ body.mode-telephone .barre-accroche:not(.ouverte) .separateur-accroche { display
 .svg-coupe-reseau .pente-coupe { font: 800 13px system-ui, sans-serif; fill: #1b2b38; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .svg-coupe-reseau .canne-coupe { fill: #3b82f6; stroke: #fff; stroke-width: 3; }
 .ecran-reseaux .note-reseau { font-size: 0.85rem; color: #64748b; }
+/* 0.543.0 (n° 202) : réseau d'un levé chantier (montré tel quel, modifié dans Lever). */
+.marque-leve-reseau { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; background: #eab308; color: #1f2937; font-size: 0.75rem; font-weight: 700; vertical-align: middle; }
 /* Réseaux : le plan en haut sur tablette / téléphone (comme Annotation), l'écran dessous. */
 @media (max-width: 899px) {
   body[data-onglet='reseaux'] {

@@ -51,7 +51,9 @@ export function dessinerReseaux(groupe, donnees, versEcran, creer) {
     // 0.414.0 (n° 66) : diamètres différents selon les tronçons : « Ø 160–315 ».
     const ds = r.sommets.slice(1).map((_, i) => Math.round(diametreDuSegment(r, i) * 1000));
     nom.textContent = `${r.nom} · Ø${diametresVariables(r) ? `${Math.min(...ds)}–${Math.max(...ds)}` : Math.round(r.diametre * 1000)}`;
-    groupe.append(nom);
+    // 0.543.0 (n° 202) : un réseau d'un levé chantier a déjà son texte (Ø, pente) écrit par Lever : pas de 2e texte.
+    const leve = r.source === 'leve';
+    if (!leve) groupe.append(nom);
     if (choisi) {
       r.sommets.forEach((s) => {
         const e = versEcran(s.est, s.nord);
@@ -61,7 +63,7 @@ export function dessinerReseaux(groupe, donnees, versEcran, creer) {
         groupe.append(fe);
       });
       pentesDesSegments(r).forEach((pente, i) => {
-        if (pente == null) return;
+        if (pente == null || leve) return;
         const [p, q] = [versEcran(r.sommets[i].est, r.sommets[i].nord), versEcran(r.sommets[i + 1].est, r.sommets[i + 1].nord)];
         const texte = creer('text', { x: ((p.x + q.x) / 2).toFixed(1), y: ((p.y + q.y) / 2 + 18).toFixed(1), class: 'pente-reseau-plan' });
         texte.textContent = `${pente >= 0 ? '↗ +' : '↘ −'}${Math.abs(pente).toFixed(2)} % · Ø${Math.round(diametreDuSegment(r, i) * 1000)}`; // 0.414.0 (n° 66) : Ø à côté de la pente

@@ -125,14 +125,14 @@ function htmlVoir(e) {
   const choisi = reseaux.find((r) => r.id === selectionId) ?? reseaux[0];
   const liste = reseaux.map((r) => `<div class="ligne-reseau ${r.id === choisi.id ? 'choisi' : ''}">
       <span class="pastille-reseau" style="--couleur:${couleurDuReseau(r)}"></span>
-      <button type="button" class="bouton-lien nom" data-action="choisir-reseau" data-id="${echapper(r.id)}">${echapper(r.nom)} <small>${echapper(r.type)} · Ø${texteDiametre(r)}</small></button>
+      <button type="button" class="bouton-lien nom" data-action="choisir-reseau" data-id="${echapper(r.id)}">${echapper(r.nom)} <small>${echapper(r.type)} · Ø${texteDiametre(r)}</small>${marqueLeve(r)}</button>
       <small>${nombre(r.sommets[0].fe)} → ${nombre(r.sommets.at(-1).fe)}</small></div>`).join('');
   const L = longueurReseau(choisi);
   const pentes = pentesDesSegments(choisi).map((p) => (p == null ? '—' : `${p >= 0 ? '+' : '−'}${Math.abs(p).toFixed(2)} %`)).join(' · ');
   const case_ = (cle, texte, actif) => `<button type="button" class="case-reseau ${actif ? 'actif' : ''}" data-action="afficher-reseau" data-valeur="${cle}" role="switch" aria-checked="${actif}">${actif ? ICONES_LIGNE.caseCochee : ICONES_LIGNE.caseVide} ${texte}</button>`;
   const coupe = (cle, texte) => `<button type="button" class="${e.coupe === cle ? 'actif' : ''}" data-action="coupe-reseau" data-valeur="${cle}" aria-pressed="${e.coupe === cle}">${texte}</button>`;
   return `<div class="cadre-reseau liste-reseaux"><h3>Réseaux (${reseaux.length})</h3>${liste}</div>
-    <div class="cadre-reseau"><h3>${echapper(choisi.nom)} · ${echapper(choisi.type)} · Ø${texteDiametre(choisi)}</h3>
+    <div class="cadre-reseau"><h3>${echapper(choisi.nom)} · ${echapper(choisi.type)} · Ø${texteDiametre(choisi)}${marqueLeve(choisi)}</h3>
       <p class="note-reseau">Longueur ${nombre(L)} m · FE ${nombre(choisi.sommets[0].fe)} → ${nombre(choisi.sommets.at(-1).fe)} · pentes ${pentes}${choisi.tranchee ? ` · tranchée ${nombre(choisi.tranchee.largeur)} m au fond, ${choisi.tranchee.talus === 0 ? 'bords droits' : `talus ${nombre(choisi.tranchee.talus)}`}` : ''}</p>
       <div class="cases-reseau">${case_('tranchees', 'Tranchées', e.afficher.tranchees)}${case_('bords', 'Bords G / D du fond', e.afficher.bords)}</div>
       ${tableauTroncons(choisi)}</div>
@@ -145,8 +145,9 @@ function htmlVoir(e) {
       <div class="puces-points-coupe" role="group" aria-label="Coupe sur un point du réseau">${choisi.sommets.map((s, k) => `<button type="button" class="puce-choix" data-action="coupe-sommet-reseau" data-valeur="${k}" title="Coupe sur le point ${k + 1}">${echapper(String(s.nom ?? k + 1))}</button>`).join('')}</div>` : ''}
       <div style="margin-top:8px">${e.coupeSvg || '<p class="note-reseau">Pas de coupe à cet endroit.</p>'}</div>
       <p class="note-reseau">${e.coupe === 'axe' ? `Hauteurs ×${e.exageration ?? 1} par rapport aux longueurs. ` : ''}${choisi.surfaceId ? '' : 'Pas de surface de référence : le terrain n\'est pas dessiné. '}</p>
-      <div class="actions-reseau"><button type="button" class="bouton-secondaire" data-action="modifier-reseau" data-id="${echapper(choisi.id)}">✎ Modifier</button>
-      <button type="button" class="bouton-secondaire suppression-vraie" data-action="supprimer-reseau" data-id="${echapper(choisi.id)}">Supprimer ce réseau</button></div></div>`;
+      ${choisi.source === 'leve' ? `<p class="note-reseau note-leve-reseau">Levé dans Lever (${echapper(choisi.leve?.nom ?? '')}) : on le modifie dans Lever ${bulle('reseauLeve')}</p>`
+        : `<div class="actions-reseau"><button type="button" class="bouton-secondaire" data-action="modifier-reseau" data-id="${echapper(choisi.id)}">✎ Modifier</button>
+      <button type="button" class="bouton-secondaire suppression-vraie" data-action="supprimer-reseau" data-id="${echapper(choisi.id)}">Supprimer ce réseau</button></div>`}</div>`;
 }
 
 /**
@@ -185,8 +186,12 @@ function htmlCommune(e, choisi) {
       <button type="button" class="bouton-secondaire" data-action="annuler-commune">Abandonner</button></div></div>`;
 }
 
+/** 0.543.0 (n° 202) : petite étiquette « Levé » d'un réseau qui vient d'un levé chantier. */
+const marqueLeve = (r) => (r.source === 'leve' ? ' <span class="marque-leve-reseau">Levé</span>' : '');
+
 /** Ø d'un réseau en mm : « 200 », ou « 160–315 » si les tronçons n'ont pas tous le même. */
 function texteDiametre(r) {
+  if (r.diametreInconnu) return ' ?';
   if (!diametresVariables(r)) return String(Math.round(r.diametre * 1000));
   const ds = r.sommets.slice(1).map((_, i) => Math.round(diametreDuSegment(r, i) * 1000));
   return `${Math.min(...ds)}–${Math.max(...ds)}`;
@@ -202,7 +207,7 @@ function tableauTroncons(r) {
     const d = r.sommets[i + 1].diametre;
     return `<tr><td>${echapper(String(r.sommets[i].nom ?? i + 1))} → ${echapper(String(s.nom ?? i + 2))}</td>
       <td>${pentes[i] == null ? '—' : `${pentes[i] >= 0 ? '+' : '−'}${Math.abs(pentes[i]).toFixed(2)} %`}</td>
-      <td class="cellule-diametre"><input data-clavier="chiffres" type="text" inputmode="decimal" data-champ="diametre-troncon-reseau" data-index="${i + 1}" value="${d > 0 ? Math.round(d * 1000) : ''}" placeholder="${Math.round(r.diametre * 1000)}" aria-label="Diamètre du tronçon ${i + 1} (mm)" /></td></tr>`;
+      <td class="cellule-diametre">${r.source === 'leve' ? (r.diametreInconnu ? '?' : Math.round(r.diametre * 1000)) : `<input data-clavier="chiffres" type="text" inputmode="decimal" data-champ="diametre-troncon-reseau" data-index="${i + 1}" value="${d > 0 ? Math.round(d * 1000) : ''}" placeholder="${Math.round(r.diametre * 1000)}" aria-label="Diamètre du tronçon ${i + 1} (mm)" />`}</td></tr>`;
   }).join('');
   return `<table class="points-reseau troncons-reseau"><thead><tr><th>Tronçon</th><th>Pente</th><th>Ø mm</th></tr></thead><tbody>${lignes}</tbody></table>`;
 }
@@ -215,7 +220,7 @@ function htmlImplanter(e) {
   const avecTranchee = Boolean(choisi.tranchee);
   // 0.434.0 (n° 76) : un bord de la tranchée commune est choisi.
   const enCommune = Boolean(e.communeImplanter) && String(e.cible).startsWith('commune');
-  const liste = reseaux.map((r) => `<option value="${echapper(r.id)}" ${r.id === choisi.id ? 'selected' : ''}>${echapper(r.nom)} · ${echapper(r.type)} · Ø${Math.round(r.diametre * 1000)}</option>`).join('');
+  const liste = reseaux.map((r) => `<option value="${echapper(r.id)}" ${r.id === choisi.id ? 'selected' : ''}>${echapper(r.nom)} · ${echapper(r.type)} · Ø${texteDiametre(r).trim()}${r.source === 'leve' ? ' · levé' : ''}</option>`).join('');
   const choix = (action, options, actif, permis) => `<div class="puces-choix-reseau">${options.map(([cle, titre]) => `<button type="button" class="puce-choix ${cle === actif ? 'actif' : ''}" data-action="${action}" data-valeur="${cle}" ${permis(cle) ? '' : 'disabled'} aria-pressed="${cle === actif}">${titre}</button>`).join('')}</div>`;
   return `<div class="cadre-reseau"><h3>Réseau à implanter</h3>
       <label class="ligne-champ-reseau">Réseau<select data-champ="reseau-implanter">${liste}</select></label>

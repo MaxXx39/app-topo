@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.543.0 — Réseaux levés vus dans Réseaux, la Coupe et la 3D (n° 202, Expert)
+- Réponse du 12.12 : « montrés tels quels (on modifie dans Lever) ». Rien n'est copié : `topo/reseaux-leves.js` (`reseauxDuLeve`) refait les réseaux depuis chaque levé chantier, à chaque fois ; une correction dans Lever se voit tout de suite partout.
+- Un réseau = un tuyau qui a un fil d'eau : tuyau relié entre deux chambres (ou deux points levés ; bouts mis au **centre des chambres** pour que la pente soit celle de Lever, règle R38) et ligne levée d'un type « tuyau » (levé sur le dessus ou au FE : tuyau, fourreau). FE manquant au milieu : pris sur la pente (`fesInterpoles`) ; sans FE à un bout, ou départ (fourreaux) : pas de réseau. Sans Ø dans le levé : dessiné à 10 cm, Ø « ? ».
+- **Appli Réseaux** : Voir (liste, coupes perpendiculaire et dans l'axe, croisements) et Implanter (axe ; FE / dessus) avec l'étiquette jaune « Levé » ; pas de ✎ Modifier, Supprimer, Ø par tronçon ni tranchée commune pour eux (bulle `reseauLeve`). Sur le plan, pas de 2e texte (Lever écrit déjà Ø et pente).
+- **Fenêtre Coupe**, case « Cana » d'Implanter › Surface, profil en long en implantation et **3D** : les réseaux levés en plus ; en 3D, les chambres sont des cylindres du fond (FE / radier) au tampon.
+- Pas encore : les chambres dans les coupes (seulement en 3D).
+- Essais : `tests/reseaux-leves.test.js`, `tests-ecran/reseaux-leves-0543.ecran.js`.
+
 ## 0.542.0 — Lever en paysage sur Topo Android (n° 206, étape 2) ; clavier en paysage (n° 204)
 - Passe écran par écran dans les deux sens (Topo Android couché 960 × 600, Topo Tablette Windows debout 800 × 1280) : applis, Lever, Implanter, Contrôle, Mesure rapide, Annotation, Réseaux, Calculs, Matériel, Calculatrice, Planning ; rien ne déborde ni ne se coupe.
 - **Lever couché sur Topo Android** : le bandeau du point (photo, ↶, Δ, type, ID point, Enreg.) se met sur **une rangée**, comme sur Topo Tablette Windows ; le plan passe d'environ 150 à 240 points de haut. Règle : écran couché d'au moins 900 points de large (avant : seulement à partir de 1000). Debout et téléphone couché : inchangés.

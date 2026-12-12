@@ -44,7 +44,9 @@ export function creerReseaux(deps) {
     projet.canalisations ??= [];
     return projet.canalisations;
   };
-  const choisi = () => liste().find((r) => r.id === etat.selectionId) ?? liste()[0] ?? null;
+  // 0.543.0 (n° 202) : les réseaux des levés chantier, montrés tels quels (Voir, Implanter) ; on les modifie dans Lever.
+  const tous = () => [...liste(), ...(deps.reseauxLeves?.() ?? [])];
+  const choisi = () => tous().find((r) => r.id === etat.selectionId) ?? tous()[0] ?? null;
   // 0.427.0 (n° 76) : tranchées communes en escalier (plusieurs réseaux dans la même fouille).
   const communes = () => {
     const projet = deps.projet();
@@ -114,11 +116,11 @@ export function creerReseaux(deps) {
         if (r.surfaceId) for (const m of profilSurface(deps.trianglesDe(r.surfaceId), a, b)) morceaux.push(m.map((p) => ({ d: cumul + p.distance, z: p.altitude })));
         cumul += Math.hypot(b.est - a.est, b.nord - a.nord);
       }
-      const { svg, exageration } = svgCoupeAxe({ reseau: r, terrain: morceaux, croisements: croisementsSurAxe(liste(), r.id), ifc: deps.ifcLeLong?.(r.sommets) ?? [] });
+      const { svg, exageration } = svgCoupeAxe({ reseau: r, terrain: morceaux, croisements: croisementsSurAxe(tous(), r.id), ifc: deps.ifcLeLong?.(r.sommets) ?? [] });
       return { coupeSvg: svg, exageration, ligne: null };
     }
     const abscisse = Math.min(Math.max(etat.abscisse, 0), L);
-    const coupe = coupeEnTravers(liste(), r.id, abscisse, 4);
+    const coupe = coupeEnTravers(tous(), r.id, abscisse, 4);
     if (!coupe) return { coupeSvg: '', exageration: 1, ligne: null };
     const terrainEn = r.surfaceId ? ((x) => {
       const t = x / (2 * coupe.demiLargeur);
@@ -143,13 +145,13 @@ export function creerReseaux(deps) {
     proposerSurface();
     const { coupeSvg, exageration } = etat.vue === 'voir' ? construireCoupe() : { coupeSvg: '', exageration: 1 };
     conteneur.innerHTML = htmlReseaux({
-      vue: etat.vue, brouillon: etat.brouillon, surfaces: deps.surfaces(), types: types(), nouveauType: etat.nouveauType, reseaux: liste(), selectionId: choisi()?.id ?? null,
+      vue: etat.vue, brouillon: etat.brouillon, surfaces: deps.surfaces(), types: types(), nouveauType: etat.nouveauType, reseaux: tous(), selectionId: choisi()?.id ?? null,
       abscisse: etat.abscisse, coupe: etat.coupe, cible: etat.cible, altitude: etat.altitude, afficher: etat.afficher, coupeSvg, exageration,
       commune: etat.vue === 'voir' ? infoCommune(choisi()) : null, formCommune: etat.commune,
       communeImplanter: etat.vue === 'implanter' ? communeAImplanter() : null,
       terrainEn: etat.vue === 'creer' ? terrainDuBrouillon() : null,
       barre: deps.barreSouris?.()?.html() ?? '', // 0.484.0 (n° 156) : accroches et Ortho de Plans de chantier, à la souris
-      libres: liste().filter((x) => x.id !== choisi()?.id && !trancheeCommuneDe(communes(), x.id)),
+      libres: choisi()?.source === 'leve' ? [] : liste().filter((x) => x.id !== choisi()?.id && !trancheeCommuneDe(communes(), x.id)),
     });
     deps.majPlan();
     deps.apresAffichage?.(); // 0.242.0 : la bande du bas (« Enregistrer le réseau ») suit la page
@@ -173,7 +175,7 @@ export function creerReseaux(deps) {
   function donneesPlan() {
     const voir = etat.vue === 'voir';
     return {
-      reseaux: liste(),
+      reseaux: tous(),
       communes: contoursCommunes(),
       selectionId: etat.vue !== 'creer' ? choisi()?.id ?? null : null,
       afficher: etat.afficher,
@@ -186,7 +188,7 @@ export function creerReseaux(deps) {
   function toucher(position, tolerance) {
     // 0.414.0 (n° 66) : page « Voir » : la coupe en travers se met à l'endroit touché (réseau sous le doigt, sinon le choisi).
     if (etat.vue === 'voir') {
-      const c = coupeAuToucher(liste(), choisi()?.id, position, tolerance);
+      const c = coupeAuToucher(tous(), choisi()?.id, position, tolerance);
       if (!c) return;
       etat.selectionId = c.reseauId;
       etat.abscisse = c.abscisse;
@@ -515,7 +517,7 @@ export function creerReseaux(deps) {
       case 'enlever-point-reseau': b.sommets.pop(); break;
       case 'recommencer-reseau': b.sommets = []; b.troncons = []; b.message = ''; break;
       case 'enregistrer-reseau': enregistrer(); return;
-      case 'choisir-reseau': etat.selectionId = id; etat.commune = null; etat.abscisse = longueurReseau(liste().find((r) => r.id === id)) / 2; break;
+      case 'choisir-reseau': etat.selectionId = id; etat.commune = null; etat.abscisse = longueurReseau(tous().find((r) => r.id === id)) / 2; break;
       case 'coupe-reseau': etat.coupe = valeur; break;
       case 'afficher-reseau': etat.afficher[valeur] = !etat.afficher[valeur]; break;
       case 'cible-reseau':
@@ -660,7 +662,7 @@ export function creerReseaux(deps) {
     else if (champ === 'diametre-troncon-reseau') {
       // 0.414.0 (n° 66) : Ø d'un tronçon d'un réseau déjà enregistré (vide = celui du réseau).
       const r = choisi();
-      const s = r?.sommets[Number(evenement.target.dataset.index)];
+      const s = r?.source === 'leve' ? null : r?.sommets[Number(evenement.target.dataset.index)];
       if (!s) return;
       const d = nombreTape(evenement.target.value);
       if (d != null && d <= 0) {

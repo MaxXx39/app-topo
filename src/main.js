@@ -120,6 +120,7 @@ import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, retirerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
 import { naturesDuType, CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint, libellePourNom, texteDuPoint, natureFixeDuType, traitEnTirets } from './topo/chantier.js';
 import { raccordLePlusProche, raccordsLibres, sensDeLAutreBout } from './topo/relier-chambres.js';
+import { reseauxDuLeve } from './topo/reseaux-leves.js';
 import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres, partSurTrace, lirePiece, PIECES_TUYAU, texteDeLaPiece, nomCourtRaccord, pointsDesPieces } from './topo/chambres.js';
 import { ordonnerSelonLignes } from './topo/ordre-points.js';
 import { ouvrirFenetreChambres } from './leve/fenetre-chambres.js';
@@ -2118,6 +2119,7 @@ const reseaux = creerReseaux({
     return { calque: trouve.calqueNom, lignes: lignesDuCalque(plans.find((p) => p.id === trouve.planId), trouve.calque) };
   },
   implanter: (ligne) => implanterUnReseau(ligne),
+  reseauxLeves: () => reseauxEtChambresDesLeves().reseaux, // 0.543.0 (n° 202) : réseaux des levés chantier, montrés tels quels
   apresAffichage: () => navigation?.mettreAJour(),
 });
 
@@ -5481,6 +5483,31 @@ function colorerListe(id, couleur) {
 }
 
 /**
+ * 0.543.0 (n° 202) : réseaux et chambres des levés chantier, montrés tels quels dans Réseaux (Voir, Implanter), la
+ * fenêtre Coupe et la 3D (refaits à chaque fois depuis le levé : on les modifie dans Lever). { reseaux, chambres }.
+ */
+function reseauxEtChambresDesLeves() {
+  const libelles = lireLibellesChantier();
+  const couleurs = lireNaturesChantier().couleurs;
+  const lib = (a) => libelles.find((l) => l.abreviation === a);
+  const options = {
+    estTuyau: (a) => lib(a)?.modes?.[0] === 'dessus',
+    estOuvrage: (a) => Boolean(lib(a)?.champs?.includes('arrivees')),
+    couleurDe: (a, nature) => (lib(a)?.sansNature || !nature ? couleurDuType(lib(a)) : couleurNatureChantier(nature, couleurs)),
+  };
+  const reseaux = [], chambres = [];
+  for (const chantier of projet.autres.filter((a) => a.nature === 'chantier')) {
+    const r = reseauxDuLeve(chantier, pointsDuLeve(chantier.leveId), options);
+    reseaux.push(...r.reseaux);
+    chambres.push(...r.chambres);
+  }
+  return { reseaux, chambres };
+}
+
+/** Réseaux de l'appli Réseaux, puis ceux des levés chantier (0.543.0, n° 202). */
+const tousLesReseaux = () => [...(projet.canalisations ?? []), ...reseauxEtChambresDesLeves().reseaux];
+
+/**
  * Ouvrages des levés chantier visibles (0.175.0) : un cercle de 60 cm autour d'un tampon rond (chambre, grille),
  * le cadre mesuré pour un ouvrage à 3 coins. [{ id, est, nord, rayon, couleur } ou { id, coins, couleur }].
  */
@@ -7169,7 +7196,7 @@ function profilEnLongDeLaLigne(position, grand = null) {
   const demi = 20;
   const d0 = Math.min(Math.max(d - demi, 0), Math.max(sur.longueur - 2 * demi, 0));
   const fenetre = sur.longueur <= 2 * demi ? null : { d0, d1: d0 + 2 * demi };
-  const croisements = terrain.cana && aAcces('intermediaire') ? croisementsSurAxe([...(projet.canalisations ?? []), pseudo], '__ligne') : [];
+  const croisements = terrain.cana && aAcces('intermediaire') ? croisementsSurAxe([...tousLesReseaux(), pseudo], '__ligne') : [];
   const commun = { reseau: pseudo, terrain: ligne.terrainProfil, croisements, ifc: ifcLeLongDeLaLigne(ligne, avecZ), position: { d, fe: position.altitude } };
   // 0.527.0 (n° 193) : en grand, toute la ligne ; { svg, exageration, d, z, zLigne } pour la fenêtre.
   if (grand) return { ...svgCoupeAxe({ ...commun, ...grand }), d, z: position.altitude, zLigne: altitudeSurLigne(d, sommets, altitudes) };
@@ -7192,7 +7219,7 @@ function ifcLeLongDeLaLigne(ligne, sommets) {
 /** Profil en long (SVG) du réseau en cours d'implantation, avec la canne (altitude mesurée) : ±20 m autour d'elle. */
 function profilEnLongDuReseau(position, grand = null) {
   const ligne = implanter.ligne;
-  const reseau = (projet.canalisations ?? []).find((r) => r.id === ligne.reseauId);
+  const reseau = tousLesReseaux().find((r) => r.id === ligne.reseauId);
   if (!reseau || position.altitude == null) return null;
   // Le terrain le long du réseau est calculé une fois (la surface ne change pas pendant l'implantation).
   if (!ligne.terrainProfil) {
@@ -10315,7 +10342,7 @@ function donneesCommunes() {
     ajoutActif: ajoutLevee.actif,
     controle: terrain,
     deltaSurface, // 0.152.0 : delta Z de la surface (Implanter › Surface)
-    nbReseaux: (projet.canalisations ?? []).length, // 0.236.0 : case « Cana » d'Implanter › Surface
+    nbReseaux: tousLesReseaux().length, // 0.236.0 : case « Cana » d'Implanter › Surface
     // 0.426.0 (n° 88) : Implanter › Surface : ligne suivie (nom) et choix en cours.
     ligneSuivie: { nom: implanter.ligneSuivie?.nom ?? null, enChoix: Boolean(implanter.choixLigneSuivie) },
     // Mode Lame : surfaces (terrassement d'abord), surface suivie, tolérances, 2e RX2 connecté ?
@@ -10503,8 +10530,9 @@ function coupesDuControle({ position, azimut, surface, triangles, delta, fiable 
     // Case « Cana » (0.236.0, Expert) : les tuyaux et tranchées des réseaux que la coupe croise.
     const longueurCoupe = Math.hypot(fin.est - debut.est, fin.nord - debut.nord);
     const chercheur = altitudeDeSurface(surface.id);
-    const reseauxCoupe = terrain.cana && aAcces('expert') && (projet.canalisations ?? []).length > 0
-      ? tuyauxSurCoupe(projet.canalisations, debut, fin, chercheur ? (d) => chercheur(debut.est + ((fin.est - debut.est) * d) / longueurCoupe, debut.nord + ((fin.nord - debut.nord) * d) / longueurCoupe) : null)
+    const lesReseaux = terrain.cana && aAcces('expert') ? tousLesReseaux() : [];
+    const reseauxCoupe = lesReseaux.length > 0
+      ? tuyauxSurCoupe(lesReseaux, debut, fin, chercheur ? (d) => chercheur(debut.est + ((fin.est - debut.est) * d) / longueurCoupe, debut.nord + ((fin.nord - debut.nord) * d) / longueurCoupe) : null)
       : [];
     coupes[sens] = {
       debut,
@@ -11581,7 +11609,7 @@ fenetreCoupes = creerFenetreCoupes({
   altitudeReference: altitudeReferenceCoupe,
   // 0.369.0 : maquettes IFC et bâtiments 3D montrés, réseaux, limites du cadastre montré.
   obtenirMaquettes: () => maquettesPourCoupe(projet.plansDxf),
-  obtenirReseaux: () => projet.canalisations ?? [],
+  obtenirReseaux: () => tousLesReseaux(),
   // 0.374.0 : même couleur que le cadastre sur le plan.
   obtenirLimites: () => (projet.plansDxf ?? []).filter((p) => p.cadastre && p.visible !== false)
     .flatMap((p) => lignesDesPlans([p]).map((l) => ({ ...l, couleur: couleurDuCadastre(p) }))),
@@ -11613,7 +11641,8 @@ fenetre3d = creerFenetre3d({
       calques: (p.calques ?? []).map((c) => ({ nom: c.nom, couleur: c.couleur ?? null, visible: c.visible !== false })),
       sousDossiers: sousDossiersEffectifs(projet, p),
     })),
-    reseaux: projet.canalisations ?? [],
+    // 0.543.0 (n° 202) : avec les réseaux et les chambres des levés chantier.
+    ...(() => { const l = reseauxEtChambresDesLeves(); return { reseaux: [...(projet.canalisations ?? []), ...l.reseaux], chambres: l.chambres }; })(),
     coupes: projet.coupes ?? [],
     // 0.383.0 : plans de chantier : celui de la page Plans de chantier (contexteOutils.chantier), sinon ceux montrés sur le plan
     ...chantiersPour3d(),

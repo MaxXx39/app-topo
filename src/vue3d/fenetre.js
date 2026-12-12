@@ -62,7 +62,8 @@ function signatureDe(d) {
     (d.maquettes ?? []).map((m) => [m.id, m.cache?.size ?? 0]),
     (d.points ?? []).length,
     (d.plans ?? []).map((p) => [p.id, p.lignes?.length ?? 0]),
-    (d.reseaux ?? []).map((r) => [r.id, r.sommets?.length ?? 0, r.diametre, r.couleur, (r.sommets ?? []).map((s) => s.diametre ?? '').join()]),
+    (d.reseaux ?? []).map((r) => [r.id, r.sommets?.length ?? 0, r.diametre, r.couleur, (r.sommets ?? []).map((s) => `${s.diametre ?? ''}:${s.fe}`).join()]),
+    (d.chambres ?? []).map((c) => [c.nom, c.est, c.nord, c.tampon, c.fond, c.rayon]),
     (d.coupes ?? []).map((c) => [c.id, c.debut, c.fin, c.couleur]),
     (d.chantiers ?? []).map((c) => [c.id, JSON.stringify(c.objets ?? [])]),
     (d.bib ?? []).length,
@@ -350,7 +351,9 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
     const points = pointsPoses(d.points ?? [], altitudeReference);
     if (points.length) elements.push({ id: 'points', nom: `Points (${points.length})`, sorte: 'points', couleur: COULEUR_POINTS, points });
     const reseaux = (d.reseaux ?? []).filter((r) => r.sommets?.length >= 2);
-    if (reseaux.length) {
+    // 0.543.0 (n° 202) : chambres des levés chantier : un cylindre (tube debout) du fond au tampon.
+    const chambres = (d.chambres ?? []).filter((c) => c.tampon > c.fond);
+    if (reseaux.length || chambres.length) {
       elements.push({
         id: 'reseaux', nom: 'Réseaux', sorte: 'reseaux', couleur: '#db2777',
         // 0.414.0 (n° 66) : un tube par tronçon (le diamètre peut changer d'un tronçon à l'autre).
@@ -358,7 +361,7 @@ export function creerFenetre3d({ obtenirParent = () => document.body, obtenirDon
           const a = r.sommets[i];
           const d = diametreDuSegment(r, i) ?? 0.2;
           return { couleur: couleurDuReseau(r), rayon: d / 2, points: [a, b].map((p) => ({ est: p.est, nord: p.nord, altitude: p.fe + d / 2 })) };
-        })),
+        })).concat(chambres.map((c) => ({ couleur: c.couleur, rayon: c.rayon, points: [{ est: c.est, nord: c.nord, altitude: c.fond }, { est: c.est, nord: c.nord, altitude: c.tampon }] }))),
       });
     }
     const coupes = (d.coupes ?? []).filter((c) => c.debut && c.fin);
