@@ -92,3 +92,13 @@ describe('profondeur proposée pour un nouveau tuyau', () => {
     expect(profondeurProposee(null, '250')).toBeNull();
   });
 });
+
+import { profondeurDuTuyau } from '../src/topo/editeur-chambre.js';
+describe('profondeurDuTuyau (0.539.0, n° 203)', () => {
+  it('tampon − FE, sinon la profondeur tapée', () => {
+    expect(profondeurDuTuyau(412.6, { sens: 'arrivee', fe: 410.5 })).toBe(2.1);
+    expect(profondeurDuTuyau(null, { sens: 'sortie', fe: 410.5, profondeur: 1.8 })).toBe(1.8);
+    expect(profondeurDuTuyau(412.6, { sens: 'depart', fe: 410 })).toBeNull();
+    expect(profondeurDuTuyau(null, { sens: 'sortie' })).toBeNull();
+  });
+});

@@ -51,7 +51,7 @@ import { reglagesMiseEnPage } from './topo/mise-en-page.js';
 import { ouvrirFenetreExport } from './export/fenetre-export.js';
 import { reglerContexteMail } from './export/partager.js';
 import { ouvrirFenetreExporter } from './export/fenetre-exporter.js';
-import { FORMATS_POINTS, fichierPoints, nommerTypesAvec } from './export/points.js';
+import { FORMATS_POINTS, fichierPoints, nommerTypesAvec, decrireTypesAvec } from './export/points.js';
 import { creerEcranProjet, blocPartage, projetsReunis, projetsPermis } from './projet/ecran.js';
 import { ouvrirCarteProjets } from './projet/carte.js';
 import { creerEcranImport } from './import/ecran.js';
@@ -118,7 +118,7 @@ import { imageAvecDessins, ouvrirEditeurDessin, photosAvecDessins } from './phot
 import { creerSuiviOrientation } from './leve/orientation.js';
 import { ecouterBoussole } from './leve/boussole.js';
 import { lireLibellesChantier, lireNaturesChantier, libelleChantier, couleurNatureChantier, definirTypesProjet, ajouterTypePourTous, libellesAChoisir, remplacerTypeCommun, retirerTypeCommun, lireListesChantier } from './leve/libelles-chantier.js';
-import { naturesDuType, CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint, libellePourNom, texteDuPoint } from './topo/chantier.js';
+import { naturesDuType, CATEGORIES_CHANTIER, categorieDuLibelle, couleurDuType, ANCIENNES_ABREVIATIONS, creerTypeChantier, modifierTypeChantier, pointsDuTypeLeve, centreDesPoints, lireAttributsChantier, altitudesDuPoint, cadreDeTroisCoins, RAYON_TAMPON_ROND, modifierPoint, libellePourNom, texteDuPoint, natureFixeDuType, traitEnTirets } from './topo/chantier.js';
 import { raccordLePlusProche, raccordsLibres, sensDeLAutreBout } from './topo/relier-chambres.js';
 import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, csvDesChambres, partSurTrace, lirePiece, PIECES_TUYAU, texteDeLaPiece, nomCourtRaccord, pointsDesPieces } from './topo/chambres.js';
 import { ordonnerSelonLignes } from './topo/ordre-points.js';
@@ -162,7 +162,7 @@ import {
   resumeStock,
   pointsDeLaLevee,
 } from './topo/leve-direct.js';
-import { segmentCroise, supprimerSegment, ajouterPointExistant, horsDuContour, supprimerPointDuLevee, placeDuPoint, nomDeLigne, suitesLibres, creerLignesDepuisSuites } from './topo/lignes-levee.js';
+import { segmentCroise, supprimerSegment, ajouterPointExistant, horsDuContour, supprimerPointDuLevee, placeDuPoint, nomDeLigne, suitesLibres, creerLignesDepuisSuites, genreDeLigne, segmentDeLigneTouche } from './topo/lignes-levee.js';
 import { retirerPointDuProjet, retirerPointDesMesures, texteUsages, usagesDuPoint } from './topo/retirer-point.js';
 import { installerMesureDuree } from './outils/mesure-duree-ui.js';
 import { regleToucheVolume, recepteurDisponible, ecouterRecepteur, choisirRecepteur, reconnecterRecepteur, deconnecterRecepteur, prendrePointRecepteur, consommerPointMoyen } from './android/pont.js';
@@ -1680,6 +1680,10 @@ function toucherPointDuPlan(point, sousLeDoigt) {
   fermerChoixSousLeDoigt();
   if (raccordementPlan && toucherPourRaccorder(point)) return true; // 0.517.0 (n° 185) : « Raccorder sur le plan »
   if (posePiece && toucherPourPiece(sousLeDoigt)) return true; // 0.520.0 (n° 188) : « Poser une pièce »
+  if (insertionSurPlan) { // 0.539.0 (n° 203) : « Point entre 2 points » : on touche le segment
+    toucherPourInsertion(sousLeDoigt);
+    return true;
+  }
   if (regleAToucher && toucherPointEtiquette(point)) return true; // 0.506.0 (n° 179) : « Toucher des points »
   const elements = elementsSousLeDoigt(point, sousLeDoigt);
   // Un seul élément : la fiche du point ; un calque seul : à la souris (0.478.0, n° 149), la fenêtre « Calque touché » ;
@@ -1754,7 +1758,7 @@ function montrerFichePoint(point) {
   const chambre = aAcces('expert') && chantierDuPoint(point) ? chambreDuPoint(point) : null;
   // 0.520.0 (n° 187, tous les modes) : photos du point (celles du levé qui portent son nom) et « Photo » après coup.
   const proprietaire = liste && !point.annotation ? [...projet.surfaces, ...projet.autres].find((o) => o.leveId === liste.id) ?? null : null;
-  const photos = proprietaire ? { liste: (proprietaire.photos ?? []).filter((ph) => ph.point === point.nom).map((ph) => ({ id: ph.id, nord: Boolean(ph.nord) })), ajouter: true } : null;
+  const photos = proprietaire ? { liste: (proprietaire.photos ?? []).filter((ph) => ph.point === point.nom).map((ph) => ({ id: ph.id, nord: Boolean(ph.nord), image: ph.image })), ajouter: true } : null;
   // 0.534.0 (n° 199, tous les modes) : chambre avec arrivées / sorties (cachées sur le plan) : son schéma dans la fiche.
   const leveChantier = chantierDuPoint(point);
   const donneesSchema = leveChantier && chambreDuPoint(point) === point.nom ? donneesEditeurChambre(leveChantier, point.nom) : null;
@@ -3725,9 +3729,17 @@ function surfacesLevees() {
   return projet.surfaces.filter((s) => directs.has(s.leveId) && estMontre(projet, s, 'surface'));
 }
 
+// 0.539.0 (n° 203) : déclarés tôt (lus par envoyerImplantationAuPlan dès le démarrage).
+let raccordementPlan = null; // { stockId, premier (nom ou null), par: [noms] }
+let insertionSurPlan = null; // 0.539.0 (n° 203) : { stockId } pendant « Point entre 2 points » (on touche le segment sur le plan)
+let posePiece = null; // 0.520.0 (n° 188) : { stockId } pendant « Poser une pièce » (on touche un tuyau sur le plan)
+let leveOuvertLe = 0; // 0.539.0 (n° 203) : heure (ms) de l'ouverture du levé en cours (rappel des contrôles)
 /** Levé en cours = celui d'identifiant « id » (liste « Changer », sous-application de Lever). */
 function choisirLevee(id) {
   leveChoisiDans.add(cleOuvertureLeve());
+  // 0.539.0 (n° 203) : le rappel des contrôles (bandeau) se montre à l'ouverture du levé.
+  leveOuvertLe = Date.now();
+  if (etatRecepteur?.connecte) setTimeout(() => proposerControle({ bandeauSeul: true }), 1500);
   editeurSurfaces.arreterModification();
   leveDirect.stockId = id;
   // 0.531.0 (n° 198) : une insertion restée d'une autre fois est oubliée quand on (re)choisit le levé.
@@ -4210,47 +4222,24 @@ const ecranLeve = creerEcranLeve(document.querySelector('#leve-direct'), {
         afficherMessage(`${nomDeLigne(ligne, Number(choix))} reprise : le prochain point s'ajoute au bout`);
       },
       // 0.531.0 (n° 198, Intermédiaire) : lever un point entre 2 points d'une ligne déjà levée (nommé 1-1a, 1-1b…).
-      insererDansLigne: async () => {
+      // 0.531.0 (n° 198, Intermédiaire) : lever un point entre 2 points d'une ligne déjà levée (nommé 1-1a, 1-1b…).
+      // 0.539.0 (n° 203) : on touche l'endroit sur le plan (le segment s'allume, puis on confirme) ; plus de liste.
+      insererDansLigne: () => {
         const stock = stockEnCours();
         if (!stock || !aAcces('intermediaire') || refuserEnLectureSeule()) return;
-        const lignes = stock.lignesRupture.map((l, i) => ({ l, i })).filter(({ l }) => !l.talus && l.noms.length >= 2);
-        if (lignes.length === 0) {
+        if (!lignesPourInsertion(stock).length) {
           afficherMessage('Point entre 2 points : il faut une ligne d\'au moins 2 points', 4000);
           return;
         }
-        // Une seule ligne, ou la ligne en cours si elle a déjà 2 points : pas de question.
-        let rang = lignes.length === 1 ? lignes[0].i : null;
-        if (rang == null) {
-          const enCours = stock.lignesRupture.indexOf(ligneEnCours(stock));
-          const choix = await demanderChoix({
-            titre: 'Point entre 2 points : quelle ligne ?',
-            boutons: [
-              ...lignes.map(({ l, i }) => ({ cle: String(i), texte: nomDeLigne(l, i), detail: `${l.noms.length} pt(s) · ${l.noms[0]} → ${l.noms.at(-1)}`, principal: i === enCours })),
-              { cle: 'annuler', texte: 'Retour' },
-            ],
-          });
-          if (choix == null || choix === 'annuler') return;
-          rang = Number(choix);
-        }
-        const ligne = stock.lignesRupture[rang];
-        const troncons = ligne.noms.map((nom, i) => ({ nom, suivant: ligne.noms[i + 1] ?? (ligne.fermee && ligne.noms.length > 2 ? ligne.noms[0] : null) })).filter((t) => t.suivant);
-        const apres = await demanderChoix({
-          titre: `${nomDeLigne(ligne, rang)} : entre quels points ?`,
-          boutons: [
-            ...troncons.map((t) => ({ cle: t.nom, texte: `${t.nom} → ${t.suivant}` })),
-            { cle: '', texte: 'Retour' },
-          ],
-        });
-        if (!apres) return;
-        const insertion = commencerInsertion(stock, rang, apres);
-        if (!insertion) return;
-        // Comme « Continuer une ligne » : le type choisi devient celui de la ligne.
-        if (stock.nature === 'chantier') terrain.chantier.libelle = ligne.libelle ?? terrain.chantier.libelle;
-        else terrain.libelleLigne = ligne.libelle ?? '';
-        fixerRoleLeve('ligne');
-        retenirReglagesTerrain();
-        modifie();
-        afficherMessage(`Le prochain point se range entre ${insertion.apres} et ${insertion.avant}`, 4000);
+        fermerFichePoint();
+        raccordementPlan = null;
+        posePiece = null;
+        insertionSurPlan = { stockId: stock.id, segment: null };
+        barreRaccordement();
+        // Le plan arrête de suivre le GNSS (barreRaccordement) et se cadre sur les lignes du levé, loin des boutons.
+        const parNom = new Map(pointsDuLeve(stock.leveId).map((p) => [p.nom, p]));
+        const sommets = lignesPourInsertion(stock).flatMap(({ l }) => l.noms.map((n) => parNom.get(n)).filter(Boolean));
+        if (sommets.length) plan.cadrerSur(sommets, 15, { libre: true, marge: 90 });
       },
       basculerFermeture: () => {
         const stock = stockEnCours();
@@ -5265,7 +5254,9 @@ function envoyerImplantationAuPlan() {
   const lignesSuivies = !menu && ongletContexte === 'terrain' && terrain.mode === 'lame' ? [...lignesGuidage.liste, ...(lignesGuidage.candidat ? [lignesGuidage.candidat] : [])].map((l) => ({ id: 'ligne-guidage', sommets: l.sommets, fermee: false, couleur: ['#7c3aed', '#ea580c'][l.place] })) : [];
   // 0.426.0 (n° 88) : Implanter › Surface : la ligne suivie, en orange, toujours nette.
   const ligneSurface = !menu && ligneSuivieActive() ? [{ id: 'ligne-suivie', sommets: implanter.ligneSuivie.sommets, fermee: false, couleur: '#ea580c', epaisseur: 4, net: true }] : [];
-  const lignesAutres = [...(seul ? [] : lignesDesAutres().filter((l) => !gardees || gardees.has(l.id))), ...lignesSuivies, ...ligneSurface, ...(menu ? [] : lignesAxesRecalage())];
+  // 0.539.0 (n° 203) : « Point entre 2 points » : le segment touché, allumé en orange.
+  const segmentInsertion = insertionSurPlan?.segment?.a && insertionSurPlan.segment.b ? [{ id: 'segment-insertion', sommets: [insertionSurPlan.segment.a, insertionSurPlan.segment.b].map((p) => ({ est: p.est, nord: p.nord })), fermee: false, couleur: '#ea580c', epaisseur: 7, net: true }] : [];
+  const lignesAutres = [...(seul ? [] : lignesDesAutres().filter((l) => !gardees || gardees.has(l.id))), ...lignesSuivies, ...ligneSurface, ...segmentInsertion, ...(menu ? [] : lignesAxesRecalage())];
   const chantiers = seul ? [] : formesDuChantier().filter((f) => !gardees || gardees.has(f.id));
   // Points de contrôle : dessinés si leur case « Points de contrôle » est cochée (menu Afficher).
   const pointsControle = seul || (gardees && !gardees.has(LISTE_CONTROLE)) || (projet.listesCachees ?? []).includes(LISTE_CONTROLE) ? [] : projet.pointsControle;
@@ -5289,7 +5280,8 @@ function envoyerImplantationAuPlan() {
   // 0.137.0 : point ou ligne choisi mais pas encore « Implanter » : le plan reste où il est (pas de retour du suivi).
   // Annotation en mode Manuel (0.178.2) : le plan ne suit pas la position (on place la loupe où on veut).
   // 0.472.0 (n° 146) : pendant tout le choix (rien de choisi ou pas encore « Implanter »), le plan ne suit jamais la canne.
-  plan.suspendreSuivi((annotationActive() && annotationEtat.mode === 'loupe') || (ongletContexte === 'terrain' && !enAutocontrole() && ((enImplantationDePoint() && !implanter.cible) || (enImplantationDeLigne() && (!implanter.ligne || implanter.ligneAValider)))));
+  // 0.539.0 (n° 203) : pendant un outil du crayon (Relier, Poser une pièce, point entre 2 points), le plan ne suit plus le GNSS.
+  plan.suspendreSuivi(outilDuPlanEnCours() || (annotationActive() && annotationEtat.mode === 'loupe') || (ongletContexte === 'terrain' && !enAutocontrole() && ((enImplantationDePoint() && !implanter.cible) || (enImplantationDeLigne() && (!implanter.ligne || implanter.ligneAValider)))));
   if (!guidageLigne && !menu) implanter.voirLigne = false;
   plan.voirLigne({ visible: guidageLigne, sommets: guidageLigne && implanter.voirLigne ? implanter.ligne.sommets : null });
   plan.afficherImplantation(accrocheActive || avecPilote || choixCotes || aImplanter.length > 0 || implantes.length > 0 || lignesAutres.length > 0 || chantiers.length > 0 || pointsControle.length > 0 || cibleControle || dessins.length > 0 || talusSurfaces.length > 0
@@ -6985,8 +6977,13 @@ function proposerControleApresDelai() {
     if (projet === projetAttendu && etatRecepteur?.connecte) proposerControle();
   }, ATTENTE_RAPPEL_CONTROLE_MS);
 }
-async function proposerControle() {
+// 0.539.0 (n° 203) : le bandeau « Aucun contrôle réussi aujourd'hui » (projet sans point de contrôle) seulement à
+// l'ouverture d'un levé, et jamais pendant un outil du crayon (il cachait le résultat de « Relier »).
+const DUREE_RAPPEL_A_L_OUVERTURE_MS = 20_000;
+async function proposerControle({ bandeauSeul = false } = {}) {
   if (!ecranLeve || rappelEnCours || !controleNecessaire(projet.controles, new Date(), delaiControleMs(projet), nomDeLAppareil())) return;
+  if (outilDuPlanEnCours()) return;
+  if (bandeauSeul && projet.pointsControle.length > 0) return;
   rappelEnCours = true;
   dernierRappel = Date.now();
   const projetDuRappel = projet;
@@ -6997,7 +6994,8 @@ async function proposerControle() {
   if (projet.pointsControle.length === 0) {
     // 0.239.0 : seulement dans Lever (ou Contrôle), en haut du plan : plus sur le menu, Importer, Exporter…
     const mode = document.body.dataset.modeTerrain;
-    if (document.body.dataset.onglet === 'terrain' && (mode === 'lever' || mode === 'autocontrole')) {
+    const aLOuverture = Date.now() - leveOuvertLe < DUREE_RAPPEL_A_L_OUVERTURE_MS;
+    if (document.body.dataset.onglet === 'terrain' && ((mode === 'lever' && aLOuverture) || mode === 'autocontrole')) {
       afficherMessage(`${texte} Aucun point de contrôle dans ce projet.`, 6000);
     }
     rappelEnCours = false;
@@ -9263,11 +9261,15 @@ function ouvrirChambres(stock, seule = null) {
 
 // « Raccorder sur le plan » : on touche une sortie, puis (pièces levées en chemin, puis) une arrivée ; ✕ pour finir.
 let photoNordEnAttente = null; // 0.517.0 : { nord, cap, boussole } de la fenêtre « Photo vers le Nord », pour la photo qui suit
-let raccordementPlan = null; // { stockId, premier (nom ou null), par: [noms] }
-let posePiece = null; // 0.520.0 (n° 188) : { stockId } pendant « Poser une pièce » (on touche un tuyau sur le plan)
+// (raccordementPlan, insertionSurPlan, posePiece : déclarés plus haut, 0.539.0)
+/** 0.539.0 (n° 203) : vrai pendant un outil du crayon qui demande de toucher le plan (le plan ne suit plus le GNSS). */
+function outilDuPlanEnCours() {
+  return Boolean(raccordementPlan || posePiece || insertionSurPlan);
+}
 function barreRaccordement() {
   let barre = document.querySelector('#barre-raccorder');
-  if (!raccordementPlan && !posePiece) {
+  envoyerImplantationAuPlan();
+  if (!raccordementPlan && !posePiece && !insertionSurPlan) {
     barre?.remove();
     return;
   }
@@ -9282,9 +9284,14 @@ function barreRaccordement() {
       if (action !== 'finir-raccorder') return;
       raccordementPlan = null;
       posePiece = null;
+      insertionSurPlan = null;
       barreRaccordement();
     });
     document.body.append(barre);
+  }
+  if (insertionSurPlan) {
+    barre.innerHTML = '<span>Point entre 2 points : touche la ligne à l\'endroit du point</span><button type="button" data-action="finir-raccorder" aria-label="Finir : point entre 2 points">✕</button>';
+    return;
   }
   if (posePiece) {
     barre.innerHTML = '<span>Pièce : touche le tuyau à l\'endroit de la pièce (ou une pièce pour la modifier)</span><button type="button" data-action="finir-raccorder" aria-label="Finir de poser des pièces">✕</button>';
@@ -9417,6 +9424,22 @@ function finirRaccordementIci() {
   if (!stock || !r.premier || !r.par.length) return;
   finirTuyauSurPlan(stock, r, r.par.at(-1), r.par.slice(0, -1));
 }
+/** 0.539.0 (n° 203) : noms des premiers et derniers points des lignes de tuyau / fourreau du levé. */
+function boutsDesLignesDeTuyau(stock) {
+  return new Set((stock.lignesRupture ?? []).filter((l) => ['TUY', 'FOUR'].includes(l.libelle) && l.noms.length).flatMap((l) => [l.noms[0], l.noms.at(-1)]));
+}
+/**
+ * 0.539.0 (n° 203) : au 1er toucher de « Relier », le plan cadre le point touché et les ouvrages voisins (chambres,
+ * grilles, pièces, bouts de tuyau à moins de 80 m, les 4 plus proches), pour que l'autre bout soit visible et touchable.
+ */
+function cadrerSurVoisins(stock, point) {
+  const points = pointsDuLeve(stock.leveId);
+  const bouts = boutsDesLignesDeTuyau(stock);
+  const ouvrages = points.filter((p) => p !== point && p.chantier && !p.chantier.raccord && (aDesRaccords(points, p.nom) || ['CH', 'GRIL'].includes(p.chantier.libelle) || bouts.has(p.nom)));
+  const voisins = ouvrages.map((p) => ({ p, d: Math.hypot(p.est - point.est, p.nord - point.nord) }))
+    .filter((v) => v.d <= 80).sort((a, b) => a.d - b.d).slice(0, 4).map((v) => v.p);
+  plan.cadrerSur([point, ...voisins], 15, { libre: true, marge: 90 });
+}
 /** Un point touché pendant « Raccorder sur le plan ». Vrai si le toucher a servi (pas de fiche du point). */
 function toucherPourRaccorder(point) {
   const r = raccordementPlan;
@@ -9431,8 +9454,10 @@ function toucherPourRaccorder(point) {
     afficherMessage('Touche un point de ce levé', 3000);
     return true;
   }
-  if (!r.premier) r.premier = duLeve.nom;
-  else if (duLeve.nom === r.premier) Object.assign(r, { premier: null, par: [] }); // retouché : on recommence
+  if (!r.premier) {
+    r.premier = duLeve.nom;
+    cadrerSurVoisins(stock, duLeve);
+  } else if (duLeve.nom === r.premier) Object.assign(r, { premier: null, par: [] }); // retouché : on recommence
   // Une arrivée, une sortie, un départ, ou (0.534.0, n° 199) une chambre qui en a : le tuyau finit là.
   else if (duLeve.chantier.raccord || aDesRaccords(pointsDuLeve(stock.leveId), duLeve.nom)) {
     finirTuyauSurPlan(stock, r, duLeve.nom, r.par);
@@ -9442,9 +9467,74 @@ function toucherPourRaccorder(point) {
     finirTuyauSurPlan(stock, r, duLeve.nom, r.par.slice(0, -1));
     return true;
   }
+  // 0.539.0 (n° 203) : le bout d'une ligne de tuyau / fourreau levée : le tuyau finit là (branchement levé en ligne
+  // raccordé à l'entrée d'une chambre).
+  else if (boutsDesLignesDeTuyau(stock).has(duLeve.nom)) {
+    finirTuyauSurPlan(stock, r, duLeve.nom, r.par);
+    return true;
+  }
   // Un point levé : une pièce en chemin (coude, Y…), ou le bout du tuyau avec « Finir sur … ».
   else if (!r.par.includes(duLeve.nom)) r.par.push(duLeve.nom);
   barreRaccordement();
+  return true;
+}
+
+/** 0.539.0 (n° 203) : lignes d'un levé où l'on peut insérer un point (au moins 2 points, pas de talus). */
+function lignesPourInsertion(stock) {
+  return (stock.lignesRupture ?? []).map((l, i) => ({ l, i })).filter(({ l }) => !l.talus && l.noms.length >= 2);
+}
+/**
+ * 0.539.0 (n° 203) : « Point entre 2 points » : le segment de ligne le plus proche du toucher (à la tolérance près) est
+ * allumé sur le plan, puis on confirme. Vrai si le toucher a servi.
+ */
+async function toucherPourInsertion(sousLeDoigt) {
+  // Un stock / terrain (projet.surfaces) ou un levé libre / chantier (projet.autres).
+  const stock = insertionSurPlan ? [...projet.surfaces, ...projet.autres].find((a) => a.id === insertionSurPlan.stockId) : null;
+  if (!stock || !sousLeDoigt?.terrain) {
+    insertionSurPlan = null;
+    barreRaccordement();
+    return false;
+  }
+  const parNom = new Map(pointsDuLeve(stock.leveId).map((p) => [p.nom, p]));
+  const trouve = segmentDeLigneTouche(lignesPourInsertion(stock).map(({ l, i }) => ({ rang: i, noms: l.noms, fermee: l.fermee })), parNom, sousLeDoigt.terrain, (sousLeDoigt.tolerance ?? 0.5) * 1.5);
+  if (!trouve) {
+    afficherMessage('Touche une ligne du levé, entre deux de ses points', 3000);
+    return true;
+  }
+  const ligne = stock.lignesRupture[trouve.rang];
+  insertionSurPlan.segment = { a: parNom.get(trouve.apres), b: parNom.get(trouve.avant) };
+  envoyerImplantationAuPlan();
+  requestAnimationFrame(() => plan.rafraichirImplantation()); // après la fin du geste (le plan ne redessine pas pendant)
+  const choix = await demanderChoix({
+    titre: 'Point entre 2 points',
+    texte: `${nomDeLigne(ligne, trouve.rang)} : entre ${trouve.apres} et ${trouve.avant} ?`,
+    boutons: [
+      { cle: 'oui', texte: 'Oui, lever entre ces 2 points', principal: true },
+      { cle: 'autre', texte: 'Toucher un autre endroit' },
+      { cle: 'annuler', texte: 'Retour' },
+    ],
+    enBas: true, // la ligne en surbrillance reste visible au-dessus
+  });
+  if (!insertionSurPlan) return true;
+  insertionSurPlan.segment = null;
+  envoyerImplantationAuPlan();
+  plan.rafraichirImplantation();
+  if (choix === 'autre') {
+    barreRaccordement();
+    return true;
+  }
+  insertionSurPlan = null;
+  barreRaccordement();
+  if (choix !== 'oui') return true;
+  const insertion = commencerInsertion(stock, trouve.rang, trouve.apres);
+  if (!insertion) return true;
+  // Comme « Continuer une ligne » : le type choisi devient celui de la ligne.
+  if (stock.nature === 'chantier') terrain.chantier.libelle = ligne.libelle ?? terrain.chantier.libelle;
+  else terrain.libelleLigne = ligne.libelle ?? '';
+  fixerRoleLeve('ligne');
+  retenirReglagesTerrain();
+  modifie();
+  afficherMessage(`Le prochain point se range entre ${insertion.apres} et ${insertion.avant}`, 4000);
   return true;
 }
 
@@ -9659,7 +9749,7 @@ function donneesEditeurChambre(stock, nom) {
     natures, couleurs: Object.fromEntries(natures.map((n) => [n, couleur(n)])), listes: { diametre: listes.diametre, materiau: listes.materiau },
     lectureSeule: !aAcces('expert') || lectureSeule(),
     // 0.523.0 (n° 190) : photos de la chambre (celles qui portent son nom), comme dans la fiche du point.
-    photos: { liste: (stock.photos ?? []).filter((ph) => ph.point === nom).map((ph) => ({ id: ph.id, nord: Boolean(ph.nord) })), ajouter: !lectureSeule() },
+    photos: { liste: (stock.photos ?? []).filter((ph) => ph.point === nom).map((ph) => ({ id: ph.id, nord: Boolean(ph.nord), image: ph.image })), ajouter: !lectureSeule() },
     // Sur une tablette de terrain, le schéma tourne comme la tablette ; au bureau (PC, Topo Bureau) : Nord en haut.
     tourne: Boolean(window.AppliAndroid) && window.AppliAndroid.estBureau !== true,
   };
@@ -9927,19 +10017,29 @@ async function controlerPlacePoint(stock, role, position, versNom = null) {
   if (role === 'ligne' || role === 'contour') {
     // 0.531.0 (n° 198) : point inséré dans une ligne : pas de contrôle de croisement (il casse un tronçon de sa propre ligne).
     const depuis = role === 'ligne' && insertionEnCours(stock) ? null : (role === 'contour' ? stock.contour : ligneEnCours(stock).noms).at(-1);
+    const ignores = new Set();
+    const genreEnCours = role === 'ligne' ? genreDeLigne(ligneEnCours(stock), parNom) : null;
     for (let essai = 0; depuis && essai < 20; essai++) {
-      const croise = segmentCroise(stock, parNom, depuis, position, versNom);
+      const croise = segmentCroise(stock, parNom, depuis, position, versNom, ignores);
       if (!croise) break;
       const nomCroise = croise.type === 'contour' ? 'le contour' : nomDeLigne(stock.lignesRupture[croise.index], croise.index);
+      // 0.539.0 (n° 203) : levé chantier, deux lignes de types ou de natures différents (câble sur un tuyau) : on propose
+      // d'abord de garder les deux ; deux lignes du même genre (deux bordures) : comme avant.
+      const autreGenre = stock.nature === 'chantier' && croise.type === 'ligne' && genreEnCours != null && genreDeLigne(stock.lignesRupture[croise.index], parNom) !== genreEnCours;
       const choix = await demanderChoix({
         titre: 'Les lignes se croisent',
         texte: `Le segment ${depuis} → ${versNom ?? 'nouveau point'} croise ${nomCroise} (${croise.a} → ${croise.b}).`,
         boutons: [
-          ...(croise.type === 'ligne' ? [{ cle: 'segment', texte: 'Supprimer le segment du dessous', detail: `${croise.a} → ${croise.b} de ${nomCroise} ; ses points restent`, principal: true }] : []),
+          ...(autreGenre ? [{ cle: 'garder', texte: 'Garder les deux', detail: 'les lignes se croisent vraiment (ex. câble au-dessus d\'un tuyau)', principal: true }] : []),
+          ...(croise.type === 'ligne' ? [{ cle: 'segment', texte: 'Supprimer le segment du dessous', detail: `${croise.a} → ${croise.b} de ${nomCroise} ; ses points restent`, principal: !autreGenre }] : []),
           { cle: 'isole', texte: 'Lever en point isolé', principal: croise.type !== 'ligne' },
           { cle: 'annuler', texte: 'Ne pas prendre le point' },
         ],
       });
+      if (choix === 'garder') {
+        ignores.add(`${croise.a}|${croise.b}`);
+        continue;
+      }
       if (choix === 'segment') {
         supprimerSegment(stock, croise.index, croise.i);
         segmentSupprime = true;
@@ -9972,6 +10072,26 @@ async function ajouterPointTouche(nom) {
   if (place && place.type !== 'isole') {
     afficherMessage(`${nom} est déjà dans ${place.type === 'contour' ? 'le contour' : `la ligne ${nomDeLigne(stock.lignesRupture[place.index], place.index)}`}`, 3000);
     return;
+  }
+  // 0.539.0 (n° 203) : levé chantier : un point d'un autre type (ou d'une autre nature) que la ligne en cours n'y entre
+  // pas d'un simple toucher (une chambre touchée pendant une bordure) : on demande.
+  if (stock.nature === 'chantier' && leveDirect.role === 'ligne' && point.chantier) {
+    const libelleLigne = ligneEnCours(stock)?.libelle ?? terrain.chantier.libelle;
+    const natureLigne = pointsDuLeve(stock.leveId).find((p) => p.nom === ligneEnCours(stock)?.noms?.[0])?.chantier?.nature ?? terrain.chantier.nature ?? '';
+    if (point.chantier.libelle !== libelleLigne || (natureLigne && (point.chantier.nature ?? '') !== natureLigne)) {
+      const nomLigne = nomDeLigne(ligneEnCours(stock), stock.lignesRupture.indexOf(ligneEnCours(stock)));
+      const choix = await demanderChoix({
+        titre: `${nom} : autre type`,
+        texte: `${nom} (${point.chantier.libelleNom || point.chantier.libelle}${point.chantier.nature ? ` ${point.chantier.nature}` : ''}) n'est pas du type de la ligne en cours ${nomLigne}.`,
+        boutons: [
+          { cle: 'fiche', texte: 'Voir sa fiche', principal: true },
+          { cle: 'ajouter', texte: `L'ajouter à ${nomLigne}` },
+          { cle: 'rien', texte: 'Rien' },
+        ],
+      });
+      if (choix === 'fiche') montrerFichePoint(point);
+      if (choix !== 'ajouter') return;
+    }
   }
   const role = await controlerPlacePoint(stock, leveDirect.role, point, nom);
   if (!role) return;
@@ -10045,7 +10165,7 @@ function donneesChantier(stock) {
       const lib = p.chantier ? libelleChantier(p.chantier.libelle, libelles) : null;
       const sansNat = !lib || lib.libre || lib.sansNature;
       return {
-        nom: p.nom, altitude: p.altitude, type: p.chantier?.raccord ? `${SENS_RACCORD[p.chantier.raccord.sens]?.[1] ?? ''} ${lettreDuRaccord(p.chantier.raccord)}${p.chantier.raccord.numero ?? ''}` : lib ? (lib.abreviation && lib.nom && lib.nom !== lib.abreviation ? `${lib.abreviation} · ${lib.nom}` : lib.nom || lib.abreviation) : '', nature: sansNat ? '' : (p.chantier.nature ?? ''), // 0.492.0 (n° 162) : type = abréviation + nom complet
+        nom: p.nom, altitude: p.altitude, type: p.chantier?.raccord ? `${SENS_RACCORD[p.chantier.raccord.sens]?.[1] ?? ''} ${lettreDuRaccord(p.chantier.raccord)}${p.chantier.raccord.numero ?? ''}` : lib ? (lib.abreviation && lib.nom && lib.nom !== lib.abreviation ? `${lib.abreviation} · ${lib.nom}` : lib.nom || lib.abreviation) : '', nature: sansNat ? (lib ? natureFixeDuType(lib) : '') || '' : (p.chantier.nature ?? ''), // 0.539.0 (n° 203) : nature fixe montrée (grille : EC). 0.492.0 (n° 162) : type = abréviation + nom complet
         couleur: sansNat ? (lib ? couleurDuType(lib) : '#6b7280') : couleurNatureChantier(p.chantier.nature, toutesNatures.couleurs), remarque: p.chantier?.remarque ?? '', photo,
         forme: p.chantier?.raccord ? '' : lib?.forme ?? '', // 0.504.0 (n° 174) : le symbole du type dans la liste des points
       };
@@ -10062,6 +10182,7 @@ function donneesChantier(stock) {
  */
 // 0.492.0 (n° 162) : nom complet du type des points levés avant la 0.492.0 (lu dans la bibliothèque des types).
 nommerTypesAvec((abreviation) => lireLibellesChantier().find((l) => l.abreviation === abreviation)?.nom);
+decrireTypesAvec((abreviation) => libelleChantier(abreviation, lireLibellesChantier()) ?? null); // 0.539.0 (n° 203)
 
 let ouvertureLeveBase = false;
 function ouvrirLeveChantierEnBase() {
@@ -10932,6 +11053,7 @@ const plan = creerPlan(document.querySelector('#plan'), {
     return true;
   },
   quandToucherFichePoint: (point, sousLeDoigt) => toucherPointDuPlan(point, sousLeDoigt),
+  quandToucherOutil: (point, sousLeDoigt) => outilDuPlanEnCours() && toucherPointDuPlan(point, sousLeDoigt), // 0.539.0 (n° 203)
   quandSurvolElements: (sousLeDoigt) => elementsSousLeDoigt(null, sousLeDoigt), // 0.478.0 (n° 149) : survol à la souris
   quandToucherSelectionCalques: (position, tolerance) => toucherSelectionCalques(position, tolerance),
   quandChoisirCalques: (mode) => choisirCalques(mode),
@@ -11674,6 +11796,7 @@ function chantiersPourPdf(leves) {
       sommets: l.noms.map((n) => parNom.get(n)).filter(Boolean),
       fermee: Boolean(l.fermee),
       couleur: styleDe(parNom.get(l.noms[0])?.chantier).couleur,
+      tirets: traitEnTirets(styleDe(parNom.get(l.noms[0])?.chantier).lib), // 0.539.0 (n° 203) : caniveaux en tirets
     }));
     chantiers.push({ lignes, formes: formes.filter((f) => f.id === ch.id) });
     for (const p of points) {
@@ -11682,7 +11805,7 @@ function chantiersPourPdf(leves) {
       stylesPoints.set(p, { forme: lib?.forme ?? '', couleur, texte: lib?.ouvrage ? texteDuPoint(p.chantier, p.chantier) : '' });
       const nature = lib && !lib.libre && !lib.sansNature ? p.chantier.nature ?? '' : '';
       const cle = `${p.chantier.libelle}|${nature}`;
-      if (!types.has(cle)) types.set(cle, { texte: [lib?.nom || p.chantier.libelle, nature].filter(Boolean).join(' '), forme: lib?.forme ?? '', couleur, ligne: enLigne.has(p.nom) && !lib?.ouvrage });
+      if (!types.has(cle)) types.set(cle, { texte: [lib?.nom || p.chantier.libelle, nature].filter(Boolean).join(' '), forme: lib?.forme ?? '', couleur, ligne: enLigne.has(p.nom) && !lib?.ouvrage, tirets: traitEnTirets(lib) });
     }
   }
   return { chantiers, stylesPoints, typesLeves: [...types.values()] };

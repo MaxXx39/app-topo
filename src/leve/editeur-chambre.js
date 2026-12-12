@@ -5,7 +5,7 @@
 // Les cases changent avec la nature : gravitaire (FE, chute), fourreaux / câbles (nombre, Ø de gaine), tuyau simple.
 import { echapper } from '../outils/echapper.js';
 import { formaterNombre } from '../topo/format.js';
-import { accrochesDeLaChambre, versSchema, porteeDeLaChambre, groupeDeLaNature, texteDesFourreaux, profondeurProposee } from '../topo/editeur-chambre.js';
+import { accrochesDeLaChambre, versSchema, porteeDeLaChambre, groupeDeLaNature, texteDesFourreaux, profondeurProposee, profondeurDuTuyau } from '../topo/editeur-chambre.js';
 import { capDuHaut } from '../topo/cap-photo.js';
 import { htmlPhotosFiche } from '../plan/fiche-point.js';
 import { SENS_RACCORD } from '../topo/raccords-chambre.js';
@@ -56,7 +56,9 @@ function svgSchema(d, cap, sel, devant) {
     const couleur = COULEUR_SENS[r.sens] ?? r.couleur;
     const lignes = [`${r.court}${r.principale ? ' ★' : ''}${r.diametre != null ? ` Ø${r.diametre}${r.materiau ? ` ${r.materiau}` : ''}` : r.materiau ? ` ${r.materiau}` : ''}`];
     if (r.fourreaux?.length) lignes.push(`${texteDesFourreaux(r.fourreaux)}${r.disposition ? ` (${r.disposition})` : ''}`);
-    if (r.sens !== 'depart' && r.fe != null) lignes.push(`FE ${nombre(r.fe)}${r.chute ? ' · chute' : ''}`);
+    // 0.539.0 (n° 203) : profondeur du tuyau = tampon − FE (la même que la colonne « Prof. FE » de la fenêtre Chambres).
+    const prof = profondeurDuTuyau(d.chambre?.tampon, r);
+    if (r.sens !== 'depart' && r.fe != null) lignes.push(`FE ${nombre(r.fe)}${prof != null ? ` · prof. ${prof.toFixed(2)}` : ''}${r.chute ? ' · chute' : ''}`);
     if (r.vers) lignes.push(`${r.sens === 'arrivee' ? '←' : '→'} ${r.vers.chambre} ${r.vers.court}`);
     const ancre = u.x > 0.35 ? 'start' : u.x < -0.35 ? 'end' : 'middle';
     // Le texte reste dans le dessin : sa largeur est estimée (7.3 px par lettre), sa place ramenée vers l'intérieur.

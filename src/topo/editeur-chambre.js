@@ -150,3 +150,10 @@ export function profondeurProposee(raccords, diametre) {
   const principale = (raccords ?? []).find((r) => r.principale && Number(r.diametre) === d && Number.isFinite(r.profondeur));
   return principale ? principale.profondeur : null;
 }
+
+/** 0.539.0 (n° 203) : profondeur d'une entrée / sortie (m) = tampon − FE ; sinon la profondeur tapée ; null si inconnue. */
+export function profondeurDuTuyau(tampon, r) {
+  if (r?.sens === 'depart') return null;
+  if (Number.isFinite(tampon) && Number.isFinite(r?.fe)) return Math.round((tampon - r.fe) * 100) / 100;
+  return Number.isFinite(r?.profondeur) ? r.profondeur : null;
+}

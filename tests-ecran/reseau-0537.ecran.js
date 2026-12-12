@@ -44,12 +44,13 @@ for (const [appli, w, h] of [['android', 600, 960], ['tablette-windows', 1280, 8
     await toutVoir(page); // 0.538.0 (R43)
     await page.locator('.crayon-plan').click();
     await page.locator('.menu-crayon-plan [data-outil="relier"]').click();
-    const centres = await page.evaluate(() => [...document.querySelectorAll('.panneau-plan svg circle.ouvrage-reseau')].map((c) => {
+    const centres = () => page.evaluate(() => [...document.querySelectorAll('.panneau-plan svg circle.ouvrage-reseau')].map((c) => {
       const r = c.getBoundingClientRect();
       return [r.x + r.width / 2, r.y + r.height / 2];
     }));
-    await page.mouse.click(...centres[0]);
-    await page.mouse.click(...centres[1]);
+    await page.mouse.click(...(await centres())[0]);
+    await page.waitForTimeout(300); // 0.539.0 (n° 203) : le plan se cadre sur la chambre et ses voisines
+    await page.mouse.click(...(await centres())[1]);
     await expect(page.locator('#message-flottant')).toContainText('Contre-pente');
     await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-2-E1');
     await page.locator('#barre-raccorder [data-action="finir-raccorder"]').click();

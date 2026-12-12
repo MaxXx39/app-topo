@@ -3,7 +3,8 @@
 // que nécessaire. Option : des feuilles de photos à la suite (les photos rattachées aux points).
 import { jsPDF } from 'jspdf';
 import { cartouchePiedDePage, hauteurCartouchePied } from './feuille-commune.js';
-import { TITRES_INFOS, TITRES_CHANTIER, TITRES_ANNOTATION, infosDuPoint, avecChantier, infosChantier, avecAnnotation, infosAnnotation, TITRES_QUI, infosQui } from './points.js';
+import { TITRES_INFOS, TITRES_CHANTIER, TITRES_ANNOTATION, infosDuPoint, avecChantier, infosChantier, avecAnnotation, infosAnnotation, TITRES_QUI, infosQui, typeDuLibelle } from './points.js';
+import { pointsParFamille } from '../topo/familles-points.js';
 import { appliquerFormat, dessinerPagePhotos, PHOTOS_PAR_PAGE, COULEURS } from './pdf.js';
 
 const MARGE = 10; // mm
@@ -14,7 +15,7 @@ const COLONNES = [
 ];
 // Levé chantier (0.175.0) : colonnes propres (total 277 mm), sans les précisions GNSS.
 // 0.492.0 (n° 162) : colonne « Type » (nom complet) après le libellé. 0.497.0 : colonne « Largeur » avant la remarque.
-const COLONNES_CHANTIER = [['g', 23], ['d', 22], ['d', 22], ['d', 19], ['g', 12], ['g', 16], ['g', 16], ['g', 13], ['d', 12], ['d', 10], ['d', 18], ['d', 16], ['d', 16], ['d', 15], ['g', 14], ['d', 9], ['g', 10], ['g', 14], ['g', 20], ['g', 22], ['g', 26]]; // 0.502.0 : + Utilisateur, Appareil ; 0.501.0 : + « Autres listes » (les largeurs sont ramenées à 277 mm)
+const COLONNES_CHANTIER = [['g', 23], ['d', 22], ['d', 22], ['d', 19], ['g', 12], ['g', 16], ['g', 16], ['g', 13], ['d', 12], ['d', 10], ['d', 18], ['d', 16], ['d', 16], ['d', 15], ['g', 14], ['d', 9], ['g', 10], ['g', 12], ['g', 14], ['g', 20], ['g', 22], ['g', 26]]; // 0.539.0 : + Côté (bordure) ; 0.502.0 : + Utilisateur, Appareil ; 0.501.0 : + « Autres listes » (les largeurs sont ramenées à 277 mm)
 // Annotations (0.180.0) : colonnes propres (total 277 mm), les remarques ont la plus grande place.
 const COLONNES_ANNOTATION = [['g', 30], ['d', 24], ['d', 24], ['d', 19], ['g', 20], ['g', 14], ['g', 20], ['d', 14], ['g', 112]];
 const TITRES_PDF_CHANTIER = [...TITRES_INFOS.slice(0, 4), ...TITRES_CHANTIER.map((t) => (t === 'Nombre' ? 'Nb' : t)), ...TITRES_QUI];
@@ -32,15 +33,19 @@ export function pdfPoints({ titre, points, roles = new Map(), cartouche = {}, ph
   const chantier = !annotation && avecChantier(points);
   const toutesColonnes = annotation ? COLONNES_ANNOTATION : chantier ? COLONNES_CHANTIER : COLONNES;
   const tousTitres = annotation ? TITRES_ANNOTATION : chantier ? TITRES_PDF_CHANTIER : TITRES;
-  const lignesDuTableau = points.map((p) => (annotation ? infosAnnotation(p) : chantier ? [...infosDuPoint(p, roles).slice(0, 4), ...infosChantier(p), ...infosQui(p)] : [...infosDuPoint(p, roles), avecPhoto.has(p.nom) ? 'oui' : '', ...infosQui(p)]));
-  // 0.245.0 (audit) : les colonnes vides pour tous les points sont retirées (nom, Est, Nord et altitude restent) ; les autres s'élargissent.
-  const gardees = toutesColonnes.map((_, i) => i < 4 || lignesDuTableau.length === 0 || lignesDuTableau.some((l) => String(l[i] ?? '').trim() !== ''));
+  const infos = (p) => (annotation ? infosAnnotation(p) : chantier ? [...infosDuPoint(p, roles).slice(0, 4), ...infosChantier(p), ...infosQui(p)] : [...infosDuPoint(p, roles), avecPhoto.has(p.nom) ? 'oui' : '', ...infosQui(p)]);
   const largeurTotale = 277; // largeur utile de l'A4 paysage (mm)
-  const largeurGardee = toutesColonnes.reduce((somme, [, largeur], i) => somme + (gardees[i] ? largeur : 0), 0);
-  const facteur = largeurTotale / largeurGardee;
-  const colonnes = toutesColonnes.filter((_, i) => gardees[i]).map(([aligne, largeur]) => [aligne, largeur * facteur]);
-  const titres = tousTitres.filter((_, i) => gardees[i]);
-  const garder = (l) => l.filter((_, i) => gardees[i]);
+  // 0.539.0 (n° 203) : levé chantier : un tableau par famille (chambres, tuyaux, bordures…), chacun avec ses colonnes.
+  const sections = (chantier ? pointsParFamille(points, typeDuLibelle) : [{ titre: null, points }]).map(({ titre: titreSection, points: pts }) => {
+    const lignesDuTableau = pts.map(infos);
+    // 0.245.0 (audit) : les colonnes vides pour tous les points sont retirées (nom, Est, Nord et altitude restent) ; les autres s'élargissent.
+    const gardees = toutesColonnes.map((_, i) => i < 4 || lignesDuTableau.length === 0 || lignesDuTableau.some((l) => String(l[i] ?? '').trim() !== ''));
+    const largeurGardee = toutesColonnes.reduce((somme, [, largeur], i) => somme + (gardees[i] ? largeur : 0), 0);
+    const facteur = largeurTotale / largeurGardee;
+    const colonnes = toutesColonnes.filter((_, i) => gardees[i]).map(([aligne, largeur]) => [aligne, largeur * facteur]);
+    const garder = (l) => l.filter((_, i) => gardees[i]);
+    return { titre: titreSection, colonnes, titres: tousTitres.filter((_, i) => gardees[i]), lignes: lignesDuTableau.map(garder) };
+  });
   const feuille = () => {
     if (page++ > 0) doc.addPage('a4', 'landscape');
     doc.setTextColor(...COULEURS.texte);
@@ -54,22 +59,41 @@ export function pdfPoints({ titre, points, roles = new Map(), cartouche = {}, ph
     doc.setTextColor(...COULEURS.gris);
     const entete = [cartouche.affaire ? `Affaire ${cartouche.affaire}` : null, `${points.length} point(s)`, cartouche.date || null, cartouche.dessinePar ? `Dessiné par ${cartouche.dessinePar}` : null].filter(Boolean).join(' · ');
     doc.text(entete, 297 - MARGE, 14, { align: 'right' });
-    return enteteTableau(doc, 24, titres, colonnes);
+    return 24;
+  };
+  const titreDeSection = (y, texte) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...COULEURS.texte);
+    doc.text(texte, MARGE, y);
+    return y + 5;
   };
   let y = feuille();
   // 0.535.0 (n° 201, R2) : place du cartouche en bas de la dernière page : si les dernières lignes ne la laissent pas, une
   // partie d'entre elles passe sur la page suivante, avec le cartouche (plus de page avec le cartouche seul).
   const basPage = 210 - MARGE;
   const basDerniere = basPage - hauteurCartouchePied({ largeur: 297, hauteur: 210 }, MARGE);
-  const hauteurs = lignesDuTableau.map((l) => hauteurLigne(doc, garder(l), colonnes));
-  hauteurs.forEach((h, i) => {
-    const reste = hauteurs.slice(i).reduce((a, b) => a + b, 0);
-    const tientIci = y + h <= basPage;
-    // Tout le reste tient sur cette page mais pas avec le cartouche : la dernière ligne au moins part sur la suivante.
-    const laisserPlace = i === hauteurs.length - 1 && y + reste > basDerniere && y > 40;
-    if (!tientIci || laisserPlace) y = feuille();
-    ligne(doc, y, garder(lignesDuTableau[i]), false, colonnes);
-    y += h;
+  sections.forEach((section, k) => {
+    const derniere = k === sections.length - 1;
+    const hauteurs = section.lignes.map((l) => hauteurLigne(doc, l, section.colonnes));
+    const hauteurEntete = hauteurLigne(doc, section.titres, section.colonnes, true);
+    // Le titre de la famille, ses titres de colonnes et au moins une ligne restent ensemble.
+    if (y + (section.titre ? 5 : 0) + hauteurEntete + (hauteurs[0] ?? 0) > basPage) y = feuille();
+    if (section.titre) y = titreDeSection(y + (y > 30 ? 3 : 0), section.titre);
+    y = enteteTableau(doc, y, section.titres, section.colonnes);
+    hauteurs.forEach((h, i) => {
+      const reste = hauteurs.slice(i).reduce((a, b) => a + b, 0);
+      const tientIci = y + h <= basPage;
+      // Tout le reste tient sur cette page mais pas avec le cartouche : la dernière ligne au moins part sur la suivante.
+      const laisserPlace = derniere && i === hauteurs.length - 1 && y + reste > basDerniere && y > 40;
+      if (!tientIci || laisserPlace) {
+        y = feuille();
+        if (section.titre) y = titreDeSection(y, `${section.titre} (suite)`);
+        y = enteteTableau(doc, y, section.titres, section.colonnes);
+      }
+      ligne(doc, y, section.lignes[i], false, section.colonnes);
+      y += h;
+    });
   });
   if (points.length === 0) {
     doc.setFontSize(9);

@@ -65,11 +65,12 @@ export function seCroisent(p1, p2, p3, p4) {
  * comptent pas. Renvoie le segment croisé le plus ancien (le contour, puis les lignes dans l'ordre
  * où elles ont été commencées), ou null.
  */
-export function segmentCroise(surface, parNom, depuisNom, vers, versNom = null) {
+export function segmentCroise(surface, parNom, depuisNom, vers, versNom = null, ignores = null) {
   const depuis = parNom.get(depuisNom);
   if (!depuis || !vers) return null;
   for (const segment of segmentsDuLevee(surface)) {
     if ([segment.a, segment.b].some((n) => n === depuisNom || (versNom && n === versNom))) continue;
+    if (ignores?.has(`${segment.a}|${segment.b}`)) continue; // 0.539.0 (n° 203) : croisement gardé (« Garder les deux »)
     const a = parNom.get(segment.a);
     const b = parNom.get(segment.b);
     if (a && b && seCroisent(depuis, vers, a, b)) return segment;
@@ -178,4 +179,36 @@ export function creerLignesDepuisSuites(surface, suites, role = 'ligne') {
     creees += 1;
   }
   return creees;
+}
+
+/**
+ * 0.539.0 (n° 203) : « genre » d'une ligne d'un levé : son type (libellé, ex. TUY, BORD) et la nature de son 1er point
+ * (EU, EC, Elec…). Deux lignes de genres différents qui se croisent (câble sur un tuyau) : on propose de garder les deux.
+ */
+export function genreDeLigne(ligne, parNom) {
+  const premier = parNom.get(ligne?.noms?.[0]);
+  return `${ligne?.libelle ?? ''}|${premier?.chantier?.nature ?? ''}`;
+}
+
+/**
+ * 0.539.0 (n° 203) : « Point entre 2 points » touché sur le plan : le segment le plus proche de « p » ({ est, nord }, m)
+ * parmi les lignes [{ rang, noms, fermee }], s'il est à moins de « tolerance » m. parNom : Map nom → point.
+ * Renvoie { rang, apres, avant, distance } (apres / avant : noms des deux points du segment) ou null.
+ */
+export function segmentDeLigneTouche(lignes, parNom, p, tolerance) {
+  let meilleur = null;
+  for (const ligne of lignes) {
+    const noms = ligne.fermee && ligne.noms.length > 2 ? [...ligne.noms, ligne.noms[0]] : ligne.noms;
+    for (let i = 0; i + 1 < noms.length; i++) {
+      const a = parNom.get(noms[i]);
+      const b = parNom.get(noms[i + 1]);
+      if (!a || !b) continue;
+      const dx = b.est - a.est, dy = b.nord - a.nord;
+      const l2 = dx * dx + dy * dy;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.est - a.est) * dx + (p.nord - a.nord) * dy) / l2)) : 0;
+      const d = Math.hypot(p.est - (a.est + t * dx), p.nord - (a.nord + t * dy));
+      if (d <= tolerance && (!meilleur || d < meilleur.distance)) meilleur = { rang: ligne.rang, apres: noms[i], avant: noms[i + 1], distance: d };
+    }
+  }
+  return meilleur;
 }

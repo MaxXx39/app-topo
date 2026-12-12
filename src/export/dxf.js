@@ -20,6 +20,8 @@ import { texteDuPoint, calqueChantier } from '../topo/chantier.js';
 import { dessinDuTuyau } from '../topo/chambres.js';
 import { nomsDeLaMesure } from '../topo/mesure.js';
 import { blocDesPoints, insertionDuPoint } from './dxf-blocs-points.js';
+import { blocSymbole, insertionSymbole } from './dxf-symboles.js';
+import { typeDuLibelle } from './types-points.js';
 import { lignesEtiquette, texteMorceau, placeEtiquetteMesure, aciDeMesure } from '../mesures/valeurs.js';
 
 // Couleurs AutoCAD (numéros) : 1 rouge, 2 jaune, 3 vert, 4 cyan, 5 bleu, 6 magenta, 7 blanc/noir, 8 gris, 30 orange.
@@ -68,7 +70,8 @@ export function genererDxf({ points, stocks = [], resultats = [], surfaces = [],
     entites.push(['0', 'TEXT', '8', 'ALTITUDES', ...xyz({ ...p, est: p.est + 0.2, nord: p.nord - 0.4 }, 0), '40', '0.25', '1', formaterNombre(p.altitude)]);
   }
 
-  if (chantier || points.some((p) => p.chantier)) ecrireChantierDxf({ points, parNom: parNomChantier, chantier, calques, entites, sansPoints: enBlocs });
+  const formesSymboles = new Set(); // 0.539.0 (n° 203) : formes des symboles posés (un bloc par forme)
+  if (chantier || points.some((p) => p.chantier)) ecrireChantierDxf({ points, parNom: parNomChantier, chantier, calques, entites, sansPoints: enBlocs, formesSymboles });
   if (!enBlocs && points.some((p) => p.annotation)) ecrireAnnotationsDxf({ points, calques, entites });
 
   stocks.forEach((stock, i) => {
@@ -122,7 +125,7 @@ export function genererDxf({ points, stocks = [], resultats = [], surfaces = [],
     for (const p of parcelles) entites.push(texteCentre({ est: p.est, nord: p.nord, altitude: 0 }, 2.5, 0, texteAscii(String(p.numero)), 'PARCELLES'));
   }
 
-  return ecrireDxf(calques, entites, enBlocs ? [blocDesPoints(blocsPoints)] : []);
+  return ecrireDxf(calques, entites, [...(enBlocs ? [blocDesPoints(blocsPoints)] : []), ...[...formesSymboles].map(blocSymbole)]);
 }
 
 /**
@@ -188,7 +191,7 @@ function ecrireAnnotationsDxf({ points, calques, entites }) {
  * Levé chantier dans le DXF (0.175.0) : points sur le calque CHANT_<libellé>_<nature>, leur texte (Ø, FE, profondeur…)
  * sur CHANT_…_TXT, lignes 3D et cadres sur le calque de leur libellé et nature.
  */
-function ecrireChantierDxf({ points, parNom, chantier, calques, entites, sansPoints = false }) {
+function ecrireChantierDxf({ points, parNom, chantier, calques, entites, sansPoints = false, formesSymboles = new Set() }) {
   const calque = calqueChantier;
   const ajouter = (nom, couleur) => { if (!calques.has(nom)) calques.set(nom, couleur); };
   for (const p of sansPoints ? [] : points) {
@@ -197,6 +200,10 @@ function ecrireChantierDxf({ points, parNom, chantier, calques, entites, sansPoi
     const nomCalque = calque(c.libelle, c.nature);
     ajouter(nomCalque, 30);
     entites.push(['0', 'POINT', '8', nomCalque, ...xyz(p, 0)]);
+    // 0.539.0 (n° 203) : le symbole du type (comme sur le plan de Topo), bloc posé sur le point.
+    const forme = typeDuLibelle(c.libelle)?.forme ?? '';
+    formesSymboles.add(forme);
+    entites.push(insertionSymbole(p, forme, nomCalque));
     const texte = texteDuPoint(c, c);
     if (!texte) continue;
     const calqueTexte = calque(c.libelle, c.nature, 'TXT');
@@ -232,10 +239,25 @@ function ecrireChantierDxf({ points, parNom, chantier, calques, entites, sansPoi
     // R9 : un texte par tronçon (après un Té, chaque morceau a sa pente), au milieu du tronçon.
     for (const tr of dessin.troncons?.length ? dessin.troncons : [dessin]) {
       const ou = tr.fleche ?? tr.milieu ?? dessin.sommets[0];
-      if (tr.texte) entites.push(['0', 'TEXT', '8', calqueTexte, ...xyz({ est: ou.est + 0.2, nord: ou.nord + 0.3, altitude: 0 }, 0), '40', '0.25', '1', tr.texte]);
+      // 0.539.0 (n° 203) : le texte suit le tuyau (tourné dans son sens, jamais à l'envers), centré, collé au trait.
+      const vers = tr.fleche?.vers ?? dessin.sommets[Math.min(dessin.sommets.length - 1, 1)] ?? ou;
+      if (tr.texte) entites.push(texteLeLongDxf(calqueTexte, tr.texte, ou, vers));
     }
     for (const piece of dessin.pieces) entites.push(['0', 'TEXT', '8', calqueTexte, ...xyz({ est: piece.est + 0.1, nord: piece.nord + 0.1, altitude: 0 }, 0), '40', '0.25', '1', piece.nom]);
   }
+}
+
+/**
+ * 0.539.0 (n° 203) : TEXT de 0,25 m centré au-dessus du point « ou » (0,12 m du trait), tourné dans le sens ou → vers
+ * (angle ramené entre −90° et 90° : jamais à l'envers).
+ */
+export function texteLeLongDxf(calque, texte, ou, vers) {
+  let a = Math.atan2(vers.nord - ou.nord, vers.est - ou.est);
+  if (!Number.isFinite(a) || (vers.est === ou.est && vers.nord === ou.nord)) a = 0;
+  if (a > Math.PI / 2) a -= Math.PI;
+  if (a < -Math.PI / 2) a += Math.PI;
+  const p = { est: ou.est - Math.sin(a) * 0.12, nord: ou.nord + Math.cos(a) * 0.12, altitude: 0 };
+  return ['0', 'TEXT', '8', calque, ...xyz(p, 0), '40', '0.25', '1', texte, '50', ((a * 180) / Math.PI).toFixed(2), '72', '1', ...xyz(p, 1)];
 }
 
 /** Texte complet du fichier DXF : en-tête, calques (nom -> couleur), puis les entités. */

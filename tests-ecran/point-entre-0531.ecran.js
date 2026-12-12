@@ -1,7 +1,7 @@
 // 0.531.0 (n° 198, Intermédiaire) : lever un point entre 2 points d'une ligne déjà levée : il s'insère dans la ligne et
 // prend le nom du point d'avant + a, b… (menu « Ligne en cours » › « Point entre 2 points »).
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo } from './outils.js';
+import { ouvrirTopo, centrePoint } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 const etat = { connecte: true, recu: true, qualite: 4, libelleQualite: 'FIXE', nbSatellites: 22, ageCorrections: 1, inclinaisonPrete: true, autorise: true, precisionH: 0.01, precisionV: 0.01, position: { est: 2500000, nord: 1117000, altitude: 400 } };
 for (const [appli, largeur, hauteur] of [['android', 600, 960], ['tablette-windows', 1280, 800]]) {
@@ -28,11 +28,18 @@ for (const [appli, largeur, hauteur] of [['android', 600, 960], ['tablette-windo
     for (let i = 0; i < 4; i++) { await enreg.click(); await expect(b2.locator('.controle-bandeau2')).toContainText(`${i + 1} pt`); }
     await page.locator('.role-stock[data-role="ligne"]').click();
     for (let i = 1; i <= 3; i++) { await enreg.click(); await expect(sousLigne).toContainText(`${i} pt`); }
-    // Menu de la ligne › Point entre 2 points › tronçon 1 → 2.
+    // Menu de la ligne › Point entre 2 points, puis (0.539.0, n° 203) on touche le tronçon 1 → 2 sur le plan et on confirme.
     await b2.locator('.ligne-bandeau2').click();
     await page.locator('dialog[open]').getByRole('button', { name: /Point entre 2 points/ }).click();
+    await expect(page.locator('#barre-raccorder')).toContainText('touche la ligne');
+    await page.waitForTimeout(300); // le plan se cadre sur les lignes du levé
+    const [p1, p2] = [await centrePoint(page, 'S1-L1-1'), await centrePoint(page, 'S1-L1-2')];
+    await page.mouse.click((p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+    const confirmer = page.locator('dialog.fenetre-choix.en-bas[open]');
+    await expect(confirmer).toContainText('entre S1-L1-1 et S1-L1-2');
+    await expect(page.locator('#plan path.ligne-autres[style*="234, 88, 12"]')).toHaveCount(1); // tronçon en surbrillance
     await page.screenshot({ path: info.outputPath(`entre-${appli}-1.png`) });
-    await page.locator('dialog[open]').getByRole('button', { name: 'S1-L1-1 → S1-L1-2' }).click();
+    await confirmer.getByRole('button', { name: 'Oui, lever entre ces 2 points' }).click();
     await expect(sousLigne).toHaveText('entre S1-L1-1 et S1-L1-2');
     await expect(b2.locator('[data-action="nouvelleLigne"]')).toHaveText('Fin insertion');
     await expect(page.locator('input[data-champ="nom-point"]')).toHaveValue('S1-L1-1a');

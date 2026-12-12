@@ -115,7 +115,9 @@ export function dessinerChantierPdf(doc, chantiers, versPapier, echelle) {
       doc.setDrawColor(...rvb(ligne.couleur));
       doc.setLineWidth(0.3);
       const pts = ligne.sommets.map(versPapier).map(({ x, y }) => [x, y]);
+      if (ligne.tirets) doc.setLineDashPattern([1.2, 0.8], 0); // 0.539.0 (n° 203) : caniveaux en tirets
       polyligne(doc, pts, ligne.fermee);
+      if (ligne.tirets) doc.setLineDashPattern([], 0);
     }
     for (const f of (ch.formes ?? []).filter((f) => !f.tuyau)) {
       doc.setDrawColor(...rvb(f.couleur));
@@ -128,6 +130,20 @@ export function dessinerChantierPdf(doc, chantiers, versPapier, echelle) {
     }
     for (const f of (ch.formes ?? []).filter((f) => f.tuyau)) dessinerTuyauPdf(doc, f, versPapier);
   }
+}
+
+/**
+ * 0.539.0 (n° 203) : texte d'un tuyau centré sur « centre » (mm), tourné dans le sens centre → vers, jamais à l'envers,
+ * 0,8 mm au-dessus du trait (comme à l'écran).
+ */
+function texteLeLongPdf(doc, texte, centre, vers) {
+  let a = Math.atan2(vers.y - centre.y, vers.x - centre.x);
+  if (!Number.isFinite(a)) a = 0;
+  if (a > Math.PI / 2) a -= Math.PI;
+  if (a < -Math.PI / 2) a += Math.PI;
+  const largeur = doc.getTextWidth(texte);
+  const u = { x: Math.cos(a), y: Math.sin(a) }, n = { x: Math.sin(a), y: -Math.cos(a) };
+  doc.text(texte, centre.x - u.x * largeur / 2 + n.x * 0.8, centre.y - u.y * largeur / 2 + n.y * 0.8, { angle: (-a * 180) / Math.PI });
 }
 
 /** Un tuyau entre deux chambres : tracé, flèche et texte par tronçon, pièces, noms courts des bouts. */
@@ -148,16 +164,16 @@ function dessinerTuyauPdf(doc, forme, versPapier) {
       doc.setFillColor(...c);
       polyligne(doc, [tourne(1.6, 0), tourne(-1.1, -1), tourne(-0.4, 0), tourne(-1.1, 1)], true, true);
       if (tr.texte) {
-        const debout = Math.abs(v.y - f.y) > Math.abs(v.x - f.x);
         if (tr.contrePente) doc.setTextColor(220, 38, 38); // 0.537.0 (R32) : contre-pente en rouge
         else doc.setTextColor(17, 24, 39);
-        if (debout) doc.text(tr.texte, f.x + 2, f.y + 0.7);
-        else doc.text(tr.texte, f.x, f.y - 2, { align: 'center' });
+        texteLeLongPdf(doc, tr.texte, f, v);
       }
     } else if (tr.texte) {
       const m = tr.milieu ? versPapier(tr.milieu) : pts[Math.floor((pts.length - 1) / 2)];
+      const k = Math.max(0, Math.floor((pts.length - 1) / 2));
+      const b = pts[Math.min(pts.length - 1, k + 1)] ?? pts[k];
       doc.setTextColor(17, 24, 39);
-      doc.text(tr.texte, m.x, m.y - 1.5, { align: 'center' });
+      texteLeLongPdf(doc, tr.texte, m, { x: m.x + (b.x - pts[k].x), y: m.y + (b.y - pts[k].y) });
     }
   }
   // Noms courts (S1, E2…) le long du tuyau, au départ de chaque chambre, jamais à l'envers.
@@ -192,17 +208,25 @@ function dessinerTuyauPdf(doc, forme, versPapier) {
  * types : [{ texte, forme, couleur, ligne }] ; renvoie le y sous la légende.
  */
 export function dessinerLegendeTypesPdf(doc, types, x, y, largeur) {
-  doc.setFontSize(7);
-  for (const t of types) {
-    if (y > 150) break;
+  // 0.539.0 (n° 203, « réduire la légende ») : plus petite (6 pt, 3,2 mm par ligne) et sur 2 colonnes au-delà de 6 types.
+  doc.setFontSize(6);
+  const colonnes = types.length > 6 ? 2 : 1;
+  const largeurColonne = largeur / colonnes;
+  const parColonne = Math.ceil(types.length / colonnes);
+  const pas = 3.2;
+  types.forEach((t, i) => {
+    const xc = x + Math.floor(i / parColonne) * largeurColonne;
+    const yc = y + (i % parColonne) * pas;
+    if (yc > 150) return;
     if (t.ligne) {
       doc.setDrawColor(...rvb(t.couleur));
       doc.setLineWidth(0.5);
-      doc.line(x, y - 1, x + 6, y - 1);
-    } else dessinerFormePdf(doc, t.forme ?? '', x + 3, y - 1, 1.1, t.couleur);
+      if (t.tirets) doc.setLineDashPattern([1.2, 0.8], 0);
+      doc.line(xc, yc - 1, xc + 5, yc - 1);
+      if (t.tirets) doc.setLineDashPattern([], 0);
+    } else dessinerFormePdf(doc, t.forme ?? '', xc + 2.5, yc - 1, 0.9, t.couleur);
     doc.setTextColor(17, 24, 39);
-    doc.text(doc.splitTextToSize(t.texte, largeur - 9)[0] ?? '', x + 9, y);
-    y += 4;
-  }
-  return y;
+    doc.text(doc.splitTextToSize(t.texte, largeurColonne - 8)[0] ?? '', xc + 7, yc);
+  });
+  return y + parColonne * pas + 1;
 }

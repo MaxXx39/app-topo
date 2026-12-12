@@ -2,6 +2,20 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.539.0 — Réponses au rapport d'essai de la 0.538 (n° 203, tout en un lot)
+- **Outils du crayon** : pendant Relier, Poser une pièce et Point entre 2 points, le plan ne suit plus le GNSS ; un toucher va toujours à l'outil, même pendant une ligne (`quandToucherOutil` du plan). Relier : au 1er toucher, le plan se cadre sur la chambre et ses 4 voisines à moins de 80 m, avec une marge qui évite les boutons du plan (`cadrerSurVoisins`, `cadrerSur(…, { marge })`) ; le bout d'une ligne de tuyau levée peut finir sur une entrée (n° 9).
+- **Point entre 2 points (n° 5)** : plus de liste : on touche la ligne sur le plan (cadré sur les lignes du levé), le tronçon s'allume en orange et une fenêtre en bas (plan non assombri : `demanderChoix({ enBas })`) demande « Oui, lever entre ces 2 points ». Marche aussi dans les stocks.
+- **Croisements (n° 2)** : levé chantier, deux lignes de types (ou natures) différents qui se croisent : « Garder les deux » en premier choix (`genreDeLigne`, `segmentCroise(…, ignores)`) ; même type : comme avant.
+- **Bordure (n° 3)** : une seule altitude, jamais de FE (`sansFe`, anciennes bordures corrigées à l'ouverture : `corrigerBordureAncienne`) ; FE / Arrière = côté levé, colonne « Côté » (fiche, CSV, PDF : `coteDuPoint`). La 2e ligne tirée de la largeur : question posée (quel côté ?).
+- **Photo (n° 4)** : le 📷 du plan n'est qu'un repère : toucher le point ouvre sa fiche, la photo y est en petit (`.miniature-photo-fiche`), la toucher l'agrandit.
+- **Profondeur d'un tuyau (n° 6)** = tampon − FE (`profondeurDuTuyau`), dans le schéma de la chambre et le PDF des chambres.
+- **Rappel du contrôle (n° 7)** : seulement à l'ouverture d'un levé (20 s), jamais pendant un outil.
+- **Point d'un autre type touché pendant une ligne (n° 8)** : question « Voir sa fiche » / « L'ajouter à … » / « Rien ».
+- **PDF (n° 10, 11, 13)** : légende réduite (6 pt, 2 colonnes au-delà de 6 types), un tableau par famille (`topo/familles-points.js`), caniveaux en tirets (`traitEnTirets`), textes des tuyaux le long du tuyau (plan, PDF, DXF : `texteLeLongDe`, `texteLeLongPdf`, `texteLeLongDxf`).
+- **DXF (n° 12)** : chaque point du levé chantier a le symbole de son type comme sur le plan (blocs `TOPO_SYM_<FORME>`, `export/dxf-symboles.js`).
+- **Liste des points (n° 14)** : la grille montre EC. EC suffit (EP = EC, n° 15).
+- Essais : `point-entre-0531`, `crayon-relier-0534`, `reseau-0537`, `pieces-0520` mis à jour (toucher sur le plan, recadrage).
+
 ## 0.538.0 — Affichage du levé (n° 201, lot 4 : réponses au rapport d'essai)
 - **Crayon (R14)** : en bas à gauche du plan de Lever, toujours juste au-dessus des bandeaux (suit leur hauteur) ; caché quand une fenêtre est ouverte et hors de Lever (page des applications).
 - **Changer d'écran (R15)** : les menus du plan (Fond, Plans, Points…) se ferment ; la barre de coupe aussi en quittant le plan.

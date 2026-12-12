@@ -44,8 +44,11 @@ describe('bloc par point dans le DXF', () => {
     expect(lignes.filter((l) => l === 'TEXT')).toHaveLength(0);
     expect(lignes).toContain('CH_EU_PTS');
     expect(lignes).toContain('412.500');
-    // Sans l'option : rien ne change (pas de bloc).
-    expect(genererDxf({ points: [chambre, simple] }).split('\r\n')).not.toContain('INSERT');
+    // Sans l'option : pas de bloc TOPO_POINT (0.539.0 : seulement le symbole du type sur le point du levé chantier).
+    const sans = genererDxf({ points: [chambre, simple] }).split('\r\n');
+    expect(sans).not.toContain('TOPO_POINT');
+    expect(sans.filter((l) => l === 'INSERT')).toHaveLength(1);
+    expect(sans.some((l) => l.startsWith('TOPO_SYM_'))).toBe(true);
   });
 
   it('reste entier quand plusieurs listes sont réunies (un seul bloc, calques préfixés)', () => {

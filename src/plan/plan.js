@@ -153,7 +153,7 @@ const EQUIDISTANCES = ['auto', '0.1', '0.2', '0.25', '0.5', '1'];
 // chaque geste sur le plan (poser, bouger, relâcher, molette) remet le délai à zéro. 0.472.0 (n° 146) : 15 s.
 const DELAI_RETOUR_SUIVI = 15000;
 
-export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandSurvolElements, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandSurvolCoupe, quandToucherCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire, quandMessage, quandSurvol, lirePoignees } = {}) {
+export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisirCalques, quandToucherPoint,quandToucherStock, quandToucherTriangle, quandToucherPosition, quandToucherMesure, quandToucherImplantation, quandToucherAnnotation, quandToucherFichePoint, quandToucherOutil, quandSurvolElements, quandToucherCalque, quandReglerPlanDxf, quandReglerPlanChantier, dessinerChantier, quandMontrerListe, quandChoisirDossiers, quandColorerListe, quandMontrerCalqueDxf, quandBasculerSeul, quandToucherPhoto, quandChangerZone, quandVoirLigne, quandCreerCoupe, quandDeplacerCoupe, quandGlisserCoupe, peutDeplacerCoupe, quandSurvolCoupe, quandToucherCoupe, quandOuvrir3d, altitudeEn, lireCoupeIfc, quandChoisirCoupeIfc, dossiersDuProjet, quandChoisirAffaires, ajoutAffaire, quandMessage, quandSurvol, lirePoignees } = {}) {
   // Réglage d'une liste : son choix, sinon celui de départ (en dessous d'Expert, les réglages d'Expert gardent leur valeur de départ).
   const reglageListe = (cle, id) => {
     const choix = id != null ? reglagesListe.get(id) : null;
@@ -989,19 +989,17 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
             fleche.style.fill = forme.couleur;
             autres.append(fleche);
             if (tr.texte) {
-              // Tuyau plutôt vertical à l'écran : le texte passe à droite du trait (sinon au-dessus).
-              const debout = Math.abs(v.y - f.y) > Math.abs(v.x - f.x);
+              // 0.539.0 (n° 203) : le texte suit le tuyau (tourné dans son sens, jamais à l'envers), collé au-dessus du trait.
               const classe = `texte-tuyau${tr.contrePente ? ' contre-pente' : ''}`; // 0.537.0 (R32) : contre-pente en rouge
-              const texte = creerElement('text', debout ? { x: f.x + 12, y: f.y + 4, class: classe } : { x: f.x, y: f.y - 11, 'text-anchor': 'middle', class: classe });
-              texte.textContent = tr.texte;
-              autres.append(texte);
+              autres.append(texteLeLongDe(f, v, tr.texte, classe));
             }
           } else if (tr.texte) {
             const m = tr.milieu ? versEcran(tr.milieu.est, tr.milieu.nord, vue) : ecran[Math.floor((ecran.length - 1) / 2)];
             const n = tr.milieu ? m : ecran[Math.ceil((ecran.length - 1) / 2)] ?? m;
-            const texte = creerElement('text', { x: (m.x + n.x) / 2, y: (m.y + n.y) / 2 - 8, 'text-anchor': 'middle', class: 'texte-tuyau' });
-            texte.textContent = tr.texte;
-            autres.append(texte);
+            // 0.539.0 (n° 203) : le long du tronçon (direction prise sur le tracé autour du milieu).
+            const k = Math.max(0, Math.floor((ecran.length - 1) / 2));
+            const a = ecran[k], b = ecran[Math.min(ecran.length - 1, k + 1)] ?? a;
+            autres.append(texteLeLongDe({ x: (m.x + n.x) / 2, y: (m.y + n.y) / 2 }, { x: (m.x + n.x) / 2 + (b.x - a.x), y: (m.y + n.y) / 2 + (b.y - a.y) }, tr.texte, 'texte-tuyau'));
           }
         }
         // 0.534.0 (n° 199) : nom court de l'arrivée / la sortie (S1, A2…) en petit le long du tuyau, au départ de la chambre.
@@ -3173,6 +3171,14 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         zone.sommets.push(versTerrain(toucher.x, toucher.y, vue));
         dessinerZone();
         quandChangerZone?.(zone.sommets.map((s) => ({ ...s })));
+      } else if (quandToucherOutil?.(pointLePlusProche(toucher), {
+        // 0.539.0 (n° 203) : un outil du crayon en cours (Relier, Poser une pièce, Point entre 2 points) passe avant
+        // tout le reste, même pendant une ligne (sinon le toucher entre dans la ligne ou n'est pas vu hors d'un point).
+        tous: pointsSousLeDoigt(toucher),
+        terrain: versTerrain(toucher.x, toucher.y, vue),
+        tolerance: RAYON_TOUCHER / vue.echelle,
+      })) {
+        // touché pris par l'outil
       } else if (dessin.traceCoupe) {
         // Tracé d'une coupe : la position touchée (celle du point levé s'il y en a un tout près).
         const point = pointLePlusProche(toucher);
@@ -3199,12 +3205,15 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         if (id) quandToucherMesure?.(id);
       } else {
         // Un 📷 (photo rattachée à un point, 0.96.0) ouvre la photo ; sinon, toucher l'intérieur d'un stock le choisit.
+        // 0.539.0 (n° 203) : le 📷 d'un point n'est plus qu'un repère : le toucher ouvre la fiche du point (photo dedans).
+        // Seule une photo sans point sur le plan s'ouvre encore directement.
         const photo = photoSousLeDoigt(toucher);
+        const pointDeLaPhoto = photo ? pointDeLaPhotoTouchee(photo) : null;
         // Annotation (0.180.3) : toucher un point d'annotation ouvre sa fiche (vrai = trouvé).
-        if (photo) quandToucherPhoto?.(photo.id);
+        if (photo && !pointDeLaPhoto) quandToucherPhoto?.(photo.id);
         else if (quandToucherAnnotation?.(versTerrain(toucher.x, toucher.y, vue), RAYON_TOUCHER / vue.echelle)) {
           // fiche ouverte
-        } else if (quandToucherFichePoint?.(pointLePlusProche(toucher), {
+        } else if (quandToucherFichePoint?.(pointLePlusProche(toucher) ?? pointDeLaPhoto, {
           // 0.475.0 (n° 149) : tout ce qui est sous le doigt, pour proposer un choix quand il y a plusieurs éléments.
           tous: pointsSousLeDoigt(toucher),
           terrain: versTerrain(toucher.x, toucher.y, vue),
@@ -3232,6 +3241,19 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     if (pointeurs.size === 0) finirLeGeste();
   });
 
+  /**
+   * 0.539.0 (n° 203) : texte d'un tuyau posé au point « centre » (écran), tourné dans le sens centre → vers, jamais à
+   * l'envers (lu de gauche à droite), 4 px au-dessus du trait.
+   */
+  function texteLeLongDe(centre, vers, contenu, classe) {
+    let angle = (Math.atan2(vers.y - centre.y, vers.x - centre.x) * 180) / Math.PI;
+    if (!Number.isFinite(angle)) angle = 0;
+    if (angle > 90) angle -= 180;
+    if (angle < -90) angle += 180;
+    const texte = creerElement('text', { x: centre.x, y: centre.y, dy: -4, 'text-anchor': 'middle', class: classe, transform: `rotate(${angle.toFixed(1)} ${centre.x.toFixed(1)} ${centre.y.toFixed(1)})` });
+    texte.textContent = contenu;
+    return texte;
+  }
   // Photos rattachées à un point (0.96.0) : [{ id, nom, est, nord }] ; un 📷 en haut à droite du point.
   let photos = [];
   const decalagePhoto = (x, y) => ({ x: x + 10, y: y - 14 });
@@ -3249,6 +3271,10 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       groupe.append(texte);
     }
     svg.append(groupe);
+  }
+  /** 0.539.0 (n° 203) : le point du plan qui porte cette photo (même nom, au même endroit), ou null. */
+  function pointDeLaPhotoTouchee(photo) {
+    return points.find((p) => p.nom === photo.nom && Math.hypot(p.est - photo.est, p.nord - photo.nord) < 0.01) ?? null;
   }
   function photoSousLeDoigt(position) {
     if (!vue) return null;
@@ -3607,7 +3633,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
      * Cadre le plan sur ces points [{ est, nord }], sur au moins "minimum" mètres (implantation).
      * libre (0.126.0, Calculs) : le suivi de la position s'arrête (il reprendra en revenant dans Terrain).
      */
-    cadrerSur(coins, minimum = 10, { libre = false } = {}) {
+    cadrerSur(coins, minimum = 10, { libre = false, marge = 40 } = {}) {
       const { largeur, hauteur } = taille();
       if (largeur === 0 || hauteur === 0 || coins.length === 0) return;
       if (libre) armerRetourSuivi();
@@ -3621,7 +3647,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
         return;
       }
       changerSuivi('libre');
-      const cadre = cadrerSurPoints(coins, largeur, hauteur, 40);
+      // marge (px, 0.539.0) : plus grande pour qu'aucun point ne tombe sous les boutons du plan (zoom à droite, barres en haut).
+      const cadre = cadrerSurPoints(coins, largeur, hauteur, marge);
       vue = { ...cadre, rotation: 0, echelle: Math.min(cadre.echelle, Math.min(largeur, hauteur) / minimum) };
       dessiner();
     },

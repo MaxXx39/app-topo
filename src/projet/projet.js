@@ -47,6 +47,7 @@ import { completerCoupes } from '../coupes/donnees.js';
 import { retirerDessins } from './retrait-dessins.js';
 import { nomsSansNumero } from '../topo/fusion-plans.js';
 import { centreDuProjet } from '../topo/centre-projet.js';
+import { corrigerBordureAncienne } from '../topo/chantier.js';
 import { numeroAffaireActif, affairesDe, migrerAffaires, affaireChoisie } from '../topo/affaires.js';
 
 export const FORMAT = 'topo-projet';
@@ -235,6 +236,8 @@ export function completerProjet(projet) {
   complet.plansChantier ??= []; // plans de chantier (0.286.0)
   complet.symboles ??= []; // symboles importés (0.289.0)
   for (const surface of complet.surfaces) delete surface.volume;
+  // 0.539.0 (n° 203) : bordures d'avant : plus de FE (une seule altitude).
+  for (const liste of complet.leves ?? []) for (const point of liste.points ?? []) corrigerBordureAncienne(point.chantier);
   prefixerNoms(complet);
   return complet;
 }

@@ -55,7 +55,10 @@ export function lignesFichePoint(point) {
 export function htmlPhotosFiche(photos) {
   if (!photos) return '';
   return `<div class="photos-fiche-point">
-      ${photos.liste.map((ph, i) => `<button type="button" class="bouton-secondaire petit" data-action="voir-photo-fiche" data-id="${echapper(ph.id)}">${ICONES_LIGNE.photo} ${ph.nord ? 'Nord' : i + 1}</button>`).join('')}
+      ${photos.liste.map((ph, i) => ph.image && /^data:image\//.test(ph.image)
+    // 0.539.0 (n° 203) : la photo en petit dans la fiche ; la toucher l'agrandit.
+    ? `<button type="button" class="miniature-photo-fiche" data-action="voir-photo-fiche" data-id="${echapper(ph.id)}" aria-label="Agrandir la photo ${ph.nord ? 'Nord' : i + 1}"><img src="${echapper(ph.image)}" alt="" />${ph.nord ? '<span>Nord</span>' : ''}</button>`
+    : `<button type="button" class="bouton-secondaire petit" data-action="voir-photo-fiche" data-id="${echapper(ph.id)}">${ICONES_LIGNE.photo} ${ph.nord ? 'Nord' : i + 1}</button>`).join('')}
       ${photos.ajouter ? `<label class="bouton-secondaire petit bouton-photo-fiche">${ICONES_LIGNE.photo} ${photos.liste.length ? '＋ Photo' : 'Photo'}<input type="file" data-champ="photo-fiche" accept="image/*" capture="environment" hidden /></label>` : ''}
     </div>`;
 }

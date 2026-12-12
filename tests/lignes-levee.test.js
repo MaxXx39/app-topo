@@ -3,6 +3,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   segmentsDuLevee,
+  genreDeLigne,
+  segmentDeLigneTouche,
   seCroisent,
   segmentCroise,
   supprimerSegment,
@@ -114,5 +116,35 @@ describe('lignes depuis les suites de points (0.95.0)', () => {
     expect(stock.contour).toEqual(['c1', 'c2', 'c3', 'c4']);
     creerLignesDepuisSuites(stock, [['d1', 'd2']], 'ligne');
     expect(stock.lignesRupture).toEqual([{ noms: ['d1', 'd2'], fermee: false }]);
+  });
+});
+
+describe('genreDeLigne et croisements gardés (0.539.0, n° 203)', () => {
+  const parNom = new Map([
+    ['T1', { nom: 'T1', est: 0, nord: 0, chantier: { nature: 'EU' } }],
+    ['T2', { nom: 'T2', est: 10, nord: 0, chantier: { nature: 'EU' } }],
+    ['C1', { nom: 'C1', est: 5, nord: -5, chantier: { nature: 'Elec' } }],
+  ]);
+  it('type + nature du 1er point', () => {
+    expect(genreDeLigne({ libelle: 'TUY', noms: ['T1', 'T2'] }, parNom)).toBe('TUY|EU');
+    expect(genreDeLigne({ libelle: 'CAB', noms: ['C1'] }, parNom)).toBe('CAB|Elec');
+  });
+  it('un croisement gardé n\'est plus signalé', () => {
+    const surface = { nature: 'chantier', lignesRupture: [{ libelle: 'TUY', noms: ['T1', 'T2'] }, { libelle: 'CAB', noms: ['C1'] }] };
+    expect(segmentCroise(surface, parNom, 'C1', { est: 5, nord: 5 })).toBeTruthy();
+    expect(segmentCroise(surface, parNom, 'C1', { est: 5, nord: 5 }, null, new Set(['T1|T2']))).toBeNull();
+  });
+});
+
+describe('segmentDeLigneTouche (0.539.0, n° 203)', () => {
+  const parNom = new Map([['A', { est: 0, nord: 0 }], ['B', { est: 10, nord: 0 }], ['C', { est: 10, nord: 10 }], ['D', { est: 0, nord: 5 }], ['E', { est: 0, nord: 20 }]]);
+  const lignes = [{ rang: 0, noms: ['A', 'B', 'C'] }, { rang: 2, noms: ['D', 'E'] }];
+  it('le segment le plus proche', () => {
+    expect(segmentDeLigneTouche(lignes, parNom, { est: 5, nord: 0.3 }, 1)).toMatchObject({ rang: 0, apres: 'A', avant: 'B' });
+    expect(segmentDeLigneTouche(lignes, parNom, { est: 9.8, nord: 6 }, 1)).toMatchObject({ rang: 0, apres: 'B', avant: 'C' });
+    expect(segmentDeLigneTouche(lignes, parNom, { est: 0.2, nord: 12 }, 1)).toMatchObject({ rang: 2, apres: 'D', avant: 'E' });
+  });
+  it('rien trop loin', () => {
+    expect(segmentDeLigneTouche(lignes, parNom, { est: 5, nord: 5 }, 1)).toBeNull();
   });
 });

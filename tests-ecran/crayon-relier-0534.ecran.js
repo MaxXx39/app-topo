@@ -63,9 +63,12 @@ for (const [appli, w, h] of [['android', 600, 960], ['tablette-windows', 1280, 8
     await expect(page.locator('.menu-crayon-plan [data-outil]')).toHaveText([/Relier des réseaux/, /Point entre 2 points/, /Poser une pièce/]);
     await page.locator('.menu-crayon-plan [data-outil="relier"]').click();
     await expect(page.locator('#barre-raccorder')).toContainText('touche le 1er bout');
-    const [c1, c2] = await centresChambres(page);
+    const [c1] = await centresChambres(page);
     await page.mouse.click(c1[0], c1[1]);
     await expect(page.locator('#barre-raccorder')).toContainText('P-EU-CH-1');
+    // 0.539.0 (n° 203) : au 1er toucher, le plan se cadre sur la chambre et ses voisines : on relit la place de CH-2.
+    await page.waitForTimeout(300);
+    const [, c2] = await centresChambres(page);
     await page.mouse.click(c2[0], c2[1]);
     await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S1 relié à P-EU-CH-2-E1');
     await page.locator('#barre-raccorder [data-action="finir-raccorder"]').click();
@@ -89,8 +92,10 @@ test('android 600 : deux sorties presque dans la même direction : le schéma de
   await deuxChambres(page, 'android', 600, 960, [5, 7]); // 15° au nord et 15° au sud de l'est : même écart
   await page.locator('.crayon-plan').click();
   await page.locator('.menu-crayon-plan [data-outil="relier"]').click();
-  const [c1, c2] = await centresChambres(page);
+  const [c1] = await centresChambres(page);
   await page.mouse.click(c1[0], c1[1]);
+  await page.waitForTimeout(300); // 0.539.0 : le plan se cadre au 1er toucher
+  const [, c2] = await centresChambres(page);
   await page.mouse.click(c2[0], c2[1]);
   const choix = page.locator('dialog.fenetre-choix-raccord');
   await expect(choix).toBeVisible();

@@ -5511,6 +5511,14 @@ body.cible-en-haut .vue-guidage .guidage-direct.avec-cible .lignes-guidage {
   background: rgba(27, 43, 54, 0.45);
 }
 
+/* 0.539.0 (n° 203) : fenêtre de choix posée en bas (ce qui est montré sur le plan reste visible et non assombri). */
+.fenetre-choix.en-bas {
+  margin: auto auto 12px;
+}
+.fenetre-choix.en-bas::backdrop {
+  background: rgba(27, 43, 54, 0.08);
+}
+
 .fenetre-choix h2 {
   margin: 0 0 10px;
 }
@@ -13708,6 +13716,9 @@ body.theme-sombre .resultat-controle-plan.rouge, body.theme-sombre .etat-control
 .photos-fiche-point { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 .photos-fiche-point .bouton-secondaire { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; cursor: pointer; }
 .photos-fiche-point svg { width: 18px; height: 18px; }
+.photos-fiche-point .miniature-photo-fiche { position: relative; padding: 0; border: 1px solid var(--bord, #cbd5e1); border-radius: 6px; overflow: hidden; background: none; cursor: zoom-in; width: 96px; height: 72px; }
+.photos-fiche-point .miniature-photo-fiche img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photos-fiche-point .miniature-photo-fiche span { position: absolute; left: 0; bottom: 0; background: rgba(0, 0, 0, .6); color: #fff; font-size: 12px; padding: 1px 5px; }
 .table-fiche-point { width: 100%; border-collapse: collapse; font-size: 14px; }
 .table-fiche-point th { text-align: left; font-weight: 500; opacity: 0.7; padding: 2px 8px 2px 0; white-space: nowrap; }
 .table-fiche-point td { padding: 2px 0; font-weight: 600; font-variant-numeric: tabular-nums; }

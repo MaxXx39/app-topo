@@ -110,7 +110,10 @@ test('Topo Tablette Windows 1280 × 800 : té de la bibliothèque levé, tuyau �
   await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S1 relié à P-EU-TE-1');
   await page.mouse.click(milieu[0], milieu[1]);
   await expect(barre).toContainText('P-EU-TE-1 : touche la suite');
-  await page.mouse.click(bouts[1][0], bouts[1][1]);
+  // 0.539.0 (n° 203) : au 1er toucher, le plan se cadre sur le té et ses voisins : on relit la place de l'arrivée.
+  await page.waitForTimeout(300);
+  const reste = await page.evaluate(() => [...document.querySelectorAll('.panneau-plan svg path.ouvrage-reseau')].map((e) => { const p = e.getPointAtLength(0); const m = e.getScreenCTM(); return [p.x * m.a + p.y * m.c + m.e, p.x * m.b + p.y * m.d + m.f]; }));
+  await page.mouse.click(reste.at(-1)[0], reste.at(-1)[1]);
   await expect(page.locator('#message-flottant')).toContainText('P-EU-TE-1 relié à P-EU-CH-2-E1');
   await expect(page.locator('.tuyau-chambre')).toHaveCount(2);
   // Deux tuyaux, deux pentes (0.537.0 : longueurs depuis le centre des chambres) : 411.180 → 411.000 sur 10 m = 1.8 % ; 411.000 → 410.860 sur 10 m = 1.4 %.

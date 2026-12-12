@@ -6,12 +6,13 @@ import { sansPrefixe } from '../topo/surface.js';
 /**
  * Ouvre la fenêtre et attend le choix. boutons : [{ cle, texte, detail, principal, classe (facultative) }].
  * Renvoie la clé du bouton touché. signal (AbortSignal, facultatif) : la fenêtre se ferme toute
- * seule quand il est déclenché, et renvoie null.
+ * seule quand il est déclenché, et renvoie null. enBas : fenêtre en bas de l'écran, plan non assombri.
  */
-export function demanderChoix({ titre, texte = '', boutons, signal = null }) {
+export function demanderChoix({ titre, texte = '', boutons, signal = null, enBas = false }) {
   return new Promise((resoudre) => {
     const fenetre = document.createElement('dialog');
-    fenetre.className = 'fenetre-choix';
+    // enBas (0.539.0, n° 203) : la fenêtre se pose en bas de l'écran, sans assombrir le plan (ce qu'on y montre reste visible).
+    fenetre.className = enBas ? 'fenetre-choix en-bas' : 'fenetre-choix';
     fenetre.innerHTML = `
       <h2>${echapper(titre)}</h2>
       ${texte ? `<p>${echapper(texte)}</p>` : ''}

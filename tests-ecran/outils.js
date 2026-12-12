@@ -118,3 +118,36 @@ export async function toutVoir(page) {
   await page.locator('#plan [data-action="zoom-moins"]').first().click(); // marge : rien sous les boutons du plan
   await page.waitForTimeout(150);
 }
+
+/**
+ * 0.539.0 (n° 203) : passage MN95 → écran du plan (nord en haut), lu dans la case des coordonnées en survolant deux
+ * endroits du plan. Rend une fonction (est, nord) → { x, y } (pixels de la page).
+ */
+export async function versEcranPlan(page) {
+  const cadre = await page.locator('#plan .plan-cadre').boundingBox();
+  const lire = async (x, y) => {
+    await page.mouse.move(x, y);
+    const t = await page.locator('#plan .plan-coordonnees').textContent();
+    const m = /E (\d+\.\d+) · N (\d+\.\d+)/.exec(t);
+    return { est: Number(m[1]), nord: Number(m[2]) };
+  };
+  const [xa, ya] = [cadre.x + cadre.width * 0.3, cadre.y + cadre.height * 0.3];
+  const [xb, yb] = [cadre.x + cadre.width * 0.6, cadre.y + cadre.height * 0.6];
+  const a = await lire(xa, ya);
+  const b = await lire(xb, yb);
+  return (est, nord) => ({ x: xa + ((est - a.est) / (b.est - a.est)) * (xb - xa), y: ya + ((nord - a.nord) / (b.nord - a.nord)) * (yb - ya) });
+}
+
+/** 0.539.0 : centre à l'écran du point nommé « nom » sur le plan (la forme la plus proche de son nom), ou null. */
+export async function centrePoint(page, nom) {
+  return page.evaluate((nom) => {
+    const t = [...document.querySelectorAll('#plan svg text')].find((e) => e.textContent.trim() === nom);
+    if (!t) return null;
+    const r = t.getBoundingClientRect();
+    const formes = [...document.querySelectorAll('#plan svg circle, #plan svg rect, #plan svg path.ouvrage-reseau, #plan svg use')]
+      .map((e) => e.getBoundingClientRect()).filter((b) => b.width > 3 && b.width < 60);
+    let meilleur = null, d = 1e9;
+    for (const b of formes) { const cx = b.x + b.width / 2, cy = b.y + b.height / 2; const dd = Math.hypot(cx - r.x, cy - (r.y + r.height)); if (dd < d) { d = dd; meilleur = { x: cx, y: cy }; } }
+    return meilleur;
+  }, nom);
+}

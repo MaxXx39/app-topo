@@ -8,6 +8,7 @@
 // Coordonnées MN95, m, 3 décimales.
 import { formaterNombre } from '../topo/format.js';
 import { genererDxf } from './dxf.js';
+import { coteDuPoint } from '../topo/chantier.js';
 
 export const FORMATS_POINTS = [
   ['txt', 'TXT', 'nom, Est, Nord, altitude'],
@@ -20,7 +21,7 @@ export const FORMATS_POINTS = [
 export const TITRES_INFOS = ['Nom', 'Est (m)', 'Nord (m)', 'Altitude (m)', 'Rôle', 'Date', 'Heure', 'Précision H (m)', 'Précision V (m)', 'Qualité', 'Satellites', 'HDOP', 'PDOP', 'Âge corrections (s)', 'Inclinaison (°)'];
 
 // Levé chantier (0.175.0) : colonnes en plus quand un point porte des attributs (point.chantier).
-export const TITRES_CHANTIER = ['Libellé', 'Type', 'Nature', 'Forme', 'Ø (mm)', 'Ø int. (mm)', 'Altitude levée (m)', 'FE (m)', 'FE chambre (m)', 'Profondeur (m)', 'Matériau', 'Nombre', 'Largeur', 'Remarque', 'Autres listes'];
+export const TITRES_CHANTIER = ['Libellé', 'Type', 'Nature', 'Forme', 'Ø (mm)', 'Ø int. (mm)', 'Altitude levée (m)', 'FE (m)', 'FE chambre (m)', 'Profondeur (m)', 'Matériau', 'Nombre', 'Largeur', 'Côté', 'Remarque', 'Autres listes'];
 
 // 0.492.0 (n° 162) : nom complet du type (« Chambre » pour « CH »), à côté de l'abréviation. Les points levés avant
 // la 0.492.0 ne le gardent pas : main.js donne alors la fonction qui le lit dans la bibliothèque des types.
@@ -28,6 +29,7 @@ let nomDuType = () => '';
 export function nommerTypesAvec(fonction) {
   nomDuType = (abreviation) => fonction(abreviation) ?? '';
 }
+export { decrireTypesAvec, typeDuLibelle } from './types-points.js';
 
 /** Vrai si un des points est un point du Levé chantier. */
 export const avecChantier = (points) => points.some((p) => p.chantier);
@@ -38,7 +40,7 @@ export const texteAutresListes = (c) => Object.entries(c?.autres ?? {}).map(([ti
 /** Attributs d'un point du Levé chantier, en texte, dans l'ordre de TITRES_CHANTIER. */
 export function infosChantier(p) {
   const c = p.chantier ?? {};
-  return [c.libelle ?? '', c.libelleNom || (c.libelle ? nomDuType(c.libelle) : ''), c.nature ?? '', c.forme === 'rect' ? '3 coins' : c.forme === 'ronde' ? '1 point' : '', c.diametre ?? '', c.diametreInterieur ?? '', nombre(c.altitudeLevee), nombre(c.filEau), nombre(c.radier), nombre(c.profondeur, 2), c.materiau ?? '', c.nombre ?? '', c.largeur ?? '', c.remarque ?? '', texteAutresListes(c)];
+  return [c.libelle ?? '', c.libelleNom || (c.libelle ? nomDuType(c.libelle) : ''), c.nature ?? '', c.forme === 'rect' ? '3 coins' : c.forme === 'ronde' ? '1 point' : '', c.diametre ?? '', c.diametreInterieur ?? '', nombre(c.altitudeLevee), nombre(c.filEau), nombre(c.radier), nombre(c.profondeur, 2), c.materiau ?? '', c.nombre ?? '', c.largeur ?? '', coteDuPoint(c), c.remarque ?? '', texteAutresListes(c)];
 }
 
 // Annotations (0.180.0) : colonnes propres quand un point est une annotation (point.annotation) : prise (loupe, GNSS, GPS

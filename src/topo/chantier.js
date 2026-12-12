@@ -194,6 +194,8 @@ export function lireAttributsChantier(libelle, saisie = {}) {
   if (!attributs.nature && !sansNature) return { erreur: 'choisis la nature' };
   const mode = libelle.modes?.length ? (libelle.modes.includes(saisie.mode) ? saisie.mode : libelle.modes[0]) : '';
   if (mode) attributs.mode = mode;
+  // 0.539.0 (n° 203) : bordure (type levé « FE / Arrière ») : une seule altitude, FE / Arrière dit seulement le côté levé.
+  if (estCoteDeLever(libelle)) attributs.sansFe = true;
   if (libelle.ouvrage) attributs.forme = saisie.forme === 'rect' ? 'rect' : 'ronde';
   if (libelle.champs.includes('diametre')) {
     const d = nombre(saisie.diametre);
@@ -253,6 +255,7 @@ export function lireAttributsChantier(libelle, saisie = {}) {
  * tampon − profondeur. Sinon l'altitude levée est gardée telle quelle (mode « fe » : c'est le fil d'eau).
  */
 export function altitudesDuPoint(levee, attributs) {
+  if (attributs.sansFe) return { altitude: levee ?? null, altitudeLevee: levee ?? null, filEau: null, radier: null, tampon: null };
   if (levee == null) return { altitude: null, altitudeLevee: null, filEau: null, radier: null, tampon: null };
   if (attributs.mode === 'dessus' && attributs.diametre != null) {
     const filEau = filDEauDepuisDessus(levee, attributs.diametre);
@@ -405,6 +408,23 @@ export const LISTES_PAR_CATEGORIE = {
 };
 /** Nom court de chaque liste (pastilles de la fenêtre de la catégorie). */
 export const TITRES_LISTES = { nature: 'Nature', forme: 'Forme', leveSur: 'Levé sur', diametre: 'Ø', profondeur: 'Profondeur', materiau: 'Matériau', gaine: 'Ø gaine', nombre: 'Nombre', largeur: 'Largeur', typeLeve: 'Type levé', arrivees: 'Entrées / sorties', remarque: 'Remarque' };
+/** 0.539.0 (n° 203) : type levé « FE / Arrière » (bordure) : c'est le côté où la canne est posée, pas un fil d'eau. */
+export const estCoteDeLever = (libelle) => Boolean(libelle?.modes?.includes('arriere'));
+/** 0.539.0 (n° 203) : côté levé d'un point de bordure (« FE » ou « Arrière »), '' sinon. */
+export const coteDuPoint = (c) => (c?.sansFe && c.mode ? (c.mode === 'arriere' ? 'Arrière' : 'FE') : '');
+/**
+ * 0.539.0 (n° 203) : bordures levées avant la 0.539.0 (FE = altitude) : plus de fil d'eau, le côté reste (mode).
+ * Renvoie vrai si le point a changé.
+ */
+export function corrigerBordureAncienne(c) {
+  if (!c || c.sansFe || !['BORD', 'BD'].includes(c.libelle) || !['fe', 'arriere'].includes(c.mode)) return false;
+  c.sansFe = true;
+  delete c.filEau;
+  return true;
+}
+/** 0.539.0 (n° 203) : types dessinés en tirets dans le PDF (caniveaux : pour ne pas les confondre avec un tuyau EC). */
+export const TYPES_EN_TIRETS = ['CANI', 'CANGRI'];
+export const traitEnTirets = (libelle) => Boolean(libelle?.trait === 'tirets' || TYPES_EN_TIRETS.includes(libelle?.abreviation));
 export const NOMS_MODES_LEVE = { tampon: 'Tampon', dessus: 'Dessus tuyau', fe: 'FE', arriere: 'Arrière' }; // 0.511.0 : arrière (bordure)
 const ORDRE_MODES = ['tampon', 'dessus', 'fe', 'arriere'];
 const CHAMPS_DES_CASES = ['diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'largeur', 'typeLeve', 'arrivees', 'remarque'];

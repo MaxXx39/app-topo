@@ -363,3 +363,21 @@ describe('0.537.0 (n° 201 R23) : grille toujours EC', () => {
     expect(lireAttributsChantier(gril, { mode: 'tampon', autres: { 'Nature grille': 'Avaloir' } }).attributs).toMatchObject({ nature: 'EC', autres: { 'Nature grille': 'Avaloir' } });
   });
 });
+
+import { altitudesDuPoint as alt539, lireAttributsChantier as lire539, corrigerBordureAncienne, coteDuPoint, LIBELLES_CHANTIER_DEPART as DEPART_539 } from '../src/topo/chantier.js';
+describe('bordure : une seule altitude (0.539.0, n° 203)', () => {
+  const bord = DEPART_539.find((l) => l.abreviation === 'BORD');
+  it('FE / Arrière = côté levé, pas de fil d\'eau', () => {
+    const { attributs } = lire539(bord, { nature: 'Haute', mode: 'fe' });
+    expect(attributs.sansFe).toBe(true);
+    expect(alt539(412.85, attributs)).toEqual({ altitude: 412.85, altitudeLevee: 412.85, filEau: null, radier: null, tampon: null });
+    expect(coteDuPoint(attributs)).toBe('FE');
+    expect(coteDuPoint({ ...attributs, mode: 'arriere' })).toBe('Arrière');
+  });
+  it('les bordures d\'avant perdent leur FE', () => {
+    const c = { libelle: 'BORD', mode: 'fe', filEau: 412.85 };
+    expect(corrigerBordureAncienne(c)).toBe(true);
+    expect(c.filEau).toBeUndefined();
+    expect(corrigerBordureAncienne({ libelle: 'CH', mode: 'fe', filEau: 1 })).toBe(false);
+  });
+});

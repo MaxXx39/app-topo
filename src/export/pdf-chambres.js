@@ -2,6 +2,7 @@
 // (la chambre, puis ses arrivées et ses sorties). Feuille simple : titre, affaire et date en haut, n° de page en bas.
 import { jsPDF } from 'jspdf';
 import { tableauDesChambres } from '../topo/chambres.js';
+import { profondeurDuTuyau } from '../topo/editeur-chambre.js';
 
 // Colonnes montrées (indices dans tableauDesChambres) et leur largeur en mm. 0.535.0 (n° 201, R26) : une seule colonne
 // « Photos » et un schéma de la chambre à gauche de son tableau (SCHEMA mm) : le tableau prend le reste (273 − SCHEMA).
@@ -123,6 +124,8 @@ function dessinerSchema(doc, ch, cx, cy) {
     const t = { x: cx + ux * (R + 10), y: cy + uy * (R + 10) + (uy > 0.3 ? 2.5 : uy < -0.3 ? -1.5 : 1) };
     const aligne = ux > 0.3 ? 'left' : ux < -0.3 ? 'right' : 'center';
     doc.setTextColor(17, 24, 39);
-    doc.text([r.court, r.diametre != null ? `Ø${r.diametre}` : ''].filter(Boolean), t.x, t.y, { align: aligne });
+    // 0.539.0 (n° 203) : la profondeur du tuyau (tampon − FE) sous son Ø.
+    const prof = profondeurDuTuyau(ch.tampon, r);
+    doc.text([r.court, r.diametre != null ? `Ø${r.diametre}` : '', prof != null ? `prof. ${prof.toFixed(2)}` : ''].filter(Boolean), t.x, t.y, { align: aligne });
   }
 }
