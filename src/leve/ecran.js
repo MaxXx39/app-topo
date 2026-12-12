@@ -172,6 +172,15 @@ export function creerEcranLeve(conteneur, actions) {
   // bandeaux seuls (au départ), tout caché (le plan prend tout l'écran).
   const androidPortrait = () => typeof matchMedia === 'function' && matchMedia('(min-width: 500px) and (max-width: 899px)').matches && !document.body.classList.contains('appli-windows');
   if (androidPortrait()) listePointsRepliee = true;
+  // 0.538.0 (n° 201, R42) : hors Android portrait (Topo Tablette Windows, PC), la liste retient le dernier choix
+  // (pliée / dépliée), même après un redémarrage (réglage de l'appareil `topo-liste-points-lever`).
+  else {
+    try { listePointsRepliee = localStorage.getItem('topo-liste-points-lever') === 'repliee'; } catch { /* stockage indisponible */ }
+  }
+  const retenirRepli = () => {
+    if (androidPortrait()) return;
+    try { localStorage.setItem('topo-liste-points-lever', listePointsRepliee ? 'repliee' : 'depliee'); } catch { /* stockage indisponible */ }
+  };
   let leverToutCache = false;
   // 0.511.0 : les bandeaux sont remesurés quand ils changent de taille (voir mesurerBandeau2).
   let bandeauxObserves = null;
@@ -212,6 +221,7 @@ export function creerEcranLeve(conteneur, actions) {
     }
     if (bouton.dataset.action === 'basculerListePoints') {
       listePointsRepliee = !listePointsRepliee;
+      retenirRepli();
       dessiner();
       return;
     }
@@ -221,6 +231,7 @@ export function creerEcranLeve(conteneur, actions) {
         else listePointsRepliee = false;
       } else if (!listePointsRepliee) listePointsRepliee = true;
       else leverToutCache = true;
+      retenirRepli();
       dessiner();
       return;
     }
@@ -1707,7 +1718,7 @@ export function creerEcranLeve(conteneur, actions) {
         <button type="button" class="bouton-chambres-bandeau" data-action="desarmerRaccord" aria-label="Revenir à l'éditeur sans lever">✕ Éditeur</button></div>`;
     }
     return `<div class="bandeau-3" role="group" aria-label="Chambre ${echapper(r.ouvrage)}">
-      <button type="button" class="bouton-chambres-bandeau bouton-editer-chambre" data-action="editerChambre">Éditer la chambre ${echapper(r.ouvrage)}</button>
+      ${r.editerCache ? '' : `<button type="button" class="bouton-chambres-bandeau bouton-editer-chambre" data-action="editerChambre">Éditer la chambre ${echapper(r.ouvrage)}</button>`}
       <button type="button" class="bouton-chambres-bandeau" data-action="ouvrirChambres" aria-label="Fiches des chambres du levé">Chambres</button>
     </div>`;
   }
@@ -2017,7 +2028,7 @@ export function creerEcranLeve(conteneur, actions) {
   }
 
   /**
-   * 0.489.0 (n° 158) : points du levé chantier, le dernier en haut : nom, type, nature, Z, remarque, photo.
+   * 0.489.0 (n° 158) : points du levé chantier, le dernier en haut : nom, nature, Z (0.538.0, R21 : plus de colonne Type, déjà dans le nom), remarque, photo.
    * 0.490.0 : tient sur la largeur (pas de défilement de côté). 0.491.0 (essai 0.490.0) : se plie / déplie par une flèche
    * (Topo Tablette Windows : la languette ‹ / › d'Implanter, le plan prend alors toute la largeur) ; plus de ✕ ; toucher
    * une ligne = la fiche du point, comme sur le plan.
@@ -2033,7 +2044,7 @@ export function creerEcranLeve(conteneur, actions) {
     const points = donnees.chantier?.points ?? [];
     const lignes = points.map((p) => `<tr data-point-leve="${echapper(p.nom)}">
         <td class="nom-pt" title="${echapper(p.nom)}"><i class="symbole-libelle" style="color: ${/^#[0-9a-f]{3,8}$/i.test(p.couleur) ? p.couleur : '#6b7280'}">${symboleDeForme(p.forme ?? '')}</i>${echapper(p.nom)}</td>
-        <td title="${echapper(p.type)}">${echapper(p.type)}</td><td title="${echapper(p.nature)}">${echapper(p.nature)}</td><td class="z-pt">${formaterNombre(p.altitude)}</td>
+        <td title="${echapper(p.nature)}">${echapper(p.nature)}</td><td class="z-pt">${formaterNombre(p.altitude)}</td>
         <td class="rem-pt" title="${echapper(p.remarque)}">${echapper(p.remarque)}</td>
         <td class="photo-pt">${p.photo ? `<svg viewBox="0 0 24 24" role="img" aria-label="Photo">${ICONE_PHOTO}</svg>` : ''}</td>
       </tr>`).join('');
@@ -2043,8 +2054,8 @@ export function creerEcranLeve(conteneur, actions) {
       <span class="fleches-a5" role="group" aria-label="Liste des points et bandeaux"><button type="button" data-action="monterA5" ${!listePointsRepliee && !leverToutCache ? 'aria-disabled="true"' : ''} aria-label="${leverToutCache ? 'Montrer les bandeaux' : 'Montrer la liste des points'}">${chevron('haut')}</button><button type="button" data-action="descendreA5" ${leverToutCache ? 'aria-disabled="true"' : ''} aria-label="${listePointsRepliee ? 'Tout cacher : plan en grand' : 'Cacher la liste des points'}">${chevron('bas')}</button></span>
       <div class="titre-points-leve"><button type="button" class="bouton-titre-points" data-action="basculerListePoints" aria-expanded="${!listePointsRepliee}"><span class="fleche-points" aria-hidden="true">${listePointsRepliee ? '▸' : '▾'}</span>Points du levé (${points.length})</button>${bulle('pointsLeveChantier')}</div>
       ${listePointsRepliee ? '' : points.length === 0 ? '<p class="vide-points-leve">Aucun point</p>' : `<div class="tableau-points-leve"><table>
-        <colgroup><col class="c-nom"><col class="c-type"><col class="c-nat"><col class="c-z"><col class="c-rem"><col class="c-photo"></colgroup>
-        <thead><tr><th>Point</th><th>Type</th><th>Nature</th><th>Z</th><th>Remarque</th><th></th></tr></thead>
+        <colgroup><col class="c-nom"><col class="c-nat"><col class="c-z"><col class="c-rem"><col class="c-photo"></colgroup>
+        <thead><tr><th>Point</th><th>Nature</th><th>Z</th><th>Remarque</th><th></th></tr></thead>
         <tbody>${lignes}</tbody></table></div>`}
     </div>`;
   }

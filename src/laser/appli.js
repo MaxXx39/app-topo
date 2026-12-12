@@ -254,7 +254,7 @@ export function creerAppliLaser({ conteneur, lireEtat, message, enregistrerPoint
       ${incertitude != null ? `<p class="laser-incertitude">Erreur de côté probable (dispersion de l'essai A) : ± ${cm(incertitude)}</p>` : ''}
       ${htmlVerite(etat.cap.verite, p, 'verite-cap')}
       <div class="boutons-laser">
-        <button type="button" class="bouton" data-action="laser-enregistrer" data-partie="cap" ${p && !p.erreur ? '' : 'disabled'}>Enreg.</button>
+        <button type="button" class="bouton" data-action="laser-enregistrer" data-partie="cap" ${p && !p.erreur ? '' : 'disabled'}>Enregistrer</button>
         <button type="button" class="bouton-secondaire" data-action="laser-nouveau" data-partie="cap">Nouvelle mesure</button>
       </div></div>
     </div>`;
@@ -323,7 +323,7 @@ export function creerAppliLaser({ conteneur, lireEtat, message, enregistrerPoint
     return `<div class="partie-laser">${stations}<div class="zone-calcul-laser">${resultat}
       ${htmlVerite(b.verite, p, 'verite-b')}
       <div class="boutons-laser">
-        <button type="button" class="bouton" data-action="laser-enregistrer" data-partie="b" ${p ? '' : 'disabled'}>Enreg.</button>
+        <button type="button" class="bouton" data-action="laser-enregistrer" data-partie="b" ${p ? '' : 'disabled'}>Enregistrer</button>
         <button type="button" class="bouton-secondaire" data-action="laser-nouveau" data-partie="b">Nouvelle mesure</button>
       </div></div></div>`;
   }

@@ -2,7 +2,7 @@
 // ouverte par le bouton « Étiquettes » de la barre du plan. Haut : interrupteur « Montrer les étiquettes », puis la liste
 // des règles (œil, nom, nombre de points, résumé, ✎), « ＋ Nouvelle règle » et « ＋ Toucher des points ».
 // ✎ : réglage d'une règle : 1. Quels points ? (levé / liste, catégorie, type, nature : puces, vide = tous) ;
-// 2. Quoi écrire ? ; 3. Allure (style A / B / C, couleur) ; « Supprimer la règle » et « Enreg. ».
+// 2. Quoi écrire ? ; 3. Allure (style A / B / C, couleur) ; « Supprimer la règle » et « Enregistrer ».
 import { echapper } from '../outils/echapper.js';
 import { CHAMPS_REGLE, STYLES_ETIQUETTE, regleValide, reglageEtiquettes, nombreDePoints, nomDeRegle, pointDansRegle, lignesDuPoint } from '../topo/regles-etiquettes.js';
 import { svgExempleEtiquette } from './etiquettes-points.js';
@@ -92,7 +92,7 @@ export function ouvrirFenetreEtiquettes(deps) {
       <div class="groupe-etiq"><span class="titre-groupe-etiq">Couleur</span><div class="puces-etiq">${puce(r.couleur === 'point', 'data-couleur="point"', 'Celle du point')}${puce(r.couleur === 'noir', 'data-couleur="noir"', 'Noir')}
         <label class="puce-etiq ${autre ? 'actif' : ''}">${autre ? '✓ ' : ''}Autre… <input type="color" data-autre-couleur value="${autre ? r.couleur : '#dc2626'}" /></label></div></div>
       ${r.main ? '' : champNom}
-      <div class="pied-etiq"><button type="button" class="bouton-secondaire" data-supprimer>${r.main ? 'Supprimer le groupe' : 'Supprimer la règle'}</button><button type="button" class="bouton" data-enreg>Enreg.</button></div>`;
+      <div class="pied-etiq"><button type="button" class="bouton-secondaire" data-supprimer>${r.main ? 'Supprimer le groupe' : 'Supprimer la règle'}</button><button type="button" class="bouton" data-enreg>Enregistrer</button></div>`;
   }
 
   function dessiner() {

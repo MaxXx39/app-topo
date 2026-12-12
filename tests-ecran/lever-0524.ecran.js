@@ -1,7 +1,7 @@
 // 0.523.0 : n° 169 (avant le choix du type, plus d'anciens boutons « Ligne | Point » derrière les bandeaux ; textes plus
 // petits), n° 190 (bouton Photo dans l'éditeur de chambre), n° 189 (dessus / profondeur d'une pièce posée au doigt).
 import { test, expect } from '@playwright/test';
-import { ouvrirTopo, choisirType, poserTuyauSurSchema, choisirNature } from './outils.js';
+import { ouvrirTopo, choisirType, poserTuyauSurSchema, choisirNature, toutVoir } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -104,6 +104,7 @@ test('n° 190 et n° 189 (android 600) : photo dans l\'éditeur de chambre, dess
   await expect(page.locator('dialog.fenetre-photo')).toContainText('P-EU-CH-2');
   await page.locator('dialog.fenetre-photo button', { hasText: 'Fermer' }).click();
   await editeur.locator('[data-action="fermer"]').click();
+  await toutVoir(page); // 0.538.0 (R43) : zoom à 20 m après le 1er point
   // n° 189 : pièce posée avec dessus + profondeur → FE = dessus − profondeur.
   await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
   const fenetre = page.locator('dialog.fenetre-chambres');

@@ -1,7 +1,7 @@
 // 0.534.0 (n° 199, maquette validée le 11.12) : arrivées / sorties cachées sur le plan, crayon du plan, « Relier » en
 // touchant deux chambres (choix par la direction, schéma en cas de doute), noms le long du tuyau, schéma dans la fiche.
 import { test, expect } from '@playwright/test';
-import { poserTuyauSurSchema, ouvrirTopo, choisirNature } from './outils.js';
+import { poserTuyauSurSchema, ouvrirTopo, choisirNature, toutVoir } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -33,6 +33,7 @@ async function deuxChambres(page, appli, w, h, sorties, mode = 'expert') {
   for (const [i, accroche] of sorties.entries()) await poserTuyauSurSchema(page, { accroche, sens: 'sortie', champs: { profondeur: '1.72' }, fermer: i === sorties.length - 1 });
   await prendre(page, E + 20, N, 412.48);
   await poserTuyauSurSchema(page, { accroche: 18, sens: 'arrivee', champs: { profondeur: '1.62' } });
+  await toutVoir(page); // 0.538.0 (R43) : zoom à 20 m après le 1er point
   if (mode !== 'expert') await page.evaluate((m) => window.__topoEssai?.changerMode?.(m), mode);
 }
 
@@ -71,9 +72,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['tablette-windows', 1280, 8
     // Relié : plus de petits traits, le nom court de chaque bout est écrit le long du tuyau.
     await expect(page.locator('.tuyau-chambre')).toHaveCount(1);
     await expect(page.locator('.panneau-plan svg path.ouvrage-reseau')).toHaveCount(0);
-    // De loin (tuyau de moins de 30 px à l'écran) les noms sont cachés : on zoome.
-    await expect(page.locator('.nom-raccord-tuyau')).toHaveCount(0);
-    for (let i = 0; i < 3; i += 1) await page.locator('.panneau-plan [data-action="zoom-plus"]').click();
+    // De loin (tuyau de moins de 30 px à l'écran) les noms sont cachés ; 0.538.0 (R43) : le plan est déjà assez près.
     await expect(page.locator('.nom-raccord-tuyau')).toHaveText(['S1', 'E1']);
     if (appli === 'android') await page.screenshot({ path: 'test-results/crayon-0534-plan.png' });
     // Toucher une chambre : sa fiche montre son schéma (avec A1).

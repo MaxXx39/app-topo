@@ -17,7 +17,7 @@ test('Étiquettes : règle « tous les points », glisser, interrupteur, toucher
   const f = page.locator('dialog.fenetre-etiquettes');
   await f.getByRole('button', { name: '＋ Nouvelle règle' }).click();
   await f.locator('[data-style="C"]').click();
-  await f.getByRole('button', { name: 'Enreg.' }).click();
+  await f.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(f).toContainText('Tous les points · 3 points');
   await f.locator('[data-fermer]').click();
   const etiquettes = page.locator('#plan .etiquettes-points .etiquette-point');

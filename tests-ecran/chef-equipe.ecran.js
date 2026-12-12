@@ -68,7 +68,8 @@ test('Intermédiaire : Implanter s\'ouvre sur Point, rôle de Lever gardé, « F
   await page.locator('[data-nav="appli"]').first().click();
   await page.locator('.tuile-appli[data-appli="stock"]').click();
   await page.waitForTimeout(500);
-  await page.locator('.ligne-levee-ouverture').first().click(); // 0.492.0 (n° 158) : chaque ouverture = la liste
+  // 0.538.0 (n° 201 R28) : sans fermer l'appli, Stock reprend tout de suite le stock en cours (plus la liste).
+  await expect(page.locator('.ligne-levee-ouverture')).toHaveCount(0);
   await expect(page.locator('[data-action="role"][data-role="contour"]:visible').first()).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
   await page.waitForTimeout(1500);

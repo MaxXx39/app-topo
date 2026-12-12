@@ -41,7 +41,7 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
         ${FORMATS_EXPORT.map(([cle, titre, detail, niveau]) => `<button type="button" class="tuile-export ${niveau ? `seulement-${niveau}` : ''}" data-format-export="${cle}" role="radio"><strong>${titre}</strong><small>${detail}</small></button>`).join('')}
       </div>
       <div data-zone="quoi">
-        <p class="titre-choix titre-etape">Quoi ? <span class="aide" data-zone="sous-titre-quoi">tout dans un seul fichier</span></p>
+        <p class="titre-choix titre-etape">Quoi ? ${bulle('exporterQuoi')}<span class="aide" data-zone="sous-titre-quoi" hidden></span></p>
         <div class="ligne-outils rapides-export">
           <button type="button" class="bouton-lien bouton-lien-neutre" data-rapide="tout">Tout</button>
           <button type="button" class="bouton-lien bouton-lien-neutre" data-rapide="rien">Rien</button>
@@ -297,8 +297,7 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
     const nbCadastres = projet.leves.filter((l) => l.cadastre).length;
     const swisstopo = projet.surfaces.filter((x) => x.type === 'swisstopo');
     const case1 = (cle, texte) => `<label class="case"><input type="checkbox" data-paquet="${cle}" ${choixPaquet[cle] ? 'checked' : ''} /> ${texte}</label>`;
-    conteneur.querySelector('[data-panneau="paquet"]').innerHTML = `<p class="aide">un seul clic : un fichier ZIP avec le cadastre en DXF, la surface Swisstopo (TXT de points ou DXF 3D) et la photo aérienne géoréférencée</p>
-      ${case1('cadastre', `Cadastre importé : les lignes <span class="aide">(${nbCadastres})</span>`)}
+    conteneur.querySelector('[data-panneau="paquet"]').innerHTML = `${case1('cadastre', `Cadastre importé : les lignes <span class="aide">(${nbCadastres})</span>`)}
       ${case1('cadastreNumeros', 'Avec les numéros des parcelles')}
       ${case1('cadastrePoints', 'Avec les points du cadastre')}
       ${case1('swisstopo', `Surface Swisstopo <span class="aide">(${swisstopo.length})</span>`)}
@@ -319,8 +318,7 @@ export function creerModuleExport(conteneur, actions, reglage = null) {
       </div>
       <div class="ligne-outils">${bouton('Exporter en ZIP', 'data-export="paquet"')}</div>
       <p class="aide" data-zone="message-paquet"></p>`;
-    conteneur.querySelector('[data-panneau="projet"]').innerHTML = `<p class="aide">tout le projet, pour l'ouvrir sur un autre appareil sans Drive</p>
-      <div class="ligne-outils">${bouton('Fichier projet (.topo.json)', 'data-export="projet"')}</div>`;
+    conteneur.querySelector('[data-panneau="projet"]').innerHTML = `<div class="ligne-outils">${bouton('Fichier projet (.topo.json)', 'data-export="projet"')}</div>`;
   }
 
   function afficher(projet) {

@@ -181,7 +181,7 @@ function htmlCommune(e, choisi) {
     ${champ('marge', 'Tuyau → bord de sa marche (m)', f.marge, 'ex. 0.300')}
     ${champ('lit', 'Lit sous le FE (m)', f.lit, 'ex. 0.100')}
     ${champ('talus', 'Talus des bords (H/V, vide = droits)', f.talus, '0')}
-    <div class="actions-reseau"><button type="button" class="bouton" data-action="enregistrer-commune">Enreg.</button>
+    <div class="actions-reseau"><button type="button" class="bouton" data-action="enregistrer-commune">Enregistrer</button>
       <button type="button" class="bouton-secondaire" data-action="annuler-commune">Abandonner</button></div></div>`;
 }
 

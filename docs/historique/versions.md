@@ -2,6 +2,18 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.538.0 — Affichage du levé (n° 201, lot 4 : réponses au rapport d'essai)
+- **Crayon (R14)** : en bas à gauche du plan de Lever, toujours juste au-dessus des bandeaux (suit leur hauteur) ; caché quand une fenêtre est ouverte et hors de Lever (page des applications).
+- **Changer d'écran (R15)** : les menus du plan (Fond, Plans, Points…) se ferment ; la barre de coupe aussi en quittant le plan.
+- **Étiquettes (R19 / R22)** : nom + altitude seulement, dans toute l'appli (calque « Attributs » décoché au départ) ; le reste : toucher le point (sa fiche) ou les étiquettes.
+- **Liste des points de Lever (R21 / R42)** : plus de colonne Type (déjà dans le nom) ; Topo Tablette Windows et PC retiennent liste pliée / dépliée, même après avoir fermé l'appli (`topo-liste-points-lever`).
+- **« Éditer la chambre » (R24)** : caché après un changement de type, jusqu'au prochain point.
+- **Fiche d'un point (R25)** : libellé, profondeur, FE, altitude et Ø en haut ; le message vert « Point … pris » part quand la fiche s'ouvre (il cachait le schéma).
+- **Retour dans Lever (R28)** : sans avoir fermé l'appli, le levé en cours et le dernier type reviennent ; après un redémarrage, liste des levés et aucun type, comme avant.
+- **Zoom (R43)** : après le 1er point d'un levé, le plan montre environ 20 m autour de lui (`zoomerAutourDe`).
+- **Mots (R49)** : « Enregistrer » en entier là où il y a la place (éditeur de chambre, fenêtre du type, étiquettes, entreprise, Test laser, Réseaux) ; « Enreg. » reste dans les bandeaux. Phrases du menu du crayon et d'Exporter rangées dans des bulles d'aide (`crayonPlan`, `exporterQuoi`).
+- Essais : `tests-ecran/affichage-0538.ecran.js`.
+
 ## 0.537.0 — Réseau du levé (n° 201, lot 3 : réponses au rapport d'essai)
 - **Pente entre les centres (R38, formule changée sur demande du 12.12)** : longueur en plan entre les centres des chambres (le bout de tuyau sur le bord d'une chambre compte la distance bord → centre). Exemple des tests : 0.32 m sur 18.4 m = 1.7 % (avant 1.8 % entre les bords).
 - **Contre-pente (R32)** : le tuyau va de la sortie vers l'entrée ; si le FE remonte (moins de 0 %), la pente est négative et écrite « contre-pente » en rouge (plan, PDF ; texte aussi dans le DXF et la fenêtre Chambres) ; message ⚠ au Relier ; la flèche garde le sens sortie → entrée.

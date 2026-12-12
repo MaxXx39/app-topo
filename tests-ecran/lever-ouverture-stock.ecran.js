@@ -36,17 +36,15 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await page.getByRole('button', { name: /^Enreg\./ }).click();
     await montrerListePoints(page);
     await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(1);
-    // n° 162 : abréviation et nom complet du type (liste et fiche).
-    await expect(page.locator('.points-leve-chantier tbody tr').first()).toContainText('·');
+    // n° 162 : abréviation et nom complet du type dans la fiche (0.538.0, R21 : plus de colonne Type dans la liste).
+    await expect(page.locator('.points-leve-chantier thead')).not.toContainText('Type');
     await page.locator('.points-leve-chantier tbody tr').first().click();
     await expect(page.locator('#fiche-point-plan tr', { hasText: 'Libellé' })).toContainText(' · ');
     await page.locator('#fiche-point-plan [data-action="fermer-fiche"]').first().click();
-    // Rouvrir Lever : la liste des levés (celui-ci, 1 pt) ; le toucher le reprend.
+    // Rouvrir Lever (0.538.0, n° 201 R28) : sans fermer l'appli, le levé en cours revient tout de suite, avec son type.
     await menu(page);
     await page.locator('.tuile-appli[data-appli="lever"]').click();
-    await expect(page.locator('.ligne-levee-ouverture')).toHaveCount(1);
-    await expect(page.locator('.ligne-levee-ouverture')).toContainText('1 pt');
-    await page.locator('.ligne-levee-ouverture').click();
+    await expect(page.locator('.ligne-levee-ouverture')).toHaveCount(0);
     await montrerListePoints(page);
     await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(1);
     // Appli Stock : ses stocks seulement (aucun encore), « + Nouveau stock » ouvre un stock avec son contour.
@@ -57,21 +55,16 @@ for (const [appli, largeur, hauteur] of [['android', 800, 1280], ['tablette-wind
     await page.locator('.fenetre-categorie-stock').getByRole('button', { name: 'Sans catégorie' }).click(); // 0.513.0
     await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).first().click();
     await expect(page.locator('[data-role="contour"]:visible').first()).toBeVisible();
-    // Retour à Lever : le stock n'est pas dans sa liste.
+    // Retour à Lever (0.538.0, n° 201 R28) : son levé revient tout de suite (pas le stock) ; puis Stock reprend son stock.
     await menu(page);
     await page.locator('.tuile-appli[data-appli="lever"]').click();
-    await expect(page.locator('.ligne-levee-ouverture')).toHaveCount(1);
+    await expect(page.locator('.ligne-levee-ouverture')).toHaveCount(0);
+    await montrerListePoints(page);
+    await expect(page.locator('.points-leve-chantier tbody tr')).toHaveCount(1);
     await menu(page);
     await page.locator('.tuile-appli[data-appli="stock"]').click();
-    await expect(page.locator('.ligne-levee-ouverture')).toHaveCount(1);
-    // 0.494.0 (n° 158) : roue ⚙ : le stock part dans les archives, avec confirmation.
-    await page.locator('.roue-levee-ouverture').click();
-    // Intermédiaire : un seul « Supprimer », qui range dans les archives (comme la page Gérer).
-    await expect(page.locator('dialog[open]').getByRole('button', { name: /^Supprimer/ })).toHaveCount(1);
-    await expect(page.locator('dialog[open]').getByRole('button', { name: /^Archiver/ })).toHaveCount(0);
-    await page.locator('dialog[open]').getByRole('button', { name: /^Supprimer/ }).click();
-    await page.locator('dialog[open]').getByRole('button', { name: 'Supprimer', exact: true }).click();
-    await expect(page.locator('.liste-levees-ouverture')).toHaveCount(0);
+    await expect(page.locator('.ligne-levee-ouverture')).toHaveCount(0);
+    await expect(page.locator('[data-role="contour"]:visible').first()).toBeVisible();
     expect(erreurs).toEqual([]);
   });
 }

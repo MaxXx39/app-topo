@@ -16966,8 +16966,7 @@ dialog.fenetre-type-leve[open] { display: flex; flex-direction: column; max-heig
 .points-leve-chantier tbody tr:active { background: var(--ambre-clair, #fef3c7); }
 .points-leve-chantier .tableau-points-leve { overflow-y: auto; overflow-x: hidden; max-height: 100%; }
 .points-leve-chantier table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
-.points-leve-chantier col.c-nom { width: 28%; }
-.points-leve-chantier col.c-type { width: 15%; }
+.points-leve-chantier col.c-nom { width: 38%; }
 .points-leve-chantier col.c-nat { width: 15%; }
 .points-leve-chantier col.c-z { width: 17%; }
 .points-leve-chantier col.c-photo { width: 22px; }
@@ -18142,6 +18141,10 @@ body.clavier-sur-bandeaux #leve-direct .tuile-pris-a5, body.clavier-ouvert #leve
 /* 0.534.0 (n° 199) : crayon en bas à gauche du plan de Lever, et sa liste d'outils. */
 .crayon-plan { position: absolute; left: 8px; bottom: 34px; z-index: 22; display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; padding: 0; border: 1.5px solid #1b2b36; border-radius: 12px; background: #fff; color: #1b2b36; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3); }
 .crayon-plan[hidden] { display: none; }
+/* 0.538.0 (n° 201 R14) : placé par crayon-plan.js (juste au-dessus des bandeaux) ; caché sous une fenêtre et sur la page Applications. */
+.crayon-plan { bottom: auto; }
+.menu-crayon-plan { bottom: auto; transform: translateY(-100%); }
+html:has(dialog[open]) :is(.crayon-plan, .menu-crayon-plan), body.page-applis-ouverte :is(.crayon-plan, .menu-crayon-plan), body:has(.ancre-natures-a5 > .choix-natures-a5) .crayon-plan { display: none !important; }
 .crayon-plan svg { width: 26px; height: 26px; fill: #fde68a; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
 .crayon-plan.ouvert { background: #fde68a; }
 .crayon-plan.ouvert svg { fill: #fff; }

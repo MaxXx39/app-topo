@@ -21,4 +21,12 @@ describe('fiche d\'un point touché', () => {
     expect(html).not.toContain('<b>x</b>');
     expect(html).not.toContain('<u>');
   });
+  it('0.538.0 (R25) : point de réseau : libellé, profondeur et FE en haut de la fiche', () => {
+    const l = lignesFichePoint({ nom: 'P-EU-CH-1', est: 1, nord: 2, altitude: 410.5, gnss: { hdop: 0.8 },
+      chantier: { libelle: 'CH', nature: 'EU', profondeur: 1.62, fe: 408.88, mode: 'tampon', altitudeLevee: 410.5 } });
+    const titres = l.map(([t]) => t);
+    expect(titres[0]).toBe('Libellé');
+    expect(titres.indexOf('Profondeur (m)')).toBeLessThan(titres.indexOf('Est (m)'));
+    expect(titres.indexOf('Profondeur (m)')).toBeLessThan(titres.indexOf('HDOP'));
+  });
 });

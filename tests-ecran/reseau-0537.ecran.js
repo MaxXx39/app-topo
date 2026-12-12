@@ -1,7 +1,7 @@
 // 0.537.0 (n° 201, lot 3 « réseau ») : « Relier » proposé après une chambre, entrée E1, pente entre les centres,
 // contre-pente en rouge avec un message, grille toujours EC avec sa liste « Nature grille ».
 import { test, expect } from '@playwright/test';
-import { poserTuyauSurSchema, ouvrirTopo, choisirNature } from './outils.js';
+import { poserTuyauSurSchema, ouvrirTopo, choisirNature, toutVoir } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -41,6 +41,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['tablette-windows', 1280, 8
     await expect(page.locator('#barre-editer-chambre [data-action="relier"]')).toBeVisible();
     // Entrée à 0.50 m : FE 411.980, plus haut que la sortie (411.180) : contre-pente.
     await poserTuyauSurSchema(page, { accroche: 18, sens: 'arrivee', champs: { profondeur: '0.50' } });
+    await toutVoir(page); // 0.538.0 (R43)
     await page.locator('.crayon-plan').click();
     await page.locator('.menu-crayon-plan [data-outil="relier"]').click();
     const centres = await page.evaluate(() => [...document.querySelectorAll('.panneau-plan svg circle.ouvrage-reseau')].map((c) => {

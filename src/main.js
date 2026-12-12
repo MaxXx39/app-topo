@@ -1760,6 +1760,9 @@ function montrerFichePoint(point) {
   const donneesSchema = leveChantier && chambreDuPoint(point) === point.nom ? donneesEditeurChambre(leveChantier, point.nom) : null;
   const schema = donneesSchema?.raccords.length ? svgSchemaChambre(donneesSchema) : '';
   boite.innerHTML = htmlFichePoint({ nom: point.nom, liste: liste?.nom ?? '', lignes: lignesFichePoint(point), controle, modifiable, chambre, photos, schema });
+  // 0.538.0 (n° 201, R25) : le message vert (« Point … pris ») ne couvre plus la fiche et son schéma : il part tout de suite.
+  const messageOk = document.querySelector('#message-flottant.message-ok');
+  if (messageOk) messageOk.hidden = true;
   let edition = null; // saisie en cours (libellé changé = formulaire refait)
   const montrerEdition = () => {
     const libelles = lireLibellesChantier();
@@ -2382,9 +2385,18 @@ function ouvrirAppli(cle, sous = null, depuisMenu = false) {
   if (cle === 'lever' || cle === 'stock') {
     // 0.492.0 (n° 158 / 160) : chaque ouverture de Lever (ou de Stock) montre la liste de ses levés et « + Nouveau ».
     terrain.appliLevee = cle;
-    leveChoisiDans.delete(cleOuvertureLeve());
-    // 0.509.0 (demande du 10.12) : en arrivant dans Lever, aucun type choisi : il faut le choisir pour enregistrer.
-    if (cle === 'lever') terrain.chantier.libelle = '';
+    // 0.538.0 (n° 201, R28) : revenir dans Lever (ou Stock) sans avoir fermé l'appli rouvre le levé en cours et le
+    // dernier type. Seule la 1re ouverture depuis le lancement de Topo montre la liste des levés, sans type choisi
+    // (0.509.0 : il faut alors le choisir pour enregistrer).
+    if (!appliLeveeOuverte.has(cle)) {
+      appliLeveeOuverte.add(cle);
+      leveChoisiDans.delete(cleOuvertureLeve());
+      if (cle === 'lever') terrain.chantier.libelle = '';
+    } else {
+      // Lever et Stock gardent chacun leur levé : on reprend celui de cette appli (s'il est toujours dans le projet).
+      const repris = dernierLeveDe.get(`${projet.id}:${cle}`);
+      if (repris && repris !== leveDirect.stockId && [...projet.surfaces, ...(projet.autres ?? [])].some((s) => s.id === repris)) leveDirect.stockId = repris;
+    }
   }
   if (modes[cle]) {
     // Guidage (0.153.0) : on revient toujours au choix de la machine, comme avant avec l'onglet.
@@ -3750,6 +3762,10 @@ function leveAReprendre() {
 // 0.419.0 (demande n° 87) : en Intermédiaire et Expert, la 1re ouverture de Lever dans un projet (depuis le lancement de Topo)
 // montre « Que lèves-tu ? » au lieu de reprendre tout seul le dernier levé ; « Continuer … » reprend celui-ci.
 const leveChoisiDans = new Set();
+// 0.538.0 (n° 201, R28) : Lever / Stock déjà ouverts depuis le lancement de Topo (pour ne fermer le levé qu'au 1er retour).
+const appliLeveeOuverte = new Set();
+// 0.538.0 (R28) : dernier levé ouvert dans chaque appli (« projet:lever », « projet:stock ») depuis le lancement.
+const dernierLeveDe = new Map();
 // 0.492.0 (n° 160) : Lever et Stock ont chacun leur 1re ouverture (projet + appli).
 const cleOuvertureLeve = () => `${projet.id}:${appliStockOuverte() ? 'stock' : 'lever'}`;
 
@@ -4005,6 +4021,8 @@ function reglerChantier(champ, valeur, redessiner = true) {
     const libelle = libelleChantier(valeur);
     // 0.536.0 (n° 201 R5) : la nature revient vide : à choisir pour chaque nouveau type (case rouge, point refusé sans elle).
     terrain.chantier.nature = '';
+    // 0.538.0 (n° 201 R24) : nouveau type : « Éditer la chambre » se cache jusqu'au prochain point.
+    boutonChambreCache = true;
     // 0.536.0 (n° 201 R31) : matériau = le dernier utilisé pour ce type (sinon celui d'avant reste).
     const materiauRetenu = terrain.materiauxParType?.[valeur];
     if (materiauRetenu != null) terrain.chantier.materiau = materiauRetenu;
@@ -5628,6 +5646,28 @@ window.addEventListener('resize', demanderEncartPlan);
 new MutationObserver(demanderEncartPlan).observe(document.body, { subtree: true, childList: true, characterData: true });
 // 0.151.0 : bouton « Implanter » en bas à droite du plan (point ou ligne choisi).
 creerBoutonImplanterPlan(document.querySelector('.panneau-plan'), document.querySelector('#leve-direct'));
+// 0.538.0 (n° 201 R15) : en changeant d'écran (onglet, mode de Terrain, page Applications), les menus du plan (Fond…) et
+// la fenêtre Coupe se ferment (ils restaient ouverts par-dessus Applications, Exporter, Réseaux…).
+{
+  let ecranVu = '';
+  const cleEcran = () => `${document.body.dataset.onglet ?? ''}|${document.body.dataset.modeTerrain ?? ''}|${document.body.classList.contains('page-applis-ouverte')}`;
+  new MutationObserver(() => {
+    const cle = cleEcran();
+    if (cle === ecranVu) return;
+    const avant = ecranVu;
+    ecranVu = cle;
+    if (!avant) return;
+    try {
+      plan.fermerMenus();
+      // La coupe suit le plan (Terrain ou Plan) : elle se ferme sur la page Applications ou dans un autre onglet.
+      const avecPlan = ['terrain', 'plan'].includes(document.body.dataset.onglet) && !document.body.classList.contains('page-applis-ouverte');
+      if (!avecPlan && fenetreCoupes?.estOuverte?.()) fenetreCoupes.fermer();
+    } catch {
+      // Au tout début (plan pas encore créé) : rien à fermer.
+    }
+  }).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-onglet', 'data-mode-terrain'] });
+  ecranVu = cleEcran();
+}
 // 0.534.0 (n° 199, maquette validée le 11.12) : crayon du plan de Lever, dès Intermédiaire ; on ne voit que les outils de son mode.
 crayonPlan = creerCrayonPlan(document.querySelector('.panneau-plan'), {
   lireOutils: () => {
@@ -9503,6 +9543,10 @@ let raccordArme = null;
  * ouvrage (celle du tuyau qui attend, sinon la dernière levée), arme (le tuyau qui attend sa direction, ou null),
  * sens } ; null hors Expert, ou si le type en cours n'a pas d'arrivées / sorties et qu'aucun tuyau n'attend.
  */
+// 0.538.0 (n° 201 R24) : vrai après un changement de type : le bouton « Éditer la chambre » du bandeau (qui montre la
+// dernière chambre levée) est caché jusqu'au prochain point.
+let boutonChambreCache = false;
+
 function raccordEnCours(stock) {
   if (!stock || stock.nature !== 'chantier' || !aAcces('expert')) return null;
   const ouvrages = ouvragesARaccords(stock);
@@ -9724,6 +9768,7 @@ function fermerPropositionEditeur() {
   document.querySelector('#barre-editer-chambre')?.remove();
 }
 function proposerEditeur(stock, nom) {
+  boutonChambreCache = false;
   fermerPropositionEditeur();
   const barre = document.createElement('div');
   barre.id = 'barre-editer-chambre';
@@ -9764,6 +9809,10 @@ function rangerPointPris(resultat) {
   if (g?.nbSatellites != null) details.push(`${g.nbSatellites} sat.`);
   if (enAttente.length > 0) details.push(`${enAttente.length} photo(s) rattachée(s)`);
   afficherMessage(`Point ${resultat.point.nom} pris${details.length > 0 ? ` · ${details.join(' · ')}` : ''}`, 2500, { ok: true });
+  // 0.538.0 (n° 201, R43) : 1er point d'un levé : le plan montre environ 20 m autour de lui (avant : le zoom de départ, ~50 m).
+  const stockDuPoint = stockEnCours();
+  if (stockDuPoint && pointsDuLeve(stockDuPoint.leveId).length === 1) plan.zoomerAutourDe?.(resultat.point, 20);
+  boutonChambreCache = false; // 0.538.0 (R24) : un point est pris : le bouton « Éditer la chambre » peut revenir
   // 0.519.0 (n° 186, Expert) : une chambre vient d'être enregistrée : on propose de l'éditer (ou on continue).
   if (aAcces('expert') && !resultat.point.chantier?.raccord && chambreDuPoint(resultat.point) === resultat.point.nom && stockEnCours()?.nature === 'chantier') proposerEditeur(stockEnCours(), resultat.point.nom);
   modifie();
@@ -9982,7 +10031,8 @@ function donneesChantier(stock) {
   return {
     photoNord: libelle.champs.includes('arrivees'), // 0.517.0 (n° 185, tous les modes) : « Photo Nord » pour les chambres
     // 0.516.0 (n° 185, Expert) : bandeau « Arrivées / sorties » (null : pas pour ce type).
-    raccords: rac?.ouvrage ? { ouvrage: rac.ouvrage.nom, arme: rac.arme ? { texte: `${SENS_RACCORD[rac.arme.raccord.sens][1]} · ${texteDuRaccord({ ...rac.arme.raccord, raccord: { ...rac.arme.raccord, numero: '' } }, null).split(' · ').slice(1).join(' · ') || rac.arme.nature}` } : null } : null,
+    raccords: rac?.ouvrage ? { editerCache: !rac.arme && boutonChambreCache, // 0.538.0 (R24)
+      ouvrage: rac.ouvrage.nom, arme: rac.arme ? { texte: `${SENS_RACCORD[rac.arme.raccord.sens][1]} · ${texteDuRaccord({ ...rac.arme.raccord, raccord: { ...rac.arme.raccord, numero: '' } }, null).split(' · ').slice(1).join(' · ') || rac.arme.nature}` } : null } : null,
     sansType: !libelles.some((l) => l.abreviation === terrain.chantier.libelle), // 0.509.0 : type à choisir
     libelles: libellesAChoisir(libelles), libelle, natures, nature, mode, couleursNatures: Object.fromEntries(natures.map((n) => [n, couleurNatureChantier(n, toutesNatures.couleurs)])), forme: libelle.ouvrage ? terrain.chantier.forme : 'ronde',
     diametre: terrain.chantier.diametre, gaine: terrain.chantier.gaine, nombre: terrain.chantier.nombre, profondeur: terrain.chantier.profondeur, materiau: terrain.chantier.materiau, largeur: terrain.chantier.largeur ?? '', typeLeve: terrain.chantier.typeLeve ?? 'centre', centrePris: stock.centreEnCours?.libelle === libelle.abreviation ? stock.centreEnCours.points.length : 0, remarque: terrain.chantier.remarque,
@@ -10031,6 +10081,7 @@ function donneesLeve() {
   const premiereOuverture = !estModeBase() && terrain.mode === 'lever' && (!leveChoisiDans.has(cleOuvertureLeve()) || horsAppli);
   if (premiereOuverture) leveDirect.stockId = null;
   else reprendreLeveDirect();
+  if (terrain.mode === 'lever' && leveeEnCours() && leveeDeLAppli(leveeEnCours())) dernierLeveDe.set(cleOuvertureLeve(), leveDirect.stockId);
   ouvrirLeveChantierEnBase();
   // 0.408.0 (n° 56) : chaque levé reprend le dernier rôle choisi (gardé sur la tablette), même après être allé ailleurs.
   if (leveDirect.roleDe !== leveDirect.stockId) {

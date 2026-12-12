@@ -111,3 +111,10 @@ export async function poserTuyauSurSchema(page, { accroche, sens = 'arrivee', ch
   await editeur.locator('[data-action="lever"]').waitFor();
   if (fermer) await editeur.locator('[data-action="fermer"]').click();
 }
+
+/** 0.538.0 (n° 201 R43) : après le 1er point, le plan montre 20 m : « Tout voir » remet tout le levé à l'écran. */
+export async function toutVoir(page) {
+  await page.locator('#plan [data-action="tout-voir"]').first().click();
+  await page.locator('#plan [data-action="zoom-moins"]').first().click(); // marge : rien sous les boutons du plan
+  await page.waitForTimeout(150);
+}

@@ -89,7 +89,7 @@ export function ouvrirFenetreEntreprise({ telecharger, message = () => {} } = {}
         <label class="bouton-secondaire">Importer un fichier<input type="file" accept=".json,application/json" data-action-fichier="importer" hidden></label>
         <button type="button" class="bouton-lien" data-action="retirer">Retirer l'entreprise</button>
       </div>
-      <div class="boutons-choix"><button type="button" class="bouton" data-action="enregistrer"><strong>Enreg.</strong><span>sur tous les appareils (Drive)</span></button></div>`;
+      <div class="boutons-choix"><button type="button" class="bouton" data-action="enregistrer"><strong>Enregistrer</strong><span>sur tous les appareils (Drive)</span></button></div>`;
   }
 
   /** Garde l'entreprise (et des listes) sur cet appareil et sur Drive. */

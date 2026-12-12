@@ -134,7 +134,7 @@ function htmlFormulaire(d, sel) {
     <div class="boutons-editeur">
       ${existant ? `<button type="button" class="bouton-secondaire ${sel.deplacer ? 'actif' : ''}" data-action="deplacer" aria-pressed="${Boolean(sel.deplacer)}">${sel.deplacer ? 'Touche une graduation…' : 'Déplacer'}</button>${lien}
         <button type="button" class="bouton-secondaire bouton-supprimer-editeur" data-action="supprimer">${sel.confirmer ? 'Confirmer : supprimer' : 'Supprimer'}</button>` : ''}
-      <button type="button" class="bouton bouton-enreg-editeur" data-action="enreg">${sel.type === 'lever' ? 'Lever au récepteur' : 'Enreg.'}</button>
+      <button type="button" class="bouton bouton-enreg-editeur" data-action="enreg">${sel.type === 'lever' ? 'Lever au récepteur' : 'Enregistrer'}</button>
     </div>`;
 }
 

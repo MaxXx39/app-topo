@@ -39,6 +39,10 @@ export function lignesFichePoint(point) {
     // 0.504.0 (n° 174) : Ø déduit des 2 ou 3 points, pour tout élément rond (arbre : « Ø tronc »).
     const dCalcule = Number.isFinite(point.chantier.diametreCalcule) ? point.chantier.diametreCalcule : point.chantier.diametreTronc;
     if (Number.isFinite(dCalcule)) lignes.push([point.chantier.libelle === 'ARB' ? 'Ø tronc (m)' : 'Ø calculé (m)', dCalcule.toFixed(2)]);
+    // 0.538.0 (n° 201, R25) : ce qui sert au levé en haut de la fiche : libellé, profondeur, FE, altitude, Ø.
+    const enHaut = ['Libellé', 'Profondeur (m)', 'FE (m)', 'FE chambre (m)', 'Altitude (m)', 'Altitude levée (m)', 'Ø (mm)'];
+    const rang = (titre) => { const i = enHaut.indexOf(titre); return i < 0 ? enHaut.length : i; };
+    return lignes.map((l, i) => [l, i]).sort((a, b) => rang(a[0][0]) - rang(b[0][0]) || a[1] - b[1]).map(([l]) => l);
   }
   return lignes;
 }

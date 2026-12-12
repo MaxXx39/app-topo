@@ -112,8 +112,8 @@ export function ouvrirNouveauType(categorie, ajouterType, prises = [], { type = 
       </div>
       <p class="erreur" data-zone="erreur"></p>
       <div class="pied-nouveau-type">
-        ${type ? '<button type="button" class="bouton" data-enreg="modifier">Enreg.</button>' : `<button type="button" class="bouton" data-enreg="projet">Enreg. (ce projet)</button>
-        <button type="button" class="bouton-secondaire" data-enreg="tous">Enreg. pour tout le monde</button>`}
+        ${type ? '<button type="button" class="bouton" data-enreg="modifier">Enregistrer</button>' : `<button type="button" class="bouton" data-enreg="projet">Enregistrer (ce projet)</button>
+        <button type="button" class="bouton-secondaire" data-enreg="tous">Enregistrer pour tout le monde</button>`}
       </div>
     </div>`;
   const champ = (cle) => fenetre.querySelector(`[data-nt="${cle}"]`);

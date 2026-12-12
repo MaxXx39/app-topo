@@ -1,7 +1,7 @@
 // 0.520.0 (n° 188, Expert) : pièce posée en touchant un tuyau du plan (FE calculé, pente par tronçon), types Té / Y /
 // Coude / Réduction dans la bibliothèque, tuyau qui finit sur un point levé (« Finir sur … »).
 import { test, expect } from '@playwright/test';
-import { poserTuyauSurSchema, ouvrirTopo, montrerListePoints, choisirNature } from './outils.js';
+import { poserTuyauSurSchema, ouvrirTopo, montrerListePoints, choisirNature, toutVoir } from './outils.js';
 import { creerProjet, ecrireFichierProjet } from '../src/projet/projet.js';
 
 const E = 2500000, N = 1117000;
@@ -35,6 +35,7 @@ async function deuxChambres(page, appli, w, h) {
   await prendre(page, E + 20, N, 412.48);
   await expect(page.locator('.bouton-editer-chambre')).toContainText('P-EU-CH-2');
   await poserTuyauSurSchema(page, { accroche: 18, sens: 'arrivee', champs: { profondeur: '1.62' } });
+  await toutVoir(page); // 0.538.0 (R43) : zoom à 20 m après le 1er point
 }
 
 /** Touche le tuyau du plan à la part t (0 = début à gauche, 1 = fin) : le tuyau est horizontal à l'écran. */

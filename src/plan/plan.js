@@ -92,7 +92,7 @@ const CALQUES_DEPART = {
   nomsLeve: true, // 0.123 : noms des points levés (roue ⚙ de Levé)
   nomsImport: true, // 0.113 : noms des Points Import (flèche ▾ de la catégorie)
   altitudes: true,
-  attributs: true, // 0.219 : attributs du levé chantier (Ø, profondeur…), à part des altitudes
+  attributs: false, // 0.219 : attributs du levé chantier (Ø, profondeur…) ; 0.538.0 (n° 201, R19) : cachés au départ, étiquettes = nom + altitude
   contours: true,
   lignes: true,
   contourLeve: true, // 0.110 : bord pointillé + fond léger d'un levé sans contour
@@ -3322,6 +3322,13 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
   boutonEtiquettes.addEventListener('click', () => etiquettesPoints?.ouvrir?.());
 
   return {
+    /** 0.538.0 (n° 201 R15) : ferme les menus du plan (Fond, Plan, Points, Seul) : appelé quand on change d'écran. */
+    fermerMenus() {
+      for (const [bouton, menu] of [[boutonCalques, menuCalques], [boutonPlans, menuPlans], [boutonListes, menuListes], [boutonSurfaces, menuSurfaces]]) {
+        menu.hidden = true;
+        bouton.setAttribute('aria-expanded', 'false');
+      }
+    },
     /**
      * 0.506.0 (n° 179) : étiquettes des points par règles : lister() = étiquettes à dessiner (voir etiquettes-points.js),
      * deplacer(cle, dx, dy) garde un glisser, ouvrir() ouvre la fenêtre des règles (bouton « Étiquettes » du plan).
@@ -3627,6 +3634,12 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
       plansChantierDessin = dessin;
       remplirMenuPlans();
       if (vue) dessinerPlansChantier(); // 0.377.0 : pas de vue encore (plan pas affiché) = rien à dessiner (erreur avant)
+    },
+    /** 0.538.0 (n° 201, R43) : zoom « environ 20 m visibles » autour de ce point { est, nord } (1er point d'un levé). */
+    zoomerAutourDe(point, metres = METRES_AUTOUR_DE_MOI) {
+      const { largeur, hauteur } = taille();
+      if (largeur === 0 || hauteur === 0 || !point) return;
+      this.centrerAvecEchelle(point, Math.min(largeur, hauteur) / metres);
     },
     /** 0.472.0 : point { est, nord } au centre du plan, ou null sans vue. */
     centreActuel() {
