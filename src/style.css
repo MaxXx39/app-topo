@@ -17847,6 +17847,7 @@ body.appli-windows .cadre-projet-applis .boutons-bandeau-projet .bouton-bandeau-
 .tuyau-chambre { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .fleche-tuyau { stroke: #fff; stroke-width: 1; }
 .texte-tuyau { font-size: 12px; font-weight: 700; fill: #111827; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.texte-tuyau.contre-pente { fill: #dc2626; } /* 0.537.0 (n° 201 R32) */
 .piece-tuyau-plan { fill: #fff; stroke-width: 2.5; }
 .lettre-piece-tuyau { font-size: 10px; font-weight: 800; fill: #111827; }
 .barre-raccorder {

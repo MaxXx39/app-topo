@@ -19,7 +19,7 @@ describe('listes du levé modifiables', () => {
     const l = nettoyerListesChantier({ perso: [{ titre: 'État', categorie: 'routes', valeurs: ['Bon', 'Bon', 'Usé'] }, { titre: 'État', categorie: 'reseau' }, { titre: '', categorie: 'routes' }, { titre: 'X', categorie: 'inconnue' }] });
     expect(l.perso[0]).toEqual({ titre: 'État', categorie: 'routes', valeurs: ['Bon', 'Usé'] });
     // 0.520.0 (n° 188) : les listes des pièces (angle du coude, Ø après la réduction) sont ajoutées d'office.
-    expect(l.perso.map((p) => p.titre)).toEqual(['État', 'Angle', 'Ø après']);
+    expect(l.perso.map((p) => p.titre)).toEqual(['État', 'Angle', 'Ø après', 'Nature grille']); // 0.537.0 (R23)
   });
 
   it('refuse un nom de liste vide, trop long ou déjà pris', () => {

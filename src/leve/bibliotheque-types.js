@@ -14,7 +14,7 @@ import { lireLibellesChantier, libellesAChoisir, lireNaturesChantier, enregistre
 /** Sorte de chaque liste de Topo (fixe) : 'choix' (valeurs à choisir) ou 'tape' (valeur tapée sur le terrain). */
 const SORTES = { nature: 'Choix', forme: 'Choix', leveSur: 'Choix', diametre: 'Choix', materiau: 'Choix', nombre: 'Choix', typeLeve: 'Choix', arrivees: 'Choix', profondeur: 'Nombre', gaine: 'Texte', largeur: 'Texte', remarque: 'Texte' };
 /** Listes de Topo dont les choix sont fixes (les calculs en dépendent). */
-const CHOIX_FIXES = { forme: ['Rond', 'Carré'], leveSur: Object.values(NOMS_MODES_LEVE), typeLeve: TYPES_LEVE_CHOIX.map(([, t]) => t), arrivees: ['Arrivée', 'Sortie'] };
+const CHOIX_FIXES = { forme: ['Rond', 'Carré'], leveSur: Object.values(NOMS_MODES_LEVE), typeLeve: TYPES_LEVE_CHOIX.map(([, t]) => t), arrivees: ['Entrée', 'Sortie'] };
 /** Listes de Topo dont on change les valeurs (clé dans lireListesChantier). */
 const LISTES_A_VALEURS = ['diametre', 'materiau', 'nombre'];
 

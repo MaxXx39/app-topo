@@ -115,6 +115,17 @@ export function miseAJour520(liste) {
   return liste;
 }
 
+/** 0.537.0 (n° 201 R23) : une bibliothèque d'avant la 0.537.0 : la Grille reçoit la liste « Nature grille ». Rien n'est retiré. */
+export function miseAJour537(liste) {
+  for (const l of liste) {
+    if (l.abreviation === 'GRIL' && !l.champs.includes('perso:Nature grille')) {
+      const i = l.champs.indexOf('arrivees');
+      l.champs.splice(i >= 0 ? i : l.champs.length, 0, 'perso:Nature grille');
+    }
+  }
+  return liste;
+}
+
 /** Vrai si la liste partagée a déjà reçu les nouveautés de la 0.511.0. */
 function partageAJour511() {
   return Boolean(lireListesPartagees().chantier?.typesV4);
@@ -129,6 +140,7 @@ function libellesCommuns() {
     liste = partageAJour511() ? structuredClone(propres) : miseAJour511(structuredClone(propres));
     if (!lireListesPartagees().chantier?.typesV5) miseAJour516(liste);
     if (!lireListesPartagees().chantier?.typesV6) miseAJour520(liste);
+    if (!lireListesPartagees().chantier?.typesV7) miseAJour537(liste);
   }
   else {
     // 0.497.0 (n° 168) : une liste partagée d'avant la fiche du 10.12 est remplacée par la fiche ; seuls les types
@@ -176,7 +188,7 @@ export function lireNaturesChantier() {
 export function enregistrerBibliothequeChantier({ libelles, natures, listes = null }) {
   ecrireListesPartagees({
     ...lireListesPartagees(),
-    chantier: { libelles: libelles.filter((l) => !l.ancien && !l.duProjet).map(nettoyerLibelle).filter(Boolean), natures, listes: listes ?? lireListesChantier(), typesV2: true, typesV3: true, typesV4: true, typesV5: true, typesV6: true },
+    chantier: { libelles: libelles.filter((l) => !l.ancien && !l.duProjet).map(nettoyerLibelle).filter(Boolean), natures, listes: listes ?? lireListesChantier(), typesV2: true, typesV3: true, typesV4: true, typesV5: true, typesV6: true, typesV7: true },
   });
 }
 

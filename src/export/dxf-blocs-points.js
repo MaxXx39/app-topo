@@ -12,7 +12,7 @@ export const INFOS_BLOC = [
   ['type', 'TYPE', 'Type'],
   ['nature', 'NATURE', 'Nature'],
   ['filEau', 'FE', 'Fil d\'eau'],
-  ['radier', 'RADIER', 'Radier'],
+  ['radier', 'RADIER', 'FE chambre'], // 0.537.0 (R35) : « FE » partout
   ['diametre', 'DIAMETRE', 'Ø'],
   ['materiau', 'MATERIAU', 'Matériau'],
   ['profondeur', 'PROFONDEUR', 'Profondeur'],

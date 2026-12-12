@@ -49,9 +49,9 @@ describe('chambresDuLeve', () => {
 describe('raccorder', () => {
   it('une sortie et une arrivée de deux chambres, dans l\'ordre qu\'on veut', () => {
     expect(verifierRaccordement(points, [], 'CH-12-A2', 'CH-11-S1')).toEqual({ de: 'CH-11-S1', a: 'CH-12-A2' });
-    expect(verifierRaccordement(points, [], 'CH-12-A1', 'CH-12-A2').erreur).toMatch(/deux arrivées/);
+    expect(verifierRaccordement(points, [], 'CH-12-A1', 'CH-12-A2').erreur).toMatch(/deux entrées/);
     expect(verifierRaccordement(points, [], 'CH-12-A1', 'CH-12-S1').erreur).toMatch(/même chambre/);
-    expect(verifierRaccordement(points, tuyaux, 'CH-11-S1', 'CH-12-A2').erreur).toMatch(/déjà raccordé/);
+    expect(verifierRaccordement(points, tuyaux, 'CH-11-S1', 'CH-12-A2').erreur).toMatch(/déjà relié/);
     expect(verifierRaccordement(points, [], 'CH-11', 'CH-12-A2').erreur).toMatch(/pas la chambre/);
   });
   it('un tuyau dont un bout a disparu est retiré', () => {
@@ -89,10 +89,17 @@ describe('dessinDuTuyau', () => {
   const parNom = new Map(points.map((p) => [p.nom, p]));
   it('texte, flèche du FE haut vers le FE bas, pièces posées', () => {
     const d = dessinDuTuyau({ id: 't1', de: 'CH-11-S1', a: 'CH-12-A1', pieces: [{ id: 'p1', type: 'coude', t: 0.5 }] }, parNom);
-    expect(d.texte).toBe('Ø250 PVC · 1.8 %');
+    expect(d.texte).toBe('Ø250 PVC · 1.7 %'); // 0.537.0 (R38) : 0.32 m sur 18.4 m entre les centres
     expect(d.fleche.angle).toBeCloseTo(0, 6); // vers l'est : de CH-11 (haut) vers CH-12 (bas)
     expect(d.pieces[0].lettre).toBe('C');
     expect(d.pieces[0].est - E).toBeCloseTo(9.2, 6);
+  });
+  it('0.537.0 (R32) : contre-pente : pente négative, texte « contre-pente », flèche de la sortie vers l\'entrée', () => {
+    const d = dessinDuTuyau({ id: 't2', de: 'CH-12-S1', a: 'CH-11-S1' }, parNom);
+    expect(d.contrePente).toBe(true);
+    expect(d.pente).toBeLessThan(0);
+    expect(d.texte).toContain('% contre-pente');
+    expect(Math.cos(d.fleche.angle)).toBeLessThan(-0.99); // vers l'ouest : de CH-12 (sortie) vers CH-11
   });
   it('null si un bout manque', () => {
     expect(dessinDuTuyau({ id: 't', de: 'X', a: 'CH-12-A1' }, parNom)).toBeNull();
@@ -113,7 +120,7 @@ describe('DXF', () => {
     const dxf = genererDxf({ points, chantier: { lignes: [], cadres: [], tuyaux: [{ id: 't1', de: 'CH-11-S1', a: 'CH-12-A1', pieces: [{ id: 'p', type: 'y', t: 0.5 }] }] } });
     const texte = typeof dxf === 'string' ? dxf : JSON.stringify(dxf);
     expect(texte).toContain('TUY_EU_LIG');
-    expect(texte).toContain('1.8 %');
+    expect(texte).toContain('1.7 %');
     expect(texte).toContain('411.18');
   });
 
@@ -123,7 +130,7 @@ describe('DXF', () => {
     const points = [depart('CH-1-D1', 'CH-1', 1), depart('CH-2-D1', 'CH-2', 19), arrivee];
     expect(verifierRaccordement(points, [], 'CH-1-D1', 'CH-2-D1')).toEqual({ de: 'CH-1-D1', a: 'CH-2-D1' });
     expect(verifierRaccordement(points, [], 'CH-1-D1', 'CH-2-A1').erreur).toMatch(/départ/);
-    expect(verifierRaccordement(points, [{ de: 'CH-1-D1', a: 'CH-2-D1' }], 'CH-1-D1', 'CH-2-D1').erreur).toMatch(/déjà raccordé/);
+    expect(verifierRaccordement(points, [{ de: 'CH-1-D1', a: 'CH-2-D1' }], 'CH-1-D1', 'CH-2-D1').erreur).toMatch(/déjà relié/);
     const dessin = dessinDuTuyau({ id: 't', de: 'CH-1-D1', a: 'CH-2-D1' }, new Map(points.map((p) => [p.nom, p])));
     expect(dessin.texte).toBe('6 × Ø80/92');
     expect(dessin.pente).toBeNull();
@@ -149,8 +156,8 @@ describe('DXF', () => {
     // Un point levé reçoit plusieurs tuyaux (té, Y) ; une arrivée ou une sortie, un seul.
     const poses = [{ id: 'a', de: 'CH-1-S1', a: 'P-CO-1' }];
     expect(verifierRaccordement(reseau, poses, 'P-CO-1', 'CH-2-A1')).toEqual({ de: 'P-CO-1', a: 'CH-2-A1' });
-    expect(verifierRaccordement(reseau, poses, 'CH-1-S1', 'P-GRIL-1').erreur).toMatch(/déjà raccordé/);
-    expect(verifierRaccordement(reseau, poses, 'P-CO-1', 'CH-1-S1').erreur).toMatch(/déjà raccordé/);
+    expect(verifierRaccordement(reseau, poses, 'CH-1-S1', 'P-GRIL-1').erreur).toMatch(/déjà relié/);
+    expect(verifierRaccordement(reseau, poses, 'P-CO-1', 'CH-1-S1').erreur).toMatch(/déjà relié/);
     expect(verifierRaccordement(reseau, [], 'CH-1', 'CH-2-A1').erreur).toMatch(/pas la chambre/);
     expect(verifierRaccordement(reseau, [], 'P-CO-1', 'P-CO-1').erreur).toMatch(/même point/);
     expect(feDuBout(parNom.get('P-GRIL-1'))).toBe(410.6);

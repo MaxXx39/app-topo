@@ -20,7 +20,7 @@ export const FORMATS_POINTS = [
 export const TITRES_INFOS = ['Nom', 'Est (m)', 'Nord (m)', 'Altitude (m)', 'Rôle', 'Date', 'Heure', 'Précision H (m)', 'Précision V (m)', 'Qualité', 'Satellites', 'HDOP', 'PDOP', 'Âge corrections (s)', 'Inclinaison (°)'];
 
 // Levé chantier (0.175.0) : colonnes en plus quand un point porte des attributs (point.chantier).
-export const TITRES_CHANTIER = ['Libellé', 'Type', 'Nature', 'Forme', 'Ø (mm)', 'Ø int. (mm)', 'Altitude levée (m)', 'Fil d\'eau (m)', 'Radier (m)', 'Profondeur (m)', 'Matériau', 'Nombre', 'Largeur', 'Remarque', 'Autres listes'];
+export const TITRES_CHANTIER = ['Libellé', 'Type', 'Nature', 'Forme', 'Ø (mm)', 'Ø int. (mm)', 'Altitude levée (m)', 'FE (m)', 'FE chambre (m)', 'Profondeur (m)', 'Matériau', 'Nombre', 'Largeur', 'Remarque', 'Autres listes'];
 
 // 0.492.0 (n° 162) : nom complet du type (« Chambre » pour « CH »), à côté de l'abréviation. Les points levés avant
 // la 0.492.0 ne le gardent pas : main.js donne alors la fonction qui le lit dans la bibliothèque des types.

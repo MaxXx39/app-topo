@@ -107,7 +107,7 @@ test('n° 190 et n° 189 (android 600) : photo dans l\'éditeur de chambre, dess
   // n° 189 : pièce posée avec dessus + profondeur → FE = dessus − profondeur.
   await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
   const fenetre = page.locator('dialog.fenetre-chambres');
-  await fenetre.locator('select[data-action="lier"][data-nom="P-EU-CH-1-S1"]').selectOption('P-EU-CH-2-A1');
+  await fenetre.locator('select[data-action="lier"][data-nom="P-EU-CH-1-S1"]').selectOption('P-EU-CH-2-E1');
   await fenetre.locator('.ligne-outils [data-action="poser-piece"]').click();
   const trait = await page.locator('.tuyau-chambre').first().boundingBox();
   await page.mouse.click(trait.x + trait.width * 0.5, trait.y + trait.height / 2);

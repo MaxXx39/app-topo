@@ -66,7 +66,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['tablette-windows', 1280, 8
     await page.mouse.click(c1[0], c1[1]);
     await expect(page.locator('#barre-raccorder')).toContainText('P-EU-CH-1');
     await page.mouse.click(c2[0], c2[1]);
-    await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S1 raccordé à P-EU-CH-2-A1');
+    await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S1 relié à P-EU-CH-2-E1');
     await page.locator('#barre-raccorder [data-action="finir-raccorder"]').click();
     // Relié : plus de petits traits, le nom court de chaque bout est écrit le long du tuyau.
     await expect(page.locator('.tuyau-chambre')).toHaveCount(1);
@@ -74,13 +74,13 @@ for (const [appli, w, h] of [['android', 600, 960], ['tablette-windows', 1280, 8
     // De loin (tuyau de moins de 30 px à l'écran) les noms sont cachés : on zoome.
     await expect(page.locator('.nom-raccord-tuyau')).toHaveCount(0);
     for (let i = 0; i < 3; i += 1) await page.locator('.panneau-plan [data-action="zoom-plus"]').click();
-    await expect(page.locator('.nom-raccord-tuyau')).toHaveText(['S1', 'A1']);
+    await expect(page.locator('.nom-raccord-tuyau')).toHaveText(['S1', 'E1']);
     if (appli === 'android') await page.screenshot({ path: 'test-results/crayon-0534-plan.png' });
     // Toucher une chambre : sa fiche montre son schéma (avec A1).
     const [, c2zoom] = await centresChambres(page);
     await page.mouse.click(c2zoom[0], c2zoom[1]);
     await expect(page.locator('#fiche-point-plan .schema-chambre-mini svg')).toBeVisible();
-    await expect(page.locator('#fiche-point-plan .schema-chambre-mini')).toContainText('A1');
+    await expect(page.locator('#fiche-point-plan .schema-chambre-mini')).toContainText('E1');
     if (appli === 'android') await page.screenshot({ path: 'test-results/crayon-0534-fiche.png' });
   });
 }
@@ -99,7 +99,7 @@ test('android 600 : deux sorties presque dans la même direction : le schéma de
   await expect(choix.locator('.ligne-choix-raccord')).toHaveCount(2);
   await page.screenshot({ path: 'test-results/crayon-0534-choix.png' });
   await choix.locator('.ligne-choix-raccord[data-nom="P-EU-CH-1-S2"]').click();
-  await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S2 raccordé à P-EU-CH-2-A1');
+  await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S2 relié à P-EU-CH-2-E1');
 });
 
 test('Intermédiaire : le crayon n\'a que « Point entre 2 points »', async ({ page }) => {

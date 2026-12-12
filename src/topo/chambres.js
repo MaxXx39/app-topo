@@ -3,7 +3,7 @@
 // Calcul validé par l'utilisateur le 10.12 : pente (%) = (FE haut − FE bas) / longueur en plan × 100, 1 décimale.
 // Avec des pièces levées en chemin (coude, Y…), la longueur en plan est celle du tracé (somme des tronçons).
 // Coordonnées MN95 Est, Nord, altitude (m) ; diamètres en mm.
-import { SENS_RACCORD, tamponDeLOuvrage } from './raccords-chambre.js';
+import { SENS_RACCORD, tamponDeLOuvrage, lettreDuRaccord } from './raccords-chambre.js';
 
 /** Pièces qu'on peut poser sur un tuyau sans les lever : [clé, nom, lettre écrite sur le plan]. */
 export const PIECES_TUYAU = [['y', 'Y', 'Y'], ['coude', 'Coude', 'C'], ['te', 'Té', 'T'], ['reduction', 'Réduction', 'R']];
@@ -11,7 +11,7 @@ export const PIECES_TUYAU = [['y', 'Y', 'Y'], ['coude', 'Coude', 'C'], ['te', 'T
 const ORDRE_SENS = ['arrivee', 'sortie', 'depart'];
 
 /** Nom court d'une arrivée ou d'une sortie : « A1 », « S2 ». */
-export const nomCourtRaccord = (raccord) => `${SENS_RACCORD[raccord.sens]?.[0] ?? ''}${raccord.numero ?? ''}`;
+export const nomCourtRaccord = (raccord) => `${lettreDuRaccord(raccord)}${raccord.numero ?? ''}`;
 
 /** FE d'une chambre : son radier (levée au tampon avec profondeur) ou le FE levé ; null si inconnu. */
 export function feDeLaChambre(point) {
@@ -76,21 +76,21 @@ export function verifierRaccordement(points, tuyaux, nom1, nom2) {
   const r1 = p1.chantier.raccord, r2 = p2.chantier.raccord;
   const pris = (nom) => (tuyaux ?? []).some((t) => t.de === nom || t.a === nom);
   // Une arrivée, une sortie ou un départ ne reçoit qu'un tuyau.
-  for (const [nom, r] of [[nom1, r1], [nom2, r2]]) if (r && pris(nom)) return { erreur: `${nom} est déjà raccordé` };
+  for (const [nom, r] of [[nom1, r1], [nom2, r2]]) if (r && pris(nom)) return { erreur: `${nom} est déjà relié` };
   if (r1 && r2) {
     // 0.519.0 (n° 186) : deux départs (fourreaux, tuyau simple) se relient entre eux ; pas avec une arrivée ou une sortie.
     const departs = [r1, r2].filter((r) => r.sens === 'depart').length;
-    if (departs === 1) return { erreur: 'un départ (fourreaux, tuyau simple) se relie à un autre départ, pas à une arrivée ou une sortie' };
+    if (departs === 1) return { erreur: 'un départ (fourreaux, tuyau simple) se relie à un autre départ, pas à une entrée ou une sortie' };
     if (departs === 2) return r1.ouvrage === r2.ouvrage ? { erreur: 'les deux départs sont sur la même chambre' } : { de: nom1, a: nom2 };
-    if (r1.sens === r2.sens) return { erreur: `il faut une sortie et une arrivée (ici deux ${r1.sens === 'sortie' ? 'sorties' : 'arrivées'})` };
-    if (r1.ouvrage === r2.ouvrage) return { erreur: 'la sortie et l\'arrivée sont sur la même chambre' };
+    if (r1.sens === r2.sens) return { erreur: `il faut une sortie et une entrée (ici deux ${r1.sens === 'sortie' ? 'sorties' : 'entrées'})` };
+    if (r1.ouvrage === r2.ouvrage) return { erreur: 'la sortie et l\'entrée sont sur la même chambre' };
     return r1.sens === 'sortie' ? { de: nom1, a: nom2 } : { de: nom2, a: nom1 };
   }
   // Une chambre qui a déjà des arrivées / sorties se raccorde par elles (sinon on ne saurait pas par où passe le tuyau).
   for (const [nom, r] of [[nom1, r1], [nom2, r2]]) {
-    if (!r && points.some((p) => p.chantier?.raccord?.ouvrage === nom)) return { erreur: `${nom} a des arrivées / sorties : touche sa sortie ou son arrivée (pas la chambre)` };
+    if (!r && points.some((p) => p.chantier?.raccord?.ouvrage === nom)) return { erreur: `${nom} a des entrées / sorties : touche sa sortie ou son entrée (pas la chambre)` };
   }
-  if ((tuyaux ?? []).some((t) => (t.de === nom1 && t.a === nom2) || (t.de === nom2 && t.a === nom1))) return { erreur: 'ces deux points sont déjà raccordés' };
+  if ((tuyaux ?? []).some((t) => (t.de === nom1 && t.a === nom2) || (t.de === nom2 && t.a === nom1))) return { erreur: 'ces deux points sont déjà reliés' };
   if (!r1 && !r2) return { de: nom1, a: nom2 };
   const [raccord, nomRaccord, nomAutre] = r1 ? [r1, nom1, nom2] : [r2, nom2, nom1];
   if (raccord.ouvrage === nomAutre) return { erreur: 'ce point est la chambre de ce tuyau' };
@@ -227,6 +227,16 @@ export function dessinDuTuyau(tuyau, parNom) {
   const leves = [de, ...(tuyau.par ?? []).map((nom) => parNom.get(nom)).filter(Boolean), a];
   const sommets = leves.map((p) => ({ est: p.est, nord: p.nord }));
   const total = longueurDuTrace(sommets);
+  // Distance (m) du bout de tuyau au centre de sa chambre (0 si le bout n'est pas l'entrée / la sortie d'une chambre).
+  const versCentre = (p) => {
+    const c = p.chantier?.raccord?.ouvrage ? parNom.get(p.chantier.raccord.ouvrage) : null;
+    return c ? Math.hypot(p.est - c.est, p.nord - c.nord) : 0;
+  };
+  // Allonge le tracé de « plus » mètres au-delà de son dernier sommet (seule la longueur compte pour la pente).
+  const decaler = (fin, avantFin, plus) => {
+    const l = Math.hypot(fin.est - avantFin.est, fin.nord - avantFin.nord);
+    return l > 0 ? { est: fin.est + ((fin.est - avantFin.est) / l) * plus, nord: fin.nord + ((fin.nord - avantFin.nord) / l) * plus } : { est: fin.est + plus, nord: fin.nord };
+  };
   const diametre = de.chantier?.diametre ?? a.chantier?.diametre ?? null;
   const materiau = de.chantier?.materiau || a.chantier?.materiau || '';
   const parties = [];
@@ -252,23 +262,30 @@ export function dessinDuTuyau(tuyau, parNom) {
     const [debut, fin] = [connus[i - 1], connus[i]];
     if (fin.t - debut.t < 1e-9) continue;
     const morceau = morceauDuTrace(sommets, debut.t, fin.t);
-    const { longueur, pente, versFin } = penteDuTrace(morceau, debut.fe, fin.fe);
+    // 0.537.0 (n° 201 R38, réponse du 12.12) : la pente se calcule entre les centres des chambres : un bout de tuyau
+    // posé sur le bord d'une chambre (entrée / sortie) compte en plus la distance du bord au centre de sa chambre.
+    const enPlus = (debut.t === 0 ? versCentre(de) : 0) + (fin.t === 1 ? versCentre(a) : 0);
+    const { longueur, pente, versFin } = penteDuTrace(enPlus > 0 ? [morceau[0], ...morceau.slice(1, -1), decaler(morceau.at(-1), morceau.at(-2) ?? morceau[0], enPlus)] : morceau, debut.fe, fin.fe);
     let fleche = null;
     // Au milieu du tronçon ; avec des pièces posées dedans, au milieu du 1er bout libre pour ne pas les cacher.
     const dedans = posees.filter((t) => t > debut.t + 1e-9 && t < fin.t - 1e-9);
     const ou = dedans.length ? (debut.t + Math.min(...dedans)) / 2 : (debut.t + fin.t) / 2;
     const milieu = pointSurTrace(sommets, ou);
+    // 0.537.0 (n° 201 R32, réponses du 12.12) : le tuyau va de la sortie vers l'entrée (de → a) ; si le FE remonte dans ce
+    // sens (moins de 0 %), c'est une contre-pente : pente négative, écrite en rouge « contre-pente » ; la flèche garde le
+    // sens sortie → entrée.
+    const contrePente = versFin === false;
     if (versFin != null) {
-      // Flèche dans le sens de l'eau (du FE haut vers le FE bas).
       const avantM = pointSurTrace(sommets, ou - 0.01), apresM = pointSurTrace(sommets, ou + 0.01);
-      const sens = versFin ? 1 : -1;
+      const sens = 1;
       const angle = Math.atan2((apresM.nord - avantM.nord) * sens, (apresM.est - avantM.est) * sens);
       // vers : un point 1 m plus loin dans le sens de l'eau (le plan peut être tourné : il recalcule l'angle à l'écran).
       fleche = { est: milieu.est, nord: milieu.nord, angle, vers: { est: milieu.est + Math.cos(angle), nord: milieu.nord + Math.sin(angle) } };
     }
     // Le Ø et le matériau sont écrits une fois, sur le 1er tronçon.
-    const texte = [...(troncons.length === 0 ? parties : []), ...(pente != null ? [`${pente.toFixed(1)} %`] : [])].join(' · ');
-    troncons.push({ texte, pente, longueur, fleche, milieu, debut, fin });
+    const penteSignee = pente != null && contrePente ? -pente : pente;
+    const texte = [...(troncons.length === 0 ? parties : []), ...(pente != null ? [`${penteSignee.toFixed(1)} %${contrePente ? ' contre-pente' : ''}`] : [])].join(' · ');
+    troncons.push({ texte, pente: penteSignee, contrePente, longueur, fleche, milieu, debut, fin });
   }
   // FE d'un endroit du tuyau, sur la pente régulière de son tronçon (null si un des deux FE manque).
   const feA = (t) => {
@@ -291,7 +308,8 @@ export function dessinDuTuyau(tuyau, parNom) {
   const seul = troncons.length === 1 ? troncons[0] : null;
   return {
     id: tuyau.id, sommets, texte: seul ? seul.texte : parties.join(' · '), pente: seul ? seul.pente : null, longueur: total, fleche: seul ? seul.fleche : null, pieces,
-    troncons: troncons.map(({ texte, pente, longueur, fleche, milieu }) => ({ texte, pente, longueur, fleche, milieu })),
+    contrePente: troncons.some((t) => t.contrePente),
+    troncons: troncons.map(({ texte, pente, contrePente, longueur, fleche, milieu }) => ({ texte, pente, contrePente, longueur, fleche, milieu })),
   };
 }
 
@@ -310,7 +328,7 @@ export const texteDesPhotos = (ch) => (ch.photos ? `${ch.photos}${ch.photosNord 
  * Renvoie { entetes: [...], lignes: [[...]] } (textes).
  */
 export function tableauDesChambres(chambres, pieces = []) {
-  const entetes = ['Chambre', 'Point', 'Sens', 'Principale', 'Est', 'Nord', 'Tampon', 'Prof. (m)', 'FE', 'Ø (mm)', 'Matériau', 'Chute (m)', 'Raccordé à', 'Nature', 'Forme', 'Photos'];
+  const entetes = ['Chambre', 'Point', 'Sens', 'Principale', 'Est', 'Nord', 'Tampon', 'Prof. (m)', 'FE', 'Ø (mm)', 'Matériau', 'Chute (m)', 'Relié à', 'Nature', 'Forme', 'Photos'];
   const lignes = [];
   for (const ch of chambres) {
     lignes.push([ch.nom, ch.nom, 'Chambre', '', nombre(ch.point.est, 3), nombre(ch.point.nord, 3), nombre(ch.tampon, 3), nombre(ch.profondeur, 2), nombre(ch.fe, 3), '', '', '', '', ch.nature,

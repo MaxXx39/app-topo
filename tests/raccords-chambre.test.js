@@ -53,7 +53,7 @@ describe('noms A1, A2… et S1, S2…', () => {
     expect(numeroDuRaccord('P-CH-1', 'arrivee', noms)).toBe(3);
     expect(numeroDuRaccord('P-CH-1', 'sortie', noms)).toBe(2);
     expect(numeroDuRaccord('P-CH-2', 'sortie', noms)).toBe(1);
-    expect(nomDuRaccord('P-CH-1', 'arrivee', 3)).toBe('P-CH-1-A3');
+    expect(nomDuRaccord('P-CH-1', 'arrivee', 3)).toBe('P-CH-1-E3'); // 0.537.0 (R32) : Entrée, les A1, A2 d'avant comptent
     expect(nomDuRaccord('P-CH-1', 'sortie', 2)).toBe('P-CH-1-S2');
   });
 });
@@ -62,7 +62,7 @@ describe('lireRaccord', () => {
   it('profondeur obligatoire, Ø facultatif', () => {
     expect(lireRaccord({ sens: 'arrivee' }).erreur).toMatch(/profondeur/);
     expect(lireRaccord({ sens: 'arrivee', profondeur: 'x' }).erreur).toMatch(/profondeur/);
-    expect(lireRaccord({ sens: '', profondeur: '1' }).erreur).toMatch(/Arrivée ou Sortie/);
+    expect(lireRaccord({ sens: '', profondeur: '1' }).erreur).toMatch(/Entrée ou Sortie/);
     expect(lireRaccord({ sens: 'sortie', profondeur: '1,62', diametre: '-3' }).erreur).toMatch(/Ø/);
     expect(lireRaccord({ sens: 'sortie', profondeur: '1,62', diametre: '250', materiau: 'PVC', principale: '1', chute: '' }).raccord)
       .toEqual({ sens: 'sortie', profondeur: 1.62, diametre: 250, materiau: 'PVC', principale: true, chute: false });

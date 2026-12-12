@@ -1949,7 +1949,7 @@ export function creerEcranLeve(conteneur, actions) {
     const diametreVide = l.champs.includes('gaine') ? !c.gaine : !(Number(String(c.diametre).replace(',', '.')) > 0);
     const calcul = l.modes[0] === 'dessus' && c.mode === 'dessus'
       ? (diametreVide ? '<p class="calcul-chantier erreur">Le Ø est obligatoire pour lever le dessus</p>' : '<p class="calcul-chantier">FE = dessus − Ø extérieur</p>')
-      : l.ouvrage && c.mode === 'tampon' ? '<p class="calcul-chantier">Radier = tampon − profondeur</p>' : '';
+      : l.ouvrage && c.mode === 'tampon' ? '<p class="calcul-chantier">FE = tampon − profondeur</p>' : '';
     const coins = l.ouvrage && c.forme === 'rect'
       ? `<p class="suivi-cadre">${[1, 2, 3].map((i) => `<span class="coin ${c.coinsFaits >= i ? 'fait' : c.coinsFaits + 1 === i ? 'en-cours' : ''}">${i}</span>`).join('')} Coin ${Math.min(c.coinsFaits + 1, 3)} sur 3, dans n'importe quel ordre</p>`
       : '';

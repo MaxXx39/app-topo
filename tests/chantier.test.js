@@ -82,7 +82,7 @@ describe('cadreDeTroisCoins', () => {
 describe('textes et calques', () => {
   it('texte du point', () => {
     expect(texteDuPoint({ diametre: 300 }, { filEau: 432.15 })).toBe('Ø300 · FE 432.150');
-    expect(texteDuPoint({ profondeur: 2.4 }, { radier: 429.8 })).toBe('Prof. 2.40 · Radier 429.800');
+    expect(texteDuPoint({ profondeur: 2.4 }, { radier: 429.8 })).toBe('Prof. 2.40 · FE 429.800');
   });
   it('calque DXF', () => {
     expect(calqueChantier('CAP', 'Éclairage')).toBe('CAP_ECLAIRAGE_PTS');
@@ -104,7 +104,7 @@ describe('export du Levé chantier', () => {
   it('CSV : colonnes d\'attributs seulement s\'il y a des points chantier', () => {
     expect(avecChantier(points)).toBe(true);
     const lignes = csvPoints(points).trim().split('\r\n');
-    expect(lignes[0]).toContain('Fil d\'eau (m);Radier (m)');
+    expect(lignes[0]).toContain('FE (m);FE chambre (m)');
     expect(lignes[1]).toContain(';T;;EU;;300;;432.450;432.150;;;PVC;;');
     expect(csvPoints([{ nom: 'P-1', est: 1, nord: 2, altitude: 3 }])).not.toContain('Libellé');
   });
@@ -117,7 +117,7 @@ describe('export du Levé chantier', () => {
     expect(dxf).toContain('CH_EU_TXT');
     // R6 : un point du levé chantier n'est écrit qu'une fois (sur le calque de son type).
     expect(dxf.split('\r\n').filter((l) => l === 'POINT')).toHaveLength(3);
-    expect(dxf).toContain('Prof. 2.40 · Radier 430.700');
+    expect(dxf).toContain('Prof. 2.40 · FE 430.700');
   });
   it('PDF : se fabrique avec les colonnes chantier', () => {
     const blob = pdfPoints({ titre: 'LV-Chant 1', points });
@@ -248,7 +248,7 @@ describe('0.499.0 (n° 172) : listes par catégorie, modifier un type', async ()
   const de = (a) => LIBELLES_CHANTIER_DEPART.find((l) => l.abreviation === a);
   it('ce que chaque type demande', () => {
     expect(listesDuType(de('CH'))).toEqual(['nature', 'forme', 'leveSur', 'diametre', 'profondeur', 'arrivees', 'remarque']);
-    expect(listesDuType(de('GRIL'))).toEqual(['forme', 'leveSur', 'diametre', 'profondeur', 'arrivees', 'remarque']);
+    expect(listesDuType(de('GRIL'))).toEqual(['forme', 'leveSur', 'diametre', 'profondeur', 'arrivees', 'perso:Nature grille', 'remarque']); // 0.537.0 (R23)
     expect(listesDuType(de('BORD'))).toEqual(['nature', 'leveSur', 'largeur', 'remarque']);
     expect(listesDuType(de('PAV'))).toEqual(['largeur', 'remarque']);
     expect(listesDuType(de('REF'))).toEqual([]);
@@ -352,5 +352,14 @@ describe('0.536.0 (n° 201) : natures par type et gaines', () => {
   });
   it('gaines en texte (R37)', () => {
     expect(GAINES_TEXTE).toEqual(['80/92', '100/112', '120/132', '148/163', '195/214']);
+  });
+});
+
+import { natureFixeDuType } from '../src/topo/chantier.js';
+describe('0.537.0 (n° 201 R23) : grille toujours EC', () => {
+  const gril = DEPART_536.find((l) => l.abreviation === 'GRIL');
+  it('la grille prend la nature EC sans la choisir', () => {
+    expect(natureFixeDuType(gril)).toBe('EC');
+    expect(lireAttributsChantier(gril, { mode: 'tampon', autres: { 'Nature grille': 'Avaloir' } }).attributs).toMatchObject({ nature: 'EC', autres: { 'Nature grille': 'Avaloir' } });
   });
 });

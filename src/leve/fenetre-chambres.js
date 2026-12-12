@@ -34,9 +34,9 @@ function htmlChambre(ch, { libres, tuyaux, lectureSeule }) {
       lien = `<b>${echapper(r.vers ? `${r.vers.chambre} ${r.vers.court}`.trim() : '?')}</b>${tuyau.texte ? ` · ${echapper(tuyau.texte)}` : ''}${htmlPieces(tuyau, lectureSeule)}
         ${lectureSeule ? '' : `<button type="button" class="bouton-lien" data-action="poser-piece">＋ Pièce</button>
         <button type="button" class="bouton-lien" data-action="detacher" data-tuyau="${tuyau.id}">Détacher</button>`}`;
-    } else if (lectureSeule) lien = '<em>pas encore raccordée</em>';
+    } else if (lectureSeule) lien = '<em>pas encore reliée</em>';
     else {
-      lien = `<select data-action="lier" data-nom="${echapper(r.nom)}" aria-label="Raccorder ${echapper(r.court)} à"><option value="">Raccorder à…</option>${possibles.map((l) => `<option value="${echapper(l.nom)}">${echapper(`${l.chambre} ${l.court}`)}</option>`).join('')}</select>
+      lien = `<select data-action="lier" data-nom="${echapper(r.nom)}" aria-label="Relier ${echapper(r.court)} à"><option value="">Relier à…</option>${possibles.map((l) => `<option value="${echapper(l.nom)}">${echapper(`${l.chambre} ${l.court}`)}</option>`).join('')}</select>
         <button type="button" class="bouton-lien" data-action="raccorder-plan" data-nom="${echapper(r.nom)}">sur le plan</button>`;
     }
     return `<tr><th>${r.sens === 'sortie' ? 'Sort.' : r.sens === 'depart' ? 'Dép.' : 'Arr.'}${r.principale ? ' ★' : ''}</th><td><b>${echapper(r.court)}</b></td><td>${r.fourreaux?.length ? echapper(r.fourreaux.map((f) => `${f.nombre}${f.gaine ? ` × ${f.gaine}` : ''}`).join(' + ')) : r.diametre ?? '—'}</td><td>${echapper(r.materiau || '—')}</td>
@@ -45,7 +45,7 @@ function htmlChambre(ch, { libres, tuyaux, lectureSeule }) {
   return `<section class="fiche-chambre" data-chambre="${echapper(ch.nom)}">
       <h3><button type="button" class="bouton-lien" data-action="voir" data-nom="${echapper(ch.nom)}" title="Montrer sur le plan">${echapper(ch.nom)}</button> <span>· Chambre ${echapper(forme)}${ch.nature ? ` · ${echapper(ch.nature)}` : ''}</span></h3>
       <p class="resume-chambre">Tampon ${nombre(ch.tampon)} · profondeur ${nombre(ch.profondeur, 2)} · FE ${nombre(ch.fe)} · <span class="${ch.photosNord ? '' : 'manque-nord'}">${photos}</span></p>
-      ${ch.raccords.length ? `<table class="table-chambre"><thead><tr><th></th><th>Point</th><th>Ø</th><th>Mat.</th><th>Prof.</th><th>FE</th><th>Vient de / va à</th></tr></thead><tbody>${lignes}</tbody></table>` : '<p class="resume-chambre"><em>Aucune arrivée ni sortie levée</em></p>'}
+      ${ch.raccords.length ? `<table class="table-chambre"><thead><tr><th></th><th>Point</th><th>Ø</th><th>Mat.</th><th>Prof. FE</th><th>FE</th><th>Vient de / va à</th></tr></thead><tbody>${lignes}</tbody></table>` : '<p class="resume-chambre"><em>Aucune entrée ni sortie levée</em></p>'}
     </section>`;
 }
 
@@ -71,7 +71,7 @@ export function ouvrirFenetreChambres({ lire, seule = null, lectureSeule = false
       <div class="liste-chambres">${liste.length ? liste.map((ch) => htmlChambre(ch, { libres, tuyaux, lectureSeule })).join('') : '<p><em>Aucune chambre dans ce levé</em></p>'}${montree ? '' : htmlAutresTuyaux(tuyaux, lectureSeule)}</div>
       <div class="ligne-outils">
         ${montree && chambres.length > 1 ? '<button type="button" class="bouton-secondaire" data-action="toutes">Toutes les chambres</button>' : ''}
-        ${lectureSeule ? '' : '<button type="button" class="bouton-secondaire" data-action="raccorder-plan" data-nom="">Raccorder sur le plan</button>'}
+        ${lectureSeule ? '' : '<button type="button" class="bouton-secondaire" data-action="raccorder-plan" data-nom="">Relier sur le plan</button>'}
         ${lectureSeule || !tuyaux.length ? '' : '<button type="button" class="bouton-secondaire" data-action="poser-piece">Poser une pièce</button>'}
         <button type="button" class="bouton-secondaire" data-action="csv">Tableau (CSV)</button>
         <button type="button" class="bouton-secondaire" data-action="pdf">PDF</button>

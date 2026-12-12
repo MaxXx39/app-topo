@@ -124,7 +124,7 @@ import { chambresDuLeve, verifierRaccordement, dessinDuTuyau, nettoyerTuyaux, cs
 import { ordonnerSelonLignes } from './topo/ordre-points.js';
 import { ouvrirFenetreChambres } from './leve/fenetre-chambres.js';
 import { ouvrirProfilGrand } from './leve/profil-grand.js';
-import { SENS_RACCORD, pointSurContour, filEauDuRaccord, tamponDeLOuvrage, numeroDuRaccord, nomDuRaccord, lireRaccord, amorceDuRaccord, texteDuRaccord } from './topo/raccords-chambre.js';
+import { SENS_RACCORD, lettreDuRaccord, pointSurContour, filEauDuRaccord, tamponDeLOuvrage, numeroDuRaccord, nomDuRaccord, lireRaccord, amorceDuRaccord, texteDuRaccord } from './topo/raccords-chambre.js';
 import { groupeDeLaNature, lireSaisieDeLEditeur } from './topo/editeur-chambre.js';
 import { ouvrirEditeurChambre, svgSchemaChambre } from './leve/editeur-chambre.js';
 import { lireLibelles, recreerLibellesManquants, definirLibellesProjet, surLibellesProjet } from './leve/libelles.js';
@@ -365,7 +365,7 @@ const terrain = {
   ...lireReglagesTerrain(),
 };
 // Levé chantier (0.175.0) : derniers choix (libellé, nature, mode d'altitude, forme, Ø, matériau…) gardés d'un point à l'autre.
-terrain.chantier = { libelle: 'LIB', nature: 'EU', mode: '', forme: 'ronde', diametre: '', gaine: '', nombre: '1', profondeur: '', materiau: 'PVC', largeur: '', typeLeve: 'centre', remarque: '', autres: {}, raccordOuvert: '', raccordSens: '', raccordOuvrage: '', raccordPrincipale: '', raccordChute: '', raccordProf: '', raccordDiametre: '', raccordMateriau: '', ...terrain.chantier }; // 0.516.0 : raccord… = arrivées / sorties d'une chambre
+terrain.chantier = { libelle: 'LIB', nature: 'EU', mode: '', forme: 'ronde', diametre: '', gaine: '', nombre: '1', profondeur: '', materiau: 'PVC', largeur: '', typeLeve: 'centre', remarque: '', autres: {}, raccordOuvert: '', raccordSens: '', raccordOuvrage: '', raccordPrincipale: '', raccordChute: '', raccordProf: '', raccordDiametre: '', raccordMateriau: '', ...terrain.chantier }; // 0.516.0 : raccord… = entrées / sorties d'une chambre
 // 0.497.0 : un type renommé par la fiche du 10.12 (T → TUY…) : le choix gardé suit le nouveau nom.
 if (ANCIENNES_ABREVIATIONS[terrain.chantier.libelle]) terrain.chantier.libelle = ANCIENNES_ABREVIATIONS[terrain.chantier.libelle];
 // Orientation (0.90.1) : toujours le cap du GNSS (la direction de marche sert en secours, sans le dire).
@@ -9101,7 +9101,7 @@ function prendrePointChantier(leve, stock, nomVoulu, point, attributs) {
     }
     rangerPointPris(resultat);
     // 0.377.0 : ouvrage levé au tampon sans profondeur : point gardé, mais on prévient (radier inconnu).
-    if (attributs.mode === 'tampon' && attributs.profondeur == null) afficherMessage(`⚠ ${nom} pris sans profondeur : radier inconnu`, 5000);
+    if (attributs.mode === 'tampon' && attributs.profondeur == null) afficherMessage(`⚠ ${nom} pris sans profondeur : FE inconnu`, 5000);
   };
   controlerPlacePoint(stock, role, pointFinal).then((roleFinal) => {
     if (roleFinal) finir(roleFinal);
@@ -9184,7 +9184,14 @@ function ouvrirChambres(stock, seule = null) {
     seule,
     lectureSeule: !aAcces('expert'),
     actions: {
-      lier: (nom, autre) => (refuserEnLectureSeule() ? 'projet en lecture seule' : raccorderTuyau(stock, nom, autre)),
+      lier: (nom, autre) => {
+        if (refuserEnLectureSeule()) return 'projet en lecture seule';
+        const refus = raccorderTuyau(stock, nom, autre);
+        // 0.537.0 (n° 201 R32) : contre-pente signalée aussi quand on relie depuis la fenêtre Chambres.
+        const dessin = refus ? null : dessinDuTuyau(stock.tuyaux.at(-1), new Map(pointsDuLeve(stock.leveId).map((p) => [p.nom, p])));
+        if (dessin?.contrePente) afficherMessage(`⚠ Contre-pente : ${stock.tuyaux.at(-1).de} → ${stock.tuyaux.at(-1).a} : le FE de l'entrée est plus haut que celui de la sortie`, 6000);
+        return refus;
+      },
       detacher: (id) => {
         if (refuserEnLectureSeule()) return 'projet en lecture seule';
         stock.tuyaux = (stock.tuyaux ?? []).filter((t) => t.id !== id);
@@ -9245,7 +9252,7 @@ function barreRaccordement() {
   }
   const r = raccordementPlan;
   const dernier = r.par.at(-1);
-  const texte = r.premier ? `${r.premier}${r.par.length ? ` → ${r.par.join(' → ')}` : ''} : touche la suite` : 'Raccorder : touche le 1er bout (sortie, arrivée, grille, pièce…), puis l\'autre';
+  const texte = r.premier ? `${r.premier}${r.par.length ? ` → ${r.par.join(' → ')}` : ''} : touche la suite` : 'Relier : touche le 1er bout (sortie, entrée, grille, pièce…), puis l\'autre';
   // 0.520.0 (n° 188) : le tuyau peut finir sur un point levé (grille, té, cap de vanne…) : bouton « Finir sur … ».
   barre.innerHTML = `<span>${echapper(texte)}</span>${dernier ? `<button type="button" class="finir-ici" data-action="finir-ici">Finir sur ${echapper(dernier)}</button>` : ''}<button type="button" data-action="finir-raccorder" aria-label="Finir de raccorder">✕</button>`;
 }
@@ -9262,11 +9269,14 @@ async function finirTuyauSurPlan(stock, r, fin, par) {
   const bouts = await choisirBoutsParDirection(stock, r.premier, fin, par);
   if (!bouts) return false;
   const refus = raccorderTuyau(stock, bouts.debut, bouts.fin, par);
-  if (refus) afficherMessage(`Pas raccordé : ${refus}`, 4000);
+  if (refus) afficherMessage(`Pas relié : ${refus}`, 4000);
   else {
     const tuyau = stock.tuyaux.at(-1);
-    const pente = dessinDuTuyau(tuyau, new Map(pointsDuLeve(stock.leveId).map((p) => [p.nom, p])))?.troncons?.[0]?.pente;
-    afficherMessage(`${bouts.debut} raccordé à ${bouts.fin}${Number.isFinite(pente) && (tuyau.par ?? []).length === 0 ? ` · ${pente.toFixed(1)} %` : ''}`, 3000, { ok: true });
+    const dessin = dessinDuTuyau(tuyau, new Map(pointsDuLeve(stock.leveId).map((p) => [p.nom, p])));
+    const pente = dessin?.troncons?.[0]?.pente;
+    // 0.537.0 (n° 201 R32) : contre-pente (le FE remonte de la sortie vers l'entrée) : message d'alerte, plus long.
+    if (dessin?.contrePente) afficherMessage(`⚠ Contre-pente : ${bouts.debut} → ${bouts.fin}${Number.isFinite(pente) && (tuyau.par ?? []).length === 0 ? ` (${pente.toFixed(1)} %)` : ''} : le FE de l'entrée est plus haut que celui de la sortie`, 6000);
+    else afficherMessage(`${bouts.debut} relié à ${bouts.fin}${Number.isFinite(pente) && (tuyau.par ?? []).length === 0 ? ` · ${pente.toFixed(1)} %` : ''}`, 3000, { ok: true });
     Object.assign(r, { premier: null, par: [] });
   }
   barreRaccordement();
@@ -9318,7 +9328,7 @@ async function choisirRaccordDeChambre(stock, chambre, vers, libres, voulus) {
 /** Fenêtre « P-EU-CH-2 : quelle arrivée ? » : le schéma de la chambre et un bouton par arrivée / sortie libre. */
 function demanderRaccordSurSchema(stock, chambre, candidats, voulus) {
   const d = donneesEditeurChambre(stock, chambre);
-  const mot = voulus.includes('sortie') ? 'quelle sortie' : voulus.includes('arrivee') ? 'quelle arrivée' : 'quel départ';
+  const mot = voulus.includes('sortie') ? 'quelle sortie' : voulus.includes('arrivee') ? 'quelle entrée' : 'quel départ';
   return new Promise((resoudre) => {
     document.querySelector('dialog.fenetre-choix-raccord')?.remove();
     const fenetre = document.createElement('dialog');
@@ -9331,8 +9341,8 @@ function demanderRaccordSurSchema(stock, chambre, candidats, voulus) {
     fenetre.innerHTML = `<header class="titre-editeur"><b>${echapper(chambre)} : ${mot} ?</b><button type="button" data-action="fermer" aria-label="Fermer">✕</button></header>
       ${d ? `<div class="schema-chambre-mini">${svgSchemaChambre(d)}</div>` : ''}
       <div class="choix-raccord">
-        ${candidats.length ? `<p>Touche ${voulus.includes('sortie') ? 'la sortie' : voulus.includes('arrivee') ? 'l\'arrivée' : 'le départ'} à relier</p>${candidats.map(ligne).join('')}` : `<p>Aucune ${voulus.includes('sortie') ? 'sortie' : voulus.includes('arrivee') ? 'arrivée' : 'départ'} libre dans cette chambre</p>`}
-        ${aAcces('expert') ? `<button type="button" class="bouton-secondaire" data-action="nouvelle">＋ Nouvelle ${voulus.includes('sortie') ? 'sortie' : voulus.includes('arrivee') ? 'arrivée' : 'départ'} (éditer la chambre)</button>` : ''}
+        ${candidats.length ? `<p>Touche ${voulus.includes('sortie') ? 'la sortie' : voulus.includes('arrivee') ? 'l\'entrée' : 'le départ'} à relier</p>${candidats.map(ligne).join('')}` : `<p>Aucune ${voulus.includes('sortie') ? 'sortie' : voulus.includes('arrivee') ? 'entrée' : 'départ'} libre dans cette chambre</p>`}
+        ${aAcces('expert') ? `<button type="button" class="bouton-secondaire" data-action="nouvelle">＋ Nouvelle ${voulus.includes('sortie') ? 'sortie' : voulus.includes('arrivee') ? 'entrée' : 'départ'} (éditer la chambre)</button>` : ''}
       </div>`;
     const finir = (nom) => {
       fenetre.close();
@@ -9456,7 +9466,7 @@ function toucherPourPiece(sousLeDoigt) {
     if (distance <= tolerance && (!trouve || distance < trouve.distance)) trouve = { tuyau, dessin, t, distance };
   }
   if (!trouve) {
-    afficherMessage('Touche un tuyau raccordé (le trait entre deux chambres)', 3000);
+    afficherMessage('Touche un tuyau relié (le trait entre deux chambres)', 3000);
     return true;
   }
   const { tuyau, dessin, t } = trouve;
@@ -9543,7 +9553,7 @@ function creerRaccord(leve, stock, ouvrage, bord, { raccord, nature, tampon }, b
   const { sens, principale = false, chute = false, profondeur, diametre, materiau, remarque, fourreaux, disposition } = raccord;
   const chantier = {
     libelle: ouvrage.chantier.libelle, libelleNom: ouvrage.chantier.libelleNom ?? '', nature: nature || ouvrage.chantier.nature || '',
-    raccord: { ouvrage: ouvrage.nom, sens, numero, principale, chute, ...(fourreaux ? { fourreaux } : {}), ...(disposition ? { disposition } : {}), ...(vise ? { vise } : { pose: 'schema' }) },
+    raccord: { ouvrage: ouvrage.nom, sens, lettre: SENS_RACCORD[sens][0], numero, principale, chute, ...(fourreaux ? { fourreaux } : {}), ...(disposition ? { disposition } : {}), ...(vise ? { vise } : { pose: 'schema' }) },
     ...(profondeur != null ? { profondeur } : {}), ...(diametre != null ? { diametre } : {}), ...(materiau ? { materiau } : {}), ...(remarque ? { remarque } : {}),
     ...(base.altitude != null ? { altitudeLevee: base.altitude } : {}), filEau, radier: null,
   };
@@ -9718,10 +9728,13 @@ function proposerEditeur(stock, nom) {
   const barre = document.createElement('div');
   barre.id = 'barre-editer-chambre';
   barre.className = 'barre-editer-chambre';
-  barre.innerHTML = `<span>${echapper(nom)}</span><button type="button" class="bouton" data-action="editer">Éditer la chambre</button><button type="button" class="bouton-secondaire" data-action="continuer">Continuer</button>`;
+  // 0.537.0 (n° 201 R39) : « Relier » proposé aussi à la création (comme le crayon du plan : on touche ensuite l'autre ouvrage).
+  const relier = (stock.tuyaux ?? []).length || pointsDuLeve(stock.leveId).some((p) => p.nom !== nom && chambreDuPoint(p) === p.nom);
+  barre.innerHTML = `<span>${echapper(nom)}</span><button type="button" class="bouton" data-action="editer">Éditer la chambre</button>${relier ? '<button type="button" class="bouton-secondaire" data-action="relier">Relier</button>' : ''}<button type="button" class="bouton-secondaire" data-action="continuer">Continuer</button>`;
   barre.addEventListener('click', (evenement) => {
     const action = evenement.target.closest('button[data-action]')?.dataset.action;
     if (action === 'editer') ouvrirEditeur(stock, nom);
+    else if (action === 'relier') { fermerPropositionEditeur(); commencerRaccordementPlan(stock, nom); }
     else if (action === 'continuer') fermerPropositionEditeur();
   });
   document.body.append(barre);
@@ -9982,7 +9995,7 @@ function donneesChantier(stock) {
       const lib = p.chantier ? libelleChantier(p.chantier.libelle, libelles) : null;
       const sansNat = !lib || lib.libre || lib.sansNature;
       return {
-        nom: p.nom, altitude: p.altitude, type: p.chantier?.raccord ? `${SENS_RACCORD[p.chantier.raccord.sens]?.[1] ?? ''} ${SENS_RACCORD[p.chantier.raccord.sens]?.[0] ?? ''}${p.chantier.raccord.numero ?? ''}` : lib ? (lib.abreviation && lib.nom && lib.nom !== lib.abreviation ? `${lib.abreviation} · ${lib.nom}` : lib.nom || lib.abreviation) : '', nature: sansNat ? '' : (p.chantier.nature ?? ''), // 0.492.0 (n° 162) : type = abréviation + nom complet
+        nom: p.nom, altitude: p.altitude, type: p.chantier?.raccord ? `${SENS_RACCORD[p.chantier.raccord.sens]?.[1] ?? ''} ${lettreDuRaccord(p.chantier.raccord)}${p.chantier.raccord.numero ?? ''}` : lib ? (lib.abreviation && lib.nom && lib.nom !== lib.abreviation ? `${lib.abreviation} · ${lib.nom}` : lib.nom || lib.abreviation) : '', nature: sansNat ? '' : (p.chantier.nature ?? ''), // 0.492.0 (n° 162) : type = abréviation + nom complet
         couleur: sansNat ? (lib ? couleurDuType(lib) : '#6b7280') : couleurNatureChantier(p.chantier.nature, toutesNatures.couleurs), remarque: p.chantier?.remarque ?? '', photo,
         forme: p.chantier?.raccord ? '' : lib?.forme ?? '', // 0.504.0 (n° 174) : le symbole du type dans la liste des points
       };

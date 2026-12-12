@@ -49,7 +49,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await deuxChambres(page, appli, w, h);
     await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
     const fenetre = page.locator('dialog.fenetre-chambres');
-    await fenetre.locator('select[data-action="lier"][data-nom="P-EU-CH-1-S1"]').selectOption('P-EU-CH-2-A1');
+    await fenetre.locator('select[data-action="lier"][data-nom="P-EU-CH-1-S1"]').selectOption('P-EU-CH-2-E1');
     await expect(fenetre).toContainText('1.6 %');
     await fenetre.locator('.ligne-outils [data-action="poser-piece"]').click();
     await expect(page.locator('#barre-raccorder')).toContainText('touche le tuyau');
@@ -75,7 +75,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await page.locator('#barre-raccorder [data-action="finir-raccorder"]').click();
     await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
     await expect(fenetre.locator('.piece-tuyau').first()).toContainText('Coude 45° · FE 411.100');
-    await expect(fenetre).toContainText('0.8 % puis 2.5 %');
+    await expect(fenetre).toContainText('0.8 % puis 2.4 %'); // 0.537.0 (R38) : longueurs entre les centres (10 m + 10 m)
     await capture(page, `p-${appli}-${w}-3-chambres`);
     // Retirée par ✕ : une seule pente de nouveau.
     await fenetre.locator('[data-action="retirer-piece"]').first().click();
@@ -94,7 +94,7 @@ test('Topo Tablette Windows 1280 × 800 : té de la bibliothèque levé, tuyau �
   await page.locator('.bandeaux-a5 [data-valeur="fe"]').first().click();
   await prendre(page, E + 10, N, 411.0);
   await expect(page.locator('.id-a5 input')).toHaveValue('P-EU-TE-2');
-  // Raccorder sur le plan : sortie S1 → té (« Finir sur P-EU-TE-1 »), puis té → arrivée A1.
+  // Relier sur le plan : sortie S1 → té (« Finir sur P-EU-TE-1 »), puis té → arrivée A1.
   await page.locator('.case-type-bandeau').click();
   await page.locator('.fenetre-type-leve button', { hasText: 'Chambre' }).first().click();
   await choisirNature(page); // 0.536.0 (n° 201 R5) : nature à choisir
@@ -106,14 +106,14 @@ test('Topo Tablette Windows 1280 × 800 : té de la bibliothèque levé, tuyau �
   const barre = page.locator('#barre-raccorder');
   await expect(barre).toContainText('P-EU-CH-1-S1 → P-EU-TE-1');
   await barre.locator('[data-action="finir-ici"]').click();
-  await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S1 raccordé à P-EU-TE-1');
+  await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S1 relié à P-EU-TE-1');
   await page.mouse.click(milieu[0], milieu[1]);
   await expect(barre).toContainText('P-EU-TE-1 : touche la suite');
   await page.mouse.click(bouts[1][0], bouts[1][1]);
-  await expect(page.locator('#message-flottant')).toContainText('P-EU-TE-1 raccordé à P-EU-CH-2-A1');
+  await expect(page.locator('#message-flottant')).toContainText('P-EU-TE-1 relié à P-EU-CH-2-E1');
   await expect(page.locator('.tuyau-chambre')).toHaveCount(2);
-  // Deux tuyaux, deux pentes : 411.180 → 411.000 sur 9.7 m = 1.9 % ; 411.000 → 410.860 sur 9.7 m = 1.4 %.
-  await expect(page.locator('.texte-tuyau').filter({ hasText: '1.9 %' })).toHaveCount(1);
+  // Deux tuyaux, deux pentes (0.537.0 : longueurs depuis le centre des chambres) : 411.180 → 411.000 sur 10 m = 1.8 % ; 411.000 → 410.860 sur 10 m = 1.4 %.
+  await expect(page.locator('.texte-tuyau').filter({ hasText: '1.8 %' })).toHaveCount(1);
   await expect(page.locator('.texte-tuyau').filter({ hasText: '1.4 %' })).toHaveCount(1);
   await capture(page, 'te-windows-plan');
   await barre.locator('[data-action="finir-raccorder"]').click();

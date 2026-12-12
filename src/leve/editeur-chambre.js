@@ -104,7 +104,7 @@ function htmlFormulaire(d, sel) {
   const listeAutre = (champ, titre, options, valeur, attributs = '') => `<label class="case-editeur"><small>${titre}</small><select data-champ="${champ}" ${attributs} aria-label="${titre}"><option value="">—</option>${[...options, ...(valeur !== '' && valeur != null && !options.some((o) => String(o) === String(valeur)) ? [valeur] : [])].map((o) => `<option value="${echapper(o)}" ${String(o) === String(valeur) ? 'selected' : ''}>${echapper(o)}</option>`).join('')}<option value="${AUTRE}">Autre…</option></select></label>`;
   const cases = [`<label class="case-editeur case-nature" style="--couleur-nature: ${d.couleurs[s.nature] ?? '#6b7280'}"><small>Nature</small><select data-champ="nature" data-redessiner="1" aria-label="Nature">${natures.map((n) => `<option value="${echapper(n)}" ${n === s.nature ? 'selected' : ''}>${echapper(n)}</option>`).join('')}</select></label>`];
   if (groupe === 'gravitaire') {
-    cases.push(existant ? `<span class="case-editeur"><small>Sens</small><b>${SENS_RACCORD[s.sens]?.[1] ?? ''}</b></span>` : bascule('sens', [['arrivee', 'Arrivée'], ['sortie', 'Sortie']], s.sens, 'Sens'));
+    cases.push(existant ? `<span class="case-editeur"><small>Sens</small><b>${SENS_RACCORD[s.sens]?.[1] ?? ''}</b></span>` : bascule('sens', [['arrivee', 'Entrée'], ['sortie', 'Sortie']], s.sens, 'Sens'));
     cases.push(bascule('principale', [['1', 'Oui'], ['', 'Non']], s.principale ? '1' : '', 'Principale'));
     cases.push(listeAutre('diametre', 'Ø (mm)', d.listes.diametre, s.diametre));
     cases.push(liste('materiau', 'Matériau', d.listes.materiau, s.materiau));
@@ -123,7 +123,7 @@ function htmlFormulaire(d, sel) {
     cases.push(liste('materiau', 'Matériau', d.listes.materiau, s.materiau));
   }
   cases.push(texte('remarque', 'Remarque', s.remarque, 'facultatif', 'text', 'case-remarque'));
-  const lettre = groupe === 'gravitaire' ? SENS_RACCORD[s.sens]?.[1] ?? 'Arrivée' : 'Départ';
+  const lettre = groupe === 'gravitaire' ? SENS_RACCORD[s.sens]?.[1] ?? 'Entrée' : 'Départ';
   const titre = existant ? `${sel.court} · modifier` : sel.type === 'lever' ? `${lettre} : lever la direction` : `${lettre} sur le schéma`;
   const lien = existant ? (sel.vers
     ? `<span class="lien-editeur">Relié à <b>${echapper(`${sel.vers.chambre} ${sel.vers.court}`)}</b></span><button type="button" class="bouton-secondaire" data-action="detacher">Détacher</button>`

@@ -991,7 +991,8 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
             if (tr.texte) {
               // Tuyau plutôt vertical à l'écran : le texte passe à droite du trait (sinon au-dessus).
               const debout = Math.abs(v.y - f.y) > Math.abs(v.x - f.x);
-              const texte = creerElement('text', debout ? { x: f.x + 12, y: f.y + 4, class: 'texte-tuyau' } : { x: f.x, y: f.y - 11, 'text-anchor': 'middle', class: 'texte-tuyau' });
+              const classe = `texte-tuyau${tr.contrePente ? ' contre-pente' : ''}`; // 0.537.0 (R32) : contre-pente en rouge
+              const texte = creerElement('text', debout ? { x: f.x + 12, y: f.y + 4, class: classe } : { x: f.x, y: f.y - 11, 'text-anchor': 'middle', class: classe });
               texte.textContent = tr.texte;
               autres.append(texte);
             }
@@ -3262,7 +3263,7 @@ export function creerPlan(conteneur, { quandToucherSelectionCalques, quandChoisi
     let meilleur = null;
     let meilleureDistance = RAYON_TOUCHER;
     for (const point of points) {
-      if (point.chantier?.raccord) continue; // 0.534.0 (n° 199) : arrivées / sorties cachées : on touche la chambre
+      if (point.chantier?.raccord) continue; // 0.534.0 (n° 199) : entrées / sorties cachées : on touche la chambre
       const d = distance(position, versEcran(point.est, point.nord, vue));
       if (d < meilleureDistance) {
         meilleur = point;

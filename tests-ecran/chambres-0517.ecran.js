@@ -53,8 +53,8 @@ test('Topo Android 600 × 960 : liste des chambres, raccorder par la liste, pent
   expect(boite.x).toBeGreaterThanOrEqual(0);
   expect(boite.x + boite.width).toBeLessThanOrEqual(600);
   // Raccorder la sortie S1 de P-EU-CH-1 à l'arrivée A1 de P-EU-CH-2 : 19.4 m entre les bords, (411.180 − 410.860) / 19.4 = 1.6 %.
-  await fenetre.locator('select[data-action="lier"][data-nom="P-EU-CH-1-S1"]').selectOption('P-EU-CH-2-A1');
-  await expect(fenetre.locator('.fiche-chambre[data-chambre="P-EU-CH-1"]')).toContainText('P-EU-CH-2 A1');
+  await fenetre.locator('select[data-action="lier"][data-nom="P-EU-CH-1-S1"]').selectOption('P-EU-CH-2-E1');
+  await expect(fenetre.locator('.fiche-chambre[data-chambre="P-EU-CH-1"]')).toContainText('P-EU-CH-2 E1');
   await expect(fenetre.locator('.fiche-chambre[data-chambre="P-EU-CH-2"]')).toContainText('P-EU-CH-1 S1');
   await expect(fenetre).toContainText('1.6 %');
   // Une pièce posée, puis retirée.
@@ -71,7 +71,7 @@ test('Topo Android 600 × 960 : liste des chambres, raccorder par la liste, pent
   // Détacher.
   await page.locator('.bouton-chambres-bandeau[data-action="ouvrirChambres"]').click();
   await fenetre.locator('.fiche-chambre[data-chambre="P-EU-CH-1"] [data-action="detacher"]').click();
-  await expect(fenetre).toContainText('Raccorder à…');
+  await expect(fenetre).toContainText('Relier à…');
   await fenetre.locator('[data-action="fermer"]').click();
   await expect(page.locator('.tuyau-chambre')).toHaveCount(0);
 });
@@ -86,7 +86,7 @@ test('Topo Tablette Windows 1280 × 800 : raccorder en touchant le plan', async 
   await expect(page.locator('.panneau-plan svg path.ouvrage-reseau')).toHaveCount(2);
   const bouts = await page.evaluate(() => [...document.querySelectorAll('.panneau-plan svg path.ouvrage-reseau')].map((e) => { const p = e.getPointAtLength(0); const m = e.getScreenCTM(); return [p.x * m.a + p.y * m.c + m.e, p.x * m.b + p.y * m.d + m.f]; }));
   await page.mouse.click(bouts[1][0], bouts[1][1]);
-  await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S1 raccordé à P-EU-CH-2-A1');
+  await expect(page.locator('#message-flottant')).toContainText('P-EU-CH-1-S1 relié à P-EU-CH-2-E1');
   await expect(page.locator('.tuyau-chambre')).toHaveCount(1);
   await expect(page.locator('#barre-raccorder')).toContainText('touche le 1er bout');
   await page.locator('#barre-raccorder [data-action="finir-raccorder"]').click();

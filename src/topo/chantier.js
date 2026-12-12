@@ -42,6 +42,10 @@ export const GAINES_TEXTE = GAINES_LISTE.map(([int, ext]) => `${int}/${ext}`);
  */
 export const NATURES_DU_TYPE = { BH: ['ESP', 'Autre'], CAP: ['ESP', 'Gaz', 'Autre'] };
 
+/** 0.537.0 (n° 201 R23) : types dont le réseau est toujours le même (grille = EC) : pas de nature à choisir. */
+export const NATURE_FIXE_DU_TYPE = { GRIL: 'EC' };
+export const natureFixeDuType = (libelle) => libelle?.natureFixe ?? NATURE_FIXE_DU_TYPE[libelle?.abreviation] ?? '';
+
 /** Natures proposées pour un type : toutes = { reseau, bordure } (listes de la bibliothèque) ; [] pour un type sans nature. */
 export function naturesDuType(libelle, toutes = {}) {
   if (!libelle || libelle.libre || libelle.sansNature) return [];
@@ -109,7 +113,8 @@ export const LIBELLES_CHANTIER_DEPART = [
   type('TH', 'Talus haut', 'Talus h.', 'terrain', true, 'triangle', '#a16207', ['remarque'], SANS),
   type('TB', 'Talus bas', 'Talus b.', 'terrain', true, 'triangle-bas', '#ca8a04', ['remarque'], SANS),
   type('CH', 'Chambre', 'Chamb.', 'reseau', false, 'rond-vide', '#b91c1c', ['profondeur', 'diametre', 'arrivees', 'remarque'], { reseau: true, ouvrage: true, modes: ['tampon', 'fe'] }),
-  type('GRIL', 'Grille', 'Gril.', 'reseau', false, 'grille', '#0369a1', ['profondeur', 'diametre', 'arrivees', 'remarque'], { ...SANS, ouvrage: true, modes: ['tampon', 'fe'] }),
+  // 0.537.0 (n° 201 R23) : grille toujours EC (natureFixe, NATURE_FIXE_DU_TYPE) ; sa « nature » = liste Ronde, Carré…
+  type('GRIL', 'Grille', 'Gril.', 'reseau', false, 'grille', '#0369a1', ['profondeur', 'diametre', 'perso:Nature grille', 'arrivees', 'remarque'], { ...SANS, ouvrage: true, modes: ['tampon', 'fe'] }),
   type('TUY', 'Tuyau', 'Tuyau', 'reseau', true, '', '#dc2626', ['diametre', 'materiau', 'remarque'], { reseau: true, modes: ['dessus', 'fe'] }),
   // 0.520.0 (n° 188, réponse 9 du 11.12) : pièces d'un tuyau, levées comme un tuyau (dessus ou FE) ; angle du coude et
   // Ø après la réduction = deux listes ajoutées d'office (LISTES_PERSO_DEPART). Posées au doigt : voir topo/chambres.js.
@@ -185,7 +190,7 @@ export function lireAttributsChantier(libelle, saisie = {}) {
     return Number.isFinite(n) ? { n } : { faux: true };
   };
   const sansNature = libelle.libre || libelle.sansNature;
-  const attributs = { libelle: libelle.abreviation, libelleNom: libelle.nom ?? '', nature: sansNature ? '' : saisie.nature || '' };
+  const attributs = { libelle: libelle.abreviation, libelleNom: libelle.nom ?? '', nature: sansNature ? natureFixeDuType(libelle) : saisie.nature || '' };
   if (!attributs.nature && !sansNature) return { erreur: 'choisis la nature' };
   const mode = libelle.modes?.length ? (libelle.modes.includes(saisie.mode) ? saisie.mode : libelle.modes[0]) : '';
   if (mode) attributs.mode = mode;
@@ -323,7 +328,7 @@ export function texteDuPoint(attributs, altitudes = {}) {
   else if (attributs.nombre > 1) parties.push(`×${attributs.nombre}`);
   if (attributs.profondeur != null) parties.push(`Prof. ${attributs.profondeur.toFixed(2)}`);
   if (altitudes.filEau != null) parties.push(`FE ${altitudes.filEau.toFixed(3)}`);
-  if (altitudes.radier != null) parties.push(`Radier ${altitudes.radier.toFixed(3)}`);
+  if (altitudes.radier != null) parties.push(`FE ${altitudes.radier.toFixed(3)}`); // 0.537.0 (n° 201 R35) : « FE » partout (plus « Radier »)
   return parties.join(' · ');
 }
 
@@ -382,7 +387,7 @@ export const CASES_NOUVEAU_TYPE = [
   ['nombre', 'Nombre'],
   ['largeur', 'Largeur'],
   ['typeLeve', 'Type levé (centre, 2 ou 3 points)'],
-  ['arrivees', 'Arrivées / sorties (plusieurs FE)'], // 0.516.0 (n° 185)
+  ['arrivees', 'Entrées / sorties (plusieurs FE)'], // 0.516.0 (n° 185)
   ['remarque', 'Remarque'],
 ];
 
@@ -399,7 +404,7 @@ export const LISTES_PAR_CATEGORIE = {
   divers: ['remarque'],
 };
 /** Nom court de chaque liste (pastilles de la fenêtre de la catégorie). */
-export const TITRES_LISTES = { nature: 'Nature', forme: 'Forme', leveSur: 'Levé sur', diametre: 'Ø', profondeur: 'Profondeur', materiau: 'Matériau', gaine: 'Ø gaine', nombre: 'Nombre', largeur: 'Largeur', typeLeve: 'Type levé', arrivees: 'Arrivées / sorties', remarque: 'Remarque' };
+export const TITRES_LISTES = { nature: 'Nature', forme: 'Forme', leveSur: 'Levé sur', diametre: 'Ø', profondeur: 'Profondeur', materiau: 'Matériau', gaine: 'Ø gaine', nombre: 'Nombre', largeur: 'Largeur', typeLeve: 'Type levé', arrivees: 'Entrées / sorties', remarque: 'Remarque' };
 export const NOMS_MODES_LEVE = { tampon: 'Tampon', dessus: 'Dessus tuyau', fe: 'FE', arriere: 'Arrière' }; // 0.511.0 : arrière (bordure)
 const ORDRE_MODES = ['tampon', 'dessus', 'fe', 'arriere'];
 const CHAMPS_DES_CASES = ['diametre', 'profondeur', 'materiau', 'gaine', 'nombre', 'largeur', 'typeLeve', 'arrivees', 'remarque'];
@@ -425,6 +430,8 @@ export function listesDeCategorie(categorie, perso = []) {
 export const LISTES_PERSO_DEPART = [
   { titre: 'Angle', categorie: 'reseau', valeurs: ['15°', '30°', '45°', '90°'] },
   { titre: 'Ø après', categorie: 'reseau', valeurs: DIAMETRES_LEVER.map(String) },
+  // 0.537.0 (n° 201 R23, réponse du 12.12) : ce que l'on appelle la « nature » d'une grille (elle est toujours EC).
+  { titre: 'Nature grille', categorie: 'reseau', valeurs: ['Ronde', 'Carré', 'Rectangle', 'Dépotoir', 'Avaloir'] },
 ];
 
 /** Valeurs de départ des listes à choix du levé (modifiables dans l'onglet Listes de la catégorie Réseaux). */

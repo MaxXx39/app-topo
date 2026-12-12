@@ -149,7 +149,8 @@ function dessinerTuyauPdf(doc, forme, versPapier) {
       polyligne(doc, [tourne(1.6, 0), tourne(-1.1, -1), tourne(-0.4, 0), tourne(-1.1, 1)], true, true);
       if (tr.texte) {
         const debout = Math.abs(v.y - f.y) > Math.abs(v.x - f.x);
-        doc.setTextColor(17, 24, 39);
+        if (tr.contrePente) doc.setTextColor(220, 38, 38); // 0.537.0 (R32) : contre-pente en rouge
+        else doc.setTextColor(17, 24, 39);
         if (debout) doc.text(tr.texte, f.x + 2, f.y + 0.7);
         else doc.text(tr.texte, f.x, f.y - 2, { align: 'center' });
       }

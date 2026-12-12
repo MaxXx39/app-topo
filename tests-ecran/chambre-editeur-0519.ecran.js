@@ -53,7 +53,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await expect(barre).toHaveCount(0);
     // Arrivée posée à l'est (accroche 6 = 90°) : refusée sans profondeur, puis FE = 412.480 − 1.62.
     await editeur.locator('[data-accroche="6"]').dispatchEvent('click');
-    await expect(editeur.locator('.tete-formulaire')).toContainText('Arrivée sur le schéma');
+    await expect(editeur.locator('.tete-formulaire')).toContainText('Entrée sur le schéma');
     await editeur.locator('[data-action="enreg"]').click();
     await expect(editeur.locator('.erreur-editeur')).toContainText('profondeur');
     await editeur.locator('[data-champ="profondeur"]').fill('1,62');
@@ -61,7 +61,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await editeur.locator('[data-bascule="principale"][data-valeur="1"]').click();
     await capture(page, `ed-${appli}-${w}-2-formulaire`);
     await editeur.locator('[data-action="enreg"]').click();
-    await expect(editeur.locator('.texte-schema').first()).toContainText('A1 ★ Ø250 PVC');
+    await expect(editeur.locator('.texte-schema').first()).toContainText('E1 ★ Ø250 PVC');
     await expect(editeur.locator('.texte-schema').first()).toContainText('FE 410.860');
     // Sortie au sud-ouest (accroche 15 = 225°), avec une chute.
     await poserTuyauSurSchema(page, { accroche: 15, sens: 'sortie', champs: { profondeur: '2.18', diametre: '300' }, fermer: false });
@@ -84,12 +84,12 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await expect(editeur.locator('.schema-chambre')).toContainText('D1');
     await expect(editeur.locator('.schema-chambre')).toContainText('6 × Ø80/92 + 2 × Ø110 (2 × 4)');
     // Modifier A1 : profondeur 1.70 → FE 410.780 ; puis le déplacer au nord-est (accroche 3 = 45°).
-    await editeur.locator('[data-raccord="P-EU-CH-1-A1"]').dispatchEvent('click');
-    await expect(editeur.locator('.tete-formulaire')).toContainText('A1 · modifier');
+    await editeur.locator('[data-raccord="P-EU-CH-1-E1"]').dispatchEvent('click');
+    await expect(editeur.locator('.tete-formulaire')).toContainText('E1 · modifier');
     await editeur.locator('[data-champ="profondeur"]').fill('1.70');
     await editeur.locator('[data-action="enreg"]').click();
     await expect(editeur.locator('.schema-chambre')).toContainText('FE 410.780');
-    await editeur.locator('[data-raccord="P-EU-CH-1-A1"]').dispatchEvent('click');
+    await editeur.locator('[data-raccord="P-EU-CH-1-E1"]').dispatchEvent('click');
     await editeur.locator('[data-action="deplacer"]').click();
     await editeur.locator('[data-accroche="3"]').dispatchEvent('click');
     await expect(editeur.locator('[data-action="lever"]')).toBeVisible();
@@ -106,12 +106,12 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     await editeur.locator('[data-action="enreg"]').click();
     await expect(editeur).toHaveCount(0);
     await expect(page.locator('.bandeau-3.arme')).toContainText('P-EU-CH-1');
-    await expect(page.locator('.bandeau-3.arme')).toContainText('Arrivée');
-    await expect(page.locator('.id-a5 input')).toHaveValue('P-EU-CH-1-A2');
+    await expect(page.locator('.bandeau-3.arme')).toContainText('Entrée');
+    await expect(page.locator('.id-a5 input')).toHaveValue('P-EU-CH-1-E2');
     await capture(page, `ed-${appli}-${w}-5-direction`);
     await prendre(page, E - 5, N, 412.4);
     await expect(editeur).toBeVisible();
-    await expect(editeur.locator('.schema-chambre')).toContainText('A2 Ø160');
+    await expect(editeur.locator('.schema-chambre')).toContainText('E2 Ø160');
     await editeur.locator('[data-action="fermer"]').click();
     await expect(page.locator('.bandeau-3.arme')).toHaveCount(0);
     // Les points : A1 déplacé à 45° sur le rond de 60 cm (0.212 / 0.212), A2 levé à l'ouest (−0.300), FE = altitude.
@@ -119,7 +119,7 @@ for (const [appli, w, h] of [['android', 600, 960], ['android', 800, 1280], ['ta
     const liste = page.locator('.points-leve-chantier tbody');
     // 0.535.0 (n° 201, R34) : la liste ne montre que les points mesurés ; arrivées / sorties dans le schéma de la fiche.
     await expect(liste.locator('tr')).toHaveCount(1);
-    await expect(liste).not.toContainText('Arrivée A1');
+    await expect(liste).not.toContainText('Entrée E1');
     await liste.locator('tr', { hasText: 'P-EU-CH-1' }).click();
     await expect(page.locator('#fiche-point-plan')).toContainText('410.780');
     await expect(page.locator('#fiche-point-plan')).toContainText('410.430');

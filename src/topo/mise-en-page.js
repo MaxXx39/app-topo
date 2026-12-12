@@ -26,7 +26,7 @@ export function reglagesMiseEnPage(projet) {
 }
 
 // 0.377.0 (demande du 30.11) : étiquettes des points dans les PDF : les infos voulues, un style et une taille.
-export const CHAMPS_ETIQUETTE = [['nom', 'Nom'], ['altitude', 'Altitude'], ['libelle', 'Libellé / nature'], ['chantier', 'Ø, profondeur, FE / radier'], ['remarque', 'Remarque'], ['texte', 'Texte libre du point']];
+export const CHAMPS_ETIQUETTE = [['nom', 'Nom'], ['altitude', 'Altitude'], ['libelle', 'Libellé / nature'], ['chantier', 'Ø, profondeur, FE'], ['remarque', 'Remarque'], ['texte', 'Texte libre du point']];
 export const STYLES_ETIQUETTE = [['simple', 'Texte seul'], ['encadre', 'Encadré'], ['bulle', 'Encadré avec trait vers le point']];
 
 /** Réglage des étiquettes complété : { actif, champs, style, taille (pt, 4 à 12) }. Sans réglage : l'étiquette d'avant (nom). */

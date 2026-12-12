@@ -2,6 +2,14 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.537.0 — Réseau du levé (n° 201, lot 3 : réponses au rapport d'essai)
+- **Pente entre les centres (R38, formule changée sur demande du 12.12)** : longueur en plan entre les centres des chambres (le bout de tuyau sur le bord d'une chambre compte la distance bord → centre). Exemple des tests : 0.32 m sur 18.4 m = 1.7 % (avant 1.8 % entre les bords).
+- **Contre-pente (R32)** : le tuyau va de la sortie vers l'entrée ; si le FE remonte (moins de 0 %), la pente est négative et écrite « contre-pente » en rouge (plan, PDF ; texte aussi dans le DXF et la fenêtre Chambres) ; message ⚠ au Relier ; la flèche garde le sens sortie → entrée.
+- **Entrée (R32)** : « Arrivée » devient « Entrée » dans toute l'appli ; nouvelles entrées E1, E2… (numérotées après les A1, A2 déjà levés, qui gardent leur nom : `lettreDuRaccord`, `raccord.lettre`).
+- **FE partout (R35)** : « Radier » → « FE » (texte des points, étiquettes, bloc DXF « FE chambre », CSV « FE (m) » / « FE chambre (m) ») ; « Prof. FE » pour la profondeur d'un tuyau (fenêtre Chambres).
+- **Relier (R39)** : un seul mot (plus « Raccorder ») ; après une chambre ou une grille, la barre « Éditer la chambre » propose aussi « Relier » (s'il y a un autre ouvrage).
+- **Grille (R23)** : toujours EC (`NATURE_FIXE_DU_TYPE`) ; nouvelle liste « Nature grille » : Ronde, Carré, Rectangle, Dépotoir, Avaloir (ajoutée aux bibliothèques enregistrées : `miseAJour537`, `typesV7`).
+
 ## 0.536.0 — Saisie du levé réseau (n° 201, lot 2 : réponses au rapport d'essai)
 - **Clavier de Topo (R4, toute l'appli, tablettes)** : ce qu'on tape au vrai clavier (CC180 avec clavier, Windows) est gardé (OK remettait l'ancienne valeur ou vidait le champ) ; la valeur tapée est écrite en grand, avec le nom du champ et la fenêtre où il se trouve ; la page derrière est floutée (dans une fenêtre : le fond de la fenêtre). Les touchers passent toujours (toucher un autre champ marche). Bandeaux de Lever : pas de flou (la case tapée reste visible).
 - **Nature (R5)** : vide à chaque changement de type (case rouge « À choisir », point refusé sans elle) ; borne hydrante : ESP ou Autre ; cap de vanne : ESP, Gaz ou Autre (`NATURES_DU_TYPE`, `naturesDuType`).
