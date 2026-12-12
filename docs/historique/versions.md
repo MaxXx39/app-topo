@@ -2,6 +2,11 @@
 
 Lire seulement la section utile : `grep -n '^## 0.3' docs/historique/versions.md` puis `sed -n` (ne pas tout lire).
 
+## 0.542.0 — Lever en paysage sur Topo Android (n° 206, étape 2)
+- Passe écran par écran dans les deux sens (Topo Android couché 960 × 600, Topo Tablette Windows debout 800 × 1280) : applis, Lever, Implanter, Contrôle, Mesure rapide, Annotation, Réseaux, Calculs, Matériel, Calculatrice, Planning ; rien ne déborde ni ne se coupe.
+- **Lever couché sur Topo Android** : le bandeau du point (photo, ↶, Δ, type, ID point, Enreg.) se met sur **une rangée**, comme sur Topo Tablette Windows ; le plan passe d'environ 150 à 240 points de haut. Règle : écran couché d'au moins 900 points de large (avant : seulement à partir de 1000). Debout et téléphone couché : inchangés.
+- Essai : `orientation-0540.ecran.js` (nouveau cas).
+
 ## 0.541.0 — Clavier de Topo en page complète (n° 204, maquettes validées)
 - **Page complète** (toutes les tablettes, tous les modes) : le clavier prend tout l'écran, dans une fenêtre, pour les bandeaux de Lever et sur une page ; rien ne bouge derrière (plus de `clavier-ouvert`, `clavier-dans-fenetre`, `clavier-sur-bandeaux`, plus de fond flouté). Même allure qu'avant (fond sombre, touches), réponse M1 « on garde la DA de l'appli ».
 - En haut : où on est (titre de la fenêtre, « Lever · type », titre de la partie) et ✕ (ferme en gardant ce qui est tapé, M4).

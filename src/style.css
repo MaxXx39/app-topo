@@ -17415,13 +17415,13 @@ body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain
 body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeaux-a5) .zone-levee .bouton-enreg-bande.relais-prendre span { font-size: 22px; }
 
 /* Portrait (Topo Android) : le 1er bandeau laisse la place du gros Enreg. à sa droite. */
-@media (max-width: 999.98px) {
+@media (max-width: 899.98px), (max-width: 999.98px) and (orientation: portrait) {
   body:has(#leve-direct .bandeaux-a5) { --largeur-enreg-a5: clamp(104px, 19vw, 150px); --h-b1-a5: 152px; }
   #leve-direct .bandeaux-a5 .b1-a5 { margin-right: calc(var(--largeur-enreg-a5) + 6px); }
   body.clavier-ouvert #leve-direct .bandeaux-a5 .b1-a5 { margin-right: 0; }
 }
 /* Écran large (Topo Tablette Windows, PC) : 1er bandeau sur une rangée ; Enreg. au bout, coins arrondis à droite. */
-@media (min-width: 1000px) {
+@media (min-width: 1000px), (min-width: 900px) and (orientation: landscape) {
   body:has(#leve-direct .bandeaux-a5) { --largeur-enreg-a5: 170px; --h-b1-a5: 88px; }
   #leve-direct .bandeaux-a5 .b1-a5 { flex-direction: row; height: 88px; box-sizing: border-box; padding-right: var(--largeur-enreg-a5); }
   #leve-direct .bandeaux-a5 :is(.rg-type-a5, .rg-outils-a5) { display: contents; }
@@ -17540,7 +17540,7 @@ svg.plan .etiquettes-points text { font-family: system-ui, sans-serif; paint-ord
 /* 0.507.0 (essai 0.505.0, n° 169) : Topo Android : le 2e bandeau ne prend jamais plus de 2 lignes : cases plus basses,
    boutons plus serrés, textes un peu plus petits. La valeur d'exemple d'une case est plus pâle (« ex. 1,25 »). */
 #leve-direct .bandeaux-a5 .champ-bandeau2 :is(input)::placeholder { color: #b6bcc6; font-weight: 500; font-style: italic; }
-@media (max-width: 999px) {
+@media (max-width: 899.98px), (max-width: 999.98px) and (orientation: portrait) {
   #leve-direct .bandeaux-a5 > .bandeau-2 { gap: 4px; padding: 4px; }
   #leve-direct .bandeaux-a5 > .bandeau-2 > *, #leve-direct .bandeaux-a5 .grp-remarque > *,
   #leve-direct .bandeaux-a5 .ligne-bandeau2, #leve-direct .bandeaux-a5 .fin-ligne-bandeau2 { min-height: 50px; }
@@ -17562,7 +17562,7 @@ svg.plan .etiquettes-points text { font-family: system-ui, sans-serif; paint-ord
   #leve-direct .bandeaux-a5 .info-centre .avance-centre { font-size: 15px; }
 }
 .info-centre .court-a5 { display: none; }
-@media (max-width: 999px) {
+@media (max-width: 899.98px), (max-width: 999.98px) and (orientation: portrait) {
   #leve-direct .bandeaux-a5 .info-centre .long-a5 { display: none; }
   #leve-direct .bandeaux-a5 .info-centre .court-a5 { display: inline; }
   #leve-direct .bandeaux-a5 .info-centre .avance-centre { padding: 3px 7px; }
@@ -17629,7 +17629,7 @@ body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain=
 #leve-direct .bandeaux-a5:not(:has(.b1-a5)) { position: relative; }
 #leve-direct .bandeaux-a5 > .bandeau-2 { border-radius: 14px 14px 0 0; border-bottom-width: 0; box-shadow: none; }
 #leve-direct .bandeaux-a5:has(> .bandeau-2) .b1-a5 { border-top-left-radius: 0; border-top-right-radius: 0; }
-@media (max-width: 999.98px) {
+@media (max-width: 899.98px), (max-width: 999.98px) and (orientation: portrait) {
   #leve-direct .bandeaux-a5 .b1-a5 { margin-right: var(--largeur-enreg-a5); border-bottom-right-radius: 0; }
   body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeaux-a5) .zone-levee .bouton-enreg-bande.relais-prendre {
     border-color: var(--a5-jaune); border-left-width: 0; border-radius: 0 0 16px 0;
@@ -17658,7 +17658,7 @@ body.bande-action:not(.mode-telephone)[data-onglet='terrain'][data-mode-terrain=
 #leve-direct .bandeaux-a5 .nom-type-bandeau > span { font-size: 31px; }
 #leve-direct .bandeaux-a5 .id-a5 .nom-point { font-size: 32px; }
 #leve-direct .bandeaux-a5 .id-a5 > span { font-size: 12px; }
-@media (min-width: 1000px) {
+@media (min-width: 1000px), (min-width: 900px) and (orientation: landscape) {
   #leve-direct .bandeaux-a5 .case-type-bandeau { padding-top: 4px; }
   #leve-direct .bandeaux-a5 .id-a5 { justify-content: center; padding-top: 4px; }
 }
@@ -17702,7 +17702,7 @@ body[data-mode-terrain='lever'] .bande-appli .levee-choix .fleche-levee-bande { 
 #leve-direct .choix-natures-a5 button > i { flex: none; width: 22px; height: 22px; border-radius: 5px; }
 /* Topo Tablette Windows : le plan monte jusqu'au bandeau du haut et descend jusqu'au 2e bandeau ; nom du levé en gros dans la
    bande du bas, à la suite de « Levé en cours ». */
-@media (min-width: 1000px) {
+@media (min-width: 1000px), (min-width: 900px) and (orientation: landscape) {
   body.appli-windows.bande-action:not(.clavier-ouvert)[data-onglet='terrain'][data-mode-terrain='lever']:has(#leve-direct .bandeaux-a5) .mise-en-page {
     padding-top: 0; padding-bottom: calc(var(--bas-bandeau-point) - var(--hauteur-bande) + var(--h-a5, 150px));
   }
@@ -17893,7 +17893,7 @@ dialog.fenetre-chambres { width: min(760px, calc(100vw - 16px)); max-height: cal
   min-height: 58px; padding: 4px 12px; border: 1.5px solid #d1d5db; border-radius: 10px; background: #fff; color: #111827; font-size: 15px; font-weight: 800; box-shadow: none;
 }
 /* Topo Android (portrait) : le bandeau « Arrivées / sorties » tient sur une rangée. */
-@media (max-width: 999.98px) {
+@media (max-width: 899.98px), (max-width: 999.98px) and (orientation: portrait) {
   #leve-direct .bandeaux-a5 > .bandeau-3 { gap: 4px; padding: 5px; }
   #leve-direct .bandeaux-a5 > .bandeau-3 > .champ-bandeau2 { padding: 5px 6px 4px; }
   #leve-direct .bandeaux-a5 > .bandeau-3 .ouvrage-raccords { min-width: 86px; }
@@ -17936,7 +17936,7 @@ dialog.fenetre-photo-nord { width: min(420px, calc(100vw - 16px)); }
 #leve-direct .bandeaux-a5 > .ancre-natures-a5 > .choix-natures-a5 { left: 0; bottom: 6px; }
 #leve-direct .bandeaux-a5 .rg-type-a5 .nature-bandeau2 > i { position: static; flex: 0 0 10px; width: 10px; }
 #leve-direct .bandeaux-a5 .rg-type-a5 .nature-bandeau2 > .champ-bandeau2 { padding-left: 8px; }
-@media (min-width: 1000px) {
+@media (min-width: 1000px), (min-width: 900px) and (orientation: landscape) {
   #leve-direct .bandeaux-a5 .b1-a5 > .nature-bandeau2, #leve-direct .bandeaux-a5 .rg-type-a5 .nature-bandeau2 { order: 5; border-right: 2px solid var(--a5-jaune); }
   #leve-direct .bandeaux-a5 > .ancre-natures-a5 > .choix-natures-a5 { left: 200px; }
 }
@@ -18039,7 +18039,7 @@ body.bande-action:not(.mode-telephone):not(.clavier-ouvert)[data-onglet='terrain
 #leve-direct .bandeaux-a5 .id-a5 .nom-point { font-size: 27px; }
 #leve-direct .bandeaux-a5 .valeur-nature-a5 > b { font-size: 21px; }
 #leve-direct .bandeaux-a5 .ligne-bandeau2 b { font-size: 17px; }
-@media (min-width: 1000px) {
+@media (min-width: 1000px), (min-width: 900px) and (orientation: landscape) {
   #leve-direct .bandeaux-a5 .nom-type-bandeau > span { font-size: 23px; }
   #leve-direct .bandeaux-a5 .id-a5 .nom-point { font-size: 24px; }
   #leve-direct .bandeaux-a5 .valeur-nature-a5 > b { font-size: 19px; }
@@ -18067,7 +18067,7 @@ body.clavier-sur-bandeaux #leve-direct :is(.fleches-a5, .languette-points, .lign
 #leve-direct .bandeaux-a5 > .bandeau-2 .fin-ligne-bandeau2 { background: #fafafa; border: 1.5px solid #9ca3af; }
 #leve-direct .bandeaux-a5 .id-a5, #leve-direct .bandeaux-a5 .rg-type-a5 .nature-bandeau2 > .champ-bandeau2 { justify-content: flex-start; padding-top: 6px; gap: 6px; }
 #leve-direct .bandeaux-a5 .id-a5 > span, #leve-direct .bandeaux-a5 .bouton-nature-a5 > small { font-size: 11px; font-weight: 700; color: #6b7280; line-height: 1; }
-@media (min-width: 1000px) {
+@media (min-width: 1000px), (min-width: 900px) and (orientation: landscape) {
   #leve-direct .bandeaux-a5 .id-a5 { justify-content: flex-start; padding-top: 6px; }
 }
 
